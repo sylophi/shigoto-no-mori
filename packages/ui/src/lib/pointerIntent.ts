@@ -15,17 +15,25 @@ export function warmOnRest(warm: (() => void) | undefined) {
   };
 }
 
+// Whether the last press already opened, so its click doesn't open
+// again. Read off the press, not the click: iOS Safari gives a tap's
+// click the "mouse" pointerType (WebKit bug 282988).
+let pressOpened = false;
+
 // Click handlers that open on a mouse's press, as a native list
 // selects, rather than on the release a click waits for. Keys, touch
 // (where a press may start a scroll) and a modified click go by the
-// click.
+// click. A key's click (detail 0) opens even after a press whose own
+// click never came (the row it opened left the page).
 export function opensOnPress(open: () => void) {
   return {
     onPointerDown: (event: PressEvent) => {
-      if (plainMousePress(event)) open();
+      pressOpened = plainMousePress(event);
+      if (pressOpened) open();
     },
-    onClick: (event: { nativeEvent: PressEvent }) => {
-      if (!plainMousePress(event.nativeEvent)) open();
+    onClick: (event: { detail: number }) => {
+      if (!pressOpened || event.detail === 0) open();
+      pressOpened = false;
     },
   };
 }
