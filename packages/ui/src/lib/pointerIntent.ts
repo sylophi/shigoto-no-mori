@@ -39,7 +39,7 @@ export function opensOnPress(open: () => void) {
 }
 
 interface PressEvent {
-  pointerType?: string;
+  pointerType: string;
   button: number;
   metaKey: boolean;
   ctrlKey: boolean;
