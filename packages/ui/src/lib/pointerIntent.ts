@@ -15,10 +15,10 @@ export function warmOnRest(warm: (() => void) | undefined) {
   };
 }
 
-// Whether the last press already opened, so its click doesn't open
-// again. Read off the press, not the click: iOS Safari gives a tap's
-// click the "mouse" pointerType (WebKit bug 282988).
-let pressOpened = false;
+// The control the last press opened, so its click doesn't open again.
+// Read off the press, not the click: iOS Safari gives a tap's click the
+// "mouse" pointerType (WebKit bug 282988).
+let pressOpened: EventTarget | undefined;
 
 // Click handlers that open on a mouse's press, as a native list
 // selects, rather than on the release a click waits for. Keys, touch
@@ -27,13 +27,13 @@ let pressOpened = false;
 // click never came (the row it opened left the page).
 export function opensOnPress(open: () => void) {
   return {
-    onPointerDown: (event: PressEvent) => {
-      pressOpened = plainMousePress(event);
+    onPointerDown: (event: PressEvent & { currentTarget: EventTarget }) => {
+      pressOpened = plainMousePress(event) ? event.currentTarget : undefined;
       if (pressOpened) open();
     },
-    onClick: (event: { detail: number }) => {
-      if (!pressOpened || event.detail === 0) open();
-      pressOpened = false;
+    onClick: (event: { detail: number; currentTarget: EventTarget }) => {
+      if (pressOpened !== event.currentTarget || event.detail === 0) open();
+      pressOpened = undefined;
     },
   };
 }
