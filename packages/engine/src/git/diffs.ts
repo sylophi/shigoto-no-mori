@@ -48,8 +48,11 @@ export const makeDiffs = ({ running }: { readonly running: RunningArea }) =>
       }
       // Full blob ids, since a binary file's new side is read back by
       // its id, and only a full one reaches the disk (isWorkingTreeBlob).
-      const patch = (command: readonly string[], operands: readonly string[]) =>
-        run(
+      const patch = Effect.fnUntraced(function* (
+        command: readonly string[],
+        operands: readonly string[],
+      ) {
+        return yield* run(
           worktree,
           [
             ...pathspec,
@@ -62,6 +65,7 @@ export const makeDiffs = ({ running }: { readonly running: RunningArea }) =>
           ],
           { anyExit: true, maxOutputBytes: PATCH_MAX_OUTPUT },
         ).pipe(Effect.catchTags({ GitCommandError: () => Effect.succeed("") }));
+      });
       if (unindexed)
         return yield* patch(["diff", "--no-index"], ["--", "/dev/null", file]);
       // diff-index, which never writes the index back (see the runner),
@@ -80,9 +84,12 @@ export const makeDiffs = ({ running }: { readonly running: RunningArea }) =>
       // path's committed side against the new path's working side
       // (git's blob-against-file form, whose header names both). Its
       // similarity is under `-M`'s cut, and 0% says so to a parser that
-      // reads a rename off that line.
+      // reads a rename off that line. A file that also changed type (to
+      // a symlink) is a deletion and an addition here too, and stays so.
       const rewritten = yield* patch(["diff"], [`HEAD:${prev}`, "--", file]);
-      if (rewritten === "") return tracked;
+      if (rewritten === "" || rewritten.includes("\ndiff --git ")) {
+        return tracked;
+      }
       return rewritten.replace("\n", "\nsimilarity index 0%\n");
     });
 
