@@ -48,40 +48,49 @@ export const makeDiffs = ({ running }: { readonly running: RunningArea }) =>
       }
       // Full blob ids, since a binary file's new side is read back by
       // its id, and only a full one reaches the disk (isWorkingTreeBlob).
-      return yield* run(
-        worktree,
-        [
-          ...pathspec,
-          ...PATCH_CONFIG,
-          ...(unindexed
-            ? [
-                "diff",
-                "--no-index",
-                "--no-color",
-                "--full-index",
-                ...PATCH_FLAGS,
-                "--",
-                "/dev/null",
-                file,
-              ]
-            : // diff-index, which never writes the index back (see the
-              // runner), `-M` for the renames porcelain diff finds. A file
-              // added with `git add -N`, which the status reads as
-              // untracked, comes out as new.
-              [
-                "diff-index",
-                "-p",
-                "-M",
-                "--no-color",
-                "--full-index",
-                ...PATCH_FLAGS,
-                "HEAD",
-                "--",
-                ...paths,
-              ]),
-        ],
-        { anyExit: true, maxOutputBytes: PATCH_MAX_OUTPUT },
-      ).pipe(Effect.catchTags({ GitCommandError: () => Effect.succeed("") }));
+      const patch = Effect.fnUntraced(function* (
+        command: readonly string[],
+        operands: readonly string[],
+      ) {
+        return yield* run(
+          worktree,
+          [
+            ...pathspec,
+            ...PATCH_CONFIG,
+            ...command,
+            "--no-color",
+            "--full-index",
+            ...PATCH_FLAGS,
+            ...operands,
+          ],
+          { anyExit: true, maxOutputBytes: PATCH_MAX_OUTPUT },
+        ).pipe(Effect.catchTags({ GitCommandError: () => Effect.succeed("") }));
+      });
+      if (unindexed)
+        return yield* patch(["diff", "--no-index"], ["--", "/dev/null", file]);
+      // diff-index, which never writes the index back (see the runner),
+      // `-M` for the renames porcelain diff finds. A file added with
+      // `git add -N`, which the status reads as untracked, comes out as
+      // new.
+      const tracked = yield* patch(
+        ["diff-index", "-p", "-M"],
+        ["HEAD", "--", ...paths],
+      );
+      const prev = paths.length > 1 ? paths[0] : undefined;
+      if (prev === undefined || /^rename to /m.test(tracked)) return tracked;
+      // The status pairs a rename by the index, and this diff by
+      // similarity, so a file moved and then rewritten comes out here as
+      // a deletion and an addition. Its row is the one file: the old
+      // path's committed side against the new path's working side
+      // (git's blob-against-file form, whose header names both). Its
+      // similarity is under `-M`'s cut, and 0% says so to a parser that
+      // reads a rename off that line. A file that also changed type (to
+      // a symlink) is a deletion and an addition here too, and stays so.
+      const rewritten = yield* patch(["diff"], [`HEAD:${prev}`, "--", file]);
+      if (rewritten === "" || rewritten.includes("\ndiff --git ")) {
+        return tracked;
+      }
+      return rewritten.replace("\n", "\nsimilarity index 0%\n");
     });
 
     const readBlob = Effect.fn("Git.readBlob")(function* (input: {
