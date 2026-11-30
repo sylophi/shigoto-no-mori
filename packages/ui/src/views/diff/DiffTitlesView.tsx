@@ -27,11 +27,6 @@ export function WorktreeDiffSubtitleView({
   );
 }
 
-// The base's picker (a BranchComboboxView), sized to end the
-// subtitle's line.
-export const BRANCH_DIFF_BASE_PICKER =
-  "w-auto max-w-56 shrink-0 gap-1 px-1.5 py-0.5 text-xs";
-
 // The branch's changes: its commits since where it left the base,
 // counted against the primary branch only.
 export function BranchDiffSubtitleView({

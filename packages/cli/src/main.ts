@@ -43,6 +43,7 @@ import { cdCommand, shellCommand, switchCommand } from "./commands/shell.ts";
 import { link, list, path, worktreesCommand } from "./commands/worktrees.ts";
 import { describe } from "./commands/describe.ts";
 import { autopull, shelve, unshelve } from "./commands/marks.ts";
+import { base } from "./commands/base.ts";
 import { agentsCommand } from "./commands/agents.ts";
 import { guideCommand } from "./commands/guide.ts";
 import { status } from "./commands/status.ts";
@@ -139,6 +140,7 @@ const sm = Command.make("sm").pipe(
     loaded(shelve),
     loaded(unshelve),
     loaded(autopull),
+    loaded(base),
     agentsCommand.pipe(Command.provide(services)),
     loaded(create),
     loaded(rm),

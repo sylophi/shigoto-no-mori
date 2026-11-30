@@ -92,6 +92,7 @@ export const GRANTS = {
       "worktrees:revertCommit",
       "worktrees:rewordCommit",
       "worktrees:setAutoPull",
+      "worktrees:setBase",
       "worktrees:setShelved",
       "worktrees:squashCommit",
       "worktrees:stashChanges",

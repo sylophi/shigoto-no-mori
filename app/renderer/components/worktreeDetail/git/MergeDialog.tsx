@@ -7,7 +7,11 @@ import {
   useWorktreeOperation,
 } from "@/hooks/worktrees/useGitHistory";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
-import type { IntegrateMethod, Worktree } from "@shigomori/contracts/schemas";
+import {
+  baseRefOf,
+  type IntegrateMethod,
+  type Worktree,
+} from "@shigomori/contracts/schemas";
 import { MergeDialogView } from "@shigomori/ui/views/worktreeDetail/git/MergeDialogView.tsx";
 
 // The merge dialog (MergeDialogView): the preview of the move, and the
@@ -21,10 +25,9 @@ export function MergeDialog({
 }) {
   const nav = useWorktreeNav();
   const { projectId, id: worktreeId, branch } = worktree;
+  const baseRef = baseRefOf(worktree);
   const [ref, setRef] = useState(
-    worktree.primaryRef !== undefined && !worktree.isPrimary
-      ? worktree.primaryRef
-      : "",
+    baseRef !== undefined && !worktree.isPrimary ? baseRef : "",
   );
   const [picked, setPicked] = useState<IntegrateMethod | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -100,7 +103,7 @@ export function MergeDialog({
               merge.reset();
             }}
             excludeBranches={[branch]}
-            pinnedBranch={worktree.primaryRef}
+            pinnedBranch={baseRef}
           />
         }
         method={method}

@@ -12,6 +12,7 @@ import { CreatePullRequestPill } from "../pullRequests/CreatePullRequest";
 import { WorktreePrimarySyncPill } from "../WorktreePrimarySyncPill";
 import { WorktreeSyncPill } from "../WorktreeSyncPill";
 import { GitSectionView } from "@shigomori/ui/views/worktreeDetail/git/GitSectionView.tsx";
+import { BaseBranchPicker, useCanSetBase } from "./BaseBranchPicker";
 import { OperationBanner } from "./OperationBanner";
 
 // How many of the newest commits the History row lists.
@@ -24,6 +25,7 @@ export function GitSection({ worktree }: { worktree: Worktree }) {
   const { data: files = [] } = useWorktreeChanges(projectId, worktreeId);
   const { data: stashes = [] } = useWorktreeStashes(worktree);
   const { data: history } = useBranchHistory(projectId, worktreeId);
+  const canSetBase = useCanSetBase(worktree);
   return (
     <GitSectionView
       worktree={worktree}
@@ -38,6 +40,12 @@ export function GitSection({ worktree }: { worktree: Worktree }) {
               more: history.more,
             }
           : undefined
+      }
+      basePicker={
+        history?.base &&
+        canSetBase && (
+          <BaseBranchPicker worktree={worktree} base={history.base.ref} />
+        )
       }
       syncPills={
         <>

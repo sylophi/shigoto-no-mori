@@ -946,6 +946,31 @@
       }
     ]
   },
+  "SetBasePayloadSchema": {
+    "accepts": [
+      {
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "worktreeId": "cbc5ccb43624",
+        "base": "origin/feat/stacked-on"
+      },
+      {
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "worktreeId": "cbc5ccb43624",
+        "base": null
+      }
+    ],
+    "rejects": [
+      {
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "worktreeId": "cbc5ccb43624"
+      },
+      {
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "worktreeId": "cbc5ccb43624",
+        "base": "--upload-pack=x"
+      }
+    ]
+  },
   "DescribeWorktreePayloadSchema": {
     "accepts": [
       {
@@ -1303,6 +1328,7 @@
         "unpushedCount": 2,
         "primaryRef": "origin/main",
         "primaryBranch": "main",
+        "base": { "ref": "remote-ui", "branch": "remote-ui" },
         "mergedIntoPrimary": false,
         "changedCount": 3,
         "lastChangeAt": 1791289923000,

@@ -134,6 +134,7 @@ export const githubCliHandlers = {
         project,
         branch: worktree.branch,
         primaryRef: worktree.primaryRef,
+        base: worktree.base,
       });
     }),
 

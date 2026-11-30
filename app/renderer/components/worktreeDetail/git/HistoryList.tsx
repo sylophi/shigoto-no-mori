@@ -7,6 +7,7 @@ import {
 } from "@/hooks/git/useBranchCommits";
 import { useCommitRewrites } from "@/hooks/worktrees/useCommitRewrites";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
+import { BaseBranchPicker, useCanSetBase } from "./BaseBranchPicker";
 import {
   type CommitActions,
   type CommitRewrite,
@@ -344,16 +345,20 @@ function SplitRows({
   return rows;
 }
 
-// Where the branch left the primary branch, under the branch's own
-// commits, carrying the sync once the primary branch has moved on (held
-// while there are uncommitted changes, and saying why).
+// Where the branch left its base, under the branch's own commits, the
+// base changeable there, carrying the sync once the base has moved on
+// (held while there are uncommitted changes, and saying why).
 function BaseLine({ worktree, base }: { worktree: Worktree; base: string }) {
   const behind = worktree.behindPrimary;
+  const canSetBase = useCanSetBase(worktree);
   return (
     <RefLineView
       icon={<GitFork aria-hidden className="size-3.5" />}
       name={base}
       mono
+      picker={
+        canSetBase && <BaseBranchPicker worktree={worktree} base={base} />
+      }
       tip={
         behind > 0
           ? `Where this branch began. ${base} has ${pluralize(behind, "new commit")} since.`

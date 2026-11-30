@@ -59,27 +59,40 @@ export function HistoryListView({
 
 // A ref, drawn as a line across the list at the commit it points to,
 // like a "new messages" line: its name, the rule, and its one move.
+// `picker` takes the name's place where the ref can be changed, the
+// tip then on the icon alone.
 export function RefLineView({
   icon,
   name,
   mono = false,
   tip,
+  picker,
   action,
 }: {
   icon: ReactNode;
   name: string;
   mono?: boolean;
   tip: string;
+  picker?: ReactNode;
   action?: ReactNode;
 }) {
   return (
     <div className="flex min-h-8 items-center gap-2 px-2 py-1">
-      <SimpleTooltip tip={tip}>
-        <span className="flex min-w-0 shrink items-center gap-1.5 text-2xs text-muted-foreground">
-          <span className="shrink-0">{icon}</span>
-          <span className={cn("truncate", mono && "font-mono")}>{name}</span>
+      {picker ? (
+        <span className="flex min-w-0 shrink items-center gap-1 text-2xs text-muted-foreground">
+          <SimpleTooltip tip={tip}>
+            <span className="shrink-0">{icon}</span>
+          </SimpleTooltip>
+          {picker}
         </span>
-      </SimpleTooltip>
+      ) : (
+        <SimpleTooltip tip={tip}>
+          <span className="flex min-w-0 shrink items-center gap-1.5 text-2xs text-muted-foreground">
+            <span className="shrink-0">{icon}</span>
+            <span className={cn("truncate", mono && "font-mono")}>{name}</span>
+          </span>
+        </SimpleTooltip>
+      )}
       <span
         aria-hidden
         className="h-px min-w-2 flex-1 bg-muted-foreground/25"

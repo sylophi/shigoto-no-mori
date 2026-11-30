@@ -9,13 +9,14 @@ import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import { pluralize } from "@shigomori/contracts/words";
 import { toast, UNDO_TOAST_MS } from "@/lib/toast";
 import { isSyncConflictsError } from "@shigomori/contracts/errors";
-import type { Worktree } from "@shigomori/contracts/schemas";
+import { baseRefOf, type Worktree } from "@shigomori/contracts/schemas";
 import { SyncActionButtonView } from "@shigomori/ui/views/worktreeDetail/SyncActionButtonView.tsx";
 
 // Precondition: caller has verified the worktree is eligible
-// (non-primary, non-detached, behindPrimary > 0). The label still falls
-// back to "primary" defensively in case the primary ref couldn't be
-// resolved on the backend.
+// (non-primary, non-detached, behindPrimary > 0). It syncs from the
+// branch's own base when it has one. The label still falls back to
+// "primary" defensively in case the primary ref couldn't be resolved on
+// the backend.
 //
 // A sync that conflicts changes nothing, and its toast offers the way
 // on: merge anyway and settle the conflicts here (the Git section's
@@ -38,7 +39,7 @@ export function WorktreePrimarySyncPill({
   const nav = useWorktreeNav();
   const { canCommand } = useCommandAccess();
   if (!canCommand) return null;
-  const branchName = worktree.primaryRef ?? "primary";
+  const branchName = baseRefOf(worktree) ?? "primary";
   const scope = { projectId: worktree.projectId, worktreeId: worktree.id };
   return (
     <SyncActionButtonView

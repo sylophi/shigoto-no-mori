@@ -1595,6 +1595,52 @@
       "autoPull": false
     }
   },
+  "worktrees:setBase": {
+    "payload": {
+      "projectId": "-1",
+      "worktreeId": "\ud800",
+      "base": "{J"
+    },
+    "success": {
+      "id": "",
+      "projectId": " ",
+      "name": "\udc00",
+      "branch": "\ud800",
+      "path": "\t",
+      "ahead": 1,
+      "behind": 2,
+      "hasUpstream": false,
+      "hasRemote": true,
+      "divergedClean": true,
+      "behindPrimary": 3,
+      "unpushedCount": 4,
+      "mergedIntoPrimary": false,
+      "changedCount": 0,
+      "recentCommits": [
+        {
+          "hash": "67d1",
+          "subject": "v",
+          "author": "",
+          "date": "\ud800",
+          "additions": 3,
+          "deletions": 0
+        },
+        {
+          "hash": "ac9e",
+          "subject": "V<",
+          "author": "uN",
+          "date": "&,",
+          "additions": 1,
+          "deletions": 1
+        }
+      ],
+      "isPrimary": false,
+      "isExternal": false,
+      "detached": false,
+      "shelved": false,
+      "autoPull": true
+    }
+  },
   "worktrees:setShelved": {
     "payload": {
       "projectId": "😀",

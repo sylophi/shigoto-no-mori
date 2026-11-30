@@ -151,9 +151,9 @@ const catalog = (names: Names) => {
         "worktrees list [--all] [--remote] [--from <device>] [--identities]",
         "List worktrees",
         "All projects when outside one, or with --all. -p <project> picks one from anywhere. --remote lists this project's worktrees on your other devices (--from narrows it to one), and needs the app open. " +
-          "--json prints one array of rows, primary first within each project. A row is the app's Worktree document plus projectName: id, projectId, name, branch, path, ahead, behind, hasUpstream, hasRemote, divergedClean, behindPrimary, unpushedCount, primaryRef, primaryBranch, mergedIntoPrimary, changedCount, lastChangeAt, createdAt, recentCommits, isPrimary, isExternal, detached, shelved, autoPull, agentWorking, and title and description when `describe` set them (the worktree's own, never a pull request's). --worktree-id <id> narrows the array to that one row. " +
+          "--json prints one array of rows, primary first within each project. A row is the app's Worktree document plus projectName: id, projectId, name, branch, path, ahead, behind, hasUpstream, hasRemote, divergedClean, behindPrimary, unpushedCount, primaryRef, primaryBranch, base ({ref, branch}, when the branch has a base of its own, which behindPrimary then measures against), mergedIntoPrimary, changedCount, lastChangeAt, createdAt, recentCommits, isPrimary, isExternal, detached, shelved, autoPull, agentWorking, and title and description when `describe` set them (the worktree's own, never a pull request's). --worktree-id <id> narrows the array to that one row. " +
           "Listing full rows also takes a shelved worktree back off the shelf once it has been worked in since it was shelved (an edit, a new or deleted file, a commit, but not the changes it was shelved with, nor an auto-pull fast-forward), and the row says shelved: false. " +
-          "--identities is the cheap form, with no git probe per worktree (only git's worktree list and the registry marks): the same scope, order and array, each entry {id, projectId, name, branch, path, isPrimary, isExternal, detached, shelved, autoPull, agentWorking}. Add --primary-ref for each project's primaryRef and primaryBranch (left out when it has none), resolved once per project. " +
+          "--identities is the cheap form, with no git probe per worktree (only git's worktree list and the registry marks): the same scope, order and array, each entry {id, projectId, name, branch, path, isPrimary, isExternal, detached, shelved, autoPull, agentWorking}. Add --primary-ref for each project's primaryRef and primaryBranch (left out when it has none), resolved once per project, and each branch's base. " +
           "A bare repository has no primary checkout. Otherwise the checkout at the project path is the primary (the first one listed when none sits there).",
       ],
       [
@@ -170,7 +170,7 @@ const catalog = (names: Names) => {
       [
         "worktrees create [<name>] [-b <branch-name>] [--base <ref>] [--no-cd] [--no-setup] [--no-clone]",
         "Create a worktree",
-        "On a new branch named -b (default: the worktree name), forked from --base (default: the default branch). Tracked files are cloned (copy-on-write) from an existing checkout wherever it has them unchanged, and git writes the rest (--no-clone has git write them all). Run from an agent's shell, it binds the agent's session to the new worktree (see agents). Runs carry-over, the setup script (--no-setup skips it), and port provision, then drops into the new worktree: a subshell, or your own shell with shell integration (--no-cd, --json, and scripts skip it).",
+        "On a new branch named -b (default: the worktree name), forked from --base (default: the default branch), which becomes the branch's base when it names another branch (see base). Tracked files are cloned (copy-on-write) from an existing checkout wherever it has them unchanged, and git writes the rest (--no-clone has git write them all). Run from an agent's shell, it binds the agent's session to the new worktree (see agents). Runs carry-over, the setup script (--no-setup skips it), and port provision, then drops into the new worktree: a subshell, or your own shell with shell integration (--no-cd, --json, and scripts skip it).",
       ],
       [
         "worktrees rm [<name>] [--stack] [-f] [--keep-branch] [--skip-cleanup]",
@@ -254,6 +254,11 @@ const catalog = (names: Names) => {
         "worktrees autopull [on|off] [<name>]",
         "Set or show the app's auto-pull mark",
         "While on, the running app fast-forwards the worktree onto its upstream after each background fetch, as long as it has no local commits, changes or running scripts. Any checkout can carry it, the primary included. With no on/off it reports the state. --json prints {ok, worktree: <row>} (a `list` row).",
+      ],
+      [
+        "worktrees base [<branch> | --clear] [<name>]",
+        "Set or show a branch's base",
+        "What the worktree's branch is measured against in the default branch's place: the app's behind count and its sync, the branch diff, a new pull request's base, and status's base row. Kept as git's branch.<name>.gh-merge-base, which gh pr create reads too, and set by create when --base names a branch. A remote ref sets its branch, and the default branch or --clear clears it. With neither it shows what the branch is measured against. --json prints {ok, worktree: <row>} (a `list` row).",
       ],
       [
         "worktrees move [<name>] <new-path>",

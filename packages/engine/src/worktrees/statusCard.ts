@@ -20,7 +20,7 @@ import {
   isShelved,
   nonEmpty,
 } from "./documents.ts";
-import type { ListingArea } from "./listing.ts";
+import { baseOf, type ListingArea } from "./listing.ts";
 
 export const makeStatusCard = ({
   listing,
@@ -33,7 +33,7 @@ export const makeStatusCard = ({
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
-    const { deviceFlag, primaryRefOf, marks, descriptionOf } = listing;
+    const { deviceFlag, measuredRefsOf, marks, descriptionOf } = listing;
     const changeCounts = (worktree: string) =>
       git.changedFiles(worktree).pipe(
         Effect.map((files) => {
@@ -126,22 +126,26 @@ export const makeStatusCard = ({
           stashes: stashCount(worktree.path),
           commits: git.listCommits(worktree.path, { skip: 0, count: 1 }),
           upstream: git.upstreamSync(worktree.path),
-          // The base divergence needs the primary ref, so it is asked
-          // beside it.
+          // The base divergence needs the branch's base, else the
+          // primary ref, so it is asked beside them.
           context: Effect.all(
             {
-              primary: primaryRefOf(project).pipe(
-                Effect.flatMap((primary) =>
-                  git.aheadBehind(worktree.path, primary.primaryRef).pipe(
-                    Effect.map((base) =>
-                      Object.assign({}, primary, {
-                        base: Option.map(base, (sync) =>
-                          Object.assign({ ref: primary.primaryRef }, sync),
-                        ),
-                      }),
-                    ),
-                  ),
-                ),
+              primary: measuredRefsOf(project, [worktree]).pipe(
+                Effect.flatMap((primary) => {
+                  const own = baseOf(primary.bases, worktree);
+                  const ref = own?.ref ?? primary.primaryRef;
+                  return git
+                    .aheadBehind(worktree.path, own?.fullRef ?? ref)
+                    .pipe(
+                      Effect.map((base) =>
+                        Object.assign({}, primary, {
+                          base: Option.map(base, (sync) =>
+                            Object.assign({ ref }, sync),
+                          ),
+                        }),
+                      ),
+                    );
+                }),
               ),
               marked: marks,
             },

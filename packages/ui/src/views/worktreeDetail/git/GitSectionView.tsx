@@ -31,6 +31,7 @@ export function GitSectionView({
   stashes,
   commits,
   branch,
+  basePicker,
   syncPills,
   operationBanner,
   nav,
@@ -44,9 +45,11 @@ export function GitSectionView({
   // Undefined until the branch's history is read: none is shown rather
   // than commits that may not be the branch's own.
   commits: readonly CommitSummary[] | undefined;
-  // How the branch stands against the primary branch: its own commits
+  // How the branch stands against its base: its own commits
   // and whether there are more than were read.
   branch?: { base: string; own: number; more: boolean };
+  // In place of the base's name where it can be changed.
+  basePicker?: ReactNode;
   // The heading's moves (WorktreeSyncPill, WorktreePrimarySyncPill),
   // and a merge or rebase stopped on conflicts (OperationBanner).
   syncPills: ReactNode;
@@ -177,6 +180,7 @@ export function GitSectionView({
           <HistoryLine
             behind={worktree.behindPrimary}
             branch={branch}
+            basePicker={basePicker}
             onHistory={() => nav.toHistory(head.hash)}
             warmHistory={warm && (() => warm.commit(head.hash))}
             onBranch={nav.toBranchDiff}
@@ -286,12 +290,13 @@ function CommitRow({
   );
 }
 
-// Under the newest commits: how the branch stands against the primary
-// branch ("5 commits ahead of origin/main, 4 behind"), and the ways to
+// Under the newest commits: how the branch stands against its base
+// ("5 commits ahead of origin/main, 4 behind"), and the ways to
 // the whole history and to everything the branch changes at once.
 function HistoryLine({
   behind,
   branch,
+  basePicker,
   onHistory,
   warmHistory,
   onBranch,
@@ -299,6 +304,7 @@ function HistoryLine({
   behind: number;
   // `more`: more commits than the history read returned.
   branch: { base: string; own: number; more: boolean } | undefined;
+  basePicker: ReactNode;
   onHistory: () => void;
   warmHistory?: () => void;
   onBranch: () => void;
@@ -310,7 +316,12 @@ function HistoryLine({
           {branch.more
             ? `${branch.own}+ commits`
             : pluralize(branch.own, "commit")}{" "}
-          ahead of {branch.base}
+          ahead of{" "}
+          {basePicker ? (
+            <span className="-my-1 inline-flex align-middle">{basePicker}</span>
+          ) : (
+            branch.base
+          )}
           {behind > 0 && `, ${behind} behind`}
         </span>
       )}

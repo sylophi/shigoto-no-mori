@@ -1,4 +1,5 @@
 import { useSearch } from "@tanstack/react-router";
+import { baseRefOf } from "@shigomori/contracts/schemas";
 import { WorktreeMissingView } from "@shigomori/ui/views/shared/WorktreeMissingView.tsx";
 import { useBranchHistory } from "@/hooks/git/useBranchCommits";
 import { useRouteWorktree } from "@/hooks/worktrees/useRouteWorktree";
@@ -7,10 +8,8 @@ import { BranchCombobox } from "@/components/shared/BranchCombobox";
 import { GitPageSidebar } from "@/components/worktreeDetail/git/GitPageSidebar";
 import { GitPageActions } from "@/components/worktreeDetail/git/GitPageActions";
 import { DiffPage } from "./DiffPage";
-import {
-  BRANCH_DIFF_BASE_PICKER,
-  BranchDiffSubtitleView,
-} from "@shigomori/ui/views/diff/DiffTitlesView.tsx";
+import { BranchDiffSubtitleView } from "@shigomori/ui/views/diff/DiffTitlesView.tsx";
+import { INLINE_BRANCH_PICKER } from "@shigomori/ui/views/shared/BranchComboboxView.tsx";
 
 // Everything the branch changes against where it left the primary
 // branch, or the ref picked in its place, its uncommitted work
@@ -28,7 +27,7 @@ export function BranchDiff() {
     return <WorktreeMissingView {...missing} />;
   }
 
-  const primary = history?.base?.ref ?? worktree.primaryRef;
+  const primary = history?.base?.ref ?? baseRefOf(worktree);
   const base = picked ?? primary;
   return (
     <DiffPage
@@ -56,7 +55,7 @@ export function BranchDiff() {
           excludeBranches={[worktree.branch]}
           pinnedBranch={primary}
           placeholder="Base"
-          className={BRANCH_DIFF_BASE_PICKER}
+          className={INLINE_BRANCH_PICKER}
         />
       }
       sidebarActions={<GitPageActions worktree={worktree} />}

@@ -810,6 +810,17 @@ function hostHandlersFor(
         worktree.agentSessions?.some((s) => s.state === "working") ?? false;
       return worktree;
     },
+    // Any name is a branch here, its remote prefix dropped.
+    "worktrees:setBase": ({ worktreeId, base }) => {
+      const worktree = findWorktree(worktreeId);
+      if (!worktree) throw new Error("Unknown worktree");
+      const branch = base?.replace(/^origin\//, "");
+      worktree.base =
+        branch === undefined || branch === worktree.primaryBranch
+          ? undefined
+          : { ref: base ?? branch, branch };
+      return worktree;
+    },
     "worktrees:resumeAgent": ({ projectId, worktreeId }) => ({
       terminalId: openFakeTerminal(projectId, worktreeId),
     }),

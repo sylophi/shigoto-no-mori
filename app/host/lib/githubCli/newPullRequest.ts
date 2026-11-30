@@ -17,6 +17,7 @@ import {
   type PullRequestCompare,
   type PullRequestDraft,
   type StagedAttachment,
+  type Worktree,
 } from "@shigomori/contracts/schemas";
 import {
   attachmentExtension,
@@ -79,20 +80,27 @@ const orderedRemotes = (cwd: string) =>
   );
 
 // The worktree a draft is read for: its checkout, its project's, the
-// branch it has out and the project's primary ref.
+// branch it has out, the project's primary ref and the branch's own
+// base.
 interface DraftSource {
   cwd: string;
   project: PullRequestMaps.ProjectRef;
   branch: string;
   primaryRef: string | undefined;
+  base: Worktree["base"];
 }
 
 export const getPullRequestDraft = Effect.fn("NewPullRequest.draft")(function* (
   opts: DraftSource,
 ) {
   const { cwd, primaryRef } = opts;
+  // A base of its own is the one the PR goes on, else an open PR's
+  // head it is stacked on.
   const [stack, template] = yield* Effect.all(
-    [stackBase(opts), readPullRequestTemplate(cwd)],
+    [
+      opts.base ? Effect.succeed(opts.base) : stackBase(opts),
+      readPullRequestTemplate(cwd),
+    ],
     { concurrency: 2 },
   );
   const fillBase = stack?.ref ?? primaryRef;

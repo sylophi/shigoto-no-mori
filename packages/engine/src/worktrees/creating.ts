@@ -34,6 +34,7 @@ import {
   isPrimaryKeyword,
   namesUsed,
 } from "./documents.ts";
+import type { DescribingArea } from "./describing.ts";
 import type { ListingArea } from "./listing.ts";
 import type { KeptArea } from "./kept.ts";
 import type { StatusCardArea } from "./statusCard.ts";
@@ -53,10 +54,12 @@ export const makeCreating = ({
   listing,
   statusCard,
   kept,
+  describing,
 }: {
   readonly listing: ListingArea;
   readonly statusCard: StatusCardArea;
   readonly kept: KeptArea;
+  readonly describing: DescribingArea;
 }) =>
   Effect.gen(function* () {
     const git = yield* Git.Git;
@@ -534,6 +537,13 @@ export const makeCreating = ({
       }
       if (input.agentSession !== undefined) {
         yield* registry.bindAgentSession(input.agentSession, added.made.id);
+      }
+      // A branch made from another branch has it for its base. A base
+      // that names no branch (a commit, a tag) leaves it without one.
+      if (!input.checkout && input.base) {
+        yield* describing
+          .setBase({ project, worktree: added.made }, input.base)
+          .pipe(Effect.ignore);
       }
       return yield* createLifecycle(
         project,

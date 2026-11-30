@@ -12,7 +12,7 @@ import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import * as Views from "@host/lib/Views";
 import { gitContract } from "@shigomori/contracts/modules/git";
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
-import type { WorktreeIdentity } from "@shigomori/contracts/schemas";
+import { baseRefOf, type WorktreeIdentity } from "@shigomori/contracts/schemas";
 import * as Git from "@shigomori/engine/Git";
 import type * as Registry from "@shigomori/engine/Registry";
 import {
@@ -269,6 +269,13 @@ export const worktreesHandlers = {
     rowAfter({ projectId, worktreeId }, (located) =>
       Effect.flatMap(EngineWorktrees.Worktrees, (worktrees) =>
         worktrees.setAutoPull(located.worktree, autoPull),
+      ),
+    ),
+
+  setBase: ({ projectId, worktreeId, base }) =>
+    rowAfter({ projectId, worktreeId }, (located) =>
+      Effect.flatMap(EngineWorktrees.Worktrees, (worktrees) =>
+        worktrees.setBase(located, base),
       ),
     ),
 
@@ -634,17 +641,18 @@ export const worktreesHandlers = {
 // branch rarely has more, and past this it says there are more.
 const BRANCH_HISTORY_COUNT = 50;
 
-// What a worktree's branch is measured against: the primary ref, for
-// a branch of its own. The primary checkout, the primary branch checked
-// out elsewhere and a detached HEAD have none.
+// What a worktree's branch is measured against: its own base, else the
+// primary ref, for a branch of its own. The primary checkout, the
+// primary branch checked out elsewhere and a detached HEAD have none.
 function branchBaseOf(identity: WorktreeIdentity): string | undefined {
   if (identity.isPrimary || identity.detached) return undefined;
-  if (identity.branch === identity.primaryBranch) return undefined;
-  return identity.primaryRef;
+  if (!identity.base && identity.branch === identity.primaryBranch)
+    return undefined;
+  return baseRefOf(identity);
 }
 
-// The ref a sync from primary takes in, refusing the worktrees it has
-// no meaning for.
+// The ref a sync from primary takes in (the branch's own base when it
+// has one), refusing the worktrees it has no meaning for.
 const primaryRefToSync = Effect.fnUntraced(function* (
   target: EngineWorktrees.WorktreeIdentity,
   project: Registry.RegisteredProject,
@@ -659,15 +667,15 @@ const primaryRefToSync = Effect.fnUntraced(function* (
       reason: "Detached worktrees can't be synced with the primary branch",
     });
   }
-  const { primaryRef } = yield* findWorktreeIdentity(project.id, target.id, {
-    primaryRef: true,
-  });
-  if (primaryRef === undefined) {
+  const ref = baseRefOf(
+    yield* findWorktreeIdentity(project.id, target.id, { primaryRef: true }),
+  );
+  if (ref === undefined) {
     return yield* new Git.GitRefusedError({
       reason: `No primary branch resolves in ${project.path}`,
     });
   }
-  return primaryRef;
+  return ref;
 });
 
 // A call on the engine's Git.

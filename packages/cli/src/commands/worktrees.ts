@@ -45,6 +45,7 @@ import {
 } from "./transfer.ts";
 import { cdCommand, switchCommand } from "./shell.ts";
 import { autopull, shelve, unshelve } from "./marks.ts";
+import { base } from "./base.ts";
 import { status } from "./status.ts";
 
 class NoProjects extends Schema.TaggedError<NoProjects>()("NoProjects", {}) {
@@ -293,6 +294,7 @@ export const worktreesCommand = Command.make("worktrees").pipe(
     shelve,
     unshelve,
     autopull,
+    base,
     create,
     rm,
     move,

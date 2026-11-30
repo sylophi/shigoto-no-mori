@@ -354,6 +354,45 @@ export function pickDefaultRef(
   return undefined;
 }
 
+// The fully qualified ref a branch's base names: its local branch,
+// else the remote-tracking one of the remote first in precedence.
+// Local first, since a base stacked on is usually worked on here.
+export function pickBaseRef(
+  refs: BranchRefs,
+  branch: string,
+  remotes: readonly string[],
+): string | undefined {
+  if (refs.locals.includes(branch)) return `refs/heads/${branch}`;
+  for (const remote of orderRemotesByPrecedence(remotes)) {
+    const ref = `${remote}/${branch}`;
+    if (refs.remotes.includes(ref)) return `refs/remotes/${ref}`;
+  }
+  return undefined;
+}
+
+// The branch a ref names as a base: a local branch as it is, a
+// remote-tracking ref as its branch, and a bare name a remote has as it
+// is. Undefined for anything else (a commit, a tag).
+export function branchNamedBy(
+  refs: BranchRefs,
+  ref: string,
+  remotes: readonly string[],
+): string | undefined {
+  if (refs.locals.includes(ref)) return ref;
+  if (refs.remotes.includes(ref)) return splitRemoteRef(ref, remotes)?.branch;
+  return pickBaseRef(refs, ref, remotes) === undefined ? undefined : ref;
+}
+
+// Each branch's base from `git config --get-regexp`, keyed by branch.
+const BRANCH_BASE_LINE = /^branch\.(.+)\.gh-merge-base (.+)$/;
+export const parseBranchBases = (stdout: string): ReadonlyMap<string, string> =>
+  new Map(
+    splitLines(stdout).flatMap((line) => {
+      const match = BRANCH_BASE_LINE.exec(line);
+      return match?.[1] && match[2] ? [[match[1], match[2]] as const] : [];
+    }),
+  );
+
 // pickDefaultRef only yields these two namespaces, so the strip
 // recovers exactly the short names ("main", "origin/main").
 export const shortRefName = (fullRef: string): string =>

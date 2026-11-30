@@ -41,7 +41,10 @@ sm projects unregister <name> --yes
 sm worktrees create --no-cd
 ```
 
-`cd` to the path it prints. `--base <ref>` branches from another ref.
+`cd` to the path it prints. `--base <ref>` branches from another ref,
+and a branch given there becomes the new branch's base: what it is
+synced, diffed and opened as a PR against. `sm worktrees base <branch>`
+changes it later.
 If the setup script fails, fix it and run `sm worktrees setup <name>`
 rather than creating the worktree again.
 
