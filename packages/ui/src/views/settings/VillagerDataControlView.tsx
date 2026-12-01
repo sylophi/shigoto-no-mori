@@ -1,6 +1,7 @@
 import { Download, RefreshCw, X } from "lucide-react";
 import { Button } from "../../primitives/button.tsx";
 import { ConfirmDestructiveButton } from "../../primitives/confirm-destructive-button.tsx";
+import { ProgressBar } from "../../primitives/progress-bar.tsx";
 import type { villagerDataView } from "./villagerDataView.ts";
 
 // Removing asks twice: the data is a download from a community wiki, not a
@@ -52,19 +53,12 @@ export function VillagerDataControlView({
         )}
       </div>
       {view.progress !== undefined && (
-        <div
-          role="progressbar"
-          aria-label="Villager data download"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(view.progress * 100)}
-          className="h-1 w-full overflow-hidden rounded-full bg-muted"
-        >
-          <div
-            className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
-            style={{ width: `${view.progress * 100}%` }}
-          />
-        </div>
+        <ProgressBar
+          ratio={view.progress}
+          label="Villager data download"
+          track="h-1"
+          fill="bg-primary"
+        />
       )}
     </div>
   );

@@ -9,6 +9,7 @@ import type { SyncPullProgress } from "@shigomori/contracts/modules/sync";
 import type { CreatePhase, Worktree } from "@shigomori/contracts/schemas";
 import { Button } from "../../../primitives/button.tsx";
 import { ErrorBanner } from "../../../primitives/error-banner.tsx";
+import { ProgressBar } from "../../../primitives/progress-bar.tsx";
 import { DeviceGlyphView } from "../../shared/DeviceGlyphView.tsx";
 import { peerReadOnlyNote } from "../../../lib/commandAccessCopy.ts";
 import { formatBytes } from "../../../lib/formatBytes.ts";
@@ -246,22 +247,11 @@ export function PullProgressView({
                     ? "cancelling"
                     : (cloneCaption ?? transferCaption ?? filesCaption ?? " ")}
               </p>
-              <div
-                role="progressbar"
-                aria-label={progressLabel}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(ratio * 100)}
-                className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
-              >
-                <div
-                  className={cn(
-                    "h-full rounded-full transition-[width] duration-500 ease-out",
-                    ended === null ? "bg-sky-500" : ENDED_LOOK[ended].solid,
-                  )}
-                  style={{ width: `${Math.round(ratio * 100)}%` }}
-                />
-              </div>
+              <ProgressBar
+                ratio={ratio}
+                label={progressLabel}
+                fill={ended === null ? undefined : ENDED_LOOK[ended].solid}
+              />
             </div>
             <DeviceEnd
               icon={destinationIcon}
