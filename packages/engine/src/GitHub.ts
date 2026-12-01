@@ -22,7 +22,6 @@ import * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { truncate } from "./agentSessions.ts";
 import { elapsedMillis } from "./elapsed.ts";
 import { envVar } from "./environment.ts";
 import { byFamily } from "./platform.ts";
@@ -51,6 +50,7 @@ import {
 } from "./mergeProgress.ts";
 import * as Paths from "./Paths.ts";
 import * as Processes from "./processes.ts";
+import { truncate } from "./text.ts";
 
 export class GitHubCliError extends Schema.TaggedError<GitHubCliError>()(
   "GitHubCliError",

@@ -219,9 +219,9 @@ export const makeStacks = ({
     // window fails with a bare "not mergeable". The merge itself is the real
     // check.
     const settleMergeability = (repo: string, number: number) =>
-      github.mergeProgress(repo, number).pipe(
-        Effect.map((progress) => progress.mergeStateStatus),
-        Effect.option,
+      github.findByNumber(repo, number, ["mergeStateStatus"]).pipe(
+        Effect.map(Option.map((pr) => pr.mergeStateStatus ?? "")),
+        Effect.orElseSucceed(() => Option.none<string>()),
         Effect.repeat({
           schedule: settling,
           until: (verdict) =>

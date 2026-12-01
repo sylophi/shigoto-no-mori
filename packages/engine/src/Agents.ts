@@ -340,7 +340,11 @@ const make = (binary: string) =>
             .pipe(Effect.catchIf(isNotFound, () => Effect.void));
           return;
         }
-        yield* replaceFile({ fs, path, random }, file, text);
+        yield* replaceFile(
+          { fs, path, random },
+          file,
+          new TextEncoder().encode(text),
+        );
       }).pipe(
         Effect.catchTags({
           PlatformError: (cause) =>

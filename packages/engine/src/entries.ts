@@ -31,22 +31,18 @@ export const replaceFile = (
     readonly random: SecureRandom.SecureRandom["Service"];
   },
   file: string,
-  content: string | Uint8Array,
+  content: Uint8Array,
 ) =>
   Effect.gen(function* () {
     const { fs, path, random } = io;
-    const link = yield* fs.readLink(file).pipe(Effect.option);
-    const target = Option.isNone(link)
-      ? file
-      : yield* fs
-          .realPath(file)
-          .pipe(
-            Effect.orElseSucceed(() =>
-              path.isAbsolute(link.value)
-                ? link.value
-                : path.join(path.dirname(file), link.value),
-            ),
-          );
+    const target = yield* fs.realPath(file).pipe(
+      Effect.catch(() =>
+        Effect.map(fs.readLink(file), (link) =>
+          path.resolve(path.dirname(file), link),
+        ),
+      ),
+      Effect.orElseSucceed(() => file),
+    );
     const mode = yield* fs.stat(target).pipe(
       Effect.map((info) => info.mode & 0o777),
       Effect.orElseSucceed(() => 0o644),
@@ -56,11 +52,7 @@ export const replaceFile = (
       path.dirname(target),
       `.${path.basename(target)}.tmp-${yield* random.uuidV4()}`,
     );
-    yield* (
-      typeof content === "string"
-        ? fs.writeFileString(temp, content, { mode })
-        : fs.writeFile(temp, content, { mode })
-    ).pipe(
+    yield* fs.writeFile(temp, content, { mode }).pipe(
       // The mode given is masked by the umask on creation.
       Effect.andThen(fs.chmod(temp, mode)),
       Effect.andThen(fs.rename(temp, target)),

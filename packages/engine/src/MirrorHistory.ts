@@ -6,7 +6,7 @@ import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { keyedJsonStore } from "./MirrorAgreements.ts";
+import { keyedJsonStore } from "./keyedJsonStore.ts";
 
 export class MirrorHistory extends Context.Service<
   MirrorHistory,

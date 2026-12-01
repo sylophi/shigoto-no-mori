@@ -7,6 +7,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { canonicalJson } from "./json.ts";
+import { truncate } from "./text.ts";
 
 export type AgentState = WireSession["state"];
 
@@ -124,13 +125,6 @@ function waitNeed(event: AgentEvent): string {
   }
   return "";
 }
-
-export const truncate = (line: string, max: number): string => {
-  const chars = [...line];
-  return max < 2 || chars.length <= max
-    ? line
-    : `${chars.slice(0, max - 1).join("")}…`;
-};
 
 const clipLine = (line: string, max: number) =>
   truncate(line.split(/\s+/).filter(Boolean).join(" "), max);

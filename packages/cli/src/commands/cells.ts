@@ -1,5 +1,5 @@
 import type * as Worktrees from "@shigomori/engine/Worktrees";
-import { truncate } from "@shigomori/engine/agentSessions";
+import { truncate } from "@shigomori/engine/text";
 import type { Styles } from "../output.ts";
 
 export const divergenceCell = (

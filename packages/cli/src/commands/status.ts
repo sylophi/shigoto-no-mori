@@ -1,5 +1,5 @@
 import { tildify } from "@shigomori/contracts/projectPaths";
-import { truncate } from "@shigomori/engine/agentSessions";
+import { truncate } from "@shigomori/engine/text";
 import * as Paths from "@shigomori/engine/Paths";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import * as Clock from "effect/Clock";
