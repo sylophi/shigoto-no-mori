@@ -48,7 +48,6 @@ import {
   hostHandlers,
   loopbackHandlers,
   mirrorChangesLayer,
-  mirrorDaemonChangesLayer,
   mirrorDaemonLayer,
   rootServices,
   scriptsChangedLayer,
@@ -84,7 +83,6 @@ const gitWatcher = logged("the git watcher", GitWatcher.layer);
 const remotePlanes = logged("the device hub", remotePlanesLayer);
 
 const mirrors = MirrorEngineLayer.layer.pipe(
-  Layer.provideMerge(mirrorDaemonChangesLayer),
   Layer.provideMerge(mirrorDaemonLayer),
   Layer.provideMerge(MirrorGateway.layer),
 );

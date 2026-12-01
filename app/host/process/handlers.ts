@@ -176,16 +176,6 @@ const fileSyncDir = () => join(dataDir(), "file-sync");
 
 export const mirrorDaemonLayer = MirrorDaemon.layer({ dataDir: fileSyncDir });
 
-export const mirrorDaemonChangesLayer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const ledger = yield* MirrorLedger;
-    yield* (yield* MirrorDaemon.MirrorDaemon).changes.pipe(
-      Stream.runForEach(() => Effect.sync(ledger.changed)),
-      Effect.forkScoped,
-    );
-  }),
-);
-
 function teardownStep(what: string, run: () => unknown): Promise<void> {
   return warnOnFailure(`[account] ${what} failed`, run);
 }
