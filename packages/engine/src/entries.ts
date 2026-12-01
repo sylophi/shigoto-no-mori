@@ -2,6 +2,8 @@ import { rmdir, symlink } from "node:fs/promises";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as FileSystem from "effect/FileSystem";
+import type * as Path from "effect/Path";
+import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { CopyFailed } from "./entries/documents.ts";
@@ -19,6 +21,52 @@ export const entryExists = (fs: FileSystem.FileSystem, file: string) =>
     Effect.catch(() => fs.exists(file)),
     Effect.orElseSucceed(() => false),
   );
+
+// Through a temp sibling, so a failed write never leaves the file cut short.
+// A symlink, dangling or not, stays a link and its target is replaced.
+export const replaceFile = (
+  io: {
+    readonly fs: FileSystem.FileSystem;
+    readonly path: Path.Path;
+    readonly random: SecureRandom.SecureRandom["Service"];
+  },
+  file: string,
+  content: string | Uint8Array,
+) =>
+  Effect.gen(function* () {
+    const { fs, path, random } = io;
+    const link = yield* fs.readLink(file).pipe(Effect.option);
+    const target = Option.isNone(link)
+      ? file
+      : yield* fs
+          .realPath(file)
+          .pipe(
+            Effect.orElseSucceed(() =>
+              path.isAbsolute(link.value)
+                ? link.value
+                : path.join(path.dirname(file), link.value),
+            ),
+          );
+    const mode = yield* fs.stat(target).pipe(
+      Effect.map((info) => info.mode & 0o777),
+      Effect.orElseSucceed(() => 0o644),
+    );
+    // Unique, so concurrent app and CLI writes do not collide.
+    const temp = path.join(
+      path.dirname(target),
+      `.${path.basename(target)}.tmp-${yield* random.uuidV4()}`,
+    );
+    yield* (
+      typeof content === "string"
+        ? fs.writeFileString(temp, content, { mode })
+        : fs.writeFile(temp, content, { mode })
+    ).pipe(
+      // The mode given is masked by the umask on creation.
+      Effect.andThen(fs.chmod(temp, mode)),
+      Effect.andThen(fs.rename(temp, target)),
+      Effect.tapError(() => fs.remove(temp).pipe(Effect.ignore)),
+    );
+  });
 
 export const isDirectory = (fs: FileSystem.FileSystem, file: string) =>
   fs.stat(file).pipe(

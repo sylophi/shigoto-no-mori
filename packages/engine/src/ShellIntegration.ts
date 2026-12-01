@@ -10,8 +10,10 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { envVar } from "./environment.ts";
+import { replaceFile } from "./entries.ts";
 import * as Paths from "./Paths.ts";
 import {
   CD_FILE_ENV,
@@ -114,7 +116,12 @@ export class ShellIntegration extends Context.Service<
 const make = Effect.gen(function* () {
   const paths = yield* Paths.Paths;
   const fs = yield* FileSystem.FileSystem;
-  const { basename, dirname, join } = yield* Path.Path;
+  const io = {
+    fs,
+    path: yield* Path.Path,
+    random: yield* SecureRandom.SecureRandom,
+  };
+  const { basename, dirname } = io.path;
   const platform = yield* Effect.context<
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
   >();
@@ -173,29 +180,10 @@ const make = Effect.gen(function* () {
       return { document, shown: hooks.map(({ path }) => at.collapse(path)) };
     });
 
-  // Through a temp sibling, so a failed write never leaves the user's config
-  // cut short. A symlinked one (a dotfiles manager's) stays a link.
   const writeHookFile = (at: Place, file: string, content: ConfigText) =>
-    Effect.gen(function* () {
-      const target = yield* fs
-        .realPath(file)
-        .pipe(Effect.orElseSucceed(() => file));
-      const mode = yield* fs.stat(target).pipe(
-        Effect.map((info) => info.mode & 0o777),
-        Effect.orElseSucceed(() => 0o644),
-      );
-      const temp = join(
-        dirname(target),
-        `.${basename(target)}.tmp-${process.pid}`,
-      );
-      yield* fs.writeFile(temp, encodeConfig(content), { mode }).pipe(
-        // The mode given is masked by the umask on creation.
-        Effect.andThen(fs.chmod(temp, mode)),
-        Effect.andThen(fs.rename(temp, target)),
-        Effect.tapError(() => fs.remove(temp).pipe(Effect.ignore)),
-        Effect.mapError((cause) => hookError(at, "write", target, cause)),
-      );
-    });
+    replaceFile(io, file, encodeConfig(content)).pipe(
+      Effect.mapError((cause) => hookError(at, "write", file, cause)),
+    );
 
   const install = Effect.fn("ShellIntegration.install")(function* (
     kind: ShellKind,

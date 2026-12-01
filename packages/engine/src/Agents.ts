@@ -49,7 +49,7 @@ import { errnoText, isNotFound } from "./platformErrors.ts";
 import * as Registry from "./Registry.ts";
 import * as Shells from "./Shells.ts";
 import * as Worktrees from "./Worktrees.ts";
-import { isDirectory } from "./entries.ts";
+import { isDirectory, replaceFile } from "./entries.ts";
 import { windowsCliBinDir } from "./windowsInstall.ts";
 
 export type SessionRef = {
@@ -181,7 +181,7 @@ export class Agents extends Context.Service<
 const make = (binary: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const secureRandom = yield* SecureRandom.SecureRandom;
+    const random = yield* SecureRandom.SecureRandom;
     const path = yield* Path.Path;
     const paths = yield* Paths.Paths;
     const { home, binaryName, dataDir } = paths;
@@ -231,19 +231,6 @@ const make = (binary: string) =>
       Effect.map(dirOf(harness), (dir) => path.join(dir, harness.file));
     const detected = (harness: Harness) =>
       Effect.flatMap(dirOf(harness), (dir) => isDirectory(fs, dir));
-
-    // Follow symlinks (including dangling ones) so writing replaces the target
-    // and keeps the symlink.
-    const linkTarget = (file: string) =>
-      Effect.gen(function* () {
-        const target = yield* fs.readLink(file).pipe(Effect.option);
-        if (Option.isNone(target)) return file;
-        const real = yield* fs.realPath(file).pipe(Effect.option);
-        if (Option.isSome(real)) return real.value;
-        return path.isAbsolute(target.value)
-          ? target.value
-          : path.join(path.dirname(file), target.value);
-      });
 
     const readDoc = (file: string) =>
       fs.readFileString(file).pipe(
@@ -332,26 +319,6 @@ const make = (binary: string) =>
       Effect.withSpan("Agents.statuses"),
     );
 
-    const writeFile = (file: string, text: string) =>
-      Effect.gen(function* () {
-        const mode = yield* fs.stat(file).pipe(
-          Effect.map((info) => info.mode & 0o777),
-          Effect.orElseSucceed(() => 0o644),
-        );
-        const temp = path.join(
-          path.dirname(file),
-          // Unique temp name so concurrent app and CLI writes do not collide.
-          `.${path.basename(file)}.tmp-${yield* secureRandom.uuidV4()}`,
-        );
-        yield* fs.writeFileString(temp, text, { mode }).pipe(
-          // Re-apply mode explicitly because umask masks writeFileString's
-          // mode.
-          Effect.andThen(fs.chmod(temp, mode)),
-          Effect.andThen(fs.rename(temp, file)),
-          Effect.tapError(() => fs.remove(temp).pipe(Effect.ignore)),
-        );
-      });
-
     const setOne = (harness: Harness, install: boolean) =>
       Effect.gen(function* () {
         const file = yield* hooksPath(harness);
@@ -373,7 +340,7 @@ const make = (binary: string) =>
             .pipe(Effect.catchIf(isNotFound, () => Effect.void));
           return;
         }
-        yield* writeFile(yield* linkTarget(file), text);
+        yield* replaceFile({ fs, path, random }, file, text);
       }).pipe(
         Effect.catchTags({
           PlatformError: (cause) =>
