@@ -225,7 +225,8 @@ export const make = (
                 new NoDirectConnectionError({ deviceId, reason: "closed" }),
               );
             }
-            // Evict failed dials so the peer can recover once its listener returns.
+            // Evict failed dials so the peer can recover once its listener
+            // returns.
             return Effect.andThen(
               Deferred.fail(entry.connection, Cause.squash(exit.cause)),
               Effect.sync(() =>
@@ -299,7 +300,8 @@ export const make = (
       }
     };
 
-    // Registered before keeper's finalizer (LIFO) so peers close after the keeper stops redialing.
+    // Registered before keeper's finalizer (LIFO) so peers close after the
+    // keeper stops redialing.
     yield* Effect.addFinalizer(() => Effect.sync(closeDirectPeers));
 
     const keeper: DirectKeeper.DirectKeeper = yield* DirectKeeper.make({

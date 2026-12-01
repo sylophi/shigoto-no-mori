@@ -187,7 +187,8 @@ const CONTROL_OF = `(node) => {
 const ALONE_OF = `(node) =>
   node?.closest?.("[${USERS_ALONE}]")?.getAttribute("${USERS_ALONE}") ?? null`;
 
-// Checks both the element and elementFromPoint(x, y) because clicks hit the topmost element.
+// Checks both the element and elementFromPoint(x, y) because clicks hit the
+// topmost element.
 const INSPECT = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
   if (el === null) return null;
@@ -356,8 +357,9 @@ const make = Effect.gen(function* () {
   const sessions = yield* Ref.make<ReadonlyMap<string, Session>>(new Map());
   // Serializes input actions so they never interleave.
   const lock = yield* Semaphore.make(1);
-  // Serializes start calls per window. end() intentionally bypasses this because
-  // terminal launches can hang on a macOS automation permission prompt.
+  // One start at a time, so a window never holds two sessions. end() bypasses
+  // this because terminal launches can hang on a macOS automation permission
+  // prompt.
   const starts = yield* Semaphore.make(1);
 
   const byWindow = (windowId: number) =>
@@ -378,7 +380,8 @@ const make = Effect.gen(function* () {
   const tell = (session: Session) =>
     tellWindow(session.windowId, stateOf(session));
 
-  // Re-read current session after close so an overlapping start is not overwritten with null.
+  // Re-read current session after close so an overlapping start is not
+  // overwritten with null.
   const endSession = (session: Session) =>
     Effect.gen(function* () {
       yield* close(session);
@@ -407,7 +410,8 @@ const make = Effect.gen(function* () {
       page: undefined,
       point: null,
     };
-    // Swap in the new session before closing the old one so a concurrent end() cancels the new one.
+    // Swap in the new session before closing the old one so a concurrent end()
+    // cancels the new one.
     yield* Ref.update(sessions, (all) => {
       const next = new Map(all);
       if (previous !== undefined) next.delete(previous.token);
@@ -528,7 +532,8 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const facts = yield* focused(page);
           const alone = aloneFor(facts);
-          // Allow navigation keys off a protected control, but block activation and all terminal keys.
+          // Allow navigation keys off a protected control, but block activation
+          // and all terminal keys.
           if (
             alone === "terminal" ||
             (alone !== undefined && (key === "Enter" || key === "Space"))

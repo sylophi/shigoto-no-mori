@@ -1,5 +1,6 @@
-// macOS ties keychain item ACLs to the creating binary's signing identity, so an ad-hoc build's
-// item prompts every time a Developer-ID build reads it. Deleting it once lets the signed app recreate it.
+// macOS ties keychain item ACLs to the creating binary's signing identity, so
+// an ad-hoc build's item prompts every time a Developer-ID build reads it.
+// Deleting it once lets the signed app recreate it.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
@@ -9,7 +10,8 @@ import { log } from "@shared/log";
 
 const SAFE_STORAGE_OWNED_MARKER = "safe-storage.owned";
 
-// Loop because security deletes only the first match across the keychain search list.
+// Loop because security deletes only the first match across the keychain search
+// list.
 const MAX_DELETIONS = 8;
 
 // Matches Electron safeStorage's exact keychain naming.

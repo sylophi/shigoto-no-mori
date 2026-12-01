@@ -43,7 +43,8 @@ async function show(
   return result.response === 1;
 }
 
-// Require two consecutive idle reads so a shell loop between commands does not dismiss the prompt.
+// Require two consecutive idle reads so a shell loop between commands does not
+// dismiss the prompt.
 async function ask(action: BusyAction, shown: string): Promise<boolean> {
   const changed = new AbortController();
   let next: string | null = shown;

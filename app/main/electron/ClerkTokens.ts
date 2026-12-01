@@ -1,4 +1,5 @@
-// Persists Clerk tokens in Clerk SDK's electron-store JSON format (tab-indented, enc:/raw: prefixes).
+// Persists Clerk tokens in Clerk SDK's electron-store JSON format
+// (tab-indented, enc:/raw: prefixes).
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -79,7 +80,8 @@ const refused = (method: string, cause?: unknown) =>
     cause,
   });
 
-// Refuses writes if an existing file cannot be parsed, preserving potentially recoverable tokens.
+// Refuses writes if an existing file cannot be parsed, preserving potentially
+// recoverable tokens.
 const jsonFileStore = Effect.fnUntraced(function* (file: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -157,7 +159,8 @@ const jsonFileStore = Effect.fnUntraced(function* (file: string) {
 
 const make = Effect.fnUntraced(function* (file: string) {
   const store = yield* jsonFileStore(file);
-  // Serializes operations so a read's re-encryption cannot race a later removal or write.
+  // Serializes operations so a read's re-encryption cannot race a later removal
+  // or write.
   const gate = yield* Semaphore.make(1);
   // Cache only a non-null cipher so we re-probe if a keyring unlocks later.
   const resolved = yield* Ref.make<Cipher | null>(null);

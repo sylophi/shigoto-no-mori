@@ -77,7 +77,8 @@ function readJsonKey<S extends ContractSchema>(
   );
 }
 
-// Serialize minting across tabs with navigator.locks so fresh tabs share one id.
+// Serialize minting across tabs with navigator.locks so fresh tabs share one
+// id.
 async function establishWebDeviceId(): Promise<string> {
   const stored = readWebDeviceId();
   if (stored !== null) return stored;

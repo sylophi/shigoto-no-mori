@@ -26,7 +26,8 @@ export function rendererSchemeUrl(): string {
   return `${rendererSchemeOrigin(flavor)}/`;
 }
 
-// Cache in memory to avoid an OS keychain decrypt on every clerk-js session refresh.
+// Cache in memory to avoid an OS keychain decrypt on every clerk-js session
+// refresh.
 function memoizedTokenStorage(): TokenStorage {
   const cache = new Map<string, string | null>();
   return {
@@ -51,7 +52,8 @@ function memoizedTokenStorage(): TokenStorage {
   };
 }
 
-// Must run before app ready (scheme privilege registration) and after dev userData setup.
+// Must run before app ready (scheme privilege registration) and after dev
+// userData setup.
 export function createDesktopClerkBridge(): { cleanup: () => void } {
   const bridge = createClerkBridge({
     storage: memoizedTokenStorage(),
