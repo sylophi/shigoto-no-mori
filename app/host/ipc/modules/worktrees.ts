@@ -48,7 +48,7 @@ const treeViews = (input: Target) =>
   `worktrees:tree:${input.projectId}:${input.worktreeId}:`;
 
 // A change shows what it left before it answers (EFFECT.md, section 10): its
-// row goes into the project's list as it is, and the tree's views read again.
+// row goes into the project's list as a hint, and the tree's views read again.
 const showRow = (row: Worktree, replaces = row.id) =>
   Views.put<readonly Worktree[]>(listView(row.projectId), (list) => {
     const at = list.findIndex((w) => w.id === row.id || w.id === replaces);
@@ -60,9 +60,7 @@ const dropRows = (projectId: string, ids: readonly string[]) =>
     list.filter((w) => !ids.includes(w.id)),
   );
 
-// Bounded, since a view retries a locked index for seconds.
-const readTree = (scope: Target) =>
-  Views.refresh(treeViews(scope)).pipe(Effect.timeoutOption("2 seconds"));
+const readTree = (target: Target) => Views.reread(treeViews(target));
 
 // After a failure too: git stages a commit's picks before a hook can refuse
 // it.
@@ -141,6 +139,13 @@ export const worktreesViews: ViewHandlers<
         ),
         gitMoved(projectId),
         filesChanged(projectId),
+        // Whichever way a worktree went: a delete, a mirror's stop, a move.
+        Views.pushed(
+          worktreesContract,
+          "removal",
+          (removal) =>
+            removal.projectId === projectId && removal.state === "removed",
+        ),
       ),
     ),
   watchChangeStatus: (input) =>

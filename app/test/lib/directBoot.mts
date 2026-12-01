@@ -155,7 +155,6 @@ async function startDirectListener<const C extends readonly ContractModule[]>(
         ),
         Layer.succeed(StoreChanges.StoreChanges, {
           subscribe: Effect.succeed(Stream.never),
-          look: Effect.void,
           release: Effect.void,
         }),
         provide,

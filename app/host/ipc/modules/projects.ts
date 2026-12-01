@@ -38,20 +38,13 @@ const checkoutsOf = (projectId: string) =>
       worktrees.carryOverCheckouts(project.id, project.path),
   );
 
-const WATCH = "projects:watch";
-
-// The caller opens the project's page next, which the list must already
-// name.
-const listed = <A, E, R>(added: Effect.Effect<A, E, R>) =>
-  Effect.tap(added, () => Views.refresh(WATCH));
-
 export const projectsViews: ViewHandlers<
   typeof projectsContract,
   Views.Services | Engine.Services
 > = {
   watch: () =>
     Views.view(
-      WATCH,
+      "projects:watch",
       () => listProjectsWithStatus,
       Views.either(
         Views.wrote(
@@ -69,12 +62,10 @@ export const projectsViews: ViewHandlers<
 export const projectsHandlers = {
   list: () => listProjectsWithStatus,
 
-  add: ({ path, terrier }) => listed(addCheckout(path, terrier)),
+  add: ({ path, terrier }) => addCheckout(path, terrier),
 
   clone: (input, ctx) =>
-    listed(
-      cloneProject(input, ctx.notifier(projectsContract, "cloneProgress")),
-    ),
+    cloneProject(input, ctx.notifier(projectsContract, "cloneProgress")),
 
   cloneFromDevice: (input, ctx) =>
     cloneProjectFromDevice(
@@ -82,7 +73,7 @@ export const projectsHandlers = {
       ctx.notifier(projectsContract, "cloneFromDeviceProgress"),
     ),
 
-  create: (input) => listed(createProject(input)),
+  create: (input) => createProject(input),
 
   remove: ({ id }) => removeProject(id),
 
