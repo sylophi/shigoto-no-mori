@@ -11,7 +11,7 @@ function migration(pose: MigrationPose, retried = false) {
     return (
       <SceneWindowFrame sidebar={null}>
         <MigrationView
-          migration={MIGRATION_POSES[pose]}
+          migration={MIGRATION_POSES[pose].migration}
           onContinue={noop}
           onRetry={noop}
           retrying={false}

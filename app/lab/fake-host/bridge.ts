@@ -1750,7 +1750,7 @@ let migrationContinued = false;
 function posedMigration(): MigrationProgress {
   const pose = new URLSearchParams(location.search).get("migration");
   return pose !== null && pose in MIGRATION_POSES
-    ? MIGRATION_POSES[pose as MigrationPose]
+    ? MIGRATION_POSES[pose as MigrationPose].migration
     : { planned: true, import: null, worktrees: null };
 }
 
