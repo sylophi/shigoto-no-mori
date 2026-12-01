@@ -157,7 +157,6 @@ export function useWorkingTreeWriteBack() {
   };
 }
 
-// The call answers the worktree, or a result that carries it.
 export function useWorkingTreeMutation<
   Input extends { projectId: string; worktreeId: string },
   Result extends Worktree | { readonly worktree: Worktree },

@@ -29,12 +29,12 @@ import { useDeleteBlockedReason } from "@/hooks/worktrees/useDeleteAndNavigate";
 import {
   useDeleteWorktree,
   useIsDeletingWorktree,
+  useWorktreeSwitches,
 } from "@/hooks/worktrees/useWorktreeMutations";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import type { WorktreeDialog } from "@/lib/routePaths";
 import { notifyError } from "@/lib/toast";
 import { cleanupFailedNote } from "@shigomori/ui/lib/scriptRun.ts";
-import { useWorktreeSwitches } from "@/components/worktreeDetail/WorktreeOptions";
 import { useGoToProject } from "./openProject";
 
 type DeleteArm = ReturnType<typeof useConfirmTwice>;

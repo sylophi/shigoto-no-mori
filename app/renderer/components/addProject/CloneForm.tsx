@@ -37,7 +37,6 @@ export function CloneForm({
   const cloneProject = useCloneProject();
   const [cloning, setCloning] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  // Undone on unmount too, or a view gone midway would leave the dialog held.
   useHoldWhile(cloning, setWorking);
   const { data: readiness } = useGithubCliReadiness();
   const { data: repos = [] } = useGithubRepos(readiness?.unavailable === null);

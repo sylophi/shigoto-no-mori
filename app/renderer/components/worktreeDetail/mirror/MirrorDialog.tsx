@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { pullLandingBranch } from "@shigomori/contracts/git/branches";
 import type { MirrorSession } from "@shigomori/contracts/modules/mirror";
-import type { Project, Worktree } from "@shigomori/contracts/schemas";
+import type { Worktree } from "@shigomori/contracts/schemas";
 import { DestinationProvider, DeviceScope } from "@/hooks/remote/useHostScope";
 import {
   useCopyOff,
@@ -44,14 +44,7 @@ export function MirrorDialog(props: TransferDialogProps) {
   const mirror = useStartMirror(move);
   return (
     <DestinationProvider peer={picked}>
-      <MirrorFlow
-        worktree={props.worktree}
-        project={props.project}
-        sourceIdentity={props.sourceIdentity}
-        {...ends}
-        mirror={mirror}
-        onClose={props.onClose}
-      />
+      <MirrorFlow {...props} {...ends} mirror={mirror} />
     </DestinationProvider>
   );
 }
@@ -68,13 +61,8 @@ function MirrorFlow({
   waitsFor,
   mirror,
   onClose,
-}: FlowEnds & {
-  worktree: Worktree;
-  project: Project;
-  sourceIdentity: string;
-  mirror: ReturnType<typeof useStartMirror>;
-  onClose: () => void;
-}) {
+}: TransferDialogProps &
+  FlowEnds & { mirror: ReturnType<typeof useStartMirror> }) {
   const flow = usePullFlow({
     mutation: mirror,
     worktree,

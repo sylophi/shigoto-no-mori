@@ -63,9 +63,9 @@ export function HardResetDialog({
                 undo.mutate({
                   projectId,
                   worktreeId,
-                  previousHead,
-                  at: head,
-                  snapshot,
+                  ref: previousHead,
+                  expectHead: head,
+                  restore: snapshot ?? undefined,
                 }),
             },
           });

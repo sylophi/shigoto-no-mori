@@ -138,8 +138,10 @@ export function summarize(devices: readonly LiveDevice[]): string {
   );
   const count = (kind: LiveItem["kind"]) =>
     items.filter((item) => item.kind === kind).length;
-  const counted = (kind: LiveItem["kind"], noun: string) =>
-    count(kind) > 0 ? [pluralize(count(kind), noun)] : [];
+  const counted = (kind: LiveItem["kind"], noun: string) => {
+    const n = count(kind);
+    return n > 0 ? [pluralize(n, noun)] : [];
+  };
   const running = listed([
     ...counted("script", "script"),
     ...counted("terminal", "terminal"),

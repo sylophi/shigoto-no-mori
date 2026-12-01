@@ -42,7 +42,6 @@ export function usePeerTargets(project: Project): PeerTarget[] {
 export type TransferDestination =
   | {
       kind: "here";
-      // Absent when the pull clones the repo first.
       localProject: Project | undefined;
       sourceDeviceLabel: string;
     }

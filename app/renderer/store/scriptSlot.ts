@@ -67,9 +67,11 @@ export function slotLabel(slot: ScriptSlot): string {
   }
 }
 
+const BUSIEST_FIRST = ["teardown", "setup", "package"] as const;
+
 export function activityKindOf(
   slot: ScriptSlot,
-): "teardown" | "setup" | "package" {
+): (typeof BUSIEST_FIRST)[number] {
   if (slot.kind === "teardown") return "teardown";
   if (slot.kind === "portPool") {
     return slot.phase === "release" ? "teardown" : "setup";
@@ -79,9 +81,5 @@ export function activityKindOf(
 
 export function busiest(slots: readonly ScriptSlot[]) {
   const kinds = new Set(slots.map(activityKindOf));
-  return (
-    (["teardown", "setup", "package"] as const).find((kind) =>
-      kinds.has(kind),
-    ) ?? null
-  );
+  return BUSIEST_FIRST.find((kind) => kinds.has(kind)) ?? null;
 }

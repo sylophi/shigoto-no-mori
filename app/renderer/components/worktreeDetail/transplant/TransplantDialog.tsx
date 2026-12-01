@@ -7,7 +7,6 @@ import {
   type SyncSourceFate,
   type SyncTeardownSourceResult,
 } from "@shigomori/contracts/modules/sync";
-import type { Project, Worktree } from "@shigomori/contracts/schemas";
 import {
   type MoveMutation,
   useMoveWorktree,
@@ -50,15 +49,7 @@ export function TransplantDialog(props: TransferDialogProps) {
   const teardown = useTeardownSource(move);
   return (
     <DestinationProvider peer={picked}>
-      <TransplantFlow
-        worktree={props.worktree}
-        project={props.project}
-        sourceIdentity={props.sourceIdentity}
-        {...ends}
-        pull={pull}
-        teardown={teardown}
-        onClose={props.onClose}
-      />
+      <TransplantFlow {...props} {...ends} pull={pull} teardown={teardown} />
     </DestinationProvider>
   );
 }
@@ -76,14 +67,11 @@ function TransplantFlow({
   pull,
   teardown,
   onClose,
-}: FlowEnds & {
-  worktree: Worktree;
-  project: Project;
-  sourceIdentity: string;
-  pull: MoveMutation<SyncPullWorktreeResult>;
-  teardown: UseMutationResult<SyncTeardownSourceResult, Error, void>;
-  onClose: () => void;
-}) {
+}: TransferDialogProps &
+  FlowEnds & {
+    pull: MoveMutation<SyncPullWorktreeResult>;
+    teardown: UseMutationResult<SyncTeardownSourceResult, Error, void>;
+  }) {
   // A queued transplant runs with nobody there, so the source stays unless
   // asked.
   const [fate, setFate] = useState<SyncSourceFate>("keep");

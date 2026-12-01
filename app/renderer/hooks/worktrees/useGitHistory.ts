@@ -186,26 +186,10 @@ export function useResetHard() {
   });
 }
 
-// Refused once the branch has moved on from `at`.
+// Refused once the branch has moved on from `expectHead`.
 export function useUndoResetHard() {
   return useWorkingTreeMutation(
-    (api) =>
-      ({
-        previousHead,
-        at,
-        snapshot,
-        ...scope
-      }: Scope & {
-        previousHead: string;
-        at: string;
-        snapshot: string | null;
-      }) =>
-        api.worktrees.resetHard({
-          ...scope,
-          ref: previousHead,
-          expectHead: at,
-          restore: snapshot ?? undefined,
-        }),
+    (api) => api.worktrees.resetHard,
     "Couldn't undo the hard reset",
   );
 }
