@@ -88,7 +88,6 @@ export const ResetSoftResultSchema = Schema.Struct({
   previousHead: CommitHashSchema,
   worktree: WorktreeSchema,
 });
-export type ResetSoftResult = typeof ResetSoftResultSchema.Type;
 
 // The undo puts the reset's snapshot back after (`restore`).
 export const ResetHardPayloadSchema = Schema.Struct({
@@ -122,7 +121,6 @@ export const DiscardChangesResultSchema = Schema.Struct({
   snapshot: CommitHashSchema,
   worktree: WorktreeSchema,
 });
-export type DiscardChangesResult = typeof DiscardChangesResultSchema.Type;
 
 export const RestoreDiscardPayloadSchema = Schema.Struct({
   ...WorktreeScopedPayloadSchema.fields,

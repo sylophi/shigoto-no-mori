@@ -19,44 +19,29 @@ import {
 type Scope = { projectId: string; worktreeId: string };
 
 export function useRevertCommit() {
-  return useWorkingTreeMutation<Scope & { hash: string }, Worktree>(
-    (api, input) => api.worktrees.revertCommit(input),
-    (worktree) => worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.revertCommit,
     "Couldn't revert the commit",
   );
 }
 
 export function useCherryPick() {
-  return useWorkingTreeMutation<Scope & { hash: string }, Worktree>(
-    (api, input) => api.worktrees.cherryPick(input),
-    (worktree) => worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.cherryPick,
     "Couldn't cherry-pick the commit",
   );
 }
 
 export function useRewordCommit() {
-  return useWorkingTreeMutation<
-    Scope & {
-      hash: string;
-      summary: string;
-      description?: string;
-      expectHead: string;
-    },
-    Worktree
-  >(
-    (api, input) => api.worktrees.rewordCommit(input),
-    (worktree) => worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.rewordCommit,
     "Couldn't reword the commit",
   );
 }
 
 export function useSquashCommit() {
-  return useWorkingTreeMutation<
-    Scope & { hash: string; expectHead: string },
-    Worktree
-  >(
-    (api, input) => api.worktrees.squashCommit(input),
-    (worktree) => worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.squashCommit,
     "Couldn't squash the commits",
   );
 }
@@ -72,20 +57,15 @@ export function useWorktreeStashes(worktree: Worktree | undefined) {
 }
 
 export function useStashChanges() {
-  return useWorkingTreeMutation<Scope & { message?: string }, Worktree>(
-    (api, input) => api.worktrees.stashChanges(input),
-    (worktree) => worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.stashChanges,
     "Couldn't stash the changes",
   );
 }
 
 export function useApplyStash() {
-  return useWorkingTreeMutation<
-    Scope & { hash: string; drop: boolean },
-    Worktree
-  >(
-    (api, input) => api.worktrees.applyStash(input),
-    (worktree) => worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.applyStash,
     "Couldn't apply the stash",
   );
 }
@@ -123,28 +103,22 @@ export function useWorktreeOperation(worktree: Worktree) {
 }
 
 export function useResolveConflict() {
-  return useWorkingTreeMutation<
-    Scope & { path: string; side: "mine" | "theirs" | "as-is" },
-    Worktree
-  >(
-    (api, input) => api.worktrees.resolveConflict(input),
-    (worktree) => worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.resolveConflict,
     "Couldn't resolve the conflict",
   );
 }
 
 export function useContinueOperation() {
-  return useWorkingTreeMutation<Scope, Worktree>(
-    (api, input) => api.worktrees.continueOperation(input),
-    (worktree) => worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.continueOperation,
     "Couldn't continue",
   );
 }
 
 export function useAbortOperation() {
-  return useWorkingTreeMutation<Scope, Worktree>(
-    (api, input) => api.worktrees.abortOperation(input),
-    (worktree) => worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.abortOperation,
     "Couldn't abort",
   );
 }
@@ -216,18 +190,24 @@ export function useResetHard() {
 
 // Refused once the branch has moved on from `at`.
 export function useUndoResetHard() {
-  return useWorkingTreeMutation<
-    Scope & { previousHead: string; at: string; snapshot: string | null },
-    ResetHardResult
-  >(
-    (api, { previousHead, at, snapshot, ...scope }) =>
-      api.worktrees.resetHard({
-        ...scope,
-        ref: previousHead,
-        expectHead: at,
-        restore: snapshot ?? undefined,
-      }),
-    (data) => data.worktree,
+  return useWorkingTreeMutation(
+    (api) =>
+      ({
+        previousHead,
+        at,
+        snapshot,
+        ...scope
+      }: Scope & {
+        previousHead: string;
+        at: string;
+        snapshot: string | null;
+      }) =>
+        api.worktrees.resetHard({
+          ...scope,
+          ref: previousHead,
+          expectHead: at,
+          restore: snapshot ?? undefined,
+        }),
     "Couldn't undo the hard reset",
   );
 }

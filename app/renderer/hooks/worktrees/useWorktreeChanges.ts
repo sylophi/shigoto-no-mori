@@ -5,9 +5,6 @@ import type {
   CommitPicks,
   FileHunks,
   CommitMessage,
-  DiscardChangesResult,
-  LineChange,
-  ResetSoftResult,
   Worktree,
 } from "@shigomori/contracts/schemas";
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
@@ -136,17 +133,8 @@ export function useFileHunks(
 }
 
 export function useDiscardHunks() {
-  return useWorkingTreeMutation<
-    {
-      projectId: string;
-      worktreeId: string;
-      path: string;
-      changes: LineChange[];
-    },
-    DiscardChangesResult
-  >(
-    (api, input) => api.worktrees.discardHunks(input),
-    (data) => data.worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.discardHunks,
     "Couldn't discard the change",
   );
 }
@@ -169,19 +157,20 @@ export function useWorkingTreeWriteBack() {
   };
 }
 
+// The call answers the worktree, or a result that carries it.
 export function useWorkingTreeMutation<
   Input extends { projectId: string; worktreeId: string },
-  Result,
+  Result extends Worktree | { readonly worktree: Worktree },
 >(
-  call: (api: HostApi, input: Input) => Effect.Effect<Result, unknown>,
-  worktreeOf: (result: Result) => Worktree,
+  call: (api: HostApi) => (input: Input) => Effect.Effect<Result, unknown>,
   errorTitle: string,
 ) {
   const { api } = useHostScope();
   const writeBack = useWorkingTreeWriteBack();
   return useMutation<Result, Error, Input>({
-    mutationFn: (input) => api.run(call(api, input)),
-    onSuccess: (data, vars) => writeBack(vars, worktreeOf(data)),
+    mutationFn: (input) => api.run(call(api)(input)),
+    onSuccess: (data, vars) =>
+      writeBack(vars, "worktree" in data ? data.worktree : data),
     meta: { errorTitle },
   });
 }
@@ -222,30 +211,16 @@ export function useCommitChanges() {
   });
 }
 
-interface DiscardInput {
-  projectId: string;
-  worktreeId: string;
-  paths: string[];
-}
-
 export function useDiscardChanges() {
-  return useWorkingTreeMutation<DiscardInput, DiscardChangesResult>(
-    (api, input) => api.worktrees.discardChanges(input),
-    (data) => data.worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.discardChanges,
     "Couldn't discard changes",
   );
 }
 
-interface RestoreDiscardInput {
-  projectId: string;
-  worktreeId: string;
-  snapshot: string;
-}
-
 export function useRestoreDiscard() {
-  return useWorkingTreeMutation<RestoreDiscardInput, Worktree>(
-    (api, input) => api.worktrees.restoreDiscard(input),
-    (worktree) => worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.restoreDiscard,
     "Couldn't restore the discarded changes",
   );
 }
@@ -267,17 +242,9 @@ export function commitMessageQueryOptions(
   });
 }
 
-interface ResetSoftInput {
-  projectId: string;
-  worktreeId: string;
-  target: string;
-  expectHead?: string;
-}
-
 export function useResetSoft() {
-  return useWorkingTreeMutation<ResetSoftInput, ResetSoftResult>(
-    (api, input) => api.worktrees.resetSoft(input),
-    (data) => data.worktree,
+  return useWorkingTreeMutation(
+    (api) => api.worktrees.resetSoft,
     "Couldn't undo the commit",
   );
 }
