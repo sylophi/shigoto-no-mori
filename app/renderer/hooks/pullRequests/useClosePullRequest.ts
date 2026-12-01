@@ -1,10 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PullRequestDetail } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import {
-  invalidatePullRequestsForProject,
-  pullRequestMutationKey,
-} from "../projects/useProjectPullRequests";
+import { invalidatePullRequestsForProject } from "../projects/useProjectPullRequests";
 
 interface CloseVariables {
   projectId: string;
@@ -17,7 +14,7 @@ export function useClosePullRequest() {
   const qc = useQueryClient();
   const { api, keys } = useHostScope();
   return useMutation<void, Error, CloseVariables>({
-    mutationKey: pullRequestMutationKey(keys),
+    mutationKey: keys.pullRequestsAll(),
     mutationFn: ({ projectId, number, comment }) =>
       api.run(api.githubCli.closePullRequest({ projectId, number, comment })),
     // Written after, not ahead: a closed PR swaps the merge box for the

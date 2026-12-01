@@ -22,12 +22,6 @@ export function invalidatePullRequestsForProject(
   });
 }
 
-// The PR mutations write their outcome ahead of GitHub, so a page comparing
-// itself with the map holds off while one runs.
-export function pullRequestMutationKey(keys: QueryKeyRegistry) {
-  return keys.pullRequestsAll();
-}
-
 const pullRequestsAtom = Atom.family((key: string) => {
   const [deviceId = "", projectId = ""] = key.split("\n");
   return hostViewAtom({

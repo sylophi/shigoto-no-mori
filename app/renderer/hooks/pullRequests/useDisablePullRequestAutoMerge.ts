@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { pullRequestMutationKey } from "../projects/useProjectPullRequests";
 import { optimisticPullRequestDetail } from "./optimisticPullRequestDetail";
 
 interface DisableAutoMergeVariables {
@@ -13,7 +12,7 @@ export function useDisablePullRequestAutoMerge() {
   const qc = useQueryClient();
   const { api, keys } = useHostScope();
   return useMutation({
-    mutationKey: pullRequestMutationKey(keys),
+    mutationKey: keys.pullRequestsAll(),
     mutationFn: ({ projectId, number }: DisableAutoMergeVariables) =>
       api.run(api.githubCli.disablePullRequestAutoMerge({ projectId, number })),
     ...optimisticPullRequestDetail<DisableAutoMergeVariables>(

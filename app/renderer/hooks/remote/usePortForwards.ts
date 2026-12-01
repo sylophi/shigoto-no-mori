@@ -16,16 +16,10 @@ import {
 import { queryKeys } from "@/lib/queryKeys";
 import { notifyError } from "@/lib/toast";
 import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
-import { useHasLocalHost } from "@/lib/localHost";
 import { onHostReturn } from "@/lib/runtime/hostAnswering";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 
-export function useCanForwardPorts(): boolean {
-  return useHasLocalHost();
-}
-
-// Subscribed once at boot so multiple peer surfaces do not multiply
-// invalidations. Mutations rely on this push.
+// Subscribed once at boot so multiple peer surfaces do not multiply invalidations. Mutations rely on this push.
 export function watchPortForwards(
   api: RendererApi,
   queryClient: QueryClient,

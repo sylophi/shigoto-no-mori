@@ -6,10 +6,7 @@ import type {
 } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { invalidateBranchState } from "../git/useBranches";
-import {
-  invalidatePullRequestsForProject,
-  pullRequestMutationKey,
-} from "../projects/useProjectPullRequests";
+import { invalidatePullRequestsForProject } from "../projects/useProjectPullRequests";
 
 interface MergeVariables {
   projectId: string;
@@ -24,7 +21,7 @@ export function useMergePullRequest() {
   const qc = useQueryClient();
   const { api, keys } = useHostScope();
   return useMutation<MergePullRequestResult, Error, MergeVariables>({
-    mutationKey: pullRequestMutationKey(keys),
+    mutationKey: keys.pullRequestsAll(),
     mutationFn: ({ projectId, number, method, stack }) =>
       api.run(
         api.githubCli.mergePullRequest({ projectId, number, method, stack }),
