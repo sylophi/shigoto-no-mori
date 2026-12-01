@@ -14,7 +14,7 @@ import * as Atom from "effect/reactivity/Atom";
 import { useLocalGlobalConfig } from "@/hooks/config/useGlobalConfig";
 import { useHasLocalHost } from "@/lib/localHost";
 import { notifyError } from "@/lib/toast";
-import { queryKeysFor } from "@/lib/queryKeys";
+import { hostRead } from "@/lib/queryKeys";
 import { clientAtoms, shellState } from "@/lib/runtime/atoms";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 import { useView } from "@/lib/runtime/viewHooks";
@@ -38,18 +38,16 @@ export function useGuide(): GuideState | null {
 export function useGuideChoices(): GuideChoices | undefined {
   const api = useApi();
   const hasLocalHost = useHasLocalHost();
-  const keys = queryKeysFor(api.deviceId);
+  const scope = { deviceId: api.deviceId, api };
   const { data: agents } = useQuery({
-    queryKey: keys.agents(),
-    queryFn: api.query(api.agents.status()),
+    ...hostRead(scope, "agents", "status"),
     staleTime: 60_000,
     enabled: hasLocalHost,
   });
   const config = useLocalGlobalConfig().data;
   const terminal = config?.terminal ?? DEVICE_SETTINGS_DEFAULTS.terminal;
   const { data: launchers, isPending } = useQuery({
-    queryKey: keys.detectedLaunchers(),
-    queryFn: api.query(api.launchers.detect()),
+    ...hostRead(scope, "launchers", "detect"),
     staleTime: Number.POSITIVE_INFINITY,
     enabled: hasLocalHost && config !== undefined && terminal === "app",
   });

@@ -20,7 +20,8 @@ import {
 import type { ReadyStackCleanupDevice } from "@/hooks/pullRequests/useStackCleanup";
 import type * as Effect from "effect/Effect";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { type QueryKeyRegistry, worktreeQueriesOn } from "@/lib/queryKeys";
+import { hostKey, worktreeReadsOn } from "@/lib/queryKeys";
+import { worktreePullRequestKey } from "@/hooks/worktrees/useWorktreePullRequest";
 import { useRegistry } from "@/lib/runtime/viewHooks";
 import { useShowAppTerminal } from "@/hooks/launchers/useLaunchers";
 import {
@@ -73,7 +74,7 @@ interface CreateWorktreeFromPullRequestInput {
 export function useCreateWorktreeFromPullRequest() {
   const queryClient = useQueryClient();
   const registry = useRegistry();
-  const { api, deviceId, keys } = useHostScope();
+  const { api, deviceId } = useHostScope();
   return useMutation<
     CreateWorktreeResult,
     Error,
@@ -96,7 +97,9 @@ export function useCreateWorktreeFromPullRequest() {
     onSuccess: (result, vars) => {
       spliceWorktreeRow(registry, deviceId, result.worktree);
       void queryClient.invalidateQueries({
-        queryKey: keys.branches(vars.projectId),
+        queryKey: hostKey(deviceId, "projects", "listBranches", {
+          projectId: vars.projectId,
+        }),
       });
     },
     meta: { errorTitle: "Couldn't check out pull request" },
@@ -257,7 +260,7 @@ function forgetWorktreeState(
   scriptRunsOf(registry, deviceId).clearForWorktree(worktreeId);
   const cache = queryClient.getQueryCache();
   for (const query of cache.findAll({
-    predicate: worktreeQueriesOn(deviceId, worktreeId),
+    predicate: worktreeReadsOn(deviceId, worktreeId),
   })) {
     // Reset active queries instead of removing them so mounted readers do not
     // refetch the deleted worktree.
@@ -294,7 +297,7 @@ export function useDeleteWorktree() {
       // Cancel in-flight fetches so they do not reject with "Unknown worktree"
       // and toast.
       await queryClient.cancelQueries({
-        predicate: worktreeQueriesOn(deviceId, vars.worktreeId),
+        predicate: worktreeReadsOn(deviceId, vars.worktreeId),
       });
     },
     onSuccess: (data, vars) => {
@@ -391,7 +394,7 @@ type AgentSessionVars = WorktreeVars & { harness: string; session: string };
 type RowMutationScope = {
   api: HostApi;
   queryClient: QueryClient;
-  keys: QueryKeyRegistry;
+  deviceId: string;
 };
 
 function useWorktreeRowMutation<V extends WorktreeVars>(
@@ -406,7 +409,7 @@ function useWorktreeRowMutation<V extends WorktreeVars>(
 ) {
   const registry = useRegistry();
   const queryClient = useQueryClient();
-  const { api, deviceId, keys } = useHostScope();
+  const { api, deviceId } = useHostScope();
   return useMutation<Worktree, Error, V>({
     mutationFn: async (input) => {
       const change = changeWorktreeRow(
@@ -426,7 +429,7 @@ function useWorktreeRowMutation<V extends WorktreeVars>(
       }
     },
     onSuccess: (data, vars) =>
-      afterSuccess?.({ api, queryClient, keys }, vars, data),
+      afterSuccess?.({ api, queryClient, deviceId }, vars, data),
     meta: { errorTitle },
   });
 }
@@ -479,8 +482,12 @@ export function useDescribeWorktree(errorTitle: string) {
       api.worktrees.describe(input),
     (w) => w,
     errorTitle,
-    ({ queryClient, keys }, { projectId, title, description }, worktree) => {
-      const key = keys.worktreePullRequest(projectId, worktree.branch);
+    (
+      { queryClient, deviceId },
+      { projectId, title, description },
+      worktree,
+    ) => {
+      const key = worktreePullRequestKey(deviceId, projectId, worktree.branch);
       const pr = queryClient.getQueryData<PullRequestDetail | null>(key);
       if (pr?.state !== "OPEN" || !isOwnPullRequest(worktree, pr)) return;
       const edited = {

@@ -2,21 +2,23 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { useRuntimeInfo } from "@/hooks/system/useRuntimeInfo";
 import { gatedHostReadMeta } from "@/lib/queryClientOptions";
+import { hostRead } from "@/lib/queryKeys";
 import type { AgentHarnessStatus } from "@shigomori/contracts/schemas";
 import { AgentsSectionView } from "@shigomori/ui/views/settings/AgentsSectionView.tsx";
 import { PeerReadError, peerStaleTime } from "./peerReads";
 
 export function AgentsSection() {
-  const { api, keys, remote } = useHostScope();
+  const scope = useHostScope();
+  const { api, remote } = scope;
   const queryClient = useQueryClient();
-  const { data: harnesses, error } = useQuery<readonly AgentHarnessStatus[]>({
-    queryKey: keys.agents(),
-    queryFn: api.query(api.agents.status()),
+  const read = hostRead(scope, "agents", "status");
+  const { data: harnesses, error } = useQuery({
+    ...read,
     staleTime: peerStaleTime(remote),
     meta: gatedHostReadMeta(remote, "Couldn't check the agent hooks"),
   });
   const applyStatus = (next: readonly AgentHarnessStatus[]) => {
-    queryClient.setQueryData(keys.agents(), next);
+    queryClient.setQueryData(read.queryKey, next);
   };
   const setHooks = useMutation({
     mutationFn: (input: { harness: string; install: boolean }) =>

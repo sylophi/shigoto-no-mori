@@ -1,17 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead } from "@/lib/queryKeys";
 
 export function usePortPoolActive(
   projectId: string,
   worktreeId: string | undefined,
 ) {
-  const { api, keys } = useHostScope();
-  return useQuery<boolean>({
-    queryKey: keys.portPoolActive(projectId, worktreeId ?? ""),
-    queryFn: api.query(
-      api.portPool.isActive({ projectId, worktreeId: worktreeId ?? "" }),
+  return useQuery({
+    ...hostRead(
+      useHostScope(),
+      "portPool",
+      "isActive",
+      worktreeId === undefined ? skipToken : { projectId, worktreeId },
     ),
-    enabled: worktreeId !== undefined,
     meta: { errorTitle: "Couldn't check port-pool config" },
   });
 }

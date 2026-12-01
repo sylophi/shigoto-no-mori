@@ -2,6 +2,8 @@ import { only } from "@shigomori/contracts/util/only";
 import { refreshQueries } from "@/lib/askAgain";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { worktreePullRequestKey } from "@/hooks/worktrees/useWorktreePullRequest";
+import { hostKey } from "@/lib/queryKeys";
 import { useDelayedFlag } from "@/hooks/ui/useDelayedFlag";
 import { useProjectGitFetching } from "@/hooks/git/useProjectGitFetching";
 import type { Worktree } from "@shigomori/contracts/schemas";
@@ -13,7 +15,7 @@ export function WorktreeActivityIndicator({
   worktree: Worktree;
 }) {
   const queryClient = useQueryClient();
-  const { api, keys, remote } = useHostScope();
+  const { api, deviceId, remote } = useHostScope();
   const label = useActivityLabel(worktree);
   const spinning = useDelayedFlag(label !== null);
   const tip = spinning ? label : null;
@@ -27,7 +29,11 @@ export function WorktreeActivityIndicator({
     }
     if (!worktree.detached) {
       refreshQueries(queryClient, {
-        queryKey: keys.worktreePullRequest(worktree.projectId, worktree.branch),
+        queryKey: worktreePullRequestKey(
+          deviceId,
+          worktree.projectId,
+          worktree.branch,
+        ),
         exact: true,
       });
     }
@@ -42,12 +48,18 @@ export function WorktreeActivityIndicator({
 }
 
 function useActivityLabel(worktree: Worktree): string | null {
-  const { keys } = useHostScope();
+  const { deviceId } = useHostScope();
   const branchesFetching = useIsFetching({
-    queryKey: keys.branches(worktree.projectId),
+    queryKey: hostKey(deviceId, "projects", "listBranches", {
+      projectId: worktree.projectId,
+    }),
   });
   const pullRequestFetching = useIsFetching({
-    queryKey: keys.worktreePullRequest(worktree.projectId, worktree.branch),
+    queryKey: worktreePullRequestKey(
+      deviceId,
+      worktree.projectId,
+      worktree.branch,
+    ),
     exact: true,
   });
   const gitFetching = useProjectGitFetching(worktree.projectId);

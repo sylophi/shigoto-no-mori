@@ -11,7 +11,6 @@ export const RuntimeInfoSchema = Schema.Struct({
   canonicalDataDirName: Schema.NonEmptyString,
   homedir: Schema.NonEmptyString,
 });
-export type RuntimeInfo = typeof RuntimeInfoSchema.Type;
 
 // The picked directory becomes the folder's new parent, and none puts it
 // back at the default. The app relaunches right after.

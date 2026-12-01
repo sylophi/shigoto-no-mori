@@ -6,7 +6,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { refreshQueries } from "@/lib/askAgain";
-import { queryKeysFor } from "@/lib/queryKeys";
+import { hostKey } from "@/lib/queryKeys";
 import { hostViewAtom } from "@/lib/runtime/atoms";
 import { useApi } from "@/lib/runtime/pageApi";
 import { useView, useViewErrorToast } from "@/lib/runtime/viewHooks";
@@ -44,7 +44,6 @@ export function followDeviceSettings(
   queryClient: QueryClient,
   deviceId: string,
 ): () => void {
-  const keys = queryKeysFor(deviceId);
   let last: boolean | undefined;
   return registry.subscribe(
     globalConfigAtom(deviceId),
@@ -52,7 +51,9 @@ export function followDeviceSettings(
       if (!AsyncResult.isSuccess(result)) return;
       const on = result.value.githubCli ?? DEVICE_SETTINGS_DEFAULTS.githubCli;
       if (last !== undefined && on !== last) {
-        refreshQueries(queryClient, { queryKey: keys.githubCliAll() });
+        refreshQueries(queryClient, {
+          queryKey: hostKey(deviceId, "githubCli"),
+        });
       }
       last = on;
     },

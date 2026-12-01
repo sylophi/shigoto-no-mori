@@ -1,17 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ProjectSettingsPatch } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { type CallInput, hostKey } from "@/lib/queryKeys";
 
-interface PatchVariables {
-  projectId: string;
-  patch: ProjectSettingsPatch;
-}
+type PatchVariables = CallInput<"shigomori", "patch">;
 
 // Only the changed keys, so what the terminal or another device changed
 // meanwhile stays.
 export function useShigomoriPatch() {
   const queryClient = useQueryClient();
-  const { api, keys } = useHostScope();
+  const { api, deviceId } = useHostScope();
   return useMutation({
     mutationFn: async ({ projectId, patch }: PatchVariables) => {
       await api.run(api.shigomori.patch({ projectId, patch }));
@@ -20,10 +17,10 @@ export function useShigomoriPatch() {
     // Returning the config's read makes a save answer once it is in.
     onSuccess: ({ projectId }) => {
       void queryClient.invalidateQueries({
-        queryKey: keys.projectLaunchers(projectId),
+        queryKey: hostKey(deviceId, "launchers", "forProject", { projectId }),
       });
       return queryClient.invalidateQueries({
-        queryKey: keys.shigomoriConfig(projectId),
+        queryKey: hostKey(deviceId, "shigomori", "read", { projectId }),
       });
     },
     meta: { errorTitle: "Couldn't save project config" },

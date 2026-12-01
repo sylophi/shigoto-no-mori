@@ -1,51 +1,35 @@
 import {
-  queryOptions,
+  skipToken,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type {
-  CustomPort,
-  ShigomoriWorktreeData,
-} from "@shigomori/contracts/schemas";
-import { useHostScope, type HostApi } from "@/hooks/remote/useHostScope";
-import type { QueryKeyRegistry } from "@/lib/queryKeys";
-
-function worktreeDataQueryOptions(
-  api: HostApi,
-  keys: QueryKeyRegistry,
-  projectId: string,
-  worktreeId: string,
-) {
-  return queryOptions<ShigomoriWorktreeData | null>({
-    queryKey: keys.worktreeData(projectId, worktreeId),
-    queryFn: api.query(api.worktreeData.read({ projectId, worktreeId })),
-    meta: { errorTitle: "Couldn't load worktree state" },
-  });
-}
+import { useHostScope } from "@/hooks/remote/useHostScope";
+import { type CallInput, hostKey, hostRead } from "@/lib/queryKeys";
 
 export function useWorktreeData(
   projectId: string | null,
   worktreeId: string | null,
 ) {
-  const { api, keys } = useHostScope();
   return useQuery({
-    ...worktreeDataQueryOptions(api, keys, projectId ?? "", worktreeId ?? ""),
-    enabled: projectId !== null && worktreeId !== null,
+    ...hostRead(
+      useHostScope(),
+      "worktreeData",
+      "read",
+      projectId === null || worktreeId === null
+        ? skipToken
+        : { projectId, worktreeId },
+    ),
+    meta: { errorTitle: "Couldn't load worktree state" },
   });
 }
 
-interface PortsPatchVariables {
-  projectId: string;
-  worktreeId: string;
-  remove?: readonly number[];
-  put?: readonly CustomPort[];
-}
+type PortsPatchVariables = CallInput<"worktreeData", "patchPorts">;
 
 // By number, so a port another device or the terminal added meanwhile stays.
 export function useWorktreePortsPatch() {
   const queryClient = useQueryClient();
-  const { api, keys } = useHostScope();
+  const { api, deviceId } = useHostScope();
   return useMutation({
     mutationFn: async ({
       projectId,
@@ -60,7 +44,10 @@ export function useWorktreePortsPatch() {
     },
     onSuccess: ({ projectId, worktreeId }) => {
       void queryClient.invalidateQueries({
-        queryKey: keys.worktreeData(projectId, worktreeId),
+        queryKey: hostKey(deviceId, "worktreeData", "read", {
+          projectId,
+          worktreeId,
+        }),
       });
     },
     meta: { errorTitle: "Couldn't save worktree state" },

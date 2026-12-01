@@ -14,7 +14,7 @@ import type {
 import type { MirrorIgnoreChoice } from "@shigomori/contracts/leaveOutRule";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { invalidateHostDevice, queryKeysFor } from "@/lib/queryKeys";
+import { hostKey, invalidateHostDevice } from "@/lib/queryKeys";
 import { quietVillagerMoves } from "@/lib/villagers/moves";
 import { useApi } from "@/lib/runtime/pageApi";
 
@@ -24,7 +24,7 @@ function invalidateLanded(
   projectId: string,
 ): void {
   void queryClient.invalidateQueries({
-    queryKey: queryKeysFor(localDeviceId).branches(projectId),
+    queryKey: hostKey(localDeviceId, "projects", "listBranches", { projectId }),
   });
 }
 

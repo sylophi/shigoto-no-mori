@@ -5,31 +5,32 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { DoctorReport } from "@shigomori/contracts/modules/cli";
-import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
-import { invalidateHostDevice, type QueryKeyRegistry } from "@/lib/queryKeys";
+import { useHostScope } from "@/hooks/remote/useHostScope";
+import {
+  hostRead,
+  invalidateHostDevice,
+  type ReadScope,
+} from "@/lib/queryKeys";
 
 // The first check waits a minute, since the boot has enough to do.
 const WATCH_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const WATCH_FIRST_DELAY_MS = 60_000;
 
 // The dialog says errors, and a background run's failure is no news.
-function doctorQuery(api: HostApi, keys: QueryKeyRegistry) {
-  return {
-    queryKey: keys.doctor(),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.run(api.cli.doctor(), { signal }),
-    meta: { silentError: true },
-  };
-}
+const doctorQuery = (scope: ReadScope) => ({
+  ...hostRead(scope, "cli", "doctor"),
+  meta: { silentError: true },
+});
+
+const repairKey = (deviceId: string) => ["doctorRepair", deviceId] as const;
 
 // A full check spawns git and gh on the host, so it runs only when asked
 // (`run`). Not while a repair runs, whose report lands in the cache.
 export function useDoctorReport({ run }: { run: boolean }) {
-  const { api, keys } = useHostScope();
+  const scope = useHostScope();
   const repairing = useDoctorRepairing();
-  return useQuery<DoctorReport>({
-    ...doctorQuery(api, keys),
+  return useQuery({
+    ...doctorQuery(scope),
     enabled: run && !repairing,
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnMount: "always",
@@ -39,7 +40,7 @@ export function useDoctorReport({ run }: { run: boolean }) {
 // A hostless client has no machine of its own to check, and a peer's check
 // runs in that peer's own app.
 export function useDoctorWatch(): void {
-  const { api, keys, hasHost } = useHostScope();
+  const scope = useHostScope();
   const repairing = useDoctorRepairing();
   const [started, setStarted] = useState(false);
   useEffect(() => {
@@ -49,9 +50,9 @@ export function useDoctorWatch(): void {
     );
     return () => window.clearTimeout(timer);
   }, []);
-  useQuery<DoctorReport>({
-    ...doctorQuery(api, keys),
-    enabled: hasHost && started && !repairing,
+  useQuery({
+    ...doctorQuery(scope),
+    enabled: scope.hasHost && started && !repairing,
     staleTime: WATCH_INTERVAL_MS,
     refetchInterval: WATCH_INTERVAL_MS,
   });
@@ -60,13 +61,14 @@ export function useDoctorWatch(): void {
 // Keyed, so a dialog reopened while one runs neither re-reads nor repairs
 // again.
 export function useDoctorRepair() {
-  const { api, keys, deviceId, remote } = useHostScope();
+  const scope = useHostScope();
+  const { api, deviceId, remote } = scope;
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: keys.doctor(),
+    mutationKey: repairKey(deviceId),
     mutationFn: () => api.run(api.cli.doctorFix()),
     onSuccess: (report) => {
-      queryClient.setQueryData(keys.doctor(), report);
+      queryClient.setQueryData(doctorQuery(scope).queryKey, report);
       // A peer's own change ping covers a remote scope.
       if (!remote) invalidateHostDevice(queryClient, deviceId);
     },
@@ -75,6 +77,6 @@ export function useDoctorRepair() {
 }
 
 export function useDoctorRepairing(): boolean {
-  const { keys } = useHostScope();
-  return useIsMutating({ mutationKey: keys.doctor() }) > 0;
+  const { deviceId } = useHostScope();
+  return useIsMutating({ mutationKey: repairKey(deviceId) }) > 0;
 }

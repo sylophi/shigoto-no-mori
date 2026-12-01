@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { hostRead } from "@/lib/queryKeys";
 import type { SyncCloneInto } from "@shigomori/contracts/modules/sync";
 import type {
   CloneDestination,
@@ -69,14 +70,10 @@ export function useCloneDestination(
   const cloneInto = cloneIntoOf(parent, sourceProject.path);
   const identity = sourceProject.identity ?? null;
   const { data: found } = useQuery({
-    queryKey: destination.keys.cloneDestination(
-      parent,
-      cloneInto.name,
+    ...hostRead(destination, "sync", "cloneDestination", {
+      cloneInto,
       identity,
-    ),
-    queryFn: destination.api.query(
-      destination.api.sync.cloneDestination({ cloneInto, identity }),
-    ),
+    }),
     enabled: enabled && ready && submitted === undefined && destination.hasHost,
     meta: gatedHostReadMeta(
       destination.remote,

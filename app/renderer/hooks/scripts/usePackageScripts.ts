@@ -1,15 +1,14 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { PackageScriptsResult } from "@shigomori/contracts/schemas";
-import { type HostScope, useHostScope } from "@/hooks/remote/useHostScope";
+import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead, type ReadScope } from "@/lib/queryKeys";
 
 export function packageScriptsQuery(
-  { api, keys }: Pick<HostScope, "api" | "keys">,
+  scope: ReadScope,
   projectId: string,
   worktreeId: string,
 ) {
-  return queryOptions<PackageScriptsResult | null>({
-    queryKey: keys.packageScripts(projectId, worktreeId),
-    queryFn: api.query(api.packageScripts.list({ projectId, worktreeId })),
+  return queryOptions({
+    ...hostRead(scope, "packageScripts", "list", { projectId, worktreeId }),
     // A script bumping its use count must not reshuffle the list
     // mid-interaction.
     staleTime: Number.POSITIVE_INFINITY,

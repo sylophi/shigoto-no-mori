@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { PullRequestDetail } from "@shigomori/contracts/schemas";
-import type { QueryKeyRegistry } from "@/lib/queryKeys";
+import { worktreePullRequestKey } from "@/hooks/worktrees/useWorktreePullRequest";
 
 // The branch isn't on the wire. It names the cache entry to patch.
 interface PullRequestActionVariables {
@@ -9,7 +9,7 @@ interface PullRequestActionVariables {
 }
 
 interface Context {
-  key: ReturnType<QueryKeyRegistry["worktreePullRequest"]>;
+  key: ReturnType<typeof worktreePullRequestKey>;
   prev: PullRequestDetail | null | undefined;
 }
 
@@ -18,12 +18,12 @@ export function optimisticPullRequestDetail<
   V extends PullRequestActionVariables,
 >(
   qc: QueryClient,
-  keys: QueryKeyRegistry,
+  deviceId: string,
   patch: (prev: PullRequestDetail, vars: V) => PullRequestDetail,
 ) {
   return {
     onMutate: async (vars: V): Promise<Context> => {
-      const key = keys.worktreePullRequest(vars.projectId, vars.branch);
+      const key = worktreePullRequestKey(deviceId, vars.projectId, vars.branch);
       await qc.cancelQueries({ queryKey: key });
       const prev = qc.getQueryData<PullRequestDetail | null>(key);
       if (prev) {

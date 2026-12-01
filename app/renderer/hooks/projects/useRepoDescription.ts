@@ -4,7 +4,7 @@ import {
   forestRead,
   type HostForestScope,
 } from "@/hooks/remote/hostForestScope";
-import { queryKeysFor } from "@/lib/queryKeys";
+import { hostKey } from "@/lib/queryKeys";
 
 const DESCRIPTION_STALE_MS = 60 * 60_000;
 
@@ -15,7 +15,7 @@ function repoDescriptionQueryOptions(
 ) {
   const { deviceId, api } = scope;
   return queryOptions<string | null>({
-    queryKey: queryKeysFor(deviceId).repoDescription(projectId),
+    queryKey: hostKey(deviceId, "githubCli", "repoDescription", { projectId }),
     queryFn:
       api === undefined
         ? skipToken

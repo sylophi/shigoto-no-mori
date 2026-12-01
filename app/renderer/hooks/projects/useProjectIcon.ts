@@ -5,14 +5,14 @@ import {
   forestRead,
   type HostForestScope,
 } from "@/hooks/remote/hostForestScope";
-import { queryKeysFor } from "@/lib/queryKeys";
+import { hostKey } from "@/lib/queryKeys";
 
 // Disabled while the device has no api, so an offline peer still serves its
 // cached icon. `null` is the icon-less success case, not an error.
 function projectIconQueryOptions(projectId: string, scope: HostForestScope) {
   const { deviceId, api } = scope;
   return queryOptions<ProjectIcon | null>({
-    queryKey: queryKeysFor(deviceId).projectIcon(projectId),
+    queryKey: hostKey(deviceId, "projects", "icon", { projectId }),
     queryFn:
       api === undefined
         ? skipToken

@@ -1,21 +1,24 @@
 // The device refuses any host but the project's remotes'.
 import { useQueryClient } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead } from "@/lib/queryKeys";
 
 export function useRemoteImage(
   projectId: string,
 ): (url: string) => Promise<string> {
   const queryClient = useQueryClient();
-  const { api, keys } = useHostScope();
+  const scope = useHostScope();
   return (url) => {
-    const queryKey = keys.remoteImage(projectId, url);
+    const image = hostRead(scope, "projects", "remoteImage", {
+      projectId,
+      url,
+    });
     // One that failed stays blank while the cache keeps it, rather than
     // asked again at every render.
-    const last = queryClient.getQueryState(queryKey);
+    const last = queryClient.getQueryState(image.queryKey);
     if (last?.status === "error") return Promise.reject(last.error);
     return queryClient.fetchQuery({
-      queryKey,
-      queryFn: api.query(api.projects.remoteImage({ projectId, url })),
+      ...image,
       staleTime: Infinity,
       retry: false,
       // So one asked for offline isn't kept as unreadable.

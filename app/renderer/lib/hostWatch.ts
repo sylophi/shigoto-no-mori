@@ -6,11 +6,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { invalidateBranchState } from "@/hooks/git/useBranches";
 import type { HostApi } from "@/hooks/remote/useHostScope";
 import { invalidateWorktreePullRequests } from "@/hooks/worktrees/useWorktreePullRequest";
-import {
-  invalidateHostDevice,
-  invalidateHostProject,
-  queryKeysFor,
-} from "@/lib/queryKeys";
+import { invalidateHostDevice, invalidateHostProject } from "@/lib/queryKeys";
 
 export type WatchedHostApi = Pick<HostApi, "pushes" | "listen">;
 
@@ -19,7 +15,6 @@ export function watchHost(
   deviceId: string,
   api: WatchedHostApi,
 ): () => void {
-  const keys = queryKeysFor(deviceId);
   const { listen, pushes } = api;
   const unsubscribes = [
     listen(pushes(gitContract, "externalChange"), () => {
@@ -33,8 +28,8 @@ export function watchHost(
     // project and an unscoped invalidation would cost one `gh pr view` per
     // other project every sweep.
     listen(pushes(gitContract, "refsRefreshed"), ({ projectId }) => {
-      invalidateBranchState(queryClient, keys, projectId);
-      invalidateWorktreePullRequests(queryClient, keys, projectId);
+      invalidateBranchState(queryClient, deviceId, projectId);
+      invalidateWorktreePullRequests(queryClient, deviceId, projectId);
     }),
   ];
   return () => {

@@ -1,20 +1,23 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FileDiffContentsLoader } from "@pierre/diffs";
-import type { WorktreeFile } from "@shigomori/contracts/schemas";
-import { type HostScope, useHostScope } from "@/hooks/remote/useHostScope";
+import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead, type ReadScope } from "@/lib/queryKeys";
 import { gatedHostReadMeta } from "@/lib/queryClientOptions";
 
 // Nothing watches plain files for edits, so it goes stale fast and is
 // refetched on focus, showing what an editor saved.
 export function worktreeFileQuery(
-  { api, keys }: Pick<HostScope, "api" | "keys">,
+  scope: ReadScope,
   projectId: string,
   worktreeId: string,
   path: string,
 ) {
-  return queryOptions<WorktreeFile>({
-    queryKey: keys.worktreeFile(projectId, worktreeId, path),
-    queryFn: api.query(api.worktrees.readFile({ projectId, worktreeId, path })),
+  return queryOptions({
+    ...hostRead(scope, "worktrees", "readFile", {
+      projectId,
+      worktreeId,
+      path,
+    }),
     // Stepping between files already looked at doesn't read (and, from a peer,
     // ship) each one again.
     staleTime: 5_000,
@@ -38,17 +41,19 @@ export function useWorktreeFile(
 }
 
 function gitBlobQuery(
-  { api, keys }: Pick<HostScope, "api" | "keys">,
+  scope: ReadScope,
   projectId: string,
   worktreeId: string,
   oid: string,
   path: string,
 ) {
-  return queryOptions<WorktreeFile>({
-    queryKey: keys.gitBlob(projectId, worktreeId, oid, path),
-    queryFn: api.query(
-      api.worktrees.readBlob({ projectId, worktreeId, oid, path }),
-    ),
+  return queryOptions({
+    ...hostRead(scope, "worktrees", "readBlob", {
+      projectId,
+      worktreeId,
+      oid,
+      path,
+    }),
     staleTime: Infinity,
     gcTime: 60_000,
     // A diff can hold dozens of them, and the side shows its own error.
