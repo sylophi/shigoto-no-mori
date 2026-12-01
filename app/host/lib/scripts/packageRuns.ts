@@ -51,14 +51,7 @@ export const makePackageRuns = (runs: Runs) =>
       return yield* runs.start({
         command: [program, ...args].map(shellQuote).join(" "),
         slot: { kind: "package", name: scriptName },
-        worktree: located.worktree,
-        project: located.project,
-        scriptEnv: {
-          projectBranch: context.projectBranch,
-          defaultBranch: context.defaultBranch,
-          title: context.title,
-          description: context.description,
-        },
+        context,
         notify,
       });
     });

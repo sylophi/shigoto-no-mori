@@ -126,14 +126,17 @@ const runIn = (
       scripts.start({
         command: `trap '${onStop}' EXIT; trap 'exit 0' TERM HUP; echo ${SCRIPT_PID} > '${pidFile}'; while :; do sleep 1000; done`,
         slot: { kind: "package", name: "serve" },
-        worktree: {
-          id: worktree.id,
-          name: worktree.name,
-          branch: worktree.branch,
-          path: worktree.path,
+        context: {
+          worktree: {
+            id: worktree.id,
+            name: worktree.name,
+            branch: worktree.branch,
+            path: worktree.path,
+            isExternal: false,
+          },
+          project: { id: project.id, path: project.path, name: project.name },
+          ...scriptEnv,
         },
-        project: { id: project.id, path: project.path, name: project.name },
-        scriptEnv,
         notify: () => {},
       }),
     ),

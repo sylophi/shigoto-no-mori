@@ -450,16 +450,10 @@ export const bring = settled<"bring">((input, ctx) =>
         ),
       );
     }
-    if (identity === null) {
-      // Unreachable past pickWorktree, kept so the payload below is typed
-      // honestly.
-      return yield* Effect.fail(
-        new ControlError(
-          "device-blocked",
-          "This repo has no shared identity, so it can't be matched with another device's.",
-        ),
-      );
-    }
+    // No device holds a repo this one can't identify, so pickWorktree found
+    // none.
+    if (identity === null)
+      return yield* Effect.die("bring without an identity");
     const choice = yield* choiceFor(
       identity,
       input,

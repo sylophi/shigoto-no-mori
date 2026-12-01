@@ -1,10 +1,8 @@
-import * as Schema from "effect/Schema";
 import {
   MIRROR_LABEL_MODE,
   MIRROR_STATUS_WORDS,
   type MirrorGitStatus,
   type MirrorSession,
-  MirrorSessionSchema,
 } from "@shigomori/contracts/modules/mirror";
 import type { MirrorIgnoreMode } from "@shigomori/contracts/modules/sync";
 import {
@@ -15,8 +13,6 @@ import {
   type MirrorSessionRaw,
 } from "./registry";
 import type { MirrorCreateInput } from "./MirrorEngine";
-
-const decodeMirrorSession = Schema.decodeUnknownSync(MirrorSessionSchema);
 
 export function mirrorStartRefusal(
   worktreeId: string,
@@ -67,11 +63,11 @@ export function annotateMirrorSession(
   raw: MirrorSessionRaw,
   git?: MirrorGitStatus,
 ): MirrorSession {
-  return decodeMirrorSession({
+  return {
     ...raw,
     statusText: raw.paused ? "paused" : MIRROR_STATUS_WORDS[raw.status],
     localProjectId: raw.labels[MIRROR_LABEL_LOCAL_PROJECT] ?? "",
     ignoreMode: ignoreModeOf(raw.labels),
     ...(git === undefined ? {} : { git }),
-  });
+  };
 }

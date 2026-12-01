@@ -32,7 +32,6 @@ import * as Effect from "effect/Effect";
 import { RemoteCallError } from "@shigomori/contracts/errors";
 import * as Layer from "effect/Layer";
 import * as Exit from "effect/Exit";
-import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Scope from "effect/Scope";
@@ -103,13 +102,10 @@ const fileSyncDataDir = join(sandbox, "file-sync-data");
 
 const read = (path: string) => readFileSync(path, "utf8");
 
-const gatewayAddress = async () => {
-  const listening = await gateway.runPromise(
-    MirrorGateway.MirrorGateway.use((gw) => gw.listening),
+const gatewayAddress = () =>
+  gateway.runPromise(
+    Effect.map(MirrorGateway.MirrorGateway, (gw) => gw.address),
   );
-  assert.ok(Option.isSome(listening), "the mirror gateway is not listening");
-  return listening.value.address;
-};
 
 const fileSync = FileSync.layer(() => fileSyncBinary);
 

@@ -37,7 +37,6 @@ import * as Ports from "../../host/lib/Ports.ts";
 import { sandboxEngine } from "./sandboxEngine.mts";
 import * as Villagers from "../../host/lib/VillagerData.ts";
 import * as Worktrees from "../../host/lib/Worktrees.ts";
-import { terminalStart, terminalWorktrees } from "../../host/ipc/scriptRun.ts";
 import * as HostStandIns from "./hostStandIns.mts";
 import { nativefs } from "../../../packages/engine/test/lib/nativefs.ts";
 
@@ -82,12 +81,7 @@ const hostBelow = Worktrees.layer.pipe(
   Layer.provideMerge(
     Scripts.layer({ hurried: () => false, env: () => process.env }),
   ),
-  Layer.provideMerge(
-    Terminals.layer({
-      start: terminalStart,
-      worktrees: terminalWorktrees,
-    }),
-  ),
+  Layer.provideMerge(Terminals.layer(process.env)),
   Layer.provideMerge(
     Layer.mergeAll(
       Ports.layer,

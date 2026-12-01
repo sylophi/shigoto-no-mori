@@ -1,9 +1,5 @@
-import type {
-  Project,
-  ScriptEvent,
-  ScriptRunSlot,
-} from "@shigomori/contracts/schemas";
-import type { ScriptEnvInput } from "@shigomori/contracts/scriptEnv";
+import type { ScriptEvent, ScriptRunSlot } from "@shigomori/contracts/schemas";
+import type * as Lifecycle from "@shigomori/engine/Lifecycle";
 import * as Schema from "effect/Schema";
 import type { MarkKind } from "./marks";
 
@@ -36,19 +32,10 @@ export type NotifyScriptEvent = ((payload: ScriptEvent) => void) & {
   connection?: AbortSignal;
 };
 
-export type ScriptEnvValues = Omit<ScriptEnvInput, "worktree" | "project">;
-
 export interface RunArgs {
   readonly command: string;
   readonly slot: ScriptRunSlot;
-  readonly worktree: {
-    readonly id: string;
-    readonly name: string;
-    readonly branch: string;
-    readonly path: string;
-  };
-  readonly project: Pick<Project, "id" | "path" | "name">;
-  readonly scriptEnv: ScriptEnvValues;
+  readonly context: Lifecycle.ScriptContext;
   readonly notify: NotifyScriptEvent;
 }
 

@@ -7,7 +7,6 @@ import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Predicate from "effect/Predicate";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -35,7 +34,6 @@ export class MirrorDaemonError extends Schema.TaggedError<MirrorDaemonError>()(
       "exited",
       "stopped",
       "timed-out",
-      "malformed",
       "refused",
     ]),
     detail: Schema.optional(Schema.String),
@@ -51,8 +49,6 @@ export class MirrorDaemonError extends Schema.TaggedError<MirrorDaemonError>()(
         return "mirror daemon stopped";
       case "timed-out":
         return `mirror ${this.op} timed out`;
-      case "malformed":
-        return "mirror daemon sent a malformed response";
       case "refused":
         return this.detail ?? `mirror ${this.op} failed`;
     }
@@ -67,20 +63,6 @@ const DaemonEventSchema = Schema.Union([
   }),
 ]);
 type DaemonEvent = typeof DaemonEventSchema.Type;
-const decodeDaemonEvent = Schema.decodeUnknownResult(DaemonEventSchema);
-const KNOWN_EVENTS: ReadonlySet<string> = new Set(
-  DaemonEventSchema.members.map((member) => member.fields.event.literal),
-);
-
-const LineSchema = Schema.fromJsonString(Schema.Unknown);
-const decodeLine = Schema.decodeUnknownResult(LineSchema);
-const LineEnvelopeSchema = Schema.Struct({
-  event: Schema.optional(Schema.Unknown),
-  id: Schema.optional(
-    Schema.String.pipe(Schema.catchDecoding(() => Effect.succeedNone)),
-  ),
-});
-const decodeEnvelope = Schema.decodeUnknownResult(LineEnvelopeSchema);
 
 const DaemonResponseSchema = Schema.Struct({
   id: Schema.String,
@@ -89,7 +71,11 @@ const DaemonResponseSchema = Schema.Struct({
   error: Schema.optional(Schema.String),
 });
 type DaemonResponse = typeof DaemonResponseSchema.Type;
-const decodeDaemonResponse = Schema.decodeUnknownResult(DaemonResponseSchema);
+const decodeLine = Schema.decodeUnknownResult(
+  Schema.fromJsonString(
+    Schema.Union([DaemonEventSchema, DaemonResponseSchema]),
+  ),
+);
 
 // Caps repeated crash retries at 30s while resetting after a healthy run.
 const RESTART_LADDER_MS: readonly [number, ...number[]] = [
@@ -196,19 +182,6 @@ const make = (options: Options) =>
         { discard: true },
       );
 
-    // Deduplicate repeated protocol-error logs per line kind until a valid line
-    // succeeds.
-    const lastRejection = new Map<string, string>();
-
-    const rejectLine = (kind: string, line: string, reason: string) =>
-      Effect.suspend(() => {
-        if (lastRejection.get(kind) === reason) return Effect.void;
-        lastRejection.set(kind, reason);
-        return Effect.logWarning(
-          `[mirror] daemon line dropped, off the protocol: ${reason}: ${line.slice(0, 200)}`,
-        );
-      });
-
     const handleEvent = (event: DaemonEvent) => {
       switch (event.event) {
         case "ready":
@@ -239,74 +212,30 @@ const make = (options: Options) =>
 
     const handleLine = (line: string) =>
       Effect.suspend(() => {
-        const doc = decodeLine(line);
-        if (Result.isFailure(doc)) {
-          return Effect.logWarning(
-            `[mirror] daemon emitted a non-JSON line: ${line.slice(0, 200)}`,
-          );
-        }
-        const envelope = decodeEnvelope(doc.success);
-        if (Result.isFailure(envelope)) {
-          return rejectLine("other", line, "not an object");
-        }
-        const { event, id } = envelope.success;
-        const isEvent = "event" in envelope.success;
-        if (Predicate.isString(event) && !KNOWN_EVENTS.has(event)) {
-          return Effect.void;
-        }
-        const kind = isEvent ? String(event) : "response";
-        const parsed: Result.Result<
-          DaemonEvent | DaemonResponse,
-          Schema.SchemaError
-        > = isEvent
-          ? decodeDaemonEvent(doc.success)
-          : decodeDaemonResponse(doc.success);
+        const parsed = decodeLine(line);
         if (Result.isFailure(parsed)) {
-          const reason = parsed.failure.message.replaceAll("\n", " ");
-          const waiting = id === undefined ? undefined : pending.get(id);
-          return rejectLine(kind, line, reason).pipe(
-            Effect.andThen(
-              waiting === undefined
-                ? Effect.void
-                : Deferred.fail(
-                    waiting.response,
-                    new MirrorDaemonError({
-                      op: waiting.op,
-                      reason: "malformed",
-                    }),
-                  ),
-            ),
+          return Effect.logWarning(
+            `[mirror] daemon line dropped, off the protocol: ${line.slice(0, 200)}`,
           );
         }
-        lastRejection.delete(kind);
         return "event" in parsed.success
           ? handleEvent(parsed.success)
           : handleResponse(parsed.success);
       });
 
     const runOnce = Effect.gen(function* () {
-      // Gateway binds asynchronously, so wait without marking the engine
-      // unavailable.
-      const listening = yield* gateway.listening;
-      if (Option.isNone(listening)) {
-        yield* Effect.logWarning(
-          "[mirror] daemon waiting for the gateway: mirror gateway is not listening",
-        );
-        yield* starting;
-        return;
-      }
       const input = yield* Queue.unbounded<Uint8Array, Cause.Done>();
       yield* Ref.set(lastSaid, undefined);
       const spawned = yield* Effect.try(() => [
         "daemon",
         "--gateway",
-        listening.value.address,
+        gateway.address,
         "--data-dir",
         options.dataDir(),
       ]).pipe(
         Effect.flatMap((args) =>
           fileSync.spawn(args, {
-            env: { [MIRROR_GATEWAY_TOKEN_ENV]: listening.value.token },
+            env: { [MIRROR_GATEWAY_TOKEN_ENV]: gateway.token },
             stdin: Stream.fromQueue(input),
           }),
         ),

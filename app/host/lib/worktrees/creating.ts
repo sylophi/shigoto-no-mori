@@ -3,14 +3,11 @@ import {
   type UnknownProjectError,
   type UnknownWorktreeError,
 } from "@shigomori/contracts/errors";
-import {
-  CarryOverReportSchema,
-  type CreateWorktreeResult,
-  type Worktree,
-  type WorktreeCarryOverComplete,
-  type WorktreeLifecyclePhase,
-  WorktreeLifecyclePhaseSchema,
-  WorktreeSchema,
+import type {
+  CreateWorktreeResult,
+  Worktree,
+  WorktreeCarryOverComplete,
+  WorktreeLifecyclePhase,
 } from "@shigomori/contracts/schemas";
 import { codeOf } from "@shigomori/engine/errorDocument";
 import * as Git from "@shigomori/engine/Git";
@@ -22,10 +19,9 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
 import { log } from "@shared/log";
 import * as Engine from "../Engine";
-import { findProject, findProjectAndWorktree } from "../projects";
+import { findProject, findProjectAndWorktree, hostWorktree } from "../projects";
 import * as Scripts from "../Scripts";
 import { scriptEventOf } from "./documents";
 
@@ -83,12 +79,6 @@ const createIn =
       ),
     );
 
-const decodeWorktree = Schema.decodeUnknownSync(WorktreeSchema);
-const decodeCarryOverReport = Schema.decodeUnknownSync(CarryOverReportSchema);
-const decodePhase = Schema.decodeUnknownSync(
-  WorktreeLifecyclePhaseSchema.fields.phase,
-);
-
 export const makeCreating = (removing: {
   readonly forceRemove: (input: {
     readonly projectId: string;
@@ -135,14 +125,14 @@ export const makeCreating = (removing: {
       const onEvent = (event: EngineWorktrees.WorktreeEvent) => {
         switch (event.event) {
           case "created": {
-            created = decodeWorktree(event.worktree);
+            created = hostWorktree(event.worktree);
             Deferred.doneUnsafe(made, Exit.succeed(created));
             notify.notifyCreated?.(created);
             break;
           }
           case "phase": {
             if (!created) break;
-            setPhase(created.id, decodePhase(event.phase));
+            setPhase(created.id, event.phase);
             break;
           }
           case "carryOver": {
@@ -150,7 +140,7 @@ export const makeCreating = (removing: {
             notify.notifyCarryOverComplete({
               projectId,
               worktreeId: created.id,
-              report: decodeCarryOverReport(event.report),
+              report: event.report,
             });
             break;
           }

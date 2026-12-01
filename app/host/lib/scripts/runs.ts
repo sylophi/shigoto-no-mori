@@ -260,7 +260,8 @@ export const makeRuns = ({
     });
 
     const start = Effect.fn("Scripts.start")(function* (args: RunArgs) {
-      const refused = marks.refusal(args.worktree.id, args.project.id);
+      const { worktree, project } = args.context;
+      const refused = marks.refusal(worktree.id, project.id);
       if (refused !== null) {
         return yield* new ScriptRefusedError({ reason: refused });
       }
@@ -272,21 +273,14 @@ export const makeRuns = ({
         ...baseEnv(),
         ...UNATTENDED_ENV,
         COLORTERM: "truecolor",
-        ...scriptEnvOf(
-          {
-            worktree: args.worktree,
-            project: args.project,
-            ...args.scriptEnv,
-          },
-          runScriptName(args.slot),
-        ),
+        ...scriptEnvOf(args.context, runScriptName(args.slot)),
       };
 
       const { pty, close } = yield* scriptRuns
         .open({
           shell: yield* shells.script,
           command: args.command,
-          cwd: args.worktree.path,
+          cwd: worktree.path,
           env,
           cols: DEFAULT_COLS,
           rows: DEFAULT_ROWS,
@@ -303,7 +297,7 @@ export const makeRuns = ({
       const startedAt = yield* Clock.currentTimeMillis;
       // Re-check after spawn in case a concurrent delete already swept this
       // worktree.
-      const refusedNow = marks.refusal(args.worktree.id, args.project.id);
+      const refusedNow = marks.refusal(worktree.id, project.id);
       if (refusedNow !== null) {
         yield* close({ graceMs: DEFAULT_GRACE_MS, wait: true });
         return yield* new ScriptRefusedError({ reason: refusedNow });
@@ -331,11 +325,11 @@ export const makeRuns = ({
       const record: RunRecord = {
         runId,
         pty,
-        projectId: args.project.id,
-        worktreeId: args.worktree.id,
+        projectId: project.id,
+        worktreeId: worktree.id,
         slot: args.slot,
-        worktreeName: args.worktree.name,
-        worktreePath: args.worktree.path,
+        worktreeName: worktree.name,
+        worktreePath: worktree.path,
         startedAt,
         exited: false,
         cancelling: false,

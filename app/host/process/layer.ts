@@ -28,7 +28,6 @@ import * as ScriptRuns from "@host/lib/scripts/ScriptRuns";
 import * as ProcessTrees from "@host/lib/scripts/ProcessTrees";
 import * as ScriptChanges from "@host/lib/scripts/ScriptChanges";
 import * as Terminals from "@host/lib/terminals/Terminals";
-import { terminalStart, terminalWorktrees } from "@host/ipc/scriptRun";
 import * as Villagers from "@host/lib/VillagerData";
 import * as Worktrees from "@host/lib/Worktrees";
 import * as GitWatcher from "@host/lib/GitWatcher";
@@ -49,7 +48,6 @@ import {
   hostHandlers,
   loopbackHandlers,
   mirrorChangesLayer,
-  mirrorDaemonChangesLayer,
   mirrorDaemonLayer,
   rootServices,
   scriptsChangedLayer,
@@ -85,7 +83,6 @@ const gitWatcher = logged("the git watcher", GitWatcher.layer);
 const remotePlanes = logged("the device hub", remotePlanesLayer);
 
 const mirrors = MirrorEngineLayer.layer.pipe(
-  Layer.provideMerge(mirrorDaemonChangesLayer),
   Layer.provideMerge(mirrorDaemonLayer),
   Layer.provideMerge(MirrorGateway.layer),
 );
@@ -174,12 +171,7 @@ const scriptsAndFoundation = (options: {
         ),
       ),
     ),
-    Layer.provideMerge(
-      Terminals.layer({
-        start: terminalStart,
-        worktrees: terminalWorktrees,
-      }),
-    ),
+    Layer.provideMerge(Terminals.layer(process.env)),
     Layer.provideMerge(scriptsChangedLayer),
     Layer.provideMerge(ScriptChanges.layer),
     Layer.provideMerge(ScriptRuns.layer),

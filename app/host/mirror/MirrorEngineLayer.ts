@@ -372,6 +372,7 @@ const make = Effect.gen(function* () {
   yield* daemon.changes.pipe(
     Stream.runForEach(() =>
       Effect.sync(() => {
+        ledger.changed();
         follower.sessionsChanged();
         runFork(
           Effect.ignore(

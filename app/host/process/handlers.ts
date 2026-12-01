@@ -15,7 +15,6 @@ import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
-import * as Schedule from "effect/Schedule";
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
 import { callFailureOf } from "@shigomori/contracts/errors";
 import { messageOf } from "@shigomori/engine/errorDocument";
@@ -158,20 +157,6 @@ export const mirrorChangesLayer = Layer.effectDiscard(
           ),
         ),
       ),
-      Effect.catchDefect((defect) => Effect.fail(defect)),
-      Effect.tapError((error) =>
-        Effect.sync(() =>
-          log.warn(
-            `[mirror] the changed push lost its picture: ${messageOf(error)}`,
-          ),
-        ),
-      ),
-      Effect.retry(
-        Schedule.min([
-          Schedule.exponential("1 second"),
-          Schedule.spaced("1 minute"),
-        ]),
-      ),
       Effect.forkScoped,
     ),
   ),
@@ -190,16 +175,6 @@ export const scriptsChangedLayer = Layer.effectDiscard(
 const fileSyncDir = () => join(dataDir(), "file-sync");
 
 export const mirrorDaemonLayer = MirrorDaemon.layer({ dataDir: fileSyncDir });
-
-export const mirrorDaemonChangesLayer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const ledger = yield* MirrorLedger;
-    yield* (yield* MirrorDaemon.MirrorDaemon).changes.pipe(
-      Stream.runForEach(() => Effect.sync(ledger.changed)),
-      Effect.forkScoped,
-    );
-  }),
-);
 
 function teardownStep(what: string, run: () => unknown): Promise<void> {
   return warnOnFailure(`[account] ${what} failed`, run);

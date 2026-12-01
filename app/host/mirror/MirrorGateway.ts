@@ -1,12 +1,8 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { createServer, type Socket } from "node:net";
@@ -42,9 +38,7 @@ export const MIRROR_GATEWAY_TOKEN_ENV = "SM_MIRROR_GATEWAY_TOKEN";
 
 const PrefaceSchema = Schema.fromJsonString(
   Schema.Struct({
-    token: Schema.optional(
-      Schema.String.pipe(Schema.catchDecoding(() => Effect.succeedSome(""))),
-    ),
+    token: Schema.String,
     deviceId: Schema.NonEmptyString,
     projectId: Schema.NonEmptyString,
     worktreeId: WorktreeIdSchema,
@@ -72,7 +66,6 @@ const PREFACE_LIMIT_BYTES = 8 * 1024;
 const PREFACE_TIMEOUT_MS = 10_000;
 // Leaves room for port forwards within the per-link channel budget.
 const MAX_STREAMS = MAX_CHANNELS_PER_LINK - MAX_CONNS_PER_DEVICE;
-const BIND_RETRY = "30 seconds";
 
 function readPreface(
   socket: Socket,
@@ -120,22 +113,17 @@ function readPreface(
   });
 }
 
-export type MirrorGatewayAddress = {
-  readonly address: string;
-  readonly token: string;
-};
-
 export class MirrorGateway extends Context.Service<
   MirrorGateway,
   {
-    readonly listening: Effect.Effect<Option.Option<MirrorGatewayAddress>>;
+    readonly address: string;
+    readonly token: string;
   }
 >()("sm/host/MirrorGateway") {}
 
 const make = Effect.gen(function* () {
   const reach = yield* PeerReach.PeerReach;
   const ledger = yield* MirrorLedger;
-  const listening = yield* Ref.make(Option.none<MirrorGatewayAddress>());
   const streams = new Set<BridgedConn>();
   const mirrors = new Set<BridgedConn>();
   const run = yield* FiberSet.makeRuntimePromise<
@@ -170,7 +158,7 @@ const make = Effect.gen(function* () {
           return;
         }
         const preface = decoded.success;
-        if (!secretsMatch(preface.token ?? "", token)) {
+        if (!secretsMatch(preface.token, token)) {
           log.warn("[mirror] gateway refused a connection with a bad token");
           socket.end("error bad preface\n");
           return;
@@ -247,7 +235,7 @@ const make = Effect.gen(function* () {
     return conn;
   };
 
-  const bind = Effect.acquireRelease(
+  const bound = yield* Effect.acquireRelease(
     Effect.tryPromise(async () => {
       const token = mintHexId();
       const listener = createServer(
@@ -257,37 +245,15 @@ const make = Effect.gen(function* () {
       listener.on("error", () => {});
       const port = await listenLoopback(listener, 0);
       return { listener, address: `127.0.0.1:${port}`, token };
-    }),
+    }).pipe(Effect.orDie),
     ({ listener }) =>
-      Effect.gen(function* () {
-        yield* Ref.set(listening, Option.none());
+      Effect.sync(() => {
         listener.close();
         for (const conn of streams) conn.destroy();
       }),
-  ).pipe(
-    Effect.flatMap(({ address, token }) =>
-      Ref.set(listening, Option.some({ address, token })),
-    ),
-    Effect.tapError((error) =>
-      Effect.logWarning(
-        `[mirror] gateway failed to bind, retrying: ${messageOf(error.cause)}`,
-      ),
-    ),
   );
 
-  // The first bind is part of the layer's start, so the daemon spawns with an
-  // address.
-  if (Exit.isFailure(yield* Effect.exit(bind))) {
-    yield* bind.pipe(
-      Effect.retry(Schedule.spaced(BIND_RETRY)),
-      Effect.delay(BIND_RETRY),
-      Effect.forkScoped,
-    );
-  }
-
-  return MirrorGateway.of({
-    listening: Ref.get(listening),
-  });
+  return MirrorGateway.of({ address: bound.address, token: bound.token });
 });
 
 export const layer = Layer.effect(MirrorGateway, make);

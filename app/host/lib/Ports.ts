@@ -40,21 +40,6 @@ const POOL_TTL = Duration.seconds(10);
 // for a wedged listener.
 const PROBE_TIMEOUT_MS = 400;
 
-function worktreeKey(projectId: string, worktreeId: string): string {
-  return `${projectId}:${worktreeId}`;
-}
-
-function parseWorktreeKey(key: string): {
-  projectId: string;
-  worktreeId: string;
-} {
-  const [projectId, worktreeId, ...extra] = key.split(":");
-  if (projectId === undefined || worktreeId === undefined || extra.length > 0) {
-    throw new Error(`worktree key ${key} is not projectId:worktreeId`);
-  }
-  return { projectId, worktreeId };
-}
-
 const make = Effect.gen(function* () {
   // A failed read is a defect: the list has no failure of its own.
   const engine = yield* Effect.context<Engine.Services>();
@@ -66,18 +51,19 @@ const make = Effect.gen(function* () {
     INSTALLED_TTL,
   );
 
-  const identities = yield* keptAnswers((key: string) => {
-    const { projectId, worktreeId } = parseWorktreeKey(key);
-    return findWorktreeIdentity(projectId, worktreeId).pipe(
-      Effect.provide(engine),
-    );
-  }, IDENTITY_TTL);
+  const identities = yield* keptAnswers(
+    ({ projectId, worktreeId }: Worktree) =>
+      findWorktreeIdentity(projectId, worktreeId).pipe(Effect.provide(engine)),
+    IDENTITY_TTL,
+  );
   const identityOf = (worktree: Worktree) =>
-    identities.get(worktreeKey(worktree.projectId, worktree.worktreeId)).pipe(
-      Effect.asSome,
-      Effect.catchTag("UnknownWorktreeError", () => Effect.succeedNone),
-      Effect.orDie,
-    );
+    identities
+      .get({ projectId: worktree.projectId, worktreeId: worktree.worktreeId })
+      .pipe(
+        Effect.asSome,
+        Effect.catchTag("UnknownWorktreeError", () => Effect.succeedNone),
+        Effect.orDie,
+      );
 
   const poolPorts = yield* keptAnswers(
     (dir: string) =>

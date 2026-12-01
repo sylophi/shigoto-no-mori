@@ -241,7 +241,7 @@ const CarryOverFailureSchema = Schema.Struct({
   source: Schema.optional(Schema.String),
 });
 
-export const CarryOverReportSchema = Schema.Struct({
+const CarryOverReportSchema = Schema.Struct({
   applied: Schema.Natural,
   failures: Schema.Array(CarryOverFailureSchema),
   includeFailures: Schema.optional(Schema.Array(CarryOverFailureSchema)),

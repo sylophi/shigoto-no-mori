@@ -3,11 +3,13 @@ import { lifecycleCommand } from "@shigomori/contracts/lifecycleScripts";
 import { scriptsContract } from "@shigomori/contracts/modules/scripts";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import * as Views from "@host/lib/Views";
-import { findProject } from "@host/lib/projects";
+import { findProjectAndWorktree } from "@host/lib/projects";
+import * as EngineConfig from "@shigomori/engine/Config";
+import * as EngineWorktrees from "@shigomori/engine/Worktrees";
 import * as Scripts from "@host/lib/Scripts";
 import * as OrphanSweep from "@host/lib/scripts/OrphanSweep";
 import type { HandlerContext } from "@shared/ipc/transport";
-import { prepareScriptRun, scriptEventNotifier } from "../scriptRun";
+import { scriptEventNotifier } from "../scriptRun";
 import type { HostServices } from "@host/process/services";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -37,22 +39,32 @@ export const scriptsViews: ViewHandlers<
 export const scriptsHandlers = {
   run: ({ projectId, worktreeId, script }, handlerCtx: HandlerContext) =>
     Effect.gen(function* () {
-      const project = yield* findProject(projectId);
-      const ctx = yield* prepareScriptRun(project, worktreeId);
+      const located = yield* findProjectAndWorktree(projectId, worktreeId);
+      const [config, context] = yield* Effect.all(
+        [
+          Effect.flatMap(EngineConfig.Config, (engineConfig) =>
+            engineConfig.readProject(
+              EngineConfig.projectScope(located.project),
+            ),
+          ),
+          Effect.flatMap(EngineWorktrees.Worktrees, (worktrees) =>
+            worktrees.scriptContext(located),
+          ),
+        ],
+        { concurrency: 2 },
+      );
       const slot = lifecycleSlot(script);
-      const command = lifecycleCommand(slot, ctx.config, ctx.worktree.path);
+      const command = lifecycleCommand(slot, config, located.worktree.path);
       if (!command) {
         return yield* new UnconfiguredScriptError({
           script,
-          project: project.name,
+          project: located.project.name,
         });
       }
       const runId = yield* (yield* Scripts.Scripts).start({
         command,
         slot,
-        worktree: ctx.worktree,
-        project,
-        scriptEnv: ctx.scriptEnv,
+        context,
         notify: scriptEventNotifier(handlerCtx),
       });
       return { runId };

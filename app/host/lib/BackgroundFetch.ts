@@ -8,7 +8,6 @@ import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Git from "@shigomori/engine/Git";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
@@ -19,12 +18,13 @@ import * as PullRequestMaps from "@host/lib/githubCli/PullRequestMaps";
 import { findProject, listedProjects } from "@host/lib/projects";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import * as Scripts from "@host/lib/Scripts";
-import { sweepAutoPull } from "@host/lib/worktrees/autoPullSweep";
+import { autoPullWorktree } from "@host/lib/worktrees/autoPull";
 import * as HostPushes from "@host/lib/HostPushes";
 import { elapsedMillisUnsafe } from "@shigomori/engine/elapsed";
 import { log } from "@shared/log";
 import {
   ageOf as ageBetween,
+  keptAnswers,
   type Stamp,
   stampOf,
 } from "@shigomori/engine/keptAnswers";
@@ -76,7 +76,6 @@ const make = Effect.gen(function* () {
   const runs = yield* FiberSet.make();
   const inbox = yield* Queue.unbounded<Effect.Effect<void>>();
   const lastFetchedAt = new Map<string, Stamp>();
-  const fetchInFlight = new Map<string, Deferred.Deferred<boolean>>();
   const lastPullRequestSweepAt = new Map<string, Stamp>();
   const remoteRefs = new Map<string, string>();
   // So a run of failures warns once.
@@ -96,29 +95,40 @@ const make = Effect.gen(function* () {
         [project],
         { primaryRef: false },
       );
-      const { pulled, failed } = yield* sweepAutoPull(
-        identities.rows,
-        (worktreeId) =>
-          scripts.runningIn(worktreeId) > 0 ||
-          scripts.deleteIds().has(worktreeId),
-      );
-      for (const { worktree, commits } of pulled) {
-        log.info(
-          `[auto-pull] ${worktree.path}: fast-forwarded ${commits} commit(s)`,
-        );
-      }
       const wasFailing = failingAutoPulls.get(projectId);
-      for (const { worktree, message } of failed) {
-        if (wasFailing?.has(worktree.id)) continue;
-        log.warn(`[auto-pull] ${worktree.path}: ${message}`);
+      const failing = new Set<string>();
+      let pulled = false;
+      // Sequential: marked worktrees are rare, and one git at a time keeps the
+      // sweep from stacking onto the row probes the same fetch triggered.
+      for (const worktree of identities.rows) {
+        if (!worktree.autoPull) continue;
+        const commits = yield* autoPullWorktree(
+          worktree,
+          () =>
+            scripts.runningIn(worktree.id) > 0 ||
+            scripts.deleteIds().has(worktree.id),
+        ).pipe(
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              failing.add(worktree.id);
+              if (!wasFailing?.has(worktree.id)) {
+                log.warn(`[auto-pull] ${worktree.path}: ${error.message}`);
+              }
+              return 0;
+            }),
+          ),
+        );
+        if (commits > 0) {
+          pulled = true;
+          log.info(
+            `[auto-pull] ${worktree.path}: fast-forwarded ${commits} commit(s)`,
+          );
+        }
       }
-      failingAutoPulls.set(
-        projectId,
-        new Set(failed.map((f) => f.worktree.id)),
-      );
+      failingAutoPulls.set(projectId, failing);
       // A ref move the app made itself, announced as the git watcher announces
       // any.
-      if (pulled.length > 0) {
+      if (pulled) {
         yield* pushes.publish(gitContract, "projectChanged", { projectId });
       }
     }).pipe(
@@ -181,6 +191,11 @@ const make = Effect.gen(function* () {
     );
 
   // A request landing during a fetch joins it rather than spawn a second git.
+  const fetches = yield* keptAnswers(
+    ({ projectId, projectPath }: { projectId: string; projectPath: string }) =>
+      fetchProject(projectId, projectPath),
+    0,
+  );
   const maybeFetchProject = (
     projectId: string,
     projectPath: string,
@@ -190,18 +205,7 @@ const make = Effect.gen(function* () {
       const fetchedAt = lastFetchedAt.get(projectId);
       if (fetchedAt !== undefined && ageOf(fetchedAt) < maxAgeMs)
         return Effect.succeed(false);
-      const running = fetchInFlight.get(projectId);
-      if (running) return Deferred.await(running);
-      const fetching = Deferred.makeUnsafe<boolean>();
-      fetchInFlight.set(projectId, fetching);
-      return fetchProject(projectId, projectPath).pipe(
-        Effect.onExit((exit) =>
-          Effect.sync(() => {
-            fetchInFlight.delete(projectId);
-            Deferred.doneUnsafe(fetching, exit);
-          }),
-        ),
-      );
+      return fetches.get({ projectId, projectPath });
     });
 
   const sweepProjectPullRequests = (project: Project) =>

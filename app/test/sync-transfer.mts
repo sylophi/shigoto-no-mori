@@ -325,9 +325,17 @@ it("transplant (scripts running): the teardown refuses, saying the scripts still
     scripts.start({
       command: 'node -e "setTimeout(() => {}, 30000)"',
       slot: { kind: "package", name: "sleep" },
-      worktree: { id: wt5Id, name: "wt5", branch: "feature5", path: wt5Path },
-      project: { id: sourceProjectId, path: sourceRepo, name: "source" },
-      scriptEnv,
+      context: {
+        worktree: {
+          id: wt5Id,
+          name: "wt5",
+          branch: "feature5",
+          path: wt5Path,
+          isExternal: false,
+        },
+        project: { id: sourceProjectId, path: sourceRepo, name: "source" },
+        ...scriptEnv,
+      },
       notify: () => {},
     }),
   );
