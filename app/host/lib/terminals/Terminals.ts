@@ -33,6 +33,10 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ProcessTable from "@shigomori/engine/ProcessTable";
+import { scriptEnvOf } from "@shigomori/contracts/scriptEnv";
+import * as EngineWorktrees from "@shigomori/engine/Worktrees";
+import type * as Engine from "../Engine";
+import { findProject, findProjectAndWorktree } from "../projects";
 import * as ProcessTrees from "../scripts/ProcessTrees";
 import { type PtyHandle, PtySpawnError, spawn } from "../scripts/ScriptRuns";
 import { type History, makeHistory } from "./history";
@@ -53,7 +57,7 @@ type OpenInput = Owner & {
   readonly command?: string;
 };
 
-export type Start = {
+type Start = {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
 };
@@ -254,39 +258,48 @@ export class Terminals extends Context.Service<
   }
 >()("sm/host/Terminals") {}
 
-const make = <R, E>(options: {
-  readonly start: (
-    owner: Owner,
-  ) => Effect.Effect<Start, UnknownProjectError | UnknownWorktreeError, R>;
-  readonly worktrees: (
-    projectId: string,
-  ) => Effect.Effect<
-    ReadonlyArray<{ readonly id: string; readonly path: string }>,
-    UnknownProjectError | E,
-    R
-  >;
-}) =>
+const make = (baseEnv: NodeJS.ProcessEnv) =>
   Effect.gen(function* () {
-    const startContext = yield* Effect.context<R>();
+    const engine = yield* Effect.context<Engine.Services>();
     const startOf = (owner: Owner) =>
-      options.start(owner).pipe(Effect.provide(startContext));
-    // Return null on empty listing or uncertain errors so transient failures
-    // don't close live terminals.
+      Effect.gen(function* () {
+        const located = yield* findProjectAndWorktree(
+          owner.projectId,
+          owner.worktreeId,
+        );
+        const context = yield* (yield* EngineWorktrees.Worktrees).scriptContext(
+          located,
+        );
+        return {
+          cwd: located.worktree.path,
+          env: {
+            ...baseEnv,
+            TERM: "xterm-256color",
+            COLORTERM: "truecolor",
+            ...scriptEnvOf(context),
+          },
+        } satisfies Start;
+      }).pipe(Effect.provide(engine));
+    // Return null on empty listing or uncertain errors so transient failures don't close live terminals.
     const presentIn = (
       projectId: string,
       gone: (projectId: string) => boolean,
     ) =>
-      options.worktrees(projectId).pipe(
-        Effect.map((worktrees) =>
-          worktrees.length === 0
-            ? null
-            : new Map(worktrees.map((w) => [w.id, w.path])),
-        ),
+      Effect.gen(function* () {
+        const project = yield* findProject(projectId);
+        const { rows } = yield* (yield* EngineWorktrees.Worktrees).identityList(
+          [project],
+          { primaryRef: false },
+        );
+        return rows.length === 0
+          ? null
+          : new Map(rows.map((w) => [w.id, w.path]));
+      }).pipe(
         Effect.catchTag("UnknownProjectError", () =>
           Effect.succeed(gone(projectId) ? new Map<string, string>() : null),
         ),
         Effect.catchCause(() => Effect.succeed(null)),
-        Effect.provide(startContext),
+        Effect.provide(engine),
       );
     const layerScope = yield* Effect.scope;
     const processTable = yield* ProcessTable.ProcessTable;
@@ -866,5 +879,5 @@ const make = <R, E>(options: {
     });
   });
 
-export const layer = <R, E>(options: Parameters<typeof make<R, E>>[0]) =>
-  Layer.effect(Terminals, make(options));
+export const layer = (baseEnv: NodeJS.ProcessEnv) =>
+  Layer.effect(Terminals, make(baseEnv));

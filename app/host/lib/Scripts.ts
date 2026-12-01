@@ -26,7 +26,7 @@ import { type LifecycleRuns, makeRuns } from "./scripts/runs";
 import type { PtySpawnError } from "./scripts/ScriptRuns";
 import { makeUnderWay, type ScriptsBusy } from "./scripts/underWay";
 
-export type { NotifyScriptEvent, ScriptEnvValues } from "./scripts/documents";
+export type { NotifyScriptEvent } from "./scripts/documents";
 
 export class Scripts extends Context.Service<
   Scripts,
