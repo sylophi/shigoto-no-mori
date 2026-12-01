@@ -221,6 +221,9 @@ export const makeStacks = ({
     const settleMergeability = (repo: string, number: number) =>
       github.findByNumber(repo, number, ["mergeStateStatus"]).pipe(
         Effect.map(Option.map((pr) => pr.mergeStateStatus ?? "")),
+        Effect.catchTag("GitHubOutputError", () =>
+          Effect.succeed(Option.some("")),
+        ),
         Effect.orElseSucceed(() => Option.none<string>()),
         Effect.repeat({
           schedule: settling,
