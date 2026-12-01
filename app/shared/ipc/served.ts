@@ -16,14 +16,14 @@ import type {
 import * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
 
-export type Invoke<Ctx, E = CallFailure> = (
+export type Invoke<Ctx> = (
   input: unknown,
   ctx: Ctx,
-) => Effect.Effect<unknown, E>;
+) => Effect.Effect<unknown, CallFailure>;
 
 type View = (input: unknown) => Stream.Stream<unknown, unknown>;
 
-export type Served<Ctx, E = CallFailure> = {
+export type Served<Ctx> = {
   readonly serve: <M extends ContractModule>(
     module: M,
     handlers: Handlers<M, Ctx> | EffectHandlers<M, Ctx>,
@@ -32,18 +32,12 @@ export type Served<Ctx, E = CallFailure> = {
     module: M,
     views: ViewHandlers<M, never>,
   ) => void;
-  readonly invokeOf: (call: ContractCall) => Invoke<Ctx, E> | undefined;
+  readonly invokeOf: (call: ContractCall) => Invoke<Ctx> | undefined;
   readonly viewOf: (call: ContractCall) => View | undefined;
 };
 
-export function createServed<Ctx, E = CallFailure>(
-  options: {
-    readonly failure?: (error: unknown) => E;
-  } = {},
-): Served<Ctx, E> {
-  const failure =
-    options.failure ?? ((error: unknown) => callFailureOf(error) as E);
-  const invokes = new Map<string, Invoke<Ctx, E>>();
+export function createServed<Ctx>(): Served<Ctx> {
+  const invokes = new Map<string, Invoke<Ctx>>();
   const views = new Map<string, View>();
   const once = (call: ContractCall) => {
     const channel = channelOf(call);
@@ -59,17 +53,17 @@ export function createServed<Ctx, E = CallFailure>(
     invokes.set(once(call), (input, ctx) =>
       Effect.try({
         try: () => handler(input, ctx),
-        catch: failure,
+        catch: callFailureOf,
       }).pipe(
         Effect.flatMap((answer) =>
           Effect.isEffect(answer)
             ? (answer as Effect.Effect<unknown, unknown>)
             : Effect.tryPromise({
                 try: async () => answer,
-                catch: failure,
+                catch: callFailureOf,
               }),
         ),
-        Effect.mapError(failure),
+        Effect.mapError(callFailureOf),
       ),
     );
   };
