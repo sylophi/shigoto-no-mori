@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { AppShellView } from "../views/AppShellView.tsx";
 import { PhoneTabBarView } from "../views/PhoneTabBarView.tsx";
-import { MODAL_BACKDROP, ModalBox } from "../primitives/modal-shell.tsx";
 import { cn } from "../lib/utils.ts";
 
 export type SceneWindow = "desktop" | "phone";
@@ -18,17 +17,12 @@ export function windowShell(
 export function SceneWindowFrame({
   window = "desktop",
   sidebar,
-  backBar,
   pathname = "/forest/inbox",
-  overlays,
   children,
 }: {
   window?: SceneWindow;
   sidebar?: ReactNode;
-  backBar?: ReactNode;
   pathname?: string;
-  // Where the live app portals its menus and dialogs.
-  overlays?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -36,7 +30,6 @@ export function SceneWindowFrame({
       phone={window === "phone"}
       hasLocalHost={window === "desktop"}
       sidebar={sidebar}
-      backBar={backBar}
       tabBar={
         <PhoneTabBarView
           pathname={pathname}
@@ -45,25 +38,9 @@ export function SceneWindowFrame({
           onNavigate={() => {}}
         />
       }
-      overlays={overlays}
     >
       {children}
     </AppShellView>
-  );
-}
-
-// Drawn in place, since a portal draws nothing on a server.
-export function SceneDialog({
-  className,
-  children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className={cn("absolute", MODAL_BACKDROP)}>
-      <ModalBox className={className}>{children}</ModalBox>
-    </div>
   );
 }
 

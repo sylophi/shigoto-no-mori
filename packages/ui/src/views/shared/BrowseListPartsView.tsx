@@ -13,7 +13,7 @@ import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 
 // On every row, `..` included, so isBrowseRow tells "a row is highlighted"
 // from "nothing is".
-export const BROWSE_VALUE_PREFIX = "browse:";
+const BROWSE_VALUE_PREFIX = "browse:";
 export const BROWSE_UP = `${BROWSE_VALUE_PREFIX}up`;
 
 export function browseValue(path: string): string {

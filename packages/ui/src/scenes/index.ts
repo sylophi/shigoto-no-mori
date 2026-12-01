@@ -1,24 +1,10 @@
 import type { ComponentType } from "react";
 import type { SceneWindow } from "./frame.tsx";
-import {
-  FolderPickerScene,
-  MarksScene,
-  MissingWorktreeScene,
-  PathPickerScene,
-  PeerProjectPageScene,
-} from "./shared.tsx";
-import {
-  CrashScene,
-  FirstRunScene,
-  ForestPageScene,
-  PhoneInboxScene,
-  PhoneNotFoundScene,
-} from "./shell.tsx";
+import { MarksScene } from "./shared.tsx";
+import { CrashScene, PhoneInboxScene } from "./shell.tsx";
 import { DevicesPageScene, DevicesPartsScene } from "./devices.tsx";
 import {
-  SettingsAppearanceScene,
   SettingsDialogsScene,
-  SettingsGeneralScene,
   SettingsKeyboardStatesScene,
   SettingsPartsScene,
 } from "./settings.tsx";
@@ -30,39 +16,10 @@ import {
   MirrorReviewScene,
   TransplantReviewScene,
 } from "./flows.tsx";
-import {
-  ConfigureScene,
-  HomeEmptyScene,
-  HomeScene,
-  ProjectPagesPartsScene,
-  TidyScene,
-} from "./projectPages.tsx";
-import {
-  AddProjectPartsScene,
-  AddProjectScene,
-  NewWorktreeBranchScene,
-  NewWorktreeScene,
-} from "./newCheckouts.tsx";
-import {
-  ChangesPageScene,
-  CommitPageScene,
-  DiffPartsScene,
-} from "./diffPages.tsx";
-import { FilesPageScene, FilesPartsScene } from "./files.tsx";
-import {
-  MigrationDoneScene,
-  MigrationImportStuckScene,
-  MigrationMovingScene,
-  MigrationStillStuckScene,
-  MigrationStuckScene,
-  MigrationWaitingScene,
-} from "./steps.tsx";
-import { LivePageScene, LiveQuietScene } from "./live.tsx";
-import {
-  PaletteEmptyScene,
-  PalettePickedScene,
-  PaletteScene,
-} from "./palette.tsx";
+import { HomeEmptyScene, ProjectPagesPartsScene } from "./projectPages.tsx";
+import { AddProjectPartsScene, NewWorktreeScene } from "./newCheckouts.tsx";
+import { DiffPartsScene } from "./diffPages.tsx";
+import { FilesPartsScene } from "./files.tsx";
 import { GuidePartsScene } from "./guide.tsx";
 import { HostBandScene } from "./hostBand.tsx";
 import {
@@ -85,15 +42,6 @@ const DESKTOP = { size: [920, 720], window: "desktop" } as const;
 const PHONE = { size: [390, 844], window: "phone" } as const;
 
 export const scenes = {
-  firstRun: { Scene: FirstRunScene, ...DESKTOP },
-  migrationWaiting: { Scene: MigrationWaitingScene, ...DESKTOP },
-  migrationImportStuck: { Scene: MigrationImportStuckScene, ...DESKTOP },
-  migrationMoving: { Scene: MigrationMovingScene, ...DESKTOP },
-  migrationStuck: { Scene: MigrationStuckScene, ...DESKTOP },
-  migrationStillStuck: { Scene: MigrationStillStuckScene, ...DESKTOP },
-  migrationDone: { Scene: MigrationDoneScene, ...DESKTOP },
-  forestPage: { Scene: ForestPageScene, ...DESKTOP },
-  phoneNotFound: { Scene: PhoneNotFoundScene, ...PHONE },
   phoneInbox: { Scene: PhoneInboxScene, ...PHONE },
   sidebarParts: { Scene: SidebarPartsScene, size: [920, 560] },
   worktreePage: { Scene: WorktreePageScene, ...DESKTOP },
@@ -108,8 +56,6 @@ export const scenes = {
   flowParts: { Scene: FlowPartsScene, size: [1100, 800] },
   devicesPage: { Scene: DevicesPageScene, ...DESKTOP },
   devicesParts: { Scene: DevicesPartsScene, size: [1200, 1500] },
-  settingsGeneral: { Scene: SettingsGeneralScene, ...DESKTOP },
-  settingsAppearance: { Scene: SettingsAppearanceScene, ...DESKTOP },
   settingsParts: { Scene: SettingsPartsScene, size: [1200, 2050] },
   settingsKeyboardStates: {
     Scene: SettingsKeyboardStatesScene,
@@ -118,32 +64,15 @@ export const scenes = {
   settingsDialogs: { Scene: SettingsDialogsScene, size: [1500, 900] },
   visitors: { Scene: VisitorsScene, ...DESKTOP },
   villagersParts: { Scene: VillagersPartsScene, size: [1200, 1100] },
-  configure: { Scene: ConfigureScene, ...DESKTOP },
-  projectPagesParts: { Scene: ProjectPagesPartsScene, size: [1300, 1700] },
-  tidy: { Scene: TidyScene, ...DESKTOP },
-  home: { Scene: HomeScene, ...DESKTOP },
+  projectPagesParts: { Scene: ProjectPagesPartsScene, size: [1300, 1820] },
   homeEmpty: { Scene: HomeEmptyScene, size: [700, 300] },
   newWorktree: { Scene: NewWorktreeScene, ...DESKTOP },
-  newWorktreeBranch: { Scene: NewWorktreeBranchScene, ...DESKTOP },
-  addProject: { Scene: AddProjectScene, ...DESKTOP },
   addProjectParts: { Scene: AddProjectPartsScene, size: [1300, 1500] },
-  changesPage: { Scene: ChangesPageScene, ...DESKTOP },
-  commitPage: { Scene: CommitPageScene, ...DESKTOP },
   diffParts: { Scene: DiffPartsScene, size: [1300, 900] },
-  filesPage: { Scene: FilesPageScene, ...DESKTOP },
   filesParts: { Scene: FilesPartsScene, size: [900, 700] },
-  livePage: { Scene: LivePageScene, size: [1300, 900], window: "desktop" },
-  liveQuiet: { Scene: LiveQuietScene, ...DESKTOP },
-  palette: { Scene: PaletteScene, ...DESKTOP },
-  palettePicked: { Scene: PalettePickedScene, ...DESKTOP },
-  paletteEmpty: { Scene: PaletteEmptyScene, ...DESKTOP },
   guideParts: { Scene: GuidePartsScene, size: [720, 620] },
   hostBand: { Scene: HostBandScene, size: [720, 200] },
   crash: { Scene: CrashScene, size: [480, 360] },
-  peerProjectPage: { Scene: PeerProjectPageScene, ...DESKTOP },
-  missingWorktree: { Scene: MissingWorktreeScene, ...DESKTOP },
   marks: { Scene: MarksScene, size: [640, 480] },
-  folderPicker: { Scene: FolderPickerScene, ...DESKTOP },
-  pathPicker: { Scene: PathPickerScene, ...DESKTOP },
   terminalParts: { Scene: TerminalPartsScene, size: [900, 960] },
 } satisfies Record<string, Scene>;
