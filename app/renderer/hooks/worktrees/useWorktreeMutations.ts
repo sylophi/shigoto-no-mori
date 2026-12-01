@@ -231,19 +231,7 @@ export function isOwnDeletePending(
   return queryClient.isMutating(deleteFilters(deviceId, worktreeId)) > 0;
 }
 
-export function forgetDeletedWorktree(
-  queryClient: QueryClient,
-  registry: AtomRegistry.AtomRegistry,
-  deviceId: string,
-  projectId: string,
-  worktreeId: string,
-): void {
-  forgetDeletedWorktrees(queryClient, registry, deviceId, projectId, [
-    worktreeId,
-  ]);
-}
-
-function forgetDeletedWorktrees(
+export function forgetDeletedWorktrees(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
   deviceId: string,
@@ -309,12 +297,12 @@ export function useDeleteWorktree() {
     },
     onSuccess: (data, vars) => {
       if (data.ok) {
-        forgetDeletedWorktree(
+        forgetDeletedWorktrees(
           queryClient,
           registry,
           deviceId,
           vars.projectId,
-          vars.worktreeId,
+          [vars.worktreeId],
         );
       }
     },

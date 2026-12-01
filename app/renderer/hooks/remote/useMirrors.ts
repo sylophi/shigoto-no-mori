@@ -42,7 +42,7 @@ import { deviceStatusView } from "@shigomori/ui/lib/deviceStatus.ts";
 import { useHasLocalHost } from "@/lib/localHost";
 import { useViewsWanted } from "@/hooks/remote/useRemoteForests";
 import { invalidateHostDevice } from "@/lib/queryKeys";
-import { forgetDeletedWorktree } from "@/hooks/worktrees/useWorktreeMutations";
+import { forgetDeletedWorktrees } from "@/hooks/worktrees/useWorktreeMutations";
 import { notifyError, toast } from "@/lib/toast";
 import { useApi } from "@/lib/runtime/pageApi";
 import { useAcceptsCommands } from "@/hooks/account/useAccount";
@@ -372,12 +372,12 @@ export function useMirrorControls() {
       if (error !== null && !isMirrorCopyStayed(error)) return;
       const removed = error === null && result?.removedCopy !== false;
       if (removed && session.deviceId === localDeviceId) {
-        forgetDeletedWorktree(
+        forgetDeletedWorktrees(
           queryClient,
           registry,
           localDeviceId,
           session.projectId,
-          session.worktreeId,
+          [session.worktreeId],
         );
       } else {
         invalidateHostDevice(queryClient, session.deviceId);
