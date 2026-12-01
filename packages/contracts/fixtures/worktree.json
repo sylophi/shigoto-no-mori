@@ -1,76 +1,4 @@
 {
-  "CarryOverReportSchema": {
-    "accepts": [
-      {
-        "applied": 3,
-        "failures": [
-          {
-            "path": ".env.local",
-            "reason": "Source missing in every checkout"
-          }
-        ],
-        "includeFailures": [
-          {
-            "path": ".worktreeinclude",
-            "reason": "line 4: unterminated character class",
-            "source": "/Users/alex/.sm/worktrees/shigoto-no-mori/brave-badger"
-          }
-        ],
-        "sourced": [
-          {
-            "path": "app/.env",
-            "source": "/Users/alex/.sm/worktrees/shigoto-no-mori/brave-badger",
-            "copiedInstead": true
-          },
-          {
-            "path": ".claude/settings.local.json",
-            "source": "/Users/alex/.sm/worktrees/shigoto-no-mori/brave-badger"
-          }
-        ]
-      },
-      {
-        "applied": 0,
-        "failures": []
-      }
-    ],
-    "normalizes": [
-      {
-        "input": {
-          "applied": 1,
-          "failures": [
-            {
-              "path": "app/.env",
-              "reason": "Destination already exists",
-              "kind": "copy"
-            }
-          ],
-          "skipped": 0
-        },
-        "output": {
-          "applied": 1,
-          "failures": [
-            {
-              "path": "app/.env",
-              "reason": "Destination already exists"
-            }
-          ]
-        }
-      }
-    ],
-    "rejects": [
-      {
-        "applied": -1,
-        "failures": []
-      },
-      {
-        "applied": 1.5,
-        "failures": []
-      },
-      {
-        "applied": 1
-      }
-    ]
-  },
   "CheckoutBranchPayloadSchema": {
     "accepts": [
       {
@@ -1055,6 +983,45 @@
           "applied": 0,
           "failures": []
         }
+      },
+      {
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "worktreeId": "e0f76c6cc80a",
+        "report": {
+          "applied": 3,
+          "failures": [
+            {
+              "path": ".env.local",
+              "reason": "Source missing in every checkout"
+            }
+          ],
+          "includeFailures": [
+            {
+              "path": ".worktreeinclude",
+              "reason": "line 4: unterminated character class",
+              "source": "/Users/alex/.sm/worktrees/shigoto-no-mori/brave-badger"
+            }
+          ],
+          "sourced": [
+            {
+              "path": "app/.env",
+              "source": "/Users/alex/.sm/worktrees/shigoto-no-mori/brave-badger",
+              "copiedInstead": true
+            },
+            {
+              "path": ".claude/settings.local.json",
+              "source": "/Users/alex/.sm/worktrees/shigoto-no-mori/brave-badger"
+            }
+          ]
+        }
+      },
+      {
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "worktreeId": "e0f76c6cc80a",
+        "report": {
+          "applied": 0,
+          "failures": []
+        }
       }
     ],
     "normalizes": [
@@ -1076,12 +1043,65 @@
             "failures": []
           }
         }
+      },
+      {
+        "input": {
+          "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+          "worktreeId": "e0f76c6cc80a",
+          "report": {
+            "applied": 1,
+            "failures": [
+              {
+                "path": "app/.env",
+                "reason": "Destination already exists",
+                "kind": "copy"
+              }
+            ],
+            "skipped": 0
+          }
+        },
+        "output": {
+          "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+          "worktreeId": "e0f76c6cc80a",
+          "report": {
+            "applied": 1,
+            "failures": [
+              {
+                "path": "app/.env",
+                "reason": "Destination already exists"
+              }
+            ]
+          }
+        }
       }
     ],
     "rejects": [
       {
         "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
         "worktreeId": "e0f76c6cc80a"
+      },
+      {
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "worktreeId": "e0f76c6cc80a",
+        "report": {
+          "applied": -1,
+          "failures": []
+        }
+      },
+      {
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "worktreeId": "e0f76c6cc80a",
+        "report": {
+          "applied": 1.5,
+          "failures": []
+        }
+      },
+      {
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "worktreeId": "e0f76c6cc80a",
+        "report": {
+          "applied": 1
+        }
       }
     ]
   },
