@@ -41,7 +41,7 @@ export const TracksProjectUsage = Context.Service<
   boolean
 >("sm/contracts/TracksProjectUsage");
 
-const Grant = Context.Service<"sm/contracts/Grant", GrantId>(
+export const Grant = Context.Service<"sm/contracts/Grant", GrantId>(
   "sm/contracts/Grant",
 );
 

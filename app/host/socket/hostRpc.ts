@@ -5,13 +5,13 @@ import {
   type ContractModule,
   callsOf,
   channelOf,
+  Grant,
   isInvoke,
   isPush,
   keyOf,
   TracksProjectUsage,
 } from "@shigomori/contracts/contract";
 import type { CallFailure } from "@shigomori/contracts/errors";
-import { GRANTS } from "@shigomori/contracts/grants";
 import { LinkPeer } from "@shigomori/contracts/link";
 import { projectsContract } from "@shigomori/contracts/modules/projects";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
@@ -33,8 +33,6 @@ export class HostGraph extends Context.Service<
   HostGraph,
   Effect.Effect<Context.Context<HostServices>, CallFailure>
 >()("sm/host/HostGraph") {}
-
-const changesCode: ReadonlySet<string> = new Set(GRANTS.changeCode.calls);
 
 const contextOf = (peer: LinkPeer["Service"]): HandlerContext => ({
   connection: peer.closed,
@@ -75,6 +73,7 @@ export const handlers = <M extends ContractModule>(
       const invoke = (call: ContractCall, fn: Invoke) => {
         const channel = channelOf(call);
         const tracked = annotation(call, TracksProjectUsage) === true;
+        const changesCode = annotation(call, Grant) === "changeCode";
         return (payload: unknown) =>
           Effect.gen(function* () {
             const ctx = contextOf(yield* LinkPeer);
@@ -86,9 +85,7 @@ export const handlers = <M extends ContractModule>(
               }),
             );
             return yield* (
-              changesCode.has(channel)
-                ? changing(run, {}, annotation(call, Busy))
-                : run
+              changesCode ? changing(run, {}, annotation(call, Busy)) : run
             ).pipe(
               Effect.tap(() =>
                 tracked
