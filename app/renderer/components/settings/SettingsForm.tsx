@@ -93,7 +93,7 @@ export function SettingsForm(props: {
 function SettingsPage({
   initialConfig,
   initialClientConfig,
-  editors,
+  editors: { summary, saveAll, discardAll },
 }: {
   initialConfig: GlobalConfig;
   initialClientConfig: ClientConfig;
@@ -165,7 +165,6 @@ function SettingsPage({
     save: handleSave,
     discard: handleDiscard,
   });
-  const { summary, saveAll, discardAll } = editors;
 
   const updates = useStagedUpdates();
   useStagedUpdateLanding(updates);

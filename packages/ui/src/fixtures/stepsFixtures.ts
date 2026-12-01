@@ -42,21 +42,21 @@ export const MIGRATION_POSES = {
     planned: true,
     import: { state: "done" },
     worktrees: {
+      ...MOVE,
       state: "running",
       moved: 3,
       total: 6,
       current: "happy-hummingbird",
-      stuck: [],
     },
   },
   stuck: {
     planned: true,
     import: { state: "done" },
     worktrees: {
+      ...MOVE,
       state: "stuck",
       moved: 4,
       total: 6,
-      current: null,
       stuck: [LOCKED, BUSY],
     },
   },

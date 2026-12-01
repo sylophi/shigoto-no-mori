@@ -46,7 +46,6 @@ export function AppearanceSectionView({
   darkPalette: ReactNode;
   villageLife: ReactNode;
 }) {
-  const { doubutsu, themeRotation, terminalFontSize } = form;
   const setField = fieldSetter(setForm);
   const options = THEMES.map(({ value, label, Icon }) => ({
     value,
@@ -67,17 +66,17 @@ export function AppearanceSectionView({
         options={options}
         optionClassName="px-3 py-1.5 text-xs"
       />
-      <div className={cn("space-y-3", !doubutsu && "pointer-events-none")}>
-        <PaletteRow label="Light palette" disabled={!doubutsu}>
+      <div className={cn("space-y-3", !form.doubutsu && "pointer-events-none")}>
+        <PaletteRow label="Light palette" disabled={!form.doubutsu}>
           {lightPalette}
         </PaletteRow>
-        <PaletteRow label="Dark palette" disabled={!doubutsu}>
+        <PaletteRow label="Dark palette" disabled={!form.doubutsu}>
           {darkPalette}
         </PaletteRow>
         <ToggleRowView
-          checked={themeRotation}
+          checked={form.themeRotation}
           onCheckedChange={onThemeRotationChange}
-          disabled={!doubutsu}
+          disabled={!form.doubutsu}
           label="Rotate palettes"
         />
         <div className="pl-11">
@@ -86,13 +85,13 @@ export function AppearanceSectionView({
             value={form.themeRotationEvery}
             onChange={setField("themeRotationEvery")}
             options={ROTATIONS}
-            disabled={!doubutsu || !themeRotation}
+            disabled={!form.doubutsu || !form.themeRotation}
             optionClassName="px-3 py-1.5 text-xs"
           />
         </div>
       </div>
       <ToggleRowView
-        checked={!doubutsu}
+        checked={!form.doubutsu}
         onCheckedChange={(boring) => onDoubutsuChange(!boring)}
         label="Boring mode"
         description="Plain, neutral look without the Doubutsu theme."
@@ -106,7 +105,7 @@ export function AppearanceSectionView({
         <p className="text-sm">Terminal font size</p>
         <SegmentedControl
           aria-label="Terminal font size"
-          value={String(terminalFontSize ?? defaultTerminalFontSize)}
+          value={String(form.terminalFontSize ?? defaultTerminalFontSize)}
           onChange={(next) =>
             setField("terminalFontSize")(
               Number(next) === defaultTerminalFontSize
@@ -125,7 +124,7 @@ export function AppearanceSectionView({
         <ToggleRowView
           checked={form.pauseAnimationsOnBattery}
           onCheckedChange={setField("pauseAnimationsOnBattery")}
-          disabled={!doubutsu}
+          disabled={!form.doubutsu}
           label="Pause always-on animations on battery"
           description="The drifting wallpaper redraws the window every frame. It picks up again when plugged in."
         />

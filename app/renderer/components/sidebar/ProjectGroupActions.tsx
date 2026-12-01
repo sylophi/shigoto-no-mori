@@ -48,7 +48,6 @@ function useGroupMembers(
   const localDeviceId = page.deviceId;
   const local = useLocalDevice();
   const commandableApi = useCommandableApi();
-  const apis = peers.map((member) => commandableApi(member.device.deviceId));
   return [
     ...(localProject === undefined
       ? []
@@ -62,12 +61,12 @@ function useGroupMembers(
             isThisDevice: true,
           },
         ]),
-    ...peers.map(({ device, project }, i) => ({
+    ...peers.map(({ device, project }) => ({
       deviceId: device.deviceId,
       deviceLabel: device.label,
       deviceIcon: device.icon,
       project,
-      api: apis[i],
+      api: commandableApi(device.deviceId),
       isThisDevice: false,
     })),
   ];

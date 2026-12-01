@@ -250,7 +250,10 @@ export function PullProgressView({
               <ProgressBar
                 ratio={ratio}
                 label={progressLabel}
-                fill={ended === null ? undefined : ENDED_LOOK[ended].solid}
+                fill={cn(
+                  "duration-500",
+                  ended !== null && ENDED_LOOK[ended].solid,
+                )}
               />
             </div>
             <DeviceEnd

@@ -1,26 +1,18 @@
 // No words but the step names: the marks and the counts say the rest.
 import { Children, type ReactNode } from "react";
 import { AlertTriangle, Check, TreeDeciduous } from "lucide-react";
-import type { MigrationProgress } from "@shigomori/contracts/schemas/migration";
+import type {
+  MigrationProgress,
+  WorktreeMoveStep,
+} from "@shigomori/contracts/schemas/migration";
 import { Button } from "../../primitives/button.tsx";
 import { ProgressBar } from "../../primitives/progress-bar.tsx";
-import {
-  type StatusTone,
-  TONE_FILL,
-  TONE_MARK,
-} from "../../primitives/status-dot.tsx";
+import { TONE_FILL, TONE_MARK } from "../../primitives/status-dot.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { cn } from "../../lib/utils.ts";
 import { migrationEnded } from "./migrationEnded.ts";
 
-type StepState = "waiting" | "running" | "done" | "stuck";
-
-const TONE: Record<StepState, StatusTone> = {
-  waiting: "slate",
-  running: "sky",
-  done: "emerald",
-  stuck: "amber",
-};
+type StepState = WorktreeMoveStep["state"];
 
 export function MigrationView({
   migration,
@@ -180,7 +172,12 @@ function StepMark({ state }: { state: StepState }) {
   if (state === "done" || state === "stuck") {
     const Icon = state === "done" ? Check : AlertTriangle;
     return (
-      <span className={cn("flex size-4 shrink-0", TONE_MARK[TONE[state]])}>
+      <span
+        className={cn(
+          "flex size-4 shrink-0",
+          TONE_MARK[state === "done" ? "emerald" : "amber"],
+        )}
+      >
         <Icon aria-hidden className="m-auto size-3.5" />
         {word}
       </span>
