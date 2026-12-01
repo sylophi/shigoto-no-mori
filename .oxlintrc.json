@@ -30,7 +30,11 @@
     "shigomori/no-native-choice": "error",
     "shigomori/ui-words": "error",
     "shigomori/effect-namespace-imports": "error",
+    "shigomori/no-runtime-in-service": "error",
+    "shigomori/no-node-builtins-in-service": "error",
+    "shigomori/no-env-in-service": "error",
     "shigomori/no-wall-clock": "error",
+    "shigomori/no-process-platform": "error",
     "shigomori/effect-fn-service-methods": "error",
     "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
     "no-restricted-imports": [
@@ -58,132 +62,6 @@
     {
       "files": ["app/test/**", "app/lab/**", "packages/*/test/**"],
       "rules": { "no-await-in-loop": "off" }
-    },
-    {
-      "files": ["app/{shared,host,main,headless}/**", "packages/*/src/**"],
-      "rules": {
-        "no-restricted-properties": [
-          "error",
-          {
-            "object": "process",
-            "property": "platform",
-            "message": "Read the OS through @shigomori/engine/platform (current, byFamily, byPlatform)."
-          },
-          {
-            "object": "os",
-            "property": "platform",
-            "message": "Read the OS through @shigomori/engine/platform (current, byFamily, byPlatform)."
-          }
-        ],
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "react",
-                "importNames": ["useMemo", "useCallback", "memo"],
-                "message": "React Compiler memoizes automatically. Remove the import. If you have a demonstrated bailout, opt out with `// oxlint-disable-next-line no-restricted-imports -- <reason>`."
-              },
-              {
-                "name": "node:os",
-                "importNames": ["platform"],
-                "message": "Read the OS through @shigomori/engine/platform (current, byFamily, byPlatform)."
-              },
-              {
-                "name": "os",
-                "importNames": ["platform"],
-                "message": "Read the OS through @shigomori/engine/platform (current, byFamily, byPlatform)."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["**/[A-Z]*.ts", "**/[A-Z]*.mts"],
-      "rules": {
-        "no-restricted-properties": [
-          "error",
-          {
-            "object": "process",
-            "property": "platform",
-            "message": "Read the OS through @shigomori/engine/platform (current, byFamily, byPlatform)."
-          },
-          {
-            "object": "process",
-            "property": "env",
-            "message": "A service module reads the environment through Config, not `process.env` (EFFECT.md, section 7)."
-          },
-          {
-            "property": "runPromise",
-            "message": "A service module returns effects and never runs them. Run it at the edge (EFFECT.md, section 3)."
-          },
-          {
-            "property": "runPromiseExit",
-            "message": "A service module returns effects and never runs them. Run it at the edge (EFFECT.md, section 3)."
-          },
-          {
-            "property": "runSync",
-            "message": "A service module returns effects and never runs them. Run it at the edge (EFFECT.md, section 3)."
-          },
-          {
-            "property": "runSyncExit",
-            "message": "A service module returns effects and never runs them. Run it at the edge (EFFECT.md, section 3)."
-          },
-          {
-            "property": "runFork",
-            "message": "A service module returns effects and never runs them. Run it at the edge (EFFECT.md, section 3)."
-          },
-          {
-            "property": "runCallback",
-            "message": "A service module returns effects and never runs them. Run it at the edge (EFFECT.md, section 3)."
-          }
-        ],
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "react",
-                "importNames": ["useMemo", "useCallback", "memo"],
-                "message": "React Compiler memoizes automatically. Remove the import. If you have a demonstrated bailout, opt out with `// oxlint-disable-next-line no-restricted-imports -- <reason>`."
-              },
-              {
-                "name": "effect/ManagedRuntime",
-                "message": "A service module returns effects and never runs them. Run it at the edge (EFFECT.md, section 3)."
-              }
-            ],
-            "patterns": [
-              {
-                "regex": "^(node:)?(fs|child_process|os|path)(/.*)?$",
-                "message": "A service module reaches the platform through Effect's services (FileSystem, Path, effect/process) instead (EFFECT.md, section 7)."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": [
-        "**/*.test.ts",
-        "**/*.test.mts",
-        "packages/engine/src/platform.ts"
-      ],
-      "rules": {
-        "no-restricted-properties": "off",
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "react",
-                "importNames": ["useMemo", "useCallback", "memo"],
-                "message": "React Compiler memoizes automatically. Remove the import. If you have a demonstrated bailout, opt out with `// oxlint-disable-next-line no-restricted-imports -- <reason>`."
-              }
-            ]
-          }
-        ]
-      }
     }
   ],
   "ignorePatterns": [

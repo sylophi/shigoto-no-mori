@@ -1,4 +1,4 @@
-// The one place the OS is read (.oxlintrc.json bans it elsewhere). Use a
+// The one place the OS is read (the no-process-platform lint rule). Use a
 // table every OS is placed in, so a new OS is a type error at each place
 // that differs.
 export type Platform = "darwin" | "linux" | "win32";
