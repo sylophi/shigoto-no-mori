@@ -6,12 +6,11 @@
 //                                   approve the link it prints
 import { spawn } from "node:child_process";
 import { chromium } from "playwright-core";
-import { devSignInToken } from "./devSignIn.mts";
+import { redeemSignInTicket } from "./devSignIn.mts";
 
 const LINK = /https:\/\/\S+\?user_code=[A-Z0-9-]+/;
 
 async function approve(link: string): Promise<void> {
-  const ticket = await devSignInToken();
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const page = await browser.newPage();
@@ -21,15 +20,7 @@ async function approve(link: string): Promise<void> {
       });
     await page.goto(link);
     await clerkReady();
-    await page.evaluate(async (redeem) => {
-      const clerk = window.Clerk;
-      if (clerk === undefined) throw new Error("no Clerk on the page");
-      const attempt = await clerk.client.signIn.create({
-        strategy: "ticket",
-        ticket: redeem,
-      });
-      await clerk.setActive({ session: attempt.createdSessionId });
-    }, ticket);
+    await redeemSignInTicket(page);
     await page.goto(link);
     await page.getByRole("button", { name: "Approve" }).click();
     await page.getByText("Device approved").waitFor({ timeout: 30_000 });

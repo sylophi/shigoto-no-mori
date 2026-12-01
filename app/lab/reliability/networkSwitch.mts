@@ -38,6 +38,14 @@ class Flows {
     if (!this.up) this.stall(flow);
   }
 
+  splice(client: Socket, upstream: Socket): void {
+    this.carry(client, upstream);
+    if (!this.up) return;
+    client.pipe(upstream);
+    upstream.pipe(client);
+    client.resume();
+  }
+
   private stall({ client, upstream }: Flow): void {
     client.unpipe(upstream);
     upstream.unpipe(client);
@@ -122,11 +130,7 @@ export async function startNetworkSwitch(): Promise<PortSwitch> {
     upstream.once("connect", () => {
       client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
       if (head.length > 0) upstream.write(head);
-      flows.carry(client, upstream);
-      if (flows.up) {
-        client.pipe(upstream);
-        upstream.pipe(client);
-      }
+      flows.splice(client, upstream);
     });
     upstream.once("error", () => client.destroy());
   });
@@ -191,11 +195,7 @@ export async function startHubFront(
         `${request.method} ${request.url} HTTP/1.1\r\n${headers}\r\n\r\n`,
       );
       if (head.length > 0) upstream.write(head);
-      flows.carry(client, upstream);
-      if (flows.up) {
-        client.pipe(upstream);
-        upstream.pipe(client);
-      }
+      flows.splice(client, upstream);
     });
     upstream.once("error", () => client.destroy());
   });
@@ -230,12 +230,7 @@ export async function startListenerFront(
         }
         const upstream = connect(target, local);
         upstream.once("connect", () => {
-          flows.carry(client, upstream);
-          if (flows.up) {
-            client.pipe(upstream);
-            upstream.pipe(client);
-            client.resume();
-          }
+          flows.splice(client, upstream);
         });
         upstream.once("error", () => client.destroy());
       },

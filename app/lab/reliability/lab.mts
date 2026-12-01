@@ -17,7 +17,7 @@ import {
   type Page,
 } from "playwright-core";
 import { signalIfAlive } from "../../../test/testProcesses.mts";
-import { devSignInToken } from "../devSignIn.mts";
+import { redeemSignInTicket } from "../devSignIn.mts";
 import { DevApp } from "./devApp.mts";
 import { withPageApi } from "./pageApi.mts";
 import {
@@ -549,16 +549,7 @@ export class Lab {
     );
     if (await signedIn()) return;
     this.note("signing the browser profile in to the dev account");
-    const ticket = await devSignInToken();
-    await tab.page.evaluate(async (redeem) => {
-      const clerk = window.Clerk;
-      if (clerk === undefined) throw new Error("no Clerk on the page");
-      const attempt = await clerk.client.signIn.create({
-        strategy: "ticket",
-        ticket: redeem,
-      });
-      await clerk.setActive({ session: attempt.createdSessionId });
-    }, ticket);
+    await redeemSignInTicket(tab.page);
     await waitFor("the browser profile's sign-in", signedIn, 60_000, 1000);
   }
 

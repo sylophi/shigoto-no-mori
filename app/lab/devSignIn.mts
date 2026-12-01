@@ -12,24 +12,24 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import * as Colibrii from "@colibrii/sdk";
+import { clerkFrontendHost } from "@shigomori/contracts/accountServiceConfig";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import type { Page } from "playwright-core";
 
 const appDir = join(import.meta.dirname, "..");
 const env = parseEnv(readFileSync(join(appDir, ".env.local"), "utf8"));
-const publishableKey = env["SM_ACCOUNT_CLERK_PUBLISHABLE_KEY"] ?? "";
 const clientId = env["SM_ACCOUNT_CLERK_OAUTH_CLIENT_ID"] ?? "";
 const hubUrl = env["SM_DEVICE_HUB_URL"] ?? "";
 const hubApp = env["SM_DEVICE_HUB_APP"] ?? "shigomori-dev";
-if (publishableKey === "" || clientId === "" || hubUrl === "") {
+const clerkHost = clerkFrontendHost(
+  env["SM_ACCOUNT_CLERK_PUBLISHABLE_KEY"] ?? "",
+);
+if (clerkHost === null || clientId === "" || hubUrl === "") {
   throw new Error(
     ".env.local names no dev Clerk instance, OAuth client and hub to sign in with.",
   );
 }
-// The key's second half is the Frontend API host, base64'd and ended with `$`.
-const clerkHost = Buffer.from(publishableKey.split("_")[2] ?? "", "base64")
-  .toString()
-  .replace(/\$$/, "");
 
 const storeDir = join(
   process.env["XDG_CONFIG_HOME"] || join(homedir(), ".config"),
@@ -133,11 +133,21 @@ async function accessToken(): Promise<string> {
   }
 }
 
-export const devSignInToken = async (): Promise<string> =>
-  Effect.runPromise(
+export async function redeemSignInTicket(page: Page): Promise<void> {
+  const ticket = await Effect.runPromise(
     Colibrii.signInToken({
       hub: hubUrl,
       app: hubApp,
       accessToken: await accessToken(),
     }).pipe(Effect.provide(FetchHttpClient.layer)),
   );
+  await page.evaluate(async (redeem) => {
+    const clerk = window.Clerk;
+    if (clerk === undefined) throw new Error("no Clerk on the page");
+    const attempt = await clerk.client.signIn.create({
+      strategy: "ticket",
+      ticket: redeem,
+    });
+    await clerk.setActive({ session: attempt.createdSessionId });
+  }, ticket);
+}
