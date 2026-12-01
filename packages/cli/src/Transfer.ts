@@ -231,7 +231,8 @@ const appDocument = <T extends object>(answer: T) => ({
 const app = Effect.map(Control.Control, (control) =>
   control.client(controlContract),
 );
-// Refuse blank --to/--from so an unset shell var does not fall back to the default device.
+// Refuse blank --to/--from so an unset shell var does not fall back to the
+// default device.
 const checkDeviceFlags = Effect.fn(function* (flags: {
   readonly to?: Option.Option<string>;
   readonly from?: Option.Option<string>;
@@ -369,7 +370,8 @@ export const cloneProject = Effect.fn("Transfer.cloneProject")(function* (
   const at = yield* here;
   const paths = yield* Paths.Paths;
   const path = yield* Path.Path;
-  // Resolve local --into against cwd, but send remote paths as typed so ~ expands on the peer.
+  // Resolve local --into against cwd, but send remote paths as typed so ~
+  // expands on the peer.
   const cloneInto = Option.match(input.into, {
     onNone: () => ({}),
     onSome: (into) => ({
