@@ -123,8 +123,9 @@ export interface LiveActivityMark {
 // of Settings. A hostless client's home is the Devices page, so its
 // Devices button stands where Projects would: always there, since
 // unconfigured or signed out the page itself explains the state.
-// Live wears a dot per kind of thing live, stacked. Settings wears a
-// dot while any device holds an update this window could install.
+// Live wears a dot per kind of thing live, stacked, and its tip opens
+// at once to name them. Settings wears a dot while any device holds an
+// update this window could install.
 export function SidebarNavActionsView({
   hasLocalHost,
   pathname,
@@ -300,7 +301,7 @@ function NavIconButton({
   children: ReactNode;
 }) {
   return (
-    <SimpleTooltip tip={tip}>
+    <SimpleTooltip tip={tip} delay={0}>
       <button
         type="button"
         onClick={onClick}
