@@ -6,10 +6,9 @@ import type {
 } from "@shigomori/ui/lib/scriptRun.ts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import type { RunningScript } from "@shigomori/contracts/schemas";
 import { useDeviceRunningScripts } from "@/hooks/live/useLiveActivity";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
-import type { ScriptKey } from "@/store/scriptSlot";
+import { busiest, type ScriptKey } from "@/store/scriptSlot";
 import {
   activityOf,
   EMPTY_STATE,
@@ -53,24 +52,11 @@ export function useWorktreeScriptActivity(
     if (listed) runs.settle(listed);
   }, [listed, runs]);
   if (held !== null && held !== "failed") return held;
-  return listedActivity(listed ?? [], worktreeId) ?? held;
-}
-
-function listedActivity(
-  runs: readonly RunningScript[],
-  worktreeId: string,
-): ScriptActivityKind | null {
-  let kind: ScriptActivityKind | null = null;
-  for (const { worktreeId: id, slot } of runs) {
-    if (id !== worktreeId) continue;
-    if (
-      slot.kind === "teardown" ||
-      (slot.kind === "portPool" && slot.phase === "release")
-    ) {
-      return "teardown";
-    }
-    if (slot.kind === "setup" || slot.kind === "portPool") kind = "setup";
-    else if (kind === null) kind = "package";
-  }
-  return kind;
+  return (
+    busiest(
+      (listed ?? []).flatMap((run) =>
+        run.worktreeId === worktreeId ? [run.slot] : [],
+      ),
+    ) ?? held
+  );
 }

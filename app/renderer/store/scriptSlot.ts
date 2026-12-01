@@ -66,3 +66,22 @@ export function slotLabel(slot: ScriptSlot): string {
       return assertNever(slot);
   }
 }
+
+export function activityKindOf(
+  slot: ScriptSlot,
+): "teardown" | "setup" | "package" {
+  if (slot.kind === "teardown") return "teardown";
+  if (slot.kind === "portPool") {
+    return slot.phase === "release" ? "teardown" : "setup";
+  }
+  return slot.kind === "setup" ? "setup" : "package";
+}
+
+export function busiest(slots: readonly ScriptSlot[]) {
+  const kinds = new Set(slots.map(activityKindOf));
+  return (
+    (["teardown", "setup", "package"] as const).find((kind) =>
+      kinds.has(kind),
+    ) ?? null
+  );
+}
