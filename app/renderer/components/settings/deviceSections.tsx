@@ -9,7 +9,8 @@ import { DoctorSection } from "./DoctorSection";
 import { IntegrationToggles, WorktreeToggles } from "./DeviceSettingsSections";
 import type { HostSections } from "./SettingsPanel";
 
-// The danger zone is for whoever sits at the machine, so only this one's General has it.
+// The danger zone is for whoever sits at the machine, so only this one's
+// General has it.
 export function deviceSections({
   form,
   setForm,

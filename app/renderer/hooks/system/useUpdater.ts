@@ -141,7 +141,8 @@ export function useOutdatedDevices(): KnownUpdates {
   );
 }
 
-// Update peers before this device so a peer refusal is still reported before this window restarts.
+// Update peers before this device so a peer refusal is still reported before
+// this window restarts.
 export function useUpdateAll(
   outdated: Readonly<Record<string, OutdatedDevice>>,
 ) {

@@ -183,7 +183,8 @@ const platform = canonicalPlatform(
 
 const program = commandLine(sm, canonical(rest, worktreesCommand)).pipe(
   Effect.flatMap(Command.runWith(sm, { version, renderErrors: false })),
-  // None of effect/cli's built-in flags: help and usage lines come from the catalog (help.ts).
+  // None of effect/cli's built-in flags: help and usage lines come from the
+  // catalog (help.ts).
   Effect.provide(
     Layer.mergeAll(
       verbose
@@ -220,8 +221,8 @@ const program = commandLine(sm, canonical(rest, worktreesCommand)).pipe(
   Effect.flatMap(({ code, error }) =>
     Effect.sync(() => {
       process.exitCode = code;
-      // Once the runtime has let go of its own handlers, so the signal's default action ends sm.
-      // The code stands in should it not.
+      // Once the runtime has let go of its own handlers, so the signal's
+      // default action ends sm. The code stands in should it not.
       if (error instanceof Killed && error.raised) {
         process.once("exit", () => process.kill(process.pid, error.signal));
       }

@@ -6,7 +6,7 @@ export type BrowseListing = {
   readonly paths: DevicePaths;
   readonly browseDir: string;
   readonly leafFilter: string;
-  // It ends in a slash.
+  // The query ends in a slash.
   readonly listingEnabled: boolean;
   readonly listing: DirectoryListing | undefined;
   readonly isLoading: boolean;

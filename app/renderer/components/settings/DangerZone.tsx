@@ -34,8 +34,9 @@ export function DangerZone() {
       try {
         const host = await api.run(api.runtime.nuke());
         const shell = await api.run(api.window.nuke());
-        // A blanket invalidateQueries() would refetch everything and raise a burst of
-        // "Unknown project/worktree" toasts, so cancel and drop the cache instead.
+        // A blanket invalidateQueries() would refetch everything and raise a
+        // burst of "Unknown project/worktree" toasts, so cancel and drop the
+        // cache instead.
         await queryClient.cancelQueries();
         queryClient.clear();
         setOpenProject(null);

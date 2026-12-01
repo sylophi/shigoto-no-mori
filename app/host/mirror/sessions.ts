@@ -98,8 +98,9 @@ export const startMirrorTo = (
         const copy = sent.worktree;
         noteCopy(copy.id);
         const session = yield* Effect.gen(function* () {
-          // Carry-over and setup on the copy may write peer-specific files. Sync them
-          // one-way from the original first so the two-way session starts without conflicts.
+          // Carry-over and setup on the copy may write peer-specific files.
+          // Sync them one-way from the original first so the two-way session
+          // starts without conflicts.
           const replica = yield* transferFilesOnce(
             {
               localRoot: source.path,
@@ -167,7 +168,8 @@ export const startMirrorTo = (
         Effect.onError(() =>
           Effect.sync(() => ledger.forgetStarting(input.worktreeId)),
         ),
-        // Keeps quit busy-prompts active across the whole start, not just sendWorktree.
+        // Keeps quit busy-prompts active across the whole start, not just
+        // sendWorktree.
         (start) =>
           counted(
             start,
@@ -206,7 +208,8 @@ export const startMirrorFrom = (
         },
       );
     }),
-    // Register under the source worktreeId so cancelMove and client disconnect cancel the peer's start.
+    // Register under the source worktreeId so cancelMove and client disconnect
+    // cancel the peer's start.
     () =>
       Effect.flatMap(Moves.Moves, (moves) =>
         moves.run(
@@ -245,7 +248,8 @@ export const stopMirror = (session: string, force: boolean) =>
       });
     }
     if (!(yield* Effect.promise(() => rootExists(raw.localRoot)))) {
-      // Never delete the copy when the original is gone, as it is the only remaining one.
+      // Never delete the copy when the original is gone, as it is the only
+      // remaining one.
       yield* ledger.endMirrorKeepingCopy(
         daemon,
         raw,
@@ -255,7 +259,8 @@ export const stopMirror = (session: string, force: boolean) =>
       );
       return { removedCopy: false };
     }
-    // Re-read git state live before deleting the copy so a recent commit on it is not lost.
+    // Re-read git state live before deleting the copy so a recent commit on it
+    // is not lost.
     if (!force) {
       const git = yield* daemon.refreshGit(session);
       const live = (yield* findSession(daemon, session)) ?? raw;
@@ -324,8 +329,9 @@ export const pauseOrResume = (session: string, verb: "pause" | "resume") =>
     );
   });
 
-// Recreates the session because live ignores cannot change. Requires a settled pair
-// because the new session has no history and would resurrect one-sided deletions.
+// Recreates the session because live ignores cannot change. Requires a settled
+// pair because the new session has no history and would resurrect one-sided
+// deletions.
 export const reopenMirror = (
   session: string,
   ignoreMode: MirrorIgnoreMode,

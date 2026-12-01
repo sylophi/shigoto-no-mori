@@ -12,7 +12,8 @@ export async function followBusy(options: Following): Promise<boolean> {
   return detail === null ? true : ask(options, detail);
 }
 
-// Require two consecutive idle reads so a shell loop between commands does not dismiss the prompt.
+// Require two consecutive idle reads so a shell loop between commands does not
+// dismiss the prompt.
 async function ask(options: Following, shown: string): Promise<boolean> {
   const changed = new AbortController();
   let next: string | null = shown;

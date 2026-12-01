@@ -9,9 +9,13 @@ import {
   CHANNEL_MAX_WRITE_BYTES,
 } from "@shigomori/contracts/modules/link";
 
+// Bytes ride numbered read and write calls, not a stream: the RPC client
+// queues a stream's pieces in its socket's read loop, so a busy reader would
+// stall the link's other calls.
 export const CHANNEL_WINDOW_BYTES = 4 * 1024 * 1024;
 
-// Delay-based congestion window (FAST TCP style): targets 20ms queueing so bulk transfers don't starve RPCs.
+// Delay-based congestion window (FAST TCP style): targets 20ms queueing so bulk
+// transfers don't starve RPCs.
 const QUEUE_TARGET_MS = 20;
 const WINDOW_GAIN = 1 / 8;
 
@@ -234,7 +238,8 @@ export function createChannelMux(calls: ChannelCalls): LinkChannels & {
               offset + CHANNEL_MAX_WRITE_BYTES,
             );
             while (!roomFor(data.byteLength)) yield* anAnswer(answers);
-            // Forked on the link scope so a channel reset lets in-flight writes fail on their own.
+            // Forked on the link scope so a channel reset lets in-flight writes
+            // fail on their own.
             calls.fork(send(data));
           }
         }

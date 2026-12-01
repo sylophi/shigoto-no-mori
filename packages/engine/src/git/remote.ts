@@ -27,7 +27,8 @@ export const makeRemote = ({
 }) =>
   Effect.gen(function* () {
     const { run, withIndexLock } = running;
-    // Run working-tree mutations uninterruptible so cancellation only stops network steps.
+    // Run working-tree mutations uninterruptible so cancellation only stops
+    // network steps.
     const { listRemotes } = worktreeVerbs;
     // Coalesce concurrent fetchAll calls without caching the result.
     const fetches = yield* keptAnswers(
@@ -48,7 +49,8 @@ export const makeRemote = ({
       yield* run(worktree, ["push", "--force-with-lease"]);
     });
 
-    // --no-overwrite-ignore prevents silently clobbering ignored files that upstream now tracks.
+    // --no-overwrite-ignore prevents silently clobbering ignored files that
+    // upstream now tracks.
     const fastForward = (worktree: string) =>
       run(worktree, ["merge", "--ff-only", "--no-overwrite-ignore", "@{u}"]);
 
@@ -74,19 +76,23 @@ export const makeRemote = ({
           ),
         );
 
-    // Resolve explicit upstream name so merge messages and conflict markers do not say "@{u}".
+    // Resolve explicit upstream name so merge messages and conflict markers do
+    // not say "@{u}".
     const upstreamRef = (worktree: string) =>
       refs
         .upstreamName(worktree)
         .pipe(Effect.map(Option.getOrElse(() => "@{u}")));
 
-    // Passes --ff to override user merge.ff config. Do not add trailing "--" because git reads it as a second ref.
+    // Passes --ff to override user merge.ff config. Do not add trailing "--"
+    // because git reads it as a second ref.
     const rebaseOrMerge = (worktree: string, ref: string) =>
       withIndexLock(
         worktree,
         Effect.uninterruptible(
           Effect.gen(function* () {
             const safe = yield* rebaseIsSafe(worktree, ref);
+            // Here, after the callers' fetch, so a stop another program left
+            // meanwhile isn't undone as this one's.
             yield* operation.refuseMidOperation(worktree);
             if (safe) {
               const rebased = yield* run(worktree, [
@@ -111,7 +117,8 @@ export const makeRemote = ({
             ]).pipe(
               Effect.catch((error) =>
                 Effect.gen(function* () {
-                  // Git reports conflicts on stdout, so inspect conflicted paths to distinguish conflict from other errors.
+                  // Git reports conflicts on stdout, so inspect conflicted
+                  // paths to distinguish conflict from other errors.
                   const conflicted =
                     (yield* operation.conflictedPaths(worktree)).length > 0;
                   yield* operation.undoStopped(worktree, "merge");
@@ -133,7 +140,8 @@ export const makeRemote = ({
       },
     );
 
-    // Fetch all remotes on the repo because the primary branch may live on a different remote than the worktree's upstream.
+    // Fetch all remotes on the repo because the primary branch may live on a
+    // different remote than the worktree's upstream.
     const syncWithPrimary = Effect.fn("Git.syncWithPrimary")(function* (input: {
       readonly worktree: string;
       readonly repo: string;
@@ -165,7 +173,8 @@ export const makeRemote = ({
       );
     });
 
-    // Explicit --untracked-files=normal overrides user status.showUntrackedFiles config.
+    // Explicit --untracked-files=normal overrides user
+    // status.showUntrackedFiles config.
     const hasUncommittedOrUntracked = Effect.fn(
       "Git.hasUncommittedOrUntracked",
     )(function* (worktree: string) {
@@ -187,7 +196,8 @@ export const makeRemote = ({
               "This worktree has uncommitted or untracked changes. Commit, stash, or discard them before overwriting from upstream.",
           });
         }
-        // Use full ref name so a local branch or tag named like the remote ref cannot shadow it.
+        // Use full ref name so a local branch or tag named like the remote ref
+        // cannot shadow it.
         const upstream = (yield* run(worktree, [
           "rev-parse",
           "--symbolic-full-name",

@@ -78,11 +78,13 @@ function NewWorktreeForm({
       (remoteRefs.has(ref) && localRefs.has(localBranchOf(ref, remoteRefs))),
   );
   const [modeInput, setModeInput] = useState<NewWorktreeMode | null>(null);
-  // Latched on first verdict so a later GitHub refetch failure cannot switch the user off pull-request mode.
+  // Latched on first verdict so a later GitHub refetch failure cannot switch
+  // the user off pull-request mode.
   const [defaultMode, setDefaultMode] = useState<NewWorktreeMode | null>(null);
   const mode = modeInput ?? defaultMode ?? DEFAULT_MODE;
   const prMode = mode === "pull-request";
-  // Null means unedited and falls through to async seeds without clobbering user edits.
+  // Null means unedited and falls through to async seeds without clobbering
+  // user edits.
   const [branchNameInput, setBranchNameInput] = useState<string | null>(null);
   const [baseInput, setBaseInput] = useState<string | null>(null);
   const branchName = branchNameInput ?? pickedName ?? "";
@@ -129,7 +131,8 @@ function NewWorktreeForm({
     selectedPr !== null &&
     pullRequestBlockedBy(selectedPr, worktreeByBranch) !== undefined;
 
-  // Keep raw worktreeName separate so trailing dashes survive mid-typing before sanitization.
+  // Keep raw worktreeName separate so trailing dashes survive mid-typing before
+  // sanitization.
   const folderSource = {
     "branch-from": branchName,
     checkout: checkoutBranch,
@@ -148,7 +151,8 @@ function NewWorktreeForm({
     folderName.length > 0 &&
     worktrees.some((w) => w.name.toLowerCase() === folderName.toLowerCase());
 
-  // Wait for the branch list in checkout mode so the occupancy check can run before submit.
+  // Wait for the branch list in checkout mode so the occupancy check can run
+  // before submit.
   const sourceReady = prMode
     ? selectedPr !== null && !prHeadOccupied
     : base.length > 0 &&

@@ -71,7 +71,8 @@ type AddOptions = { readonly terrier?: boolean | undefined };
 export class Projects extends Context.Service<
   Projects,
   {
-    // At the primary checkout, so a folder inside the repo or one of its worktrees names it.
+    // At the primary checkout, so a folder inside the repo or one of its
+    // worktrees names it.
     readonly add: (
       path: string,
       options?: AddOptions,
@@ -269,7 +270,8 @@ const make = Effect.gen(function* () {
         (name) => isFolder(path.join(dir, name)),
         { concurrency: 16 },
       );
-      // One folder at a time: running out of file handles would read as empty folders.
+      // One folder at a time: running out of file handles would read as empty
+      // folders.
       const nested = yield* Effect.forEach(folders, (name) =>
         walk(path.join(dir, name), depth + 1),
       );
@@ -281,7 +283,8 @@ const make = Effect.gen(function* () {
     if (Option.isNone(rootInfo) || rootInfo.value.type !== "Directory") {
       return yield* new NotADirectory({ path: root });
     }
-    // Against the registry alone: a repo terrier lists is added as an ordinary project.
+    // Against the registry alone: a repo terrier lists is added as an ordinary
+    // project.
     const registered = new Set(
       (yield* registry.projects).map((project) => project.path),
     );

@@ -126,7 +126,8 @@ export function usePullFlow<Data extends Landed>({
     });
   };
 
-  // Clear cancelling if the mutation already settled before the cancel reached the host.
+  // Clear cancelling if the mutation already settled before the cancel reached
+  // the host.
   const cancel = () => {
     setCancelling(true);
     mutation.cancel().then(
@@ -140,7 +141,8 @@ export function usePullFlow<Data extends Landed>({
   const open = () => {
     if (!mutation.data) return;
     onClose();
-    // Navigate explicitly to the destination device rather than the dialog's source scope.
+    // Navigate explicitly to the destination device rather than the dialog's
+    // source scope.
     const { projectId, id } = mutation.data.worktree;
     nav.toDeviceWorktree(destinationDeviceId, projectId, id);
   };
@@ -208,7 +210,8 @@ export function PullFlowFrame({
   return (
     <ModalShell
       label={title}
-      // Block dismissal while running so the user must use Cancel instead of orphaning the move.
+      // Block dismissal while running so the user must use Cancel instead of
+      // orphaning the move.
       onClose={running ? () => {} : onClose}
       closeOnEscape={!running}
       popoverClassName="max-w-4xl"

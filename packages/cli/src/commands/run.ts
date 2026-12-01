@@ -92,11 +92,13 @@ export const runCommand = Command.make(
         project,
         worktree,
       });
-      // Best effort: a store busy or out of room must not keep the script from running.
+      // Best effort: a store busy or out of room must not keep the script from
+      // running.
       yield* scripts
         .recordRun(project.id, command.script)
         .pipe(Effect.ignoreCause);
-      // From the worktree's root, not the cwd: a nested package.json must not retarget the run.
+      // From the worktree's root, not the cwd: a nested package.json must not
+      // retarget the run.
       yield* handOver("exec", command.program, command.args, {
         cwd: worktree.path,
         env: {

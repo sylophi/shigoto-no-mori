@@ -1,7 +1,8 @@
 // Windows has no process groups and no catchable signal. A stop is the Ctrl+C
 // typed into the pseudoconsole, and closing it is the hangup. A tree is its
 // root and everything on the root's console: what Git Bash forks runs with its
-// parent gone, on the console all the same. What escaped the console is ended
+// parent gone, on the console all the same. On the host's own console a tree
+// is only its root and what that started. What escaped the console is ended
 // through the helper.
 import * as Effect from "effect/Effect";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";

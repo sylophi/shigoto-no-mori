@@ -26,7 +26,8 @@ export const isShellKind = (text: string): text is ShellKind =>
 
 export type HookNames = { readonly binary: string; readonly alias: string };
 
-// Never inherited by child processes so nested sm commands cannot chdir the user's shell.
+// Never inherited by child processes so nested sm commands cannot chdir the
+// user's shell.
 export const CD_FILE_ENV = "SHIGOMORI_CD_FILE";
 
 export const cdDirective = (target: string) => `${target}\n`;
@@ -92,8 +93,9 @@ ${[names.binary, names.alias]
   .join("")}`;
 };
 
-// PowerShell has no per-command env, so clear the var in finally.
-// Forward $input only when piped so an empty pipe does not steal the TTY. Targets 5.1 too.
+// PowerShell has no per-command env, so clear the var in finally. Forward
+// $input only when piped so an empty pipe does not steal the TTY. Targets 5.1
+// too.
 const powerShellWrapper = (names: HookNames) => {
   const helper = wrapHelper(names);
   return `${wrapperHeader(names, " powershell")}function ${helper} {
@@ -159,7 +161,8 @@ const hookLineOurs = (names: HookNames, line: string) => {
   );
 };
 
-// "broken" means a begin marker without an end marker, so we refuse to guess where user config resumes.
+// "broken" means a begin marker without an end marker, so we refuse to guess
+// where user config resumes.
 type HookSpan =
   | { readonly kind: "none" }
   | { readonly kind: "broken" }
@@ -252,7 +255,8 @@ const askPowerShell = (program: string) =>
     ),
   });
 
-// Preserve UTF-16LE (common for PowerShell profiles) and keep all other files as raw bytes to preserve unknown encodings.
+// Preserve UTF-16LE (common for PowerShell profiles) and keep all other files
+// as raw bytes to preserve unknown encodings.
 type Encoding = "utf-16le" | "bytes";
 
 export type ConfigText = {
@@ -284,8 +288,9 @@ const hookPath = (place: HookPlace, kind: ShellKind) =>
       );
     }
     if (kind === "bash") {
-      // macOS terminals and Git Bash run bash as a login shell, which skips .bashrc.
-      // Reuse the first existing login file so we do not shadow another.
+      // macOS terminals and Git Bash run bash as a login shell, which skips
+      // .bashrc. Reuse the first existing login file so we do not shadow
+      // another.
       const loginFile = (none: string) =>
         Effect.gen(function* () {
           for (const name of [".bash_profile", ".bash_login", ".profile"]) {
@@ -301,7 +306,8 @@ const hookPath = (place: HookPlace, kind: ShellKind) =>
       return yield* byPlatform({
         darwin: loginFile(".bash_profile"),
         linux: Effect.succeed(path.join(place.home, ".bashrc")),
-        // Without a login file, Git Bash creates .bash_profile to source .bashrc.
+        // Without a login file, Git Bash creates .bash_profile to source
+        // .bashrc.
         win32: loginFile(".bashrc"),
       });
     }
@@ -344,7 +350,8 @@ export const inspectHook = (place: HookPlace, kind: ShellKind) =>
     const file = decodeConfig(read.success);
     const { text } = file;
     if (kind === "fish") {
-      // The drop-in file is wholly ours, so the begin marker alone marks it installed.
+      // The drop-in file is wholly ours, so the begin marker alone marks it
+      // installed.
       return text.includes(hookBeginMarker(place.names))
         ? ({
             ...at,

@@ -316,8 +316,10 @@ export const makeBranches = ({
       return yield* listOthersIgnored(repo, "--exclude-standard");
     });
 
-    // Without `--directory` git lists every ignored file on the way, which
-    // for a node_modules runs to megabytes.
+    // Without `--directory` git names a repository it finds in an ignored
+    // folder by a trailing-slash entry, never looking inside it. It also
+    // lists every ignored file on the way, which for a node_modules runs to
+    // megabytes.
     const listIgnoredRepos = Effect.fn("Git.listIgnoredRepos")(function* (
       repo: string,
     ) {

@@ -100,6 +100,7 @@ func hfsVisible(r rune) rune {
 	return r
 }
 
+// Mutagen never follows a link, but whatever opens the worktree does (an editor, an agent).
 func linksIntoGit(at string, entry *core.Entry) bool {
 	if entry == nil {
 		return false
@@ -168,6 +169,7 @@ const (
 	madeDirectoryMode = 0o755
 )
 
+// The daemon's own side holds .git too, since a peer's serve can be changed to report it.
 type guardedLocalHandler struct {
 	synchronization.ProtocolHandler
 }

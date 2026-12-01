@@ -2,7 +2,8 @@ import * as Effect from "effect/Effect";
 import type { Stamp } from "@shigomori/engine/keptAnswers";
 import type { MirrorSessionRaw } from "../registry";
 
-// Ref-counted holds because concurrent operations like stack deletes can overlap on a worktree.
+// Ref-counted holds because concurrent operations like stack deletes can
+// overlap on a worktree.
 export const countedHolds = () => {
   const counts = new Map<string, number>();
   return {
@@ -21,12 +22,14 @@ export const countedHolds = () => {
 };
 
 export const makeMarks = () => {
-  // Worktree ids stopped while the daemon was down, replayed on its next snapshot.
+  // Worktree ids stopped while the daemon was down, replayed on its next
+  // snapshot.
   const pendingStops = new Set<string>();
 
   const endingSessions = new Set<string>();
 
-  // Kept until the daemon drops the session so overlapping snapshots do not end it twice.
+  // Kept until the daemon drops the session so overlapping snapshots do not end
+  // it twice.
   const rootLooks = new Set<string>();
 
   // Paused moved-original sessions waiting for their peer to accept a reopen.
@@ -35,13 +38,16 @@ export const makeMarks = () => {
     { id: string; path: string; since: Stamp }
   >();
 
-  // Shields sessions being recreated from leftover sweeps, auto-resume, and concurrent reopens.
+  // Shields sessions being recreated from leftover sweeps, auto-resume, and
+  // concurrent reopens.
   const recreating = countedHolds();
 
-  // Suppresses missing-root sweeps while an in-app delete or move owns the worktree.
+  // Suppresses missing-root sweeps while an in-app delete or move owns the
+  // worktree.
   const holdingRoots = countedHolds();
 
-  // Uses the post-move id for waiting sessions whose daemon labels still hold the old one.
+  // Uses the post-move id for waiting sessions whose daemon labels still hold
+  // the old one.
   const worktreeIdNow = (raw: MirrorSessionRaw): string =>
     waitingOnPeer.get(raw.session)?.id ?? raw.localWorktreeId;
 

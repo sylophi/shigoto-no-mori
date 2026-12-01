@@ -74,7 +74,8 @@ export function decodeFrame(
   }
 }
 
-// Fresh parser per message so a truncated frame fails here instead of corrupting the next message.
+// Fresh parser per message so a truncated frame fails here instead of
+// corrupting the next message.
 export function decodeMessage(
   message: Uint8Array | string,
 ): Result.Result<ReadonlyArray<RpcMessage.FromClientEncoded>, unknown> {

@@ -55,11 +55,13 @@ export interface BuildSidebarRowsArgs {
   byOwner: { shut: ReadonlySet<string> } | null;
   shutFolders: ReadonlySet<string>;
   mirrors: readonly MirrorPair[];
-  // Includes peers hidden by deviceFilter so kept mirror rows can badge their folded peer.
+  // Includes peers hidden by deviceFilter so kept mirror rows can badge their
+  // folded peer.
   deviceBadges: ReadonlyMap<string, SidebarDeviceBadge>;
 }
 
-// Deliberately not memoized: O(rows) to rebuild and inputs change with every render.
+// Deliberately not memoized: O(rows) to rebuild and inputs change with every
+// render.
 export function buildSidebarRows({
   items,
   openKey,
@@ -121,7 +123,8 @@ export function buildSidebarRows({
   const hide = (rows: readonly WorktreeRow[], foldKey: string) => {
     for (const row of rows) shutFoldRows.set(row.key, foldKey);
   };
-  // A repo registered twice produces two groups with the same key and opens as both.
+  // A repo registered twice produces two groups with the same key and opens as
+  // both.
   const open =
     inline === null ? groups.filter((group) => group.key === openKey) : [];
   const inProject = open.length > 0;
@@ -143,7 +146,8 @@ export function buildSidebarRows({
     });
     const rows: SidebarRow[] = [];
     chunks.push({ header, rows });
-    // Skip pinning when a repo is registered twice so each group keeps its own header.
+    // Skip pinning when a repo is registered twice so each group keeps its own
+    // header.
     if (inProject && open.length === 1) pinned = header;
     if (lead.project.pathExists === false) continue;
     if (!rowsDrawn) {
@@ -185,7 +189,8 @@ export function buildSidebarRows({
       hide(foldedRows, foldKey);
       return [];
     };
-    // File an entire stack under its lowest listed layer's prefix so its rail stays intact.
+    // File an entire stack under its lowest listed layer's prefix so its rail
+    // stays intact.
     const { prefixes, shut } = byPrefix ?? NO_PREFIX_GROUPS;
     const stackOf = (worktree: Worktree) =>
       worktree.detached
@@ -283,7 +288,8 @@ export function buildSidebarRows({
         if (drawn.some((r) => r.key === key)) return key;
         return shown(shutFoldRows.get(key));
       };
-      // Return null while unlisted so reveal waits for the row instead of settling on the header.
+      // Return null while unlisted so reveal waits for the row instead of
+      // settling on the header.
       const at = worktreeAt(deviceId, worktreeId);
       const kept = pairs.keptOf.get(at);
       return (
@@ -403,8 +409,9 @@ interface FiledGroup {
   } | null;
 }
 
-// Fold a mirror only when its kept row is visible, or behind the same shelf of the same group,
-// so a healthy worktree never vanishes behind a loading, failed, or filtered kept copy.
+// Fold a mirror only when its kept row is visible, or behind the same shelf of
+// the same group, so a healthy worktree never vanishes behind a loading,
+// failed, or filtered kept copy.
 function groupFiler({
   groups,
   openShelves,
@@ -449,7 +456,8 @@ function groupFiler({
       groupId: group.id,
     };
   };
-  // Keep peer worktrees visible even when the local listing is loading or failed.
+  // Keep peer worktrees visible even when the local listing is loading or
+  // failed.
   const groupRows = (group: ShownGroup): WorktreeRow[] =>
     group.items.flatMap((item) =>
       item.listing === "ready" && item.project.pathExists !== false

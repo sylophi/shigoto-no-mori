@@ -79,7 +79,8 @@ export const makeCreating = ({
       row,
     } = listing;
     const { readOptional } = statusCard;
-    // Exclude existing local branch names because the folder name doubles as the branch name.
+    // Exclude existing local branch names because the folder name doubles as
+    // the branch name.
     const pickName = (project: RegisteredProject, used: ReadonlySet<string>) =>
       Effect.gen(function* () {
         const taken = new Set(used);
@@ -98,7 +99,8 @@ export const makeCreating = ({
 
     const occupied = (file: string) => entryExists(fs, file);
 
-    // Refuse paths involved in an active move so its metadata and dirty capture stay intact.
+    // Refuse paths involved in an active move so its metadata and dirty capture
+    // stay intact.
     const unreserved = (place: string) =>
       Effect.gen(function* () {
         const [moving] = yield* sql<{ from_path: string }>`
@@ -329,7 +331,8 @@ export const makeCreating = ({
               .pipe(Effect.ignore);
           }
         }
-        // Projects sharing a folder name share a base dir, so a sibling worktree may occupy the path.
+        // Projects sharing a folder name share a base dir, so a sibling
+        // worktree may occupy the path.
         if (yield* occupied(place)) {
           return yield* new WorktreeRefused({
             reason: "destination-taken",
@@ -397,7 +400,8 @@ export const makeCreating = ({
             ),
             Effect.ignore,
           );
-        // Must run before cloneCheckout.finish, which reads the worktree config.
+        // Must run before cloneCheckout.finish, which reads the worktree
+        // config.
         if (checkoutConfig !== undefined) {
           yield* git
             .setWorktreeConfig(place, checkoutConfig)
@@ -405,7 +409,8 @@ export const makeCreating = ({
         }
         let cloned: Cloned | undefined;
         if (Option.isSome(source)) {
-          // Undo the worktree only if checkout never finished. A failed post-checkout hook leaves it, matching git.
+          // Undo the worktree only if checkout never finished. A failed
+          // post-checkout hook leaves it, matching git.
           const outcome = yield* cloneCheckout
             .finish({ source: source.value.path, worktree: place })
             .pipe(
@@ -435,7 +440,8 @@ export const makeCreating = ({
             subject: place,
           });
         }
-        // Clear stale metadata from any prior worktree at this path, but keep any dirty capture so work is not lost.
+        // Clear stale metadata from any prior worktree at this path, but keep
+        // any dirty capture so work is not lost.
         yield* kept.forgetRows(project, made.id, [
           ...new Set([place, made.path]),
         ]);

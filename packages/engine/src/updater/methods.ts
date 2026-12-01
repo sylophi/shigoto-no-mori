@@ -207,7 +207,7 @@ export const makeMethods = ({
       }
       const installed = yield* installStaged(bundle, pid, carried).pipe(
         // The app quit to restart, so the current version comes back rather
-        // than leaving it closed.
+        // than leaving it closed. A failed swap has restored it.
         Effect.tapError((error) =>
           failed(error, " (relaunching the current app)").pipe(
             Effect.andThen(relaunch(bundle, carried)),

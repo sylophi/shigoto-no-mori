@@ -1,5 +1,5 @@
-// Scrolls within the row alone, by its own inset, since scrollIntoView would also pull every
-// scrolling ancestor. The ref goes on the row that scrolls.
+// Scrolls within the row alone, by its own inset, since scrollIntoView would
+// also pull every scrolling ancestor. The ref goes on the row that scrolls.
 import { useEffect, useRef, type RefObject } from "react";
 
 const PICKED = '[aria-selected="true"], [aria-checked="true"]';

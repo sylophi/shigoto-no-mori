@@ -45,7 +45,8 @@ interface InnerProps {
   siblings: readonly Worktree[];
 }
 
-// Split out so per-worktree hooks only subscribe once worktree and project resolve.
+// Split out so per-worktree hooks only subscribe once worktree and project
+// resolve.
 export function WorktreeDetailInner({
   worktree,
   project,
@@ -81,8 +82,8 @@ export function WorktreeDetailInner({
   const home = runtime?.homedir ?? null;
   const inLimbo = limboLabel !== null;
 
-  // Setup scripts can run alongside the user, so they only get a banner. Carry-over
-  // moves real files, so it locks the page.
+  // Setup scripts can run alongside the user, so they only get a banner.
+  // Carry-over moves real files, so it locks the page.
   const createPhase = useWorktreeCreatePhase(worktree);
   const bannerLabel =
     limboLabel ?? (createPhase ? CREATE_PHASE_LABEL[createPhase] : null);

@@ -47,7 +47,8 @@ export function useLocateProject(
   return { relocating, onLocate, picker };
 }
 
-// The closest folder that still exists: a gone parent would open the picker on an error.
+// The closest folder that still exists: a gone parent would open the picker on
+// an error.
 async function locateStartFolder(
   api: HostApi,
   path: string,

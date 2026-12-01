@@ -74,7 +74,8 @@ export function GitSectionView({
           onOpen={nav.toDiff}
           warm={warm?.changes}
           trailing={
-            // Omit stats when no file has counts (binaries or uncapped new files) instead of showing +0 -0.
+            // Omit stats when no file has counts (binaries, or more new files
+            // than the host counts) instead of showing +0 -0.
             files.some((file) => file.counts) && (
               <DiffStats
                 additions={sum("additions")}

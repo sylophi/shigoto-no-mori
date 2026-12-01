@@ -43,14 +43,16 @@ export function useVisitsSince(): number {
   return useExternalStore(since);
 }
 
-// Advances the cutoff without clearing the log so existing residents stay before it and copies still match.
+// Advances the cutoff without clearing the log so existing residents stay
+// before it and copies still match.
 export function resetVisits(): void {
   const now = Date.now();
   writeStored(SINCE_KEY, String(now));
   since.publish(now);
 }
 
-// Keyed by path name and createdAt rather than worktree id so relocates keep the visit and recreations count as new.
+// Keyed by project, name and createdAt rather than worktree id, so a
+// relocate keeps the visit and a recreation counts as new.
 function visitKey(deviceId: string, worktree: Worktree): string {
   return `${deviceId}:${keyOf(worktree)}:${worktree.createdAt ?? ""}`;
 }
@@ -117,7 +119,8 @@ export async function recordCachedVisits(
   queryClient: QueryClient,
   quiet: (worktree: Worktree) => boolean,
 ): Promise<void> {
-  // Safe in parallel because recordVisits reads and writes the log synchronously after its await.
+  // Safe in parallel because recordVisits reads and writes the log
+  // synchronously after its await.
   await Promise.all(
     heldWorktreeLists().map(({ deviceId, list }) =>
       recordVisits(api, queryClient, deviceId, list, quiet),

@@ -20,7 +20,8 @@ import { MAX_CHANNELS_PER_LINK } from "@shared/remote/link";
 // Caller may start reading before the open handler attaches this end.
 const ATTACH_WAIT_MS = 60_000;
 
-// Caps remembered dropped or pre-reset channel ids so late attaches return closed.
+// Caps remembered dropped or pre-reset channel ids so late attaches return
+// closed.
 const MAX_TOMBSTONES = 64;
 
 type Failure = typeof CallFailureSchema.Type;
@@ -222,7 +223,8 @@ export function makeHostChannels(): HostChannels {
         },
       };
       if (tombstones.delete(channelId)) {
-        // Caller reset this id before attach arrived. Return a closed handle and notify onReset.
+        // Caller reset this id before attach arrived. Return a closed handle
+        // and notify onReset.
         channel.gone = true;
         queueMicrotask(() => endpoint.onReset());
         return handle;

@@ -110,7 +110,8 @@ export function useLandingTarget({
   unpicked: boolean;
   submitted: { cloneInto?: SyncCloneInto } | undefined;
 }): LandingTarget | null {
-  // Read cloning from submitted input once started, because cloning registers the project mid-run.
+  // Read cloning from submitted input once started, because cloning registers
+  // the project mid-run.
   const cloning =
     submitted === undefined
       ? !unpicked && localProject === undefined

@@ -74,7 +74,8 @@ export const makeMoving = ({
     const { checkName, occupied, portPoolActive } = creating;
     const { wipe, pruneEmptyParents } = removing;
 
-    // Cache process birth time only once read, so a transient failure retries on the next move.
+    // Cache process birth time only once read, so a transient failure retries
+    // on the next move.
     let known: { readonly pid: number; readonly started_at: number } | null =
       null;
     const self = Effect.suspend(() =>
@@ -92,7 +93,8 @@ export const makeMoving = ({
             return owner;
           }),
     );
-    // Track active moves in memory so a record left by a defect in this process can still be resumed.
+    // Track active moves in memory so a record left by a defect in this process
+    // can still be resumed.
     const underWay = new Set<string>();
     const live = (record: MovingRow) =>
       Effect.gen(function* () {
@@ -135,7 +137,8 @@ export const makeMoving = ({
         }
       });
 
-    // Guard by pid and started_at in case another process already took over this record.
+    // Guard by pid and started_at in case another process already took over
+    // this record.
     const forgetRecord = (from: string) =>
       Effect.flatMap(
         self,
@@ -154,7 +157,8 @@ export const makeMoving = ({
         return taken.length > 0;
       }).pipe(Effect.orDie);
 
-    // Resolves the worktree admin dir from .git to verify a path still belongs to this move.
+    // Resolves the worktree admin dir from .git to verify a path still belongs
+    // to this move.
     const linkOf = (dir: string, from = dir) =>
       Effect.gen(function* () {
         const text = yield* fs.readFileString(path.join(dir, ".git"));
@@ -180,7 +184,8 @@ export const makeMoving = ({
         Effect.orElseSucceed(() => false),
       );
 
-    // Compares raw .git contents because a copied relative gitdir resolves wrongly before repair.
+    // Compares raw .git contents because a copied relative gitdir resolves
+    // wrongly before repair.
     const sameGitFile = (copy: string, of: string) =>
       Effect.gen(function* () {
         const read = (dir: string) =>
@@ -192,7 +197,8 @@ export const makeMoving = ({
       });
     const holdsLink = (dir: string, link: string) =>
       Effect.map(linkOf(dir), (found) => link !== "" && found === link);
-    // Delete .git last so an interrupted wipe is still identifiable by resumeMoves.
+    // Delete .git last so an interrupted wipe is still identifiable by
+    // resumeMoves.
     const wipeLinkLast = (dir: string) =>
       Effect.gen(function* () {
         const entries = yield* fs.readDirectory(dir);
@@ -224,7 +230,8 @@ export const makeMoving = ({
         yield* sql`UPDATE moving SET partial = ${partial}
           WHERE from_path = ${from}`.pipe(Effect.orDie);
         let renamed = false;
-        // Repair git back to the source before deleting the copy so an interrupted undo stays recoverable.
+        // Repair git back to the source before deleting the copy so an
+        // interrupted undo stays recoverable.
         const undo = Effect.suspend(() =>
           wipe(partial).pipe(
             Effect.andThen(
@@ -237,7 +244,8 @@ export const makeMoving = ({
         ).pipe(Effect.ignore);
         const cp = (keepTimes: boolean) =>
           copyTree(spawner, from, partial, to, { keepTimes });
-        // Retry without preserving times or modes for volumes that reject metadata preservation.
+        // Retry without preserving times or modes for volumes that reject
+        // metadata preservation.
         const copied = yield* restore(
           cp(true).pipe(
             Effect.catch(() => wipe(partial).pipe(Effect.andThen(cp(false)))),
@@ -315,14 +323,16 @@ export const makeMoving = ({
           previousId: worktree.id,
         };
       }
-      // Without this check, git worktree move nests the checkout inside an existing directory.
+      // Without this check, git worktree move nests the checkout inside an
+      // existing directory.
       if (yield* occupied(to)) {
         return yield* new WorktreeRefused({
           reason: "move-destination-exists",
           subject: to,
         });
       }
-      // Keep claimMove inside the uninterruptible region so interrupts cannot leave an orphaned record.
+      // Keep claimMove inside the uninterruptible region so interrupts cannot
+      // leave an orphaned record.
       let crossed = false;
       const carried = yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
@@ -358,7 +368,8 @@ export const makeMoving = ({
                 Effect.result,
               );
             if (Result.isFailure(moved)) {
-              // git renames the folder before updating admin metadata, so a failure may still need repair and carry.
+              // git renames the folder before updating admin metadata, so a
+              // failure may still need repair and carry.
               if (!crossed && (yield* movedOnDisk(worktree.path, to, link))) {
                 if (!(yield* relinked(project, to)))
                   return yield* moved.failure;
@@ -370,7 +381,8 @@ export const makeMoving = ({
             }
             const landed = yield* carry(project, worktree.path, to);
             if (crossed) yield* wipeLinkLast(worktree.path).pipe(Effect.ignore);
-            // Keep the record when the dirty capture failed to follow so the next resume retries it.
+            // Keep the record when the dirty capture failed to follow so the
+            // next resume retries it.
             if (landed.captured) yield* forgetRecord(worktree.path);
             return landed.row;
           }).pipe(
@@ -417,7 +429,8 @@ export const makeMoving = ({
         const from = worktreeIdFromPath(fromPath);
         let captured = true;
         if (moved.id !== from) {
-          // Only rekey rows once, since a new worktree created at fromPath later owns the old id.
+          // Only rekey rows once, since a new worktree created at fromPath
+          // later owns the old id.
           if (!rekeyed) {
             yield* sql
               .withTransaction(

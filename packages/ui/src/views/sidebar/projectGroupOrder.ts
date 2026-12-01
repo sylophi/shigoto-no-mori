@@ -11,7 +11,8 @@ export interface ProjectGroupOrder {
   filed: Filed;
 }
 
-// Computed across all devices before device filtering so filtering never reorders or relabels groups.
+// Computed across all devices before device filtering so filtering never
+// reorders or relabels groups.
 export function projectGroupOrder({
   items,
   sortMode,
@@ -66,7 +67,8 @@ export function projectGroupOrder({
   };
 }
 
-// Built across all devices so folder renames reach projects hidden by the device filter.
+// Built across all devices so folder renames reach projects hidden by the
+// device filter.
 function filedFolders(
   entries: readonly { groupKey: string; project: Project }[],
   folders: ReadonlyMap<string, string>,

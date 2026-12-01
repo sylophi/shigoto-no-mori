@@ -33,7 +33,8 @@ interface SidebarListProps {
 
 type Level = SidebarViewModel["level"];
 
-// Isolated here because useVirtualizer opts out of React Compiler memoization and re-renders on scroll.
+// Isolated here because useVirtualizer opts out of React Compiler memoization
+// and re-renders on scroll.
 export function SidebarList({
   rows,
   revealKey,
@@ -61,8 +62,9 @@ export function SidebarList({
     getItemKey: (index) => rows[index]?.key ?? index,
   });
 
-  // Ancestor scrollerRef attaches after child layout effects, so the first render sees null.
-  // Force one post-commit render so a warm cache (like phone tab switches) lays out rows.
+  // Ancestor scrollerRef attaches after child layout effects, so the first
+  // render sees null. Force one post-commit render so a warm cache (like phone
+  // tab switches) lays out rows.
   const [, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -71,7 +73,8 @@ export function SidebarList({
   });
   if (shown.level !== level) setShown({ level, left: shown.level });
   const moved = shown.left !== undefined && level !== undefined;
-  // Runs before the selection reveal below so external navigation takes precedence.
+  // Runs before the selection reveal below so external navigation takes
+  // precedence.
   const startOver = useEffectEvent(() => {
     if (!moved) return;
     if (level !== null) {
@@ -91,7 +94,8 @@ export function SidebarList({
   const listRef = useRef<HTMLDivElement>(null);
   useSlideOnReorder(listRef, rows, items, handlers.arrangeMode);
 
-  // Retries every render until async rows load, then stops so the user can scroll freely.
+  // Retries every render until async rows load, then stops so the user can
+  // scroll freely.
   const open = useMatch({
     from: WORKTREE_DETAIL_ROUTE_ID,
     shouldThrow: false,
@@ -111,7 +115,8 @@ export function SidebarList({
     const index = rows.findIndex((r) => r.key === key);
     const row = rows[index];
     if (!row) return;
-    // Open a shut shelf once per worktree, then scroll on the next render when its row appears.
+    // Open a shut shelf once per worktree, then scroll on the next render when
+    // its row appears.
     if (foldsOpenedForRef.current !== revealed && openFold(row)) return;
     lastRevealedRef.current = revealed;
     foldsOpenedForRef.current = revealed;
@@ -152,7 +157,8 @@ export function SidebarList({
 
 const MOVE = { duration: 200, easing: "ease-out" } as const;
 
-// FLIP via Web Animations because React DOM reorders cancel CSS transform transitions.
+// FLIP via Web Animations because React DOM reorders cancel CSS transform
+// transitions.
 function useSlideOnReorder(
   listRef: RefObject<HTMLDivElement | null>,
   rows: SidebarRow[],

@@ -7,7 +7,8 @@ import { promisify } from "node:util";
 
 const execFileP = promisify(execFile);
 
-// Apple silicon hw.model is a bare "Mac16,10", so prefer IORegistry product-name first.
+// Apple silicon hw.model is a bare "Mac16,10", so prefer IORegistry
+// product-name first.
 function deviceShapeFromAppleModel(model: string): DeviceShape | null {
   const normalized = model.replace(/[\s-]/g, "").toLowerCase();
   if (normalized.startsWith("macbook")) return "laptop";

@@ -63,7 +63,8 @@ const migrationRoute = createRoute({
   component: MigrationPage,
 });
 
-// Single parameterized route so switching forest tabs keeps the page mounted and avoids re-listing peers.
+// Single parameterized route so switching forest tabs keeps the page mounted
+// and avoids re-listing peers.
 const forestRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/forest/$view",
@@ -178,7 +179,8 @@ const worktreePagesRoute = createRoute({
   component: withDeviceScope(WorktreePages),
 });
 
-// remountDeps keys routes by params so switching worktrees drops prior entity state.
+// remountDeps keys routes by params so switching worktrees drops prior entity
+// state.
 const worktreeRoute = createRoute({
   getParentRoute: () => worktreePagesRoute,
   path: WORKTREE_ROUTE_PATHS.detail,

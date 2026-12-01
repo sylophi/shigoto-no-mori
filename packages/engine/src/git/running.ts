@@ -45,7 +45,8 @@ const NETWORK_SUBCOMMANDS = new Set([
   "ls-remote",
   "clone",
 ]);
-// Hook-running commands capture output to files so backgrounded hook children cannot hold pipes open.
+// Hook-running commands capture output to files so backgrounded hook children
+// cannot hold pipes open.
 const RUNS_HOOKS = new Set([
   "am",
   "checkout",
@@ -60,8 +61,8 @@ const RUNS_HOOKS = new Set([
   "switch",
   "worktree add",
 ]);
-// Deadlines for network commands that can hang over SSH.
-// Pull and clone are excluded (pull can leave a half-updated tree, clones can be large).
+// Deadlines for network commands that can hang over SSH. Pull and clone are
+// excluded (pull can leave a half-updated tree, clones can be large).
 const NETWORK_DEADLINES = new Map<string, Duration.Input>([
   ["fetch", "5 minutes"],
   ["push", "10 minutes"],
@@ -74,7 +75,8 @@ const STALL_LIMIT = [
   "http.lowSpeedTime=60",
 ];
 
-// Single-step index writes safe to retry when another git process briefly holds index.lock.
+// Single-step index writes safe to retry when another git process briefly holds
+// index.lock.
 const WAITS_FOR_INDEX = new Set([
   "add",
   "apply",
@@ -89,7 +91,8 @@ const WAITS_FOR_INDEX = new Set([
   "update-index",
 ]);
 
-// Prevent git status from taking index.lock to refresh its stat cache and racing with user writes.
+// Prevent git status from taking index.lock to refresh its stat cache and
+// racing with user writes.
 const OPTIONAL_LOCKS_OFF = { GIT_OPTIONAL_LOCKS: "0" };
 
 export const indexHeld = (error: unknown): boolean => {
@@ -109,7 +112,8 @@ export const waitingForIndex = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     while: indexHeld,
   });
 
-// Read live env rather than cached engine config because tests override PATH at runtime.
+// Read live env rather than cached engine config because tests override PATH at
+// runtime.
 const lookupVariables = (env: Readonly<Record<string, string>>) =>
   Effect.suspend(() => {
     const now = ConfigProvider.fromEnv({ preserveEmptyStrings: true });
@@ -130,8 +134,8 @@ export const makeRunning = Effect.gen(function* () {
   const shells = yield* Shells.Shells;
   const slots = yield* Semaphore.make(SPAWN_SLOTS);
 
-  // Bypass macOS /usr/bin/git xcrun shim for read commands to save 6-9ms per spawn.
-  // Hooked commands still use the shim for SDK env vars.
+  // Bypass macOS /usr/bin/git xcrun shim for read commands to save 6-9ms per
+  // spawn. Hooked commands still use the shim for SDK env vars.
   const gits = yield* keptAnswers(
     ([searched, developerDir]: readonly [string, string | undefined]) =>
       Effect.gen(function* () {
@@ -161,7 +165,8 @@ export const makeRunning = Effect.gen(function* () {
   ) {
     if (current() !== "darwin") return "git";
     const [searched, developerDir] = yield* lookupVariables(env);
-    // Stop before the first relative or empty PATH entry since spawn resolves those against cwd.
+    // Stop before the first relative or empty PATH entry since spawn resolves
+    // those against cwd.
     const ahead = Arr.takeWhile((searched ?? "").split(":"), (dir) =>
       dir.startsWith("/"),
     );
@@ -209,7 +214,8 @@ export const makeRunning = Effect.gen(function* () {
             options.stdin === undefined
               ? undefined
               : Stream.make(encoder.encode(options.stdin));
-          // Runs in its own process group so scope close kills git, hooks, and ssh without prompting on a tty.
+          // Runs in its own process group so scope close kills git, hooks, and
+          // ssh without prompting on a tty.
           const ran = RUNS_HOOKS.has(slotKey)
             ? captureToFiles(spawner, "git", gitArgs, {
                 cwd,
@@ -244,7 +250,8 @@ export const makeRunning = Effect.gen(function* () {
                 const stderr = handle.stderr.pipe(
                   Stream.mapError(failed(null)),
                 );
-                // Kill process group on exit so child processes do not hold pipes open.
+                // Kill process group on exit so child processes do not hold
+                // pipes open.
                 return yield* readToExit(
                   handle,
                   Effect.all(
@@ -322,7 +329,8 @@ export const makeRunning = Effect.gen(function* () {
       Effect.catchTags({ GitCommandError: () => Effect.succeed("") }),
     );
 
-  // Refresh stat cache before commands that rely on it, since GIT_OPTIONAL_LOCKS=0 skips refreshing.
+  // Refresh stat cache before commands that rely on it, since
+  // GIT_OPTIONAL_LOCKS=0 skips refreshing.
   const refreshIndex = (worktree: string) =>
     runLenient(worktree, ["update-index", "-q", "--refresh"]);
 
@@ -332,7 +340,8 @@ export const makeRunning = Effect.gen(function* () {
       Effect.orElseSucceed(() => false),
     );
 
-  // --literal-pathspecs prevents git from treating filenames like a[1].txt as globs.
+  // --literal-pathspecs prevents git from treating filenames like a[1].txt as
+  // globs.
   const runChunked = (
     worktree: string,
     args: readonly string[],
@@ -343,7 +352,8 @@ export const makeRunning = Effect.gen(function* () {
       run(worktree, ["--literal-pathspecs", ...args, "--", ...chunk], options),
     );
 
-  // Serialize index writes per worktree to avoid self-inflicted index.lock failures.
+  // Serialize index writes per worktree to avoid self-inflicted index.lock
+  // failures.
   const indexLocks = new Map<string, Semaphore.Semaphore>();
   const withIndexLock = <A, E, R>(
     worktree: string,

@@ -11,7 +11,8 @@ export type Profile = {
 export type ProfileStore = {
   readonly read: () => Profile;
   readonly write: (profile: Profile) => void;
-  // True if account.json still has pre-Colibrii enrollment fields. Cleared on next write.
+  // True if account.json still has pre-Colibrii enrollment fields. Cleared on
+  // next write.
   readonly enrolledBefore: () => boolean;
 };
 

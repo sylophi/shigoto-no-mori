@@ -32,7 +32,8 @@ export function ClerkAccountSync() {
   const sharedSignIn = status?.sharedSignIn === true;
   const clerkSignOut = useClerkSignOut();
   const clerkSignOutMutate = clerkSignOut.mutate;
-  // On shared dev logins, drop only the account credential so clones keep their Clerk session.
+  // On shared dev logins, drop only the account credential so clones keep their
+  // Clerk session.
   const signOutNow = sharedSignIn ? signOutMutate : clerkSignOutMutate;
   // Ignore revocation triggered by our own sign-out closing the socket.
   const signingOut = signOutPending || clerkSignOut.isPending;
@@ -67,16 +68,19 @@ export function ClerkAccountSync() {
       if (enrolled && accountId === userId) {
         armedFor.current = userId;
       } else if (enrolled) {
-        // Release mismatched account credential first because the hub refuses cross-account re-enroll.
+        // Release mismatched account credential first because the hub refuses
+        // cross-account re-enroll.
         if (!signOutPending) signOutMutate();
       } else if (armedFor.current !== userId && hubKnown && !revoked) {
-        // Enroll once per Clerk user with a fresh token so failures or sign-outs do not loop.
+        // Enroll once per Clerk user with a fresh token so failures or
+        // sign-outs do not loop.
         armedFor.current = userId;
         enrollMutate(() => getToken({ skipCache: true }));
       }
     } else if (!isSignedIn) {
       armedFor.current = null;
-      // Only sign out when a session observed in this process ends, not on cold boot without Clerk.
+      // Only sign out when a session observed in this process ends, not on cold
+      // boot without Clerk.
       if (sawSession.current) {
         sawSession.current = false;
         if (enrolled && !signOutPending) signOutMutate();

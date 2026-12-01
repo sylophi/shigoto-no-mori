@@ -1,4 +1,5 @@
-// Shared by the sidebar, the home grid and the palette, so all three list the same projects.
+// Shared by the sidebar, the home grid and the palette, so all three list the
+// same projects.
 import { useAllProjectShigomoriConfigs } from "@/hooks/config/useShigomoriConfig";
 import { useAllProjectPullRequests } from "@/hooks/projects/useProjectPullRequests";
 import { useProjects } from "@/hooks/projects/useProjects";
@@ -80,7 +81,8 @@ export function useForestSources({
     groupByOwner,
     items,
     deviceFilter: activeFilter?.deviceId ?? null,
-    // Over every device's projects, so a pick narrows the tree without reordering it.
+    // Over every device's projects, so a pick narrows the tree without
+    // reordering it.
     order: projectGroupOrder({ items, sortMode, pinned, folders }),
     mirrors,
     deviceBadges,

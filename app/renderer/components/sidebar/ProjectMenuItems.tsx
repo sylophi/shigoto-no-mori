@@ -25,8 +25,9 @@ interface ProjectMenuItemsProps {
 export type ProjectMenuRemoveArm = ReturnType<typeof useConfirmTwiceKeyed>;
 
 // The host clears the arm the instant the menu closes: the popup unmounts only
-// after its exit animation, and a reopen inside it would find the item still armed.
-// Keyed, so a menu with several removes holds one arm and never two half-confirmed.
+// after its exit animation, and a reopen inside it would find the item still
+// armed. Keyed, so a menu with several removes holds one arm and never two
+// half-confirmed.
 export function useProjectMenuRemoveArm() {
   const removeArm = useConfirmTwiceKeyed(CONFIRM_QUICK_MS);
   const onOpenChange = (open: boolean) => {
@@ -35,7 +36,8 @@ export function useProjectMenuRemoveArm() {
   return { removeArm, onOpenChange };
 }
 
-// Its own component, so a header spanning devices can mount it under the device its + creates on.
+// Its own component, so a header spanning devices can mount it under the device
+// its + creates on.
 export function ProjectCreateMenuItems({ project }: { project: Project }) {
   const {
     quickCreate,

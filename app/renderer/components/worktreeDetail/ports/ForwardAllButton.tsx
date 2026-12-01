@@ -1,6 +1,6 @@
-// A port with nothing listening is started too: the engine binds the forward anyway.
-// Starts run one at a time: each opens a probe channel on the peer, and the order
-// makes a local-port collision between two rows deterministic.
+// A port with nothing listening is started too: the engine binds the forward
+// anyway. Starts run one at a time: each opens a probe channel on the peer, and
+// the order makes a local-port collision between two rows deterministic.
 import { useRemoteDeviceLabel } from "@/hooks/remote/useDevices";
 import { useMutation } from "@tanstack/react-query";
 import {
@@ -110,8 +110,9 @@ export function ForwardAllButton({
     },
   });
 
-  // A listed port that can't bind here stays startable forever, so Stop must not
-  // wait for Start to go away. Stopping is local, so it never needs the grant.
+  // A listed port that can't bind here stays startable forever, so Stop must
+  // not wait for Start to go away. Stopping is local, so it never needs the
+  // grant.
   const canStart = granted && toStart.length > 0;
   const startBlocker = !granted
     ? peerReadOnlyNote(deviceLabel)

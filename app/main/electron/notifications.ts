@@ -6,7 +6,8 @@ export function setNotificationOpener(opener: (route: string) => void): void {
   open = opener;
 }
 
-// Hold references until clicked or closed so GC does not drop click handlers in Notification Center.
+// Hold references until clicked or closed so GC does not drop click handlers in
+// Notification Center.
 const live = new Map<
   string,
   { readonly notification: Notification; readonly at: number }

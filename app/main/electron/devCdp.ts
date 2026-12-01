@@ -1,4 +1,5 @@
-// Uses an env var because electron-forge places app args after --, where Chromium stops parsing switches.
+// Uses an env var because electron-forge places app args after --, where
+// Chromium stops parsing switches.
 import { app } from "electron";
 import { RELAUNCH_ENV } from "@shigomori/engine/relaunchEnv";
 import { envSetting } from "@shared/config";

@@ -35,7 +35,8 @@ const fakePullRequest = (
   ...(stack === undefined ? {} : { stack }),
 });
 
-// Three are a stack across two devices with the bottom landed, so the stack list, pills and "merge up to here" all pose.
+// Three are a stack across two devices with the bottom landed, so the stack
+// list, pills and "merge up to here" all pose.
 const FAKE_PRS = {
   "v2-exp/remote-ui-flows": fakePullRequest(
     148,
@@ -264,7 +265,8 @@ export function fakePullRequests(projectId: string) {
     : { ...map, [FAKE_PR_BRANCH]: { ...own, state: fakeState } };
 }
 
-// The stacked PRs carry no checks, so the stack poses with and without the checks chip.
+// The stacked PRs carry no checks, so the stack poses with and without the
+// checks chip.
 export function posedPullRequestDetail(branch: string, query = "") {
   const params = new URLSearchParams(query);
   const slim = posedPullRequestMap(params)[branch];
@@ -525,7 +527,8 @@ function fakePosedDetail() {
   };
 }
 
-// Every method and auto-merge allowed, so the merge dropdown and the auto-merge button pose.
+// Every method and auto-merge allowed, so the merge dropdown and the auto-merge
+// button pose.
 export const FAKE_REPO_MERGE_CONFIG: RepoMergeConfig = {
   merge: true,
   squash: true,
@@ -576,5 +579,6 @@ const FAKE_PR_DETAIL = {
   ]),
 };
 
-// Four files, one an image, so the diff pages pose a file index and an image preview.
+// Four files, one an image, so the diff pages pose a file index and an image
+// preview.
 export const FAKE_DIFF = COMMIT_PATCH;

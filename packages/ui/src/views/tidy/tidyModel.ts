@@ -14,7 +14,8 @@ export interface TidyEntry {
   verdict: HygieneVerdict;
   disk: WorktreeDiskUsage | undefined;
   diskFailed: boolean;
-  // Last commit time, not backfilled from mtimes since git worktree add stamps every file with now.
+  // Last commit time, not backfilled from mtimes since git worktree add stamps
+  // every file with now.
   ageAt: number | null;
   lastActivityAt: number | null;
 }
@@ -146,7 +147,8 @@ export function acknowledgementOf(risky: readonly TidyEntry[]): Acknowledged {
   return new Map(risky.map((entry) => [entry.worktree.id, entry.verdict.kind]));
 }
 
-// Re-requires acknowledgement if a worktree's verdict changes (e.g. unpushed becomes dirty).
+// Re-requires acknowledgement if a worktree's verdict changes (e.g. unpushed
+// becomes dirty).
 export function acknowledges(
   acknowledged: Acknowledged,
   risky: readonly TidyEntry[],

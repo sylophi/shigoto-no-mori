@@ -63,7 +63,8 @@ function trailingOf({
     <LeaveOutTrailingView
       picked={excepted.has(path)}
       ignored={entry.ignored}
-      // The engine never walks into a left-out folder, so a path under one can't be brought alone.
+      // The engine never walks into a left-out folder, so a path under one
+      // can't be brought alone.
       unreachable={bringing && insideIgnored}
       full={full}
       copy={copy}
@@ -89,7 +90,8 @@ export function LeaveOutPicker({
   note?: ReactNode;
   children?: ReactNode;
 }) {
-  // The browser modal owns Escape while it's up, so the dialog under it needs no say.
+  // The browser modal owns Escape while it's up, so the dialog under it needs
+  // no say.
   const [picking, setPicking] = useState(false);
   return (
     <LeaveOutPickerView

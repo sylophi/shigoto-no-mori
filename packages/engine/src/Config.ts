@@ -63,7 +63,8 @@ export const projectScope = (project: {
   readonly path: string;
 }) => ({ kind: "project", projectId: project.id, path: project.path }) as const;
 
-// Set stamp: false for copies (seeds, incoming sync) so they do not outrank edits made elsewhere.
+// Set stamp: false for copies (seeds, incoming sync) so they do not outrank
+// edits made elsewhere.
 export type WriteOptions = { readonly stamp?: boolean };
 
 export type Setting = {
@@ -272,7 +273,8 @@ const deviceKeys = settingKeys(
     hiddenLaunchers: { entryProblem: launcherIdProblem },
   },
 );
-// Editor choices come from the launcher catalog and are enforced only on set so removed catalog ids still round-trip.
+// Editor choices come from the launcher catalog and are enforced only on set so
+// removed catalog ids still round-trip.
 for (const key of deviceKeys) {
   if (key.name === "terminal") {
     Object.assign(key, { choices: key.choices.toSorted() });
@@ -474,7 +476,8 @@ const make = Effect.gen(function* () {
       : { identity, deviceId: device.device_id };
   });
 
-  // Re-stamp entries older than sync.at even when the value matches, because peers ignore pre-sync entries.
+  // Re-stamp entries older than sync.at even when the value matches, because
+  // peers ignore pre-sync entries.
   const stampSynced = Effect.fnUntraced(function* (
     target: { readonly identity: string; readonly deviceId: string },
     before: ConfigDoc,
@@ -547,7 +550,8 @@ const make = Effect.gen(function* () {
       );
     return Effect.flatMap(stampTarget(scope, options), (target) =>
       attempt(target, Option.none()).pipe(
-        // Run git outside the write transaction to avoid holding the store lock.
+        // Run git outside the write transaction to avoid holding the store
+        // lock.
         Effect.catchTags({
           MissingDefaultBranch: (missing) =>
             scope.kind === "project"

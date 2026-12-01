@@ -16,7 +16,8 @@ import {
   watchRenders,
 } from "@/lib/find";
 
-// The viewer draws the whole file, so matches are read off the page as it draws.
+// The viewer draws the whole file, so matches are read off the page as it
+// draws.
 export function useFileFind(
   bodyRef: RefObject<HTMLDivElement | null>,
   path: string,

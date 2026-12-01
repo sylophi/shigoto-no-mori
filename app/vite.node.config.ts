@@ -4,7 +4,8 @@ import { ACCOUNT_ENV_KEYS } from "@shigomori/contracts/accountServiceConfig";
 import { buildFlavor } from "./shared/packaging/buildFlavor.mts";
 import { macSigningIdentity } from "./shared/packaging/macSigning.mts";
 
-// Packaged apps launched from Finder don't inherit shell env, so bake public account config at build time.
+// Packaged apps launched from Finder don't inherit shell env, so bake public
+// account config at build time.
 function bakedAccountEnv(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const key of ACCOUNT_ENV_KEYS) {
@@ -31,7 +32,8 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // node-pty loads native files by path. Forge omits node:sqlite on Node 22, so mark all node: imports external.
+      // node-pty loads native files by path. Forge omits node:sqlite on Node
+      // 22, so mark all node: imports external.
       external: ["node-pty", /^node:/],
     },
   },

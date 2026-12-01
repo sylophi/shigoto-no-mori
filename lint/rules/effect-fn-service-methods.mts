@@ -79,7 +79,8 @@ export default {
   create(context) {
     if (!isServiceModule(context.filename)) return {};
     const tags = new Map<string, Set<string>>();
-    // Track non-function bindings so shadowed names bound both ways are skipped.
+    // Track non-function bindings so shadowed names bound both ways are
+    // skipped.
     const functions = new Set<string>();
     const others = new Set<string>();
     const calls: Node<"CallExpression">[] = [];
@@ -158,7 +159,8 @@ export default {
       CallExpression(node) {
         calls.push(node);
       },
-      // Defer checking until Program:exit because tags and bindings may be declared after .of().
+      // Defer checking until Program:exit because tags and bindings may be
+      // declared after .of().
       "Program:exit"() {
         for (const node of calls) check(node);
       },

@@ -158,7 +158,8 @@ export function configVerbs<E, R>(resolve: Effect.Effect<Settings, E, R>) {
       }),
   );
 
-  // The store holds the settings, so the editor gets a copy in a file of its own.
+  // The store holds the settings, so the editor gets a copy in a file of its
+  // own.
   const edit = Command.make("edit", { rest }, () =>
     Effect.gen(function* () {
       const settings = yield* resolve;
@@ -195,7 +196,8 @@ export function configVerbs<E, R>(resolve: Effect.Effect<Settings, E, R>) {
             }),
         ),
       );
-      // A save made while the editor was open isn't overwritten by a document read before it.
+      // A save made while the editor was open isn't overwritten by a document
+      // read before it.
       if (Config.sameConfigDoc(payload, stored)) {
         rmSync(dir, { recursive: true, force: true });
         return;

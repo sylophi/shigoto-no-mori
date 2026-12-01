@@ -13,8 +13,9 @@ import { useApi } from "@/lib/runtime/pageApi";
 const seen = new Set<string>();
 // Lets onDismiss tell a close by hand from this component swapping or taking
 // the toast down (sonner calls it for both). Each showing gets its own id, and
-// the last one taken down is dismissed again every pass: sonner adds and removes
-// toasts a beat late, so a showing and a dismissal under one id could undo each other.
+// the last one taken down is dismissed again every pass: sonner adds and
+// removes toasts a beat late, so a showing and a dismissal under one id could
+// undo each other.
 let shown: { form: "offer" | "updating"; id: string } | null = null;
 let gone: string | null = null;
 let showings = 0;

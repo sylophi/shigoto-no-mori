@@ -55,7 +55,7 @@ function FolderRows({
   relative,
   depth,
 }: {
-  // Its row stays lit while its menu is up.
+  // menuPath's row stays lit while its menu is up.
   ctx: TreeCtx & { tabStop: string | null; menuPath: string | null };
   relative: string;
   depth: number;

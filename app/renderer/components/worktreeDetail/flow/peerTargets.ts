@@ -19,7 +19,8 @@ import {
 export type PeerTarget = ViewPeerTarget & { api: HostApi | undefined };
 
 export function usePeerTargets(project: Project): PeerTarget[] {
-  // A device without a checkout reads "no-project" here. That's no block: its tab's own block holds.
+  // A device without a checkout reads "no-project" here. That's no block: its
+  // tab's own block holds.
   const tabs = useDeviceTabs();
   return useDeviceTargets(project).flatMap((target): PeerTarget[] => {
     if (target.isThisDevice) return [];
@@ -36,8 +37,9 @@ export function usePeerTargets(project: Project): PeerTarget[] {
   });
 }
 
-// The pick is held as it was picked, not re-read from the live list. A run takes
-// minutes, and a peer that blips meanwhile must not pull the destination away.
+// The pick is held as it was picked, not re-read from the live list. A run
+// takes minutes, and a peer that blips meanwhile must not pull the destination
+// away.
 export function usePeerDestination(targets: PeerTarget[]): {
   picked: PeerTarget | null;
   flow: {

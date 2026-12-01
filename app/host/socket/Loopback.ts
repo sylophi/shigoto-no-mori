@@ -21,7 +21,8 @@ import { makeServer } from "./DeviceLink";
 const MAX_CONNECTIONS = 64;
 const TERMINATE_GRACE_MS = 1_500;
 
-// ws.close() is advisory and can keep delivering frames, so follow up with terminate().
+// ws.close() is advisory and can keep delivering frames, so follow up with
+// terminate().
 function closeThenTerminate(
   ws: WebSocket,
   code: number,
@@ -143,7 +144,8 @@ const make = (options: {
       yield* fs.writeFileString(partial, content, { mode: 0o600 });
       yield* fs.rename(partial, file);
     }).pipe(Effect.ignore, Effect.withSpan("Loopback.publish"));
-    // Only remove if it still matches our token so we do not erase a newer instance's file.
+    // Only remove if it still matches our token so we do not erase a newer
+    // instance's file.
     const unpublish = Effect.gen(function* () {
       const file = options.file();
       const held = yield* fs.readFileString(file);

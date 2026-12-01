@@ -1,7 +1,7 @@
 // A read already out is never cancelled: its caller (throughCancel) would
-// ask again, so a burst of pushes would be a burst of reads, and the
-// device list's draw the hub's 429. One more read follows it instead,
-// however many asked meanwhile.
+// ask again, so a burst of pushes would be a burst of reads, and a burst of
+// device-list reads draws the hub's 429. The read out may predate what
+// asked, so one more follows it, however many asked meanwhile.
 import {
   type Query,
   type QueryClient,

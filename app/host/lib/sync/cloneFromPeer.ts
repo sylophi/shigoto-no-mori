@@ -172,7 +172,8 @@ export const cloneCheckoutFromPeer = Effect.fnUntraced(function* (
   onProgress?: (bytes: number, totalBytes: number) => void,
 ) {
   const parent = expandHome(parentDir);
-  // Reject Windows drive paths on POSIX where they would be treated as relative.
+  // Reject Windows drive paths on POSIX where they would be treated as
+  // relative.
   if (
     byFamily({
       posix: isWindowsPath(parent.replaceAll("\\", "/")),
@@ -236,7 +237,8 @@ export const cloneCheckoutFromPeer = Effect.fnUntraced(function* (
       yield* Effect.gen(function* () {
         const git = yield* Git.Git;
         yield* git.run(partial, ["init", "--quiet"]);
-        // Point HEAD at branchRef before reset so non-default branch names check out cleanly.
+        // Point HEAD at branchRef before reset so non-default branch names
+        // check out cleanly.
         yield* git.run(partial, ["symbolic-ref", "HEAD", branchRef]);
         const { fetched } = yield* source.fetch({
           refs: [ref],
@@ -252,7 +254,8 @@ export const cloneCheckoutFromPeer = Effect.fnUntraced(function* (
         }
         yield* git.updateRef({ repo: partial, ref: branchRef, commit: tip });
         yield* git.deleteRef(partial, incomingRef);
-        // Skip LFS smudge because LFS objects are not in the bundle and origin is not configured yet.
+        // Skip LFS smudge because LFS objects are not in the bundle and origin
+        // is not configured yet.
         yield* git.run(partial, ["reset", "--quiet", "--hard"], {
           env: { GIT_LFS_SKIP_SMUDGE: "1" },
         });

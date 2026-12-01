@@ -1,4 +1,5 @@
-// HostProcess sits on top so quit stops the host before tearing down Updater below it.
+// HostProcess sits on top so quit stops the host before tearing down Updater
+// below it.
 import { powerMonitor } from "electron";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -14,7 +14,8 @@ import { finishNuke, nuking, runNuke } from "./nuke";
 import { followSharedSettings } from "./sharedSettings";
 import * as HeadlessShell from "./shell";
 
-// Kernel-held SQLite lock enforces one host per flavor and releases automatically on exit.
+// Kernel-held SQLite lock enforces one host per flavor and releases
+// automatically on exit.
 function holdInstanceLock(userData: string): boolean {
   const db = new DatabaseSync(join(userData, "host.lock"));
   try {
@@ -33,7 +34,8 @@ const stopped = () => quit(false, nuking ? 1 : 0);
 
 async function main(): Promise<void> {
   takeUpdateEndpointOverrides();
-  // Rebuild shell env for packaged units and clear agent session vars before Effect reads config.
+  // Rebuild shell env for packaged units and clear agent session vars before
+  // Effect reads config.
   if (__SM_HEADLESS_PACKAGED__) await applyUserShellEnv();
   for (const harness of HARNESSES) delete process.env[harness.sessionEnv];
   const facts = await headlessFacts();
@@ -41,7 +43,8 @@ async function main(): Promise<void> {
     log.error("[host] another host of this build is running on this machine");
     process.exit(nuking ? NUKE_EXIT.running : 1);
   }
-  // Finish pending nuke while holding the instance lock and before opening state files.
+  // Finish pending nuke while holding the instance lock and before opening
+  // state files.
   const nuked = finishPendingNuke(facts.userDataPath);
   if (nuked !== null) finishNuke(nuked.left);
   process.on("SIGTERM", stopped);

@@ -69,7 +69,8 @@ export const makeChecklist = ({
       return [...(yield* checkOrphanTunnel), ...(yield* checkOrphanScripts)];
     });
 
-    // With `files`, the store's services read the 2.x files (`Store.fromFiles`) leniently.
+    // With `files`, the store's services read the 2.x files (`Store.fromFiles`)
+    // leniently.
     const checkAll = (input: RunInput, files: Option.Option<FileReads>) =>
       Effect.gen(function* () {
         const terrier = yield* Terrier.Terrier;
@@ -116,7 +117,8 @@ export const makeChecklist = ({
                     yield* checkRegistry,
                   ]),
               yield* checkStaleLocks,
-              // The files the store reads around an import it refused are no leftovers.
+              // The files the store reads around an import it refused are no
+              // leftovers.
               ...(Option.isSome(files) ? [] : yield* checkV2Files),
               ...checkStagingLock(holder),
               ...(yield* checkUpdateLeftovers(input.version, holder)),
@@ -162,7 +164,8 @@ export const makeChecklist = ({
           ...processes,
           ...checked.flatMap(({ entries: found }) => found),
         ];
-        // A repair that writes what the store keeps would write the copy in memory.
+        // A repair that writes what the store keeps would write the copy in
+        // memory.
         return Option.isNone(files)
           ? entries
           : entries.map((entry) =>

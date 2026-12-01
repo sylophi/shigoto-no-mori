@@ -20,7 +20,8 @@ const MOVING: ReadonlySet<MirrorStatus> = new Set([
   "transitioning",
 ]);
 
-// Mutagen's watcher triggers these on ignored files too, so treat them as Live after the first cycle.
+// Mutagen's watcher triggers these on ignored files too, so treat them as Live
+// after the first cycle.
 const CHECKING: ReadonlySet<MirrorStatus> = new Set([
   "scanning",
   "waiting-for-rescan",
@@ -99,7 +100,8 @@ export function describeMirror(
       `${capitalized(MIRROR_STATUS_WORDS[session.status])}, ${HALT_ADVICE[session.status]}`,
     );
   }
-  // copyOff causes cut-stream errors, so check it before disconnect and error states.
+  // copyOff causes cut-stream errors, so check it before disconnect and error
+  // states.
   if (context.copyOff !== undefined) {
     return {
       ...look(
@@ -110,7 +112,8 @@ export function describeMirror(
       paused: true,
     };
   }
-  // Disconnect causes engine and git transport errors, so check it before lastError.
+  // Disconnect causes engine and git transport errors, so check it before
+  // lastError.
   if (
     session.status === "connecting-local" ||
     session.status === "connecting-remote" ||

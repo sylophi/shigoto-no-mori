@@ -1,4 +1,5 @@
-// Cross-process SQLite lock coordinating data-folder moves with worktree mutations.
+// Cross-process SQLite lock coordinating data-folder moves with worktree
+// mutations.
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -26,7 +27,8 @@ const askedFor = (within: Duration.Input) => ({
   times: Math.ceil(Duration.toMillis(Duration.fromInputUnsafe(within)) / 50),
 });
 
-// Node's SQLite exposes errcode/errstr while Bun exposes code/message. 26/11 are NOTADB/CORRUPT.
+// Node's SQLite exposes errcode/errstr while Bun exposes code/message. 26/11
+// are NOTADB/CORRUPT.
 const nativeOf = (error: unknown) => {
   const cause =
     error instanceof SqlError.SqlError &&
@@ -119,7 +121,8 @@ export const layer = (open: OpenDatabase) =>
       const reactivity = yield* Reactivity.Reactivity;
       const dir = path.dirname(paths.pointerFile);
       const file = path.join(dir, DATA_DIR_LOCK);
-      // Poll in JS with busyTimeout 0 because node:sqlite's busy wait blocks the event loop, deadlocking in-process moves.
+      // Poll in JS with busyTimeout 0 because node:sqlite's busy wait blocks
+      // the event loop, deadlocking in-process moves.
       const connect = Effect.gen(function* () {
         yield* fs.makeDirectory(dir, { recursive: true });
         const sql = yield* open(file, { disableWAL: true, busyTimeout: 0 });
@@ -134,7 +137,8 @@ export const layer = (open: OpenDatabase) =>
         );
       });
 
-      // Drop failed BEGIN IMMEDIATE connections so two exclusive waiters do not deadlock holding shared locks.
+      // Drop failed BEGIN IMMEDIATE connections so two exclusive waiters do not
+      // deadlock holding shared locks.
       const holdAlone = (within: Duration.Input) =>
         Effect.gen(function* () {
           const outer = yield* Effect.scope;
@@ -142,7 +146,8 @@ export const layer = (open: OpenDatabase) =>
             (yield* Clock.currentTimeMillis) +
             Duration.toMillis(Duration.fromInputUnsafe(within));
           const reserve = Effect.gen(function* () {
-            // Fork from outer scope so interruption at any point closes the connection.
+            // Fork from outer scope so interruption at any point closes the
+            // connection.
             const scope = yield* Scope.fork(outer);
             const exit = yield* Effect.exit(
               Scope.provide(
@@ -184,7 +189,8 @@ export const layer = (open: OpenDatabase) =>
           ),
           Effect.catch((error) =>
             Effect.gen(function* () {
-              // If the lock is corrupt or unwritable, moves will also fail, so allow the change instead of blocking all work.
+              // If the lock is corrupt or unwritable, moves will also fail, so
+              // allow the change instead of blocking all work.
               const native = nativeOf(error);
               if (!native.broken && (yield* lockWritable)) {
                 return yield* new DataDirLockUnavailable({
@@ -212,8 +218,9 @@ export const layer = (open: OpenDatabase) =>
         }
       });
 
-      // Process-wide shared lock refcounted across concurrent changes.
-      // Pending moves block new non-nested changes, and a failed take fails all waiters queued behind it.
+      // Process-wide shared lock refcounted across concurrent changes. Pending
+      // moves refuse new non-nested changes, and a failed take fails all
+      // waiters queued behind it.
       const joining = yield* Semaphore.make(1);
       let holders = 0;
       let opened: Scope.Closeable | undefined;

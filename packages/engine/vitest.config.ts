@@ -1,5 +1,6 @@
-// The tests spawn real processes, so each file gets its own (EFFECT.md section 9),
-// and tests that run git on real repos need more than vitest's default timeout.
+// The tests spawn real processes, so each file gets its own (EFFECT.md section
+// 9), and tests that run git on real repos need more than vitest's default
+// timeout.
 import { defineConfig } from "vitest/config";
 import { isolateGit } from "../../test/gitIsolation";
 import { ownTestTemp } from "../../test/testTemp.mts";

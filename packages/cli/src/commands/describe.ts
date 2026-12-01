@@ -1,5 +1,5 @@
-// While the branch has an open pull request, describe refuses to set the title and description,
-// since an agent's status note would replace the PR's body.
+// While the branch has an open pull request, describe refuses to set the title
+// and description, since an agent's status note would replace the PR's body.
 import { errnoText } from "@shigomori/engine/platformErrors";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import { trimGoSpace } from "@shigomori/engine/Worktrees";

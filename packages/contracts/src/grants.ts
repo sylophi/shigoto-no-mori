@@ -1,4 +1,5 @@
-// A remote gated call names its line here in its Grant annotation (contract.ts).
+// A remote gated call names its line here in its Grant annotation
+// (contract.ts).
 export const GRANTS = {
   runCommands: {
     title: "Run commands as you",

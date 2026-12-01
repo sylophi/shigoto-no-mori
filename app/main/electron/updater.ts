@@ -10,7 +10,8 @@ import { requireCliBinary } from "./cliBinary";
 import { debugPortOpened } from "./devCdp";
 import { updateEndpoints } from "@shared/updater/endpoints";
 
-// Wait for spawn (not exit) before resolving because the caller quits right after.
+// Wait for spawn (not exit) before resolving because the caller quits right
+// after.
 function spawnInstaller(): Promise<void> {
   const binary = requireCliBinary();
   const { feedUrl, releasesUrl } = updateEndpoints();
@@ -47,7 +48,8 @@ const updater = makeUpdater({
   packaged: app.isPackaged,
   version: app.getVersion(),
   cliBinary: requireCliBinary,
-  // Indirection avoids circular import initialization order with hostProcess.ts.
+  // Indirection avoids circular import initialization order with
+  // hostProcess.ts.
   noteState: (state) => noteUpdaterState(state),
   busy: (quitAfter) => Effect.runPromise(hostBusy(quitAfter)),
   confirmRestart: {

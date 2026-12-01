@@ -1,5 +1,6 @@
-// A signal goes to the group and to descendants still reachable by ppid (one
-// that called setsid() left the group).
+// A signal goes to the process (its group, when it leads one) and to
+// descendants still reachable by ppid (one that called setsid() left the
+// group).
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";

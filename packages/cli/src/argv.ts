@@ -1,5 +1,6 @@
-// Normalizes argv into the strict form effect/cli expects: interleaved flags, --no-<flag>,
-// and booleans emitted as --name=true/false so following positionals are not consumed as values.
+// Normalizes argv into the strict form effect/cli expects: interleaved flags,
+// --no-<flag>, and booleans emitted as --name=true/false so following
+// positionals are not consumed as values.
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import type * as Command from "effect/cli/Command";
@@ -29,7 +30,8 @@ const flagOf = (param: Param.Any, list = false): Flag => {
   return flagOf(param.param, list || Predicate.isTagged(param, "Variadic"));
 };
 
-// effect/cli does not expose declared flags publicly, so read them from internal fields.
+// effect/cli does not expose declared flags publicly, so read them from
+// internal fields.
 const declared = (
   command: Command.Command.Any,
   field: "config" | "contextConfig",

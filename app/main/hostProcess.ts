@@ -166,7 +166,7 @@ const link = () =>
         token: shellToken,
       })),
     appVersion: app.getVersion(),
-    // ws sends no Origin header, which the loopback listener requires.
+    // ws sends no Origin header, which the loopback listener admits.
     openSocket: (url) => new WsWebSocket(url),
   }));
 export const host = () => effectClient(sessionContract, link());
@@ -322,7 +322,8 @@ function fork(): void {
     if (state.stoppedFor === null) {
       noteStop(forked, `exited unasked (code ${code})`);
     }
-    // Only replace a settled address so callers waiting on an unready host wait for its successor.
+    // Only replace a settled address so callers waiting on an unready host wait
+    // for its successor.
     if (address.settled()) address = deferred<Reported>();
     const verdict = restarts.exited(performance.now());
     if (verdict.kind === "give-up") {

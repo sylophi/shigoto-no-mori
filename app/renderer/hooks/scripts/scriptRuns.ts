@@ -33,15 +33,18 @@ import { scriptKey, type ScriptKey, type ScriptSlot } from "@/store/scriptSlot";
 
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 
-// Caps pre-bind buffers for orphaned runs (e.g. streaming across a reload) that will never bind.
+// Caps pre-bind buffers for orphaned runs (e.g. streaming across a reload) that
+// will never bind.
 const MAX_PENDING_CHUNKS = 500;
 
-// Grace period before dropping a run absent from the list, since exit can trail the list stream.
+// Grace period before dropping a run absent from the list, since exit can trail
+// the list stream.
 const LOST_GRACE_MS = 5_000;
 
 type PostStartEvent = Exclude<ScriptEvent, { kind: "started" }>;
 
-// pending: events received before scripts.run resolves. ignored: detached while live, dropped until exit.
+// pending: events received before scripts.run resolves. ignored: detached while
+// live, dropped until exit.
 type Attaching = {
   readonly kind: "attaching";
   events: PostStartEvent[];
@@ -77,7 +80,8 @@ type OutputUpdate = { readonly data: string; readonly reset: boolean };
 interface RunMeta {
   worktreeId: string;
   slotKind: SlotKind;
-  // Monotonic end counter so unseen failures compare by order rather than clock.
+  // Monotonic end counter so unseen failures compare by order rather than
+  // clock.
   endOrder?: number;
 }
 
@@ -130,7 +134,8 @@ export class ScriptRuns {
   private registry: AtomRegistry.AtomRegistry;
   private scripts: HostApi["scripts"];
   private runPromise: <A, E>(effect: Effect.Effect<A, E>) => Promise<A>;
-  // True locally (a reload forgets runs the host still reaps), false for peers so only viewers that saw a run warn.
+  // True locally (a reload forgets runs the host still reaps), false for peers
+  // so only viewers that saw a run warn.
   private warnOnUnseenRemoval: boolean;
   private ends = 0;
 
@@ -160,7 +165,8 @@ export class ScriptRuns {
       status: "starting",
       interactive: true,
     });
-    // Identity check detects if another run or worktree removal replaced this starting slot.
+    // Identity check detects if another run or worktree removal replaced this
+    // starting slot.
     const begun = this.current.states.get(input.key);
 
     let runId: string;
@@ -223,7 +229,8 @@ export class ScriptRuns {
         this.bindings.delete(run.runId);
         return true;
       }
-      // Already streaming on this connection, so buffered events duplicate the backlog.
+      // Already streaming on this connection, so buffered events duplicate the
+      // backlog.
       if (joined.streaming) attaching.events = [];
       const now = this.current.states.get(key);
       if (now?.status === "starting" || now?.status === "running") {
@@ -247,7 +254,8 @@ export class ScriptRuns {
     }
   }
 
-  // Host streams events per session, so reconnect must re-attach live runs from backlog.
+  // Host streams events per session, so reconnect must re-attach live runs from
+  // backlog.
   resume(): void {
     for (const [key, state] of this.current.states) {
       if (state.status === "running" && state.runId !== null) {
@@ -264,7 +272,8 @@ export class ScriptRuns {
     );
     if (this.bindings.get(runId) === attaching) {
       if (joined !== null) {
-        // Already streaming on this connection, so buffered events duplicate the backlog.
+        // Already streaming on this connection, so buffered events duplicate
+        // the backlog.
         if (joined.streaming) attaching.events = [];
         const { output } = joined;
         this.buffers.set(key, { chunks: [output], bytes: output.length });
@@ -515,7 +524,8 @@ export class ScriptRuns {
     }
   }
 
-  // Only background post-create hooks toast. Teardown has retry UI and package scripts have a visible console.
+  // Only background post-create hooks toast. Teardown has retry UI and package
+  // scripts have a visible console.
   private toastLifecycleFailure(
     slotKind: SlotKind,
     exitCode: number | null,

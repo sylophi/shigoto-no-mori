@@ -62,8 +62,8 @@ function Menu(
     ),
   );
   const [ended, setEnded] = useState(false);
-  // The help line shows once the menu takes keys. This effect runs after useInput's attaches
-  // stdin, and a key typed before then would land nowhere.
+  // The help line shows once the menu takes keys. This effect runs after
+  // useInput's attaches stdin, and a key typed before then would land nowhere.
   const [listening, setListening] = useState(false);
   const visible = matching(props.names, state.query);
 
@@ -175,8 +175,9 @@ export const showMenu = async (props: MenuProps) => {
       stdout: process.stderr,
       exitOnCtrlC: false,
       patchConsole: false,
-      // A menu shows only at a terminal. Ink reads CI in the environment (an agent's shell) as
-      // draw-nothing-until-the-end, which would leave it waiting unseen.
+      // A menu shows only at a terminal. Ink reads CI in the environment (an
+      // agent's shell) as draw-nothing-until-the-end, which would leave it
+      // waiting unseen.
       interactive: true,
     },
   );

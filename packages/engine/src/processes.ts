@@ -20,10 +20,12 @@ import { isMissingProgram } from "./platformErrors.ts";
 import * as Shells from "./Shells.ts";
 import { CD_FILE_ENV } from "./shellHook.ts";
 
-// Without forceKillAfter, the platform spawner waits forever on a child that ignores SIGTERM.
+// Without forceKillAfter, the platform spawner waits forever on a child that
+// ignores SIGTERM.
 export const KILL_GRACE = "3 seconds";
 
-// Strip the shell hook directive env so child processes cannot chdir the user's shell.
+// Strip the shell hook directive env so child processes cannot chdir the user's
+// shell.
 export const childEnv = <V>(
   env: Readonly<Record<string, V | undefined>> | undefined,
 ) => ({ ...env, [CD_FILE_ENV]: undefined });
@@ -42,7 +44,8 @@ const withDefaults = (command: ChildProcess.Command): ChildProcess.Command =>
 const wordText = (word: CommandLine.Word) =>
   Redacted.isRedacted(word) ? Redacted.value(word) : word;
 
-// Windows needs cmd for batch files and Node skips them when resolving bare names on PATH.
+// Windows needs cmd for batch files and Node skips them when resolving bare
+// names on PATH.
 const windowsSpawner = Effect.fnUntraced(function* (
   inner: ChildProcessSpawner.ChildProcessSpawner["Service"],
 ) {
@@ -63,7 +66,8 @@ const windowsSpawner = Effect.fnUntraced(function* (
         command.command,
         command.args.map(wordText),
       );
-      // Keep original args for non-batch commands so Redacted values stay hidden on failure.
+      // Keep original args for non-batch commands so Redacted values stay
+      // hidden on failure.
       return yield* inner.spawn(
         ChildProcess.make(
           started.command,
@@ -101,7 +105,8 @@ export const isPidAlive = (pid: number) => {
 export const pidAlive = (pid: number) => Effect.sync(() => isPidAlive(pid));
 
 export function safeKill(pid: number, signal: NodeJS.Signals): void {
-  // Refuse pids -1, 0, and 1 to avoid signaling all user processes, our group, or init.
+  // Refuse pids -1, 0, and 1 to avoid signaling all user processes, our group,
+  // or init.
   if (!Number.isInteger(pid) || Math.abs(pid) < 2) return;
   try {
     process.kill(pid, signal);
@@ -113,7 +118,8 @@ const text = <E>(stream: Stream.Stream<Uint8Array, E>) =>
 
 export const FILES_SCRIPT = 'err=$1; shift; "$@" >>"$0" 2>>"$err"; echo $?';
 
-// Captures output to files instead of pipes so background children spawned by hooks do not block exit.
+// Captures output to files instead of pipes so background children spawned by
+// hooks do not block exit.
 export const captureToFiles = (
   spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
   command: string,
@@ -136,7 +142,8 @@ export const captureToFiles = (
       const out = `${dir}/out`;
       const err = options.all === true ? out : `${dir}/err`;
       const { onStderr } = options;
-      // Create the file before spawning so fileUntilExit can open it immediately.
+      // Create the file before spawning so fileUntilExit can open it
+      // immediately.
       if (onStderr !== undefined) yield* fs.writeFile(err, new Uint8Array());
       const sh = yield* shells.containedSh(FILES_SCRIPT, [
         out,
@@ -167,7 +174,8 @@ export const captureToFiles = (
       const sizeOf = (file: string) =>
         Effect.map(fs.stat(file), ({ size }) => Number(size));
       const [outSize, errSize] = yield* Effect.all([sizeOf(out), sizeOf(err)]);
-      // Unref after clean exit so scope cleanup does not kill background children left by hooks.
+      // Unref after clean exit so scope cleanup does not kill background
+      // children left by hooks.
       yield* Effect.asVoid(handle.unref);
       const stdout = (yield* fs.readFile(out)).subarray(0, outSize);
       const stderr =
@@ -191,7 +199,8 @@ export const fileUntilExit = <A, E, R>(
       const fs = yield* FileSystem.FileSystem;
       const file = yield* fs.open(path, { flag: "r" });
       let read = 0;
-      // Keep read and onChunk uninterruptible so interrupting the tail cannot drop a chunk.
+      // Keep read and onChunk uninterruptible so interrupting the tail cannot
+      // drop a chunk.
       const step = (upTo: number) =>
         Effect.uninterruptible(
           Effect.flatMap(
@@ -221,14 +230,17 @@ export const fileUntilExit = <A, E, R>(
     }),
   );
 
-// Kill the process group on exit so lingering background children cannot hold pipes open forever.
+// Kill the process group on exit so lingering background children cannot hold
+// pipes open forever. Not on Windows, where a tree ends only while its leader
+// runs.
 export const readToExit = <A, E, R>(
   handle: ChildProcessSpawner.ChildProcessHandle,
   read: Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
     const reading = yield* Effect.forkScoped(read);
-    // Abort immediately if the reader fails (e.g. output cap) because the child may block on a full pipe.
+    // Abort immediately if the reader fails (e.g. output cap) because the child
+    // may block on a full pipe.
     const code = yield* Effect.raceFirst(
       handle.exitCode,
       Effect.andThen(Fiber.join(reading), Effect.never),

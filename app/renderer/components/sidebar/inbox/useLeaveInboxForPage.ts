@@ -3,9 +3,9 @@ import { useSetSidebarView } from "@/hooks/projects/useSidebarView";
 import { usePageOnScreen } from "../openProject";
 import type { SidebarViewModel } from "@shigomori/ui/views/sidebar/sidebarRow.ts";
 
-// The inbox leaves some worktrees out, so a page opened from outside the sidebar
-// can land on one with no row. Once per page, so a flip back to the inbox while
-// the page stays up isn't undone.
+// The inbox leaves some worktrees out, so a page opened from outside the
+// sidebar can land on one with no row. Once per page, so a flip back to the
+// inbox while the page stays up isn't undone.
 export function useLeaveInboxForPage({
   inbox,
   settled,

@@ -41,7 +41,8 @@ const fontSizeOf = (host: HTMLElement): number =>
     host.ownerDocument.defaultView?.getComputedStyle(host).fontSize ?? "",
   ) || 12;
 
-// Debounce resize so multi-line prompts (like zsh themes) don't redraw and leave duplicate lines while dragging.
+// Debounce resize so multi-line prompts (like zsh themes) don't redraw and
+// leave duplicate lines while dragging.
 const SETTLE_MS = 150;
 
 const SHOW_CURSOR = "\x1b[?25h";
@@ -60,8 +61,9 @@ const textOf = (term: Terminal): string => {
   return lines.join("\n").trimEnd();
 };
 
-// xterm sends one step per wheel event regardless of delta, making trackpads sluggish in TUIs.
-// Re-dispatch one-line wheel events so xterm encodes each line, then send them together.
+// xterm sends one step per wheel event regardless of delta, making trackpads
+// sluggish in TUIs. Re-dispatch one-line wheel events so xterm encodes each
+// line, then send them together.
 const scrollByLine = (
   term: Terminal,
   send: (data: string) => void,
@@ -179,8 +181,8 @@ export function TerminalView({
     termRef.current ? textOf(termRef.current) : "",
   );
 
-  // Wait for both font faces before opening xterm, which caches fallback glyphs permanently.
-  // \ue0b0 triggers loading the Nerd Font symbols face.
+  // Wait for both font faces before opening xterm, which caches fallback glyphs
+  // permanently. \ue0b0 triggers loading the Nerd Font symbols face.
   const [fontsIn, setFontsIn] = useState(false);
   useEffect(() => {
     const host = hostRef.current;
@@ -216,10 +218,12 @@ export function TerminalView({
       allowProposedApi: true,
       vtExtensions: { kittyKeyboard: true },
       convertEol: lineFeedsReturn,
-      // Handle OSC 8 hyperlinks ourselves so xterm doesn't call confirm() and window.open.
+      // Handle OSC 8 hyperlinks ourselves so xterm doesn't call confirm() and
+      // window.open.
       linkHandler: { activate: (_event, uri) => link(uri) },
     });
-    // Keep non-edit Cmd chords with the window instead of letting kitty mode send them to the shell.
+    // Keep non-edit Cmd chords with the window instead of letting kitty mode
+    // send them to the shell.
     if (viewerOs === "mac") {
       term.attachCustomKeyEventHandler((e) => {
         const key = macEditKey(e, lines.macEditKeys);
@@ -251,7 +255,8 @@ export function TerminalView({
     } catch {}
     termRef.current = term;
 
-    // Only the focused terminal sends input and query replies, and only after replay finishes parsing.
+    // Only the focused terminal sends input and query replies, and only after
+    // replay finishes parsing.
     let replayed = true;
     // Wheel events don't require focus.
     const scrolling = scrollByLine(term, (data) => {
@@ -281,7 +286,8 @@ export function TerminalView({
       fitTo(cols, rows);
     };
     proposeRef.current = propose;
-    // First ResizeObserver delivery fires immediately so the shell leaves its default size right away.
+    // First ResizeObserver delivery fires immediately so the shell leaves its
+    // default size right away.
     let settling: ReturnType<typeof setTimeout> | undefined;
     const observer = new ResizeObserver(() => {
       clearTimeout(settling);
@@ -309,13 +315,15 @@ export function TerminalView({
         })
       : undefined;
 
-    // Fit before replaying so xterm wraps replayed output at the current grid size.
+    // Fit before replaying so xterm wraps replayed output at the current grid
+    // size.
     fit.fit();
     const stop = feed({
       replay: (data, reset) => {
         if (reset) {
           term.reset();
-          // Reclaim size on restart since focus stays on this view without firing a new focus event.
+          // Reclaim size on restart since focus stays on this view without
+          // firing a new focus event.
           if (host.contains(host.ownerDocument.activeElement)) propose(true);
         }
         if (data.length === 0) return;
@@ -400,8 +408,8 @@ export function TerminalView({
     term.paste(`${paths.map(lines.dropped).join(" ")} `);
   };
 
-  // Padding must stay on the wrapper because FitAddon measures the inner host's full box.
-  // isolate keeps xterm's z-index inside this container.
+  // Padding must stay on the wrapper because FitAddon measures the inner host's
+  // full box. isolate keeps xterm's z-index inside this container.
   return (
     <div
       data-slot="terminal"

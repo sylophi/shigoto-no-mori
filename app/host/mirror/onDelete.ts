@@ -72,7 +72,8 @@ export const mirrorsOnDelete = (sides: "both" | "this") =>
                 state: "removed",
                 ...(original === undefined ? {} : { expect: original }),
               });
-              // Fork remote copy deletion so local delete does not wait on the peer.
+              // Fork remote copy deletion so local delete does not wait on the
+              // peer.
               yield* Effect.forkDetach(
                 ledger
                   .deleteCopiesOf(worktreeId, copies)

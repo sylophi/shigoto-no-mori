@@ -31,7 +31,8 @@ const keepReachableEnabled = (): boolean =>
   accountServiceConfigured() &&
   clientSetting(readClientConfigSync(), "keepReachable");
 
-// Only packaged non-debuggable builds touch login items, never dev or test bundles.
+// Only packaged non-debuggable builds touch login items, never dev or test
+// bundles.
 export const setsLoginItem = (): boolean => app.isPackaged && !names.debuggable;
 
 const setLoginItem = (openAtLogin: boolean) =>
@@ -107,7 +108,8 @@ export function attachRenderProcessRecovery(
       );
       lastGiveUp = now;
       deps.onGiveUp(verdict === "give-up");
-      // Refresh after the blocking give-up dialog so queued events from the same kill stay suppressed.
+      // Refresh after the blocking give-up dialog so queued events from the
+      // same kill stay suppressed.
       lastGiveUp = performance.now();
     }
   });
@@ -197,7 +199,8 @@ export function installFatalRecovery(deps: {
   }, FATAL_RELAUNCH.stableMs).unref();
   process.on("uncaughtException", (error) => {
     log.error("[liveness] uncaughtException:", error);
-    // Use app.exit(1) instead of app.quit() because graceful quit itself may have thrown.
+    // Use app.exit(1) instead of app.quit() because graceful quit itself may
+    // have thrown.
     if (deps.isShuttingDown()) return;
     tryFatalRelaunch(deps.rememberWindows);
     app.exit(1);

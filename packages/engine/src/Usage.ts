@@ -4,7 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
-// A use older than the window still counts as the last use. Only the count is windowed.
+// A use older than the window still counts as the last use. Only the count is
+// windowed.
 export type UseLog = "project" | "launcher" | "script";
 
 export type UseStat = {
@@ -17,7 +18,8 @@ const USE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 export class Usage extends Context.Service<
   Usage,
   {
-    // `scope` is the project id for project and script uses, empty for a launcher.
+    // `scope` is the project id for project and script uses, empty for a
+    // launcher.
     readonly record: (
       log: UseLog,
       scope: string,

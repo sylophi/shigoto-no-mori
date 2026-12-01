@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 
-// Bounded so a stalled git ls-remote drops the version instead of hanging the build.
+// Bounded so a stalled git ls-remote drops the version instead of hanging the
+// build.
 function gitOutput(args: string): string | undefined {
   try {
     return execSync(`git ${args}`, {
@@ -31,13 +32,15 @@ function releaseTag(vercelSha: string | undefined): string | undefined {
   return gitOutput("describe --tags --exact-match HEAD");
 }
 
-// Vercel deploys lack a git repo, so read the commit from env and match git's short length.
+// Vercel deploys lack a git repo, so read the commit from env and match git's
+// short length.
 export function buildInfoDefine(mode: string): Record<string, string> {
   const vercelSha = process.env.VERCEL_GIT_COMMIT_SHA;
   const sha = vercelSha
     ? vercelSha.slice(0, 8)
     : gitOutput("rev-parse --short HEAD");
-  // Release CI stamps app/package.json before building, so exclude it from the dirty check.
+  // Release CI stamps app/package.json before building, so exclude it from the
+  // dirty check.
   const dirty =
     (gitOutput(`status --porcelain -- ":(exclude,top)app/package.json"`) ??
       "") !== "";

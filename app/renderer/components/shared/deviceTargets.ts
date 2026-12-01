@@ -57,7 +57,8 @@ export function useDeviceTargets(project: Project | undefined): DeviceTarget[] {
       const held = scope.remote ? localMatch : project;
       return target(tab, held, missing(held) ? "no-project" : undefined);
     }
-    // A null identity means unknown repo and must never match another null identity.
+    // A null identity means unknown repo and must never match another null
+    // identity.
     const held =
       tab.deviceId === scope.deviceId
         ? project

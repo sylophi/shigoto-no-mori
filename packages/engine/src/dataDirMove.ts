@@ -30,7 +30,8 @@ import * as Worktrees from "./Worktrees.ts";
 
 type Entry = Types.Mutable<Journal["moved"][number]>;
 
-// Temporarily revives the store inside one transaction so other connections never see it writable.
+// Temporarily revives the store inside one transaction so other connections
+// never see it writable.
 const asMoveOwner = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.flatMap(SqlClient.SqlClient, (sql) =>
     sql.withTransaction(
@@ -106,7 +107,8 @@ const ownJournalAt = (dir: string, journal: Journal) =>
     );
   });
 
-// Remove the journal last so an interrupted delete still identifies this copy on retry.
+// Remove the journal last so an interrupted delete still identifies this copy
+// on retry.
 const removeOwnCopy = (dir: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -139,7 +141,8 @@ const settled = <A, E, R>(
     ),
   );
 
-// When settle is false, only repair git links because the caller's store still points at the old folder.
+// When settle is false, only repair git links because the caller's store still
+// points at the old folder.
 export const finishMove = (
   journal: Journal,
   at: string,
@@ -193,14 +196,16 @@ export const finishMove = (
               paths.add(path.join(at, path.relative(journal.from, one.path)));
             }
           }
-          // git lists manually deleted worktrees until pruned and fails the whole repair on them.
+          // git lists manually deleted worktrees until pruned and fails the
+          // whole repair on them.
           const there = yield* Effect.filter(paths, present);
           if (there.length === 0) return;
           yield* git.run(project.path, ["worktree", "repair", ...there]);
         }),
       { discard: true },
     ).pipe((repair) => settled(repair, "a moved worktree's link", "finishing"));
-    // Port-pool leases require the new layout to treat moved worktrees as managed.
+    // Port-pool leases require the new layout to treat moved worktrees as
+    // managed.
     if (options.settle && repaired) {
       yield* Effect.forEach(
         listed,
@@ -238,7 +243,8 @@ export const finishMove = (
     yield* letGo(path.join(at, JOURNAL), "finishing");
   });
 
-// Remove the journal first. A crash before reviving leaves a retired store that the next settle fixes.
+// Remove the journal first. A crash before reviving leaves a retired store that
+// the next settle fixes.
 const letGo = (file: string, doing: "undoing" | "finishing") =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -264,7 +270,9 @@ const undoMove = (journal: Journal, at: string) =>
       const state = entry.state;
       if (state === "returned") continue;
       const back = Effect.gen(function* () {
-        // A planned entry may have been re-keyed before a crash wrote its mark. Anything under its new id is ours because preflight verified it empty.
+        // A planned entry may have been re-keyed before a crash wrote its mark.
+        // Anything under its new id is ours because preflight verified it
+        // empty.
         if (state === "planned" && !(yield* keptUnderNewId(entry))) return;
         yield* rekeyBack(entry);
         entry.state = "returned";
@@ -323,7 +331,8 @@ export const resumeDataDirMove = (at: string) =>
       return;
     }
     const journal = Schema.decodeOption(JournalJson)(text.value);
-    // Keep an unreadable journal because it may be the only record of a partial move.
+    // Keep an unreadable journal because it may be the only record of a partial
+    // move.
     if (Option.isNone(journal)) {
       return yield* Effect.logWarning(
         `[data] a move journal at ${file} can't be read, kept for a look`,
@@ -378,7 +387,8 @@ class KeptUnderNewId extends Schema.TaggedError<KeptUnderNewId>()(
   }
 }
 
-// No-op UPDATE acquires SQLite's write lock for the copy so concurrent writers cannot tear it.
+// No-op UPDATE acquires SQLite's write lock for the copy so concurrent writers
+// cannot tear it.
 export const holdingStore = <A, E, R>(copy: Effect.Effect<A, E, R>) =>
   Effect.flatMap(SqlClient.SqlClient, (sql) =>
     sql.withTransaction(
@@ -426,7 +436,8 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
   const registry = yield* Registry.Registry;
   const worktrees = yield* Worktrees.Worktrees;
   const { from, to, pointerFile, legacyPointerFile } = move;
-  // Windows requires a writable handle ("r+") to fsync a file and cannot fsync directories.
+  // Windows requires a writable handle ("r+") to fsync a file and cannot fsync
+  // directories.
   const synced = (at: string, flag: "r" | "r+") =>
     Effect.scoped(
       Effect.flatMap(fs.open(at, { flag }), (handle) => handle.sync),
@@ -467,7 +478,8 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     }
     yield* projectsOutside;
     yield* hooks.ready;
-    // Stage before moving so an unwritable pointer fails early instead of stranding the moved folder.
+    // Stage before moving so an unwritable pointer fails early instead of
+    // stranding the moved folder.
     if (!move.toDefault) {
       yield* fs.makeDirectory(path.dirname(pointerFile), { recursive: true });
       yield* fs.writeFileString(pointerTmp, `${to}\n`);
@@ -485,7 +497,8 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     const { rows, skipped } = yield* asMoveOwner(
       worktrees.identityList(projects, { primaryRef: false }),
     );
-    // Missing project folders have nothing to carry, but an existing unlistable project would strand its worktree ids.
+    // Missing project folders have nothing to carry, but an existing unlistable
+    // project would strand its worktree ids.
     for (const { project, error } of skipped) {
       if (
         yield* fs.exists(project.path).pipe(Effect.orElseSucceed(() => true))
@@ -513,7 +526,8 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
         },
       ];
     });
-    // Preflight that new ids are empty so undo can treat anything there as our own re-key.
+    // Preflight that new ids are empty so undo can treat anything there as our
+    // own re-key.
     for (const entry of entries) {
       const held = yield* keptUnderNewId(entry).pipe(
         Effect.orElseSucceed(() => true),
@@ -543,11 +557,13 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
 
     yield* hooks.releasing;
 
-    // Keep rename and setting renamed uninterruptible so cancellation cannot undo after the folder moved.
+    // Keep rename and setting renamed uninterruptible so cancellation cannot
+    // undo after the folder moved.
     const landed = Effect.sync(() => {
       renamed = true;
     });
-    // Windows refuses to rename a directory containing our open store file, so always copy there.
+    // Windows refuses to rename a directory containing our open store file, so
+    // always copy there.
     const rename = fs.rename(from, to).pipe(
       Effect.andThen(landed),
       Effect.as(true),
@@ -570,7 +586,8 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     yield* flushedFolder(path.dirname(to));
     if (sameVolume) yield* flushedFolder(path.dirname(from));
 
-    // A concurrent startup rescue may have already committed the staged pointer.
+    // A concurrent startup rescue may have already committed the staged
+    // pointer.
     yield* move.toDefault
       ? fs.remove(pointerFile, { force: true })
       : fs
@@ -600,7 +617,8 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
         ) {
           renamed = true;
         }
-        // Keep pointerTmp if the folder landed so the next startup can rescue it.
+        // Keep pointerTmp if the folder landed so the next startup can rescue
+        // it.
         if (pointerStaged && !renamed) {
           yield* Effect.ignore(fs.remove(pointerTmp, { force: true }));
         }

@@ -1,4 +1,5 @@
-// The fake host serves the launchers and harnesses. The rest only pictures of the page use (../scenes).
+// The fake host serves the launchers and harnesses. The rest only pictures of
+// the page use (../scenes).
 import type {
   CliStatus,
   DoctorReport,

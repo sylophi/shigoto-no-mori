@@ -95,7 +95,8 @@ export const handlers = <M extends ContractModule>(
                   ? Effect.forkIn(bumpUsage(payload), scope)
                   : Effect.void,
               ),
-              // Engine store errors surface as defects. Convert them to failures so callers see the store error.
+              // Engine store errors surface as defects. Convert them to
+              // failures so callers see the store error.
               Effect.catchDefect((defect) =>
                 storeErrorOf(defect) === undefined
                   ? Effect.die(defect)

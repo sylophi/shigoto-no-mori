@@ -1,4 +1,4 @@
-// The uninstall can only wait on it synchronously.
+// The uninstall can only wait on the PATH edit synchronously.
 import { execFile, spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { promisify } from "node:util";

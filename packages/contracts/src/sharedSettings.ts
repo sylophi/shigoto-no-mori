@@ -25,7 +25,8 @@ const PROJECT_FOLDER_PREFIX = "projectFolder/";
 const PROJECT_SETTING_PREFIX = "projectSetting/";
 const PROJECT_SETTINGS_SYNC_PREFIX = "projectSettingsSync/";
 
-// Keys are synced across versions and forwarded verbatim, so never repurpose an existing key.
+// Keys are synced across versions and forwarded verbatim, so never repurpose an
+// existing key.
 export const sharedSettingKeys = {
   quickCreateDevice: (identity: string) => `quickCreateDevice/${identity}`,
   // Stored as one JSON string to stay within the entry count limit.
@@ -67,7 +68,8 @@ export function syncedProjectSettingValue(
   if (value === undefined)
     return setting === "defaultBranch" ? undefined : null;
   if (setting === "worktreeLayout" && value === "custom") return undefined;
-  // Normalize through the schema so identical values serialize identically across devices.
+  // Normalize through the schema so identical values serialize identically
+  // across devices.
   const encoded = JSON.stringify(
     Option.match(decodePatch({ [setting]: value }), {
       onNone: () => value,
@@ -195,7 +197,8 @@ export function groupPrefixOf(
   return best;
 }
 
-// Drop invalid paths instead of rejecting so one bad entry from another device does not break pulls.
+// Drop invalid paths instead of rejecting so one bad entry from another device
+// does not break pulls.
 const isPresetPath = (path: unknown): path is string =>
   typeof path === "string" &&
   path.length > 0 &&
@@ -236,7 +239,8 @@ export function parseLeaveOutPreset(value: string | undefined): LeaveOutPreset {
   );
 }
 
-// Drop the inactive base's exceptions if needed to fit within the value size limit.
+// Drop the inactive base's exceptions if needed to fit within the value size
+// limit.
 export function leaveOutPresetValue(preset: LeaveOutPreset): string | null {
   const inForce = preset.base === "everything" ? "leftOut" : "brought";
   const encode = (kept: ReadonlyArray<"leftOut" | "brought">) =>
@@ -282,7 +286,8 @@ export function mergeSharedSettings(
   for (const [key, entry] of Object.entries(incoming.entries)) {
     const held = base.entries[key];
     if (held !== undefined && !outranks(entry, held)) continue;
-    // Reject new keys at capacity so the stored doc stays valid under the schema.
+    // Reject new keys at capacity so the stored doc stays valid under the
+    // schema.
     if (held === undefined) {
       if (count >= MAX_SHARED_SETTING_ENTRIES) continue;
       count += 1;
@@ -371,7 +376,8 @@ export type SharedSettingsCopy = {
   read(): SharedSettingsDoc;
   set(key: string, value: SharedSettingValue): SharedSettingsDoc;
   merge(incoming: SharedSettingsDoc): SharedSettingsDoc;
-  // Wipes local state on sign-out without writing tombstones that would propagate to peers.
+  // Wipes local state on sign-out without writing tombstones that would
+  // propagate to peers.
   clear(): SharedSettingsDoc;
 };
 
@@ -408,7 +414,8 @@ export function createSharedSettingsCopy(
           : EMPTY_SHARED_SETTINGS,
       ),
     set: (key, value) => {
-      // Read before update so next stays pure across its pre-check and transaction calls.
+      // Read before update so next stays pure across its pre-check and
+      // transaction calls.
       const deviceId = opts.deviceId();
       // oxlint-disable-next-line shigomori/no-wall-clock -- a stamp for last-writer order, kept above every stamp seen, so a clock step back cannot reorder
       const now = Date.now();

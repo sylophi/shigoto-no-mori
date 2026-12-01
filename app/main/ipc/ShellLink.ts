@@ -181,7 +181,8 @@ export const makePortServer = (registrar: ShellRegistrar, group: Group) =>
           for (const frame of yield* pull) {
             const messages = decodeMessage(frame);
             if (Result.isFailure(messages)) {
-              // MessagePort frames stay delimited, so drop the bad message without closing the port.
+              // MessagePort frames stay delimited, so drop the bad message
+              // without closing the port.
               log.warn(
                 `[shell] dropped an unreadable frame on a ${connection.webContents === null ? "host" : "window"} port (${frameWords(frame, messages.failure)})`,
               );
@@ -211,7 +212,8 @@ export const makePortServer = (registrar: ShellRegistrar, group: Group) =>
           const clientId = nextClientId++;
           const connection: Connection = {
             socket: portSocket({
-              // Slice because data is a view into a reused encoder buffer that postMessage would clone whole.
+              // Slice because data is a view into a reused encoder buffer that
+              // postMessage would clone whole.
               postMessage: (data) => port.postMessage(data.slice()),
               close: () => port.close(),
               listen: (onMessage, onClose) => {

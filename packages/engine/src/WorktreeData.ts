@@ -14,7 +14,8 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 // `describedAt` (0 for never) orders describes rather than dating them: past
-// any stamp this copy holds, so a mirror keeps the later pair even when one's clock is behind.
+// any stamp this copy holds, so a mirror keeps the later pair even when one's
+// clock is behind.
 export type Description = {
   readonly title: string;
   readonly description: string;
@@ -236,7 +237,8 @@ const make = Effect.gen(function* () {
   ) {
     yield* sql.withTransaction(
       Effect.all([
-        // Only what `from` brings replaces `to`'s, so a move undone twice keeps its data.
+        // Only what `from` brings replaces `to`'s, so a move undone twice keeps
+        // its data.
         sql`DELETE FROM worktree_data
             WHERE project_id = ${projectId} AND worktree_id = ${to}
             AND EXISTS (SELECT 1 FROM worktree_data

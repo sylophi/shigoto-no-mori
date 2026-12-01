@@ -27,7 +27,8 @@ export const makeHook = Effect.gen(function* () {
     head: string,
   ) {
     const args = ["0".repeat(head.length), head, "1"];
-    // Most repos have no hooks, and `hook list` says so before anything else is asked.
+    // Most repos have no hooks, and `hook list` says so before anything else is
+    // asked.
     const hooksDir = yield* Effect.cached(git.gitPath(worktree, "hooks"));
     const listed = yield* git
       .run(worktree, ["hook", "list", "-z", "post-checkout"])
@@ -60,7 +61,8 @@ export const makeHook = Effect.gen(function* () {
     const { env: shellEnv } = yield* noShell(shells.script);
     const sh = yield* noShell(shells.sh);
     const searched = shellEnv["PATH"] ?? (yield* envVar("PATH"));
-    // As git gives its hooks: its exec path exported and first on PATH, no prefix.
+    // As git gives its hooks: its exec path exported and first on PATH, no
+    // prefix.
     const hookEnv = {
       ...shellEnv,
       GIT_EXEC_PATH: execPath,
@@ -94,7 +96,8 @@ export const makeHook = Effect.gen(function* () {
           Effect.succeedSome(new HookFailed({ cause: error })),
         ),
       );
-    // Like git, every hook runs even after one fails, and the first failure is the result.
+    // Like git, every hook runs even after one fails, and the first failure is
+    // the result.
     let first: HookFailed | undefined;
     for (const name of names) {
       let failed: Option.Option<HookFailed>;

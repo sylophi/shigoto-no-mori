@@ -268,7 +268,8 @@ export const worktreesHandlers = {
       ),
     ),
 
-  // Does not wrap in Engine.changing because opening a terminal writes no state and may block on macOS Automation.
+  // Does not wrap in Engine.changing because opening a terminal writes no state
+  // and may block on macOS Automation.
   resumeAgent: ({ projectId, worktreeId, harness, session }) =>
     inAppTerminal(
       Effect.gen(function* () {
@@ -574,7 +575,8 @@ export const worktreesHandlers = {
     mutateAndDescribe(input, (wt) =>
       withGit((git) => git.abortOperation(wt.path)),
     ),
-  // Keep force: false so Landing.done refuses to delete commits made after a PR merge.
+  // Keep force: false so Landing.done refuses to delete commits made after a PR
+  // merge.
   switchToPrimaryAndDeleteBranch: (input) =>
     Engine.asCall(
       Engine.changing(
@@ -649,7 +651,8 @@ const atPath = <A, E, R>(
   action: (path: string) => Effect.Effect<A, E, R>,
 ) => Effect.flatMap(findWorktreePath(scope), action);
 
-// Re-resolve after action because branch renames or moves change the worktree row.
+// Re-resolve after action because branch renames or moves change the worktree
+// row.
 const mutateAndDescribeWith = <T, E, R>(
   { projectId, worktreeId }: { projectId: string; worktreeId: string },
   action: (

@@ -103,7 +103,8 @@ export function buildPaletteEntries({
 
 const isSunk = (entry: PaletteEntry) => entry.shelf !== null;
 
-// Skip the current worktree (first by recency) so Cmd+K Enter switches to the previous one.
+// Skip the current worktree (first by recency) so Cmd+K Enter switches to the
+// previous one.
 export function initialPaletteKey(
   entries: readonly PaletteEntry[],
   currentKey: string | undefined,
@@ -224,7 +225,8 @@ export function rankPaletteProjects(
 
 const PROJECTS_SHOWN = 3;
 
-// Place projects or pages above worktrees when they match at least as well as the top worktree.
+// Place projects or pages above worktrees when they match at least as well as
+// the top worktree.
 export function leadingCount<T>(
   query: string,
   ranked: readonly T[],

@@ -23,7 +23,8 @@ export function inboxShowing(): boolean {
   return store.get() !== null;
 }
 
-// `gone` names worktrees on `deviceId`, since a worktree id is only unique per device.
+// `gone` names worktrees on `deviceId`, since a worktree id is only unique per
+// device.
 export function inboxTopRow(
   deviceId: string,
   gone: readonly string[],

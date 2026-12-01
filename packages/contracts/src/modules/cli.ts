@@ -30,7 +30,8 @@ const ShellIntegrationStatusSchema = Schema.Struct({
 });
 export type ShellIntegrationStatus = typeof ShellIntegrationStatusSchema.Type;
 
-// The engine's doctor owns every word. Only the fields the app reads are declared.
+// The engine's doctor owns every word. Only the fields the app reads are
+// declared.
 const DoctorFindingSchema = Schema.Struct({
   group: Schema.String,
   id: Schema.String,
@@ -54,7 +55,8 @@ const DoctorReportSchema = Schema.Struct({
 });
 export type DoctorReport = typeof DoctorReportSchema.Type;
 
-// The status reads ride the grant too: they name the host's home, bin dir and rc files.
+// The status reads ride the grant too: they name the host's home, bin dir and
+// rc files.
 const gated = gatedBy("changeApp");
 
 export const cliContract = defineContract(

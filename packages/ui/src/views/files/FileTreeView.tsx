@@ -26,7 +26,8 @@ export function FileTreeView({
   className?: string;
   children: (menuPath: string | null) => ReactNode;
 }) {
-  // Keep path while closing so the menu stays populated during its exit transition.
+  // Keep path while closing so the menu stays populated during its exit
+  // transition.
   const [menu, setMenu] = useState<{ path: string; open: boolean } | null>(
     null,
   );
@@ -224,7 +225,8 @@ export function FileTreeRowsView({
   });
 }
 
-// Module-level ref callback so unchanged selections don't re-scroll on every render.
+// Module-level ref callback so unchanged selections don't re-scroll on every
+// render.
 const revealRow = (row: HTMLButtonElement | null) =>
   row?.scrollIntoView({ block: "nearest" });
 

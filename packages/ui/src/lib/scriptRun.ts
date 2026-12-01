@@ -5,9 +5,11 @@ type RunStatus = "idle" | "starting" | "running" | "exited" | "errored";
 export interface ScriptRunState {
   runId: string | null;
   status: RunStatus;
-  // The output is a log beside the snapshot, since a render per PTY read would be the hot path.
+  // The output is a log beside the snapshot, since a render per PTY read would
+  // be the hot path.
   hasOutput: boolean;
-  // False for lifecycle scripts the engine ran, which share the events but have nothing to type into.
+  // False for lifecycle scripts the engine ran, which share the events but have
+  // nothing to type into.
   interactive: boolean;
   exitCode: number | null;
   startedAt: number | null;

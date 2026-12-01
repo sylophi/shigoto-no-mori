@@ -47,7 +47,8 @@ export function ScriptItem({
     run.slot,
   );
   const deviceName = useDeviceProperName(deviceId);
-  // Only once the run is stopped, or it starts a second dev server on the same port.
+  // Only once the run is stopped, or it starts a second dev server on the same
+  // port.
   const restart = useMutation({
     mutationFn: async () => {
       if (!(await stop())) throw new Error("The running script didn't stop.");

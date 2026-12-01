@@ -97,7 +97,8 @@ export function CreatePullRequestDialog({
           : failed
             ? "Remove the attachments that didn't upload"
             : null;
-  // The compare shown can still be the last base's while the picked one is read.
+  // The compare shown can still be the last base's while the picked one is
+  // read.
   const compared = compare.isSuccess && !compare.isPlaceholderData;
   const ready = blocked === null && compared && !busy;
 

@@ -32,7 +32,8 @@ import {
   useViewErrorToast,
 } from "@/lib/runtime/viewHooks";
 
-// Infinite staleTime avoids keychain reads on window focus. account:changed handles updates.
+// Infinite staleTime avoids keychain reads on window focus. account:changed
+// handles updates.
 export function useAccountStatus() {
   const api = useApi();
   return useQuery<AccountStatus>({
@@ -60,8 +61,9 @@ function useLocalDeviceIcon(): DeviceIcon {
   );
 }
 
-// Cooldown per QueryClient so callers do not keep drawing 429s before Retry-After elapses.
-// Kept outside the query because a refetch with no data clears the previous error on start.
+// Cooldown per QueryClient so callers do not keep drawing 429s before
+// Retry-After elapses. Kept outside the query because a refetch with no data
+// clears the previous error on start.
 const listRefusals = new WeakMap<
   QueryClient,
   { readonly until: Deadline; readonly error: HubRateLimitedError }
@@ -109,7 +111,8 @@ export function useWatchAccountChanges(): void {
   );
 }
 
-// Mutations omit invalidateQueries because main broadcasts account:changed on every write.
+// Mutations omit invalidateQueries because main broadcasts account:changed on
+// every write.
 export const ENROLL_MUTATION_KEY = ["account", "enroll"];
 
 export function useEnroll() {
@@ -121,7 +124,8 @@ export function useEnroll() {
       if (!token) throw new Error("Clerk returned no session token");
       return api.run(api.account.enroll(token));
     },
-    // Overrides default "always" so offline enrolls wait instead of failing once per session.
+    // Overrides the default "always": ClerkAccountSync asks once per session,
+    // so an enroll that failed offline would not be asked again.
     networkMode: "online",
     meta: { errorTitle: "Couldn't enroll this device" },
   });

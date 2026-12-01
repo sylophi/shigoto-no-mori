@@ -123,7 +123,8 @@ export const makeRestart = ({ files }: { readonly files: FilesArea }) =>
         );
       }).pipe(Effect.ignore);
 
-    // Written before any relaunch, so that start finds it.
+    // Written before any relaunch of the current app, so the next start finds
+    // and shows it.
     const noteInstallFailure = (
       pid: number,
       line: string,

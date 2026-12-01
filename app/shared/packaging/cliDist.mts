@@ -1,4 +1,5 @@
-// Node builtins and flavor.ts only so plain node scripts can import this without a bundler.
+// Node builtins and flavor.ts only so plain node scripts can import this
+// without a bundler.
 import { mkdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";

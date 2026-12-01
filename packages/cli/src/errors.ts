@@ -39,8 +39,9 @@ const CRASHES = new Set([
   "SIGSYS",
 ]);
 
-// sm dies of the same signal (main.ts), so the caller sees a shell's 128+n. A crash signal
-// is only reported, since raising it on sm would read as sm crashing.
+// sm dies of the same signal (main.ts), so the caller sees a shell's 128+n. A
+// crash signal is only reported, since raising it on sm would read as sm
+// crashing.
 export class Killed extends Schema.TaggedError<Killed>()("Killed", {
   signal: Schema.String,
 }) {

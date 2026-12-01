@@ -82,8 +82,9 @@ function ReachablePeerSettings({
 }) {
   const { data: config, isError, error } = useGlobalConfig();
 
-  // Never seed from defaults, which would overwrite the peer's settings on save.
-  // Gate on data presence only so a later socket error does not unmount unsaved edits.
+  // Never seed from defaults, which would overwrite the peer's settings on
+  // save. Gate on data presence only so a later socket error does not unmount
+  // unsaved edits.
   if (config === undefined) {
     const status = offline ? (
       <OfflineNote device={device} />
@@ -149,7 +150,8 @@ function PeerSettingsForm({
               form,
               setForm,
               version: <PeerVersion device={device} />,
-              // Require confirmed access.granted since these sections fetch on mount.
+              // Require confirmed access.granted since these sections fetch on
+              // mount.
               commands: access.granted,
               readOnly,
               note: readOnly && <PeerReadOnlyNoteView label={device.label} />,

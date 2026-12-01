@@ -17,7 +17,8 @@ import {
 
 const store = createExternalStore<{
   key: string | null;
-  // Tracked per window root in the store so remounting the forest does not re-follow the same page.
+  // Tracked per window root in the store so remounting the forest does not
+  // re-follow the same page.
   followed: ReadonlyMap<HTMLElement, string>;
 }>({ key: null, followed: new Map() });
 
@@ -53,7 +54,8 @@ function withFollowed(root: HTMLElement, page: string | null) {
   return followed;
 }
 
-// Compute the followed key during render and sync the store after so deep links paint without flashing the list.
+// Compute the followed key during render and sync the store after so deep links
+// paint without flashing the list.
 export function useOpenProject(items: readonly ForestItem[]): {
   openKey: string | null;
   onScreenKey: string | undefined;
@@ -83,7 +85,8 @@ export function useOpenProject(items: readonly ForestItem[]): {
   return { openKey: follow ? onScreenKey : key, onScreenKey };
 }
 
-// Select each param separately so unrelated route changes do not re-render callers.
+// Select each param separately so unrelated route changes do not re-render
+// callers.
 export function usePageOnScreen(): {
   deviceId: string | undefined;
   projectId: string | undefined;

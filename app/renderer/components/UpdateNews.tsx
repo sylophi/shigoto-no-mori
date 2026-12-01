@@ -17,7 +17,8 @@ const NEWS_TOAST_MS = 20_000;
 
 const BUILD = releaseVersionOf(__APP_VERSION__);
 
-// Read once per page, so every later ask agrees (StrictMode runs effects twice).
+// Read once per page, so every later ask agrees (StrictMode runs effects
+// twice).
 let upgrade: string | null | undefined;
 function takeUpgrade(): string | null {
   upgrade ??= updatedFrom(readStored(LAST_VERSION_KEY), BUILD);

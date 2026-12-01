@@ -13,7 +13,8 @@ export interface StackCleanupFailure {
   label: string;
   message: string;
   // cleanup: a script kept a worktree (a retry or --skip-cleanup answers it).
-  // refused: the device won't run commands from here. error: mostly a dirty worktree (force).
+  // refused: the device won't run commands from here. error: mostly a dirty
+  // worktree (force).
   kind: "cleanup" | "refused" | "error";
 }
 

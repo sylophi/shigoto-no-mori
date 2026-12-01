@@ -77,8 +77,8 @@ const assetOf = (release: GitHubRelease, arch: string) => {
 };
 
 // Semver ranks alpha < beta < rc < full, so a build never moves back a stage.
-// Like the update server, this hides a prerelease-flagged release under a
-// full tag and skips one whose asset isn't uploaded yet (minutes after the tag).
+// Like the update server, this hides a prerelease-flagged release under a full
+// tag and skips one whose asset isn't uploaded yet (minutes after the tag).
 export const pickRelease = (
   current: SemVer,
   releases: ReadonlyArray<GitHubRelease>,

@@ -9,7 +9,8 @@ const WIKI_PAGE = "https://nookipedia.com/wiki/";
 export const WIKI_USER_AGENT =
   "shigoto-no-mori/doubutsu-names (github.com/sylophi)";
 
-// A page in the first is a villager, one only in the second a special character.
+// A page in the first is a villager, one only in the second a special
+// character.
 export const CHARACTER_CATEGORIES = [
   "Category:Villagers",
   "Category:Special characters",
@@ -23,7 +24,8 @@ const SPLIT: Readonly<Record<string, readonly string[]>> = {
   "Timmy and Tommy": ["Timmy", "Tommy"],
 };
 
-// "Carmen (mouse)" is Carmen, since the wiki disambiguates and the game doesn't.
+// "Carmen (mouse)" is Carmen, since the wiki disambiguates and the game
+// doesn't.
 export function namesOnPage(title: string): readonly string[] {
   return SPLIT[title] ?? [title.replace(/\s*\([^)]*\)$/, "")];
 }

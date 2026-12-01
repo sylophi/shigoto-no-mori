@@ -124,7 +124,8 @@ function CreateMenu({
   const [creating, setCreating] = useState<string | null>(null);
   const lockedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  // cmdk's onSelect carries no event, so the root notes the modifier on the way down.
+  // cmdk's onSelect carries no event, so the root notes the modifier on the way
+  // down.
   const modifiedRef = useRef(false);
   const noteModifier = (event: React.KeyboardEvent | React.MouseEvent) => {
     if ("key" in event && event.key !== "Enter") return;

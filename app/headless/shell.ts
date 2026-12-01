@@ -53,7 +53,8 @@ export const layer = (
           migration: () => Effect.void,
           guide: () => refused("This machine has no window to guide."),
           account: () => Effect.void,
-          // Headless servers have no keychain, so store keys stay unencrypted on disk.
+          // Headless servers have no keychain, so store keys stay unencrypted
+          // on disk.
           deviceStoreKey: Effect.succeed(null),
           setAcceptsCommands: (enabled) =>
             call(async () => account.setAcceptsCommands(enabled)),

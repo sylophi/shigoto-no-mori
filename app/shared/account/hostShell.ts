@@ -8,7 +8,9 @@ import {
 } from "@shigomori/contracts/accountServiceConfig";
 import type { DevicePort } from "./handlers";
 
-// Skip .env.local in packaged builds so a planted file in cwd cannot redirect auth or hub URLs.
+// Skip .env.local in packaged builds so a planted file in cwd cannot redirect
+// auth or hub URLs. The web build reads the same .env.local through Vite, so
+// the name is shared.
 export function serviceConfigOf(packaged: boolean): AccountServiceConfig {
   let fileEnv: Record<string, string | undefined> = {};
   if (!packaged) {

@@ -39,8 +39,9 @@ export function DataLocationSection() {
         setMoving(false);
         return;
       }
-      // The main process relaunches only after this call, which can't fire before the
-      // moveDataDir reply was delivered. Not awaited, since the app quits under it.
+      // The main process relaunches only after this call, which can't fire
+      // before the moveDataDir reply was delivered. Not awaited, since the app
+      // quits under it.
       void page.run(page.window.relaunch());
     } catch (err) {
       notifyError("Couldn't move data folder", err);

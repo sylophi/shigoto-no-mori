@@ -12,8 +12,8 @@ import {
 } from "@shigomori/ui/views/settings/CliSectionView.tsx";
 import { PeerReadError, peerStaleTime } from "./peerReads";
 
-// A peer refuses the status read without the command grant, and the section then
-// renders nothing rather than toasting a permission state.
+// A peer refuses the status read without the command grant, and the section
+// then renders nothing rather than toasting a permission state.
 export function CliSection() {
   const { api, keys, remote } = useHostScope();
   const queryClient = useQueryClient();

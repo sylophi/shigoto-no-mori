@@ -212,7 +212,8 @@ const enterCommand = (name: "cd" | "switch", acrossProjects: boolean) =>
       Effect.gen(function* () {
         const { json, binaryName, stderrColor } = yield* Effect.service(Output);
         const cdFile = yield* envVar(CD_FILE_ENV);
-        // --json is refused: a cd that prints no document would break every NDJSON reader.
+        // --json is refused: a cd that prints no document would break every
+        // NDJSON reader.
         if (
           json ||
           (!(yield* interactive) &&

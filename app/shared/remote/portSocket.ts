@@ -18,7 +18,8 @@ export function portSocket(port: PortEnds): Socket.WebSocketLike {
     error: new Set<Listener>(),
     close: new Set<Listener>(),
   };
-  // Track wrapped once-listeners so removeEventListener matches the original callback.
+  // Track wrapped once-listeners so removeEventListener matches the original
+  // callback.
   const onceOf = new Map<Listener, Listener>();
   let readyState = 1;
   const emit = (type: keyof typeof listeners, event: Socket.WebSocketEvent) => {

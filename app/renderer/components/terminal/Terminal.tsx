@@ -23,7 +23,8 @@ export function Terminal({
   const { openUrl } = useOutside();
   const [ended, setEnded] = useState(false);
   const { data: clientConfig } = useClientConfig();
-  // Kept stable while the device and terminal are (React Compiler), so the view attaches once.
+  // Kept stable while the device and terminal are (React Compiler), so the view
+  // attaches once.
   const feed: TerminalFeed = (screen) =>
     attachTerminal(api, terminalId, screen, () => setEnded(true));
   return (
@@ -46,7 +47,8 @@ export function Terminal({
           .catch(() => {})
       }
       onLink={openUrl}
-      // A dropped file is on this machine, so a peer's shell couldn't open its path.
+      // A dropped file is on this machine, so a peer's shell couldn't open its
+      // path.
       pathOfFile={remote ? undefined : page.pathOfFile}
     />
   );

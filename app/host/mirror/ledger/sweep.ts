@@ -27,10 +27,12 @@ const PEER_LATE_DETAIL =
 const MIRRORED_AGAIN_DETAIL =
   "This worktree moved, and it was mirrored again before the device its earlier mirror waited on could be reached to re-open that one, so that mirror ended. Its copy there stays as a worktree.";
 
-// Max wait for a peer to reopen a moved mirror before ending it and keeping the copy.
+// Max wait for a peer to reopen a moved mirror before ending it and keeping the
+// copy.
 const PEER_WAIT_MS = 2 * 60_000;
 
-// Returns undefined on store read defect so the session is retried on the next sweep.
+// Returns undefined on store read defect so the session is retried on the next
+// sweep.
 const recordedMove = (path: string) =>
   Effect.map(
     Effect.exit(
@@ -94,7 +96,8 @@ export const makeSweep = ({
           if (!ended) rootLooks.delete(raw.session);
         });
       if (yield* Effect.promise(() => rootExists(raw.localRoot))) {
-        // If the moved worktree returned to its old path, cancel the wait and leave it paused for resume.
+        // If the moved worktree returned to its old path, cancel the wait and
+        // leave it paused for resume.
         if (waiting !== undefined) {
           const movedBack = yield* recordedMove(waiting.path);
           if (movedBack === undefined) {
@@ -109,7 +112,8 @@ export const makeSweep = ({
             daemon.moveHistory(waiting.id, raw.localWorktreeId);
           }
         }
-        // End if another worktree now occupies the old path. Keep waiting if the volume is unmounted.
+        // End if another worktree now occupies the old path. Keep waiting if
+        // the volume is unmounted.
         const taken =
           waitingOnPeer.has(raw.session) &&
           (yield* Effect.promise(() => pathVisible(raw.localRoot)));
@@ -155,7 +159,7 @@ export const makeSweep = ({
 
     const settleMirrorBookkeeping = Effect.gen(function* () {
       const daemon = yield* runningEngine;
-      // Wait for the running daemon's first fresh snapshot (ready arrives before it).
+      // Only off the running daemon's own snapshot: its ready comes before it.
       if (daemon === null || !(yield* daemon.fresh)) return;
       const ids = [...pendingStops];
       pendingStops.clear();

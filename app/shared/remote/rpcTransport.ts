@@ -36,10 +36,12 @@ export class RemoteDisconnectedError extends Error {
 export const isOwnAppDrop = (error: unknown): boolean =>
   error instanceof RemoteDisconnectedError && error.local;
 
-// Caps concurrent invokes per link so renderer bursts don't flood the host with subprocesses.
+// Caps concurrent invokes per link so renderer bursts don't flood the host with
+// subprocesses.
 export const LINK_CALLS_IN_FLIGHT = 48;
 
-// Strict FIFO gate. Effect's Semaphore lets new arrivals barge ahead of waiters.
+// Strict FIFO gate. Effect's Semaphore lets new arrivals barge ahead of
+// waiters.
 function fifoGate(permits: number) {
   type Ticket = { granted: boolean; wake?: () => void };
   let active = 0;

@@ -66,7 +66,8 @@ export function CommitRowView({
   faded?: boolean;
   // Off for a commit not on this branch (the remote's side of a split).
   menu?: boolean;
-  // For where the remote's line can't say it (the unpushed commits aren't one run).
+  // For where the remote's line can't say it (the unpushed commits aren't one
+  // run).
   unpushed?: boolean;
   onOpen: () => void;
   warm?: () => void;

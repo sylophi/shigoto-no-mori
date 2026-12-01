@@ -19,11 +19,13 @@ import { QUIT_AFTER_ANSWER_MS } from "@shared/updater/machine";
 
 let requested = false;
 
-// Under pnpm dev, forge exits with Electron and kills Vite. Signal the dev launcher via marker file instead.
+// Under pnpm dev, forge exits with Electron and kills Vite. Signal the dev
+// launcher via marker file instead.
 const devRelaunchMarker = envSetting(DEV_RELAUNCH_FILE_ENV);
 
-// macOS loginwindow kills app.relaunch() children as subordinate processes when the parent quits.
-// Launch a detached waiter to reopen the bundle via LaunchServices after this PID exits.
+// macOS loginwindow kills app.relaunch() children as subordinate processes when
+// the parent quits. Launch a detached waiter to reopen the bundle via
+// LaunchServices after this PID exits.
 function relaunchThroughLaunchServices(carried: Relaunched): void {
   // <bundle>/Contents/MacOS/<executable>
   const bundle = dirname(dirname(dirname(app.getPath("exe"))));
@@ -63,7 +65,8 @@ export function scheduleRelaunch(): void {
       writeFileSync(devRelaunchMarker, "");
       return;
     } catch (error) {
-      // Fall through to normal relaunch rather than leaving the app on a moved data dir.
+      // Fall through to normal relaunch rather than leaving the app on a moved
+      // data dir.
       log.warn(`[relaunch] could not write the dev marker: ${error}`);
     }
   }
@@ -83,13 +86,16 @@ export function relaunchApp(): void {
   app.quit();
 }
 
-// Schedule immediately so a manual quit during the delay still relaunches as hurried.
+// Schedule immediately so a manual quit during the delay still relaunches as
+// hurried.
 export function relaunchAppUnattended(): void {
   if (requested) return;
   scheduleRelaunch();
   setTimeout(() => app.quit(), QUIT_AFTER_ANSWER_MS);
 }
 
+// Makes the quit hurried. A cancelled busy prompt would leave the app on a data
+// dir that moved.
 export function isRelaunching(): boolean {
   return requested;
 }

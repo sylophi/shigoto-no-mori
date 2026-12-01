@@ -142,7 +142,8 @@ export function DeviceRegistryRowView({
               />
               {!isThisDevice && (
                 <Button
-                  // Self-removal isn't offered because revoking this device's credential would leave the session alive without a device.
+                  // Self-removal isn't offered because revoking this device's
+                  // credential would leave the session alive without a device.
                   variant="ghost-destructive"
                   size="xs"
                   className="text-muted-foreground"

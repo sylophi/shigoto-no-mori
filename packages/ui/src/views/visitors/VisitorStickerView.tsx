@@ -219,7 +219,8 @@ function StickerBack({
   const ink = rarity === "legendary" ? stationeryFor(slug).ink : "";
   const catchphrase = villagerCatchphrase(profile);
   const birthday = birthdayLabel(profile.birthday);
-  // A special character has no personality, and a legend may have neither.
+  // A special character has a species and no personality, and a legend may
+  // have neither.
   const rows: [string, string | null | undefined][] = [
     ["Personality", profile.personality],
     ["Species", villagerSpecies(profile)],

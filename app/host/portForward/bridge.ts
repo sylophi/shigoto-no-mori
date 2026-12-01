@@ -6,7 +6,8 @@ import { bridgeDuplexToChannel } from "@host/socket/channelStreams";
 
 const FAILED_OPEN_LINGER_MS = 1_000;
 
-// Loopback only so neither forwards nor the mirror gateway are reachable from other hosts.
+// Loopback only so neither forwards nor the mirror gateway are reachable from
+// other hosts.
 export function listenLoopback(
   server: Server,
   port: number,
@@ -41,7 +42,8 @@ export function bridgeSocket(
     channels: PeerChannels;
     open: (channelId: string) => Promise<void>;
     carried?: Buffer;
-    // Runs after open resolves and before resuming local reads, so a preface reply precedes stream bytes.
+    // Runs after open resolves and before resuming local reads, so a preface
+    // reply precedes stream bytes.
     onOpened?: () => void;
     onOpenFailed?: (error: unknown) => void;
     onClosed?: () => void;
@@ -63,7 +65,8 @@ export function bridgeSocket(
     socket.destroy();
     reportClosed();
   };
-  // End instead of destroy so onOpenFailed replies (like gateway errors) flush before FIN.
+  // End instead of destroy so onOpenFailed replies (like gateway errors) flush
+  // before FIN.
   const failOpen = (error: unknown): void => {
     if (dead) return;
     dead = true;
@@ -76,7 +79,8 @@ export function bridgeSocket(
     reportClosed();
   };
   socket.setNoDelay(true);
-  // Stay paused until open resolves so local bytes never arrive before the remote end attaches.
+  // Stay paused until open resolves so local bytes never arrive before the
+  // remote end attaches.
   socket.pause();
   // Prevent uncaught error before the trailing close.
   socket.on("error", () => {});

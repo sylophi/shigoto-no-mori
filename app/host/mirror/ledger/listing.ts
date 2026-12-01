@@ -12,7 +12,8 @@ import { annotateMirrorSession } from "../plan";
 import { mirrorSessions } from "../registry";
 import type { Streams } from "./streams";
 
-// Coalesces rapid daemon cycle snapshots and follower verdicts into one view read.
+// Coalesces rapid daemon cycle snapshots and follower verdicts into one view
+// read.
 const PICTURE_WINDOW_MS = 150;
 
 export const makeChanges = Effect.gen(function* () {
@@ -35,10 +36,12 @@ export const makeListing = ({
   readonly streams: Streams;
 }) =>
   Effect.sync(() => {
-    // Keeps terminated sessions visible while the peer deletes the copy so it does not flicker as standalone.
+    // Keeps terminated sessions visible while the peer deletes the copy so it
+    // does not flicker as standalone.
     const stopping = new Map<string, MirrorSession>();
 
-    // Tracks copies created during start until the daemon lists the opened session.
+    // Tracks copies created during start until the daemon lists the opened
+    // session.
     const starting = new Map<string, MirrorStarting>();
 
     const list = () =>

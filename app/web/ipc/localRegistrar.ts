@@ -24,10 +24,12 @@ import { createServed, type Served } from "@shared/ipc/served";
 import type { PushKeys, PushProducerPayload } from "@shigomori/contracts/types";
 import { NO_STRUCTURAL_STUB, stubValueFor } from "./stubDefaults";
 
-// Theme sync fires on every flip, so stub as void to avoid unhandled rejections in browser.
+// Theme sync fires on every flip, so stub as void to avoid unhandled rejections
+// in browser.
 const STUB_ALLOWED = new Set(["window:previewTheme"]);
 
-// Use RemoteCallError so view callers treat unavailability as terminal instead of retrying.
+// Use RemoteCallError so view callers treat unavailability as terminal instead
+// of retrying.
 const refusal = (channel: string, reason: "unavailable" | "noSafeAnswer") =>
   new RemoteCallError({
     text:
@@ -79,6 +81,8 @@ export function createLocalRegistrar(options: {
     call: ContractCall,
   ): FallbackVerdict {
     const allowlisted = STUB_ALLOWED.has(channel);
+    // Fail closed: only a call annotated gated:false gets a stub, so a mutation
+    // or an unclassified channel never reports success on the web.
     if (annotation(call, Gated) !== false && !allowlisted) {
       return { refusal: refusal(channel, "unavailable") };
     }

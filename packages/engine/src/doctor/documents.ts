@@ -59,7 +59,8 @@ export type DoctorDocument = Omit<DoctorReport, "checks"> & {
 export type RunInput = {
   readonly version: string;
   readonly executable: string;
-  // A shell hook that isn't active in this session is worth a word only at a terminal.
+  // A shell hook that isn't active in this session is worth a word only at a
+  // terminal.
   readonly terminal: boolean;
   // The login shell's, over the one this process was started with.
   readonly zdotdir?: string | undefined;
@@ -109,7 +110,8 @@ type RepairError =
   | UpdateInProgress
   | StagingLockUnavailable
   | Terrier.TerrierRefused
-  // A prune that couldn't read the managed folders can't rule out severing a moved worktree.
+  // A prune that couldn't read the managed folders can't rule out severing a
+  // moved worktree.
   | NativeFs.NativeFsError;
 
 export type StoreServices =

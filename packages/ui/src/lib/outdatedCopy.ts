@@ -54,7 +54,8 @@ export function outdatedNote(
     : `This device runs an older version of Shigoto no Mori than ${label}. Until it updates, it can't use ${label}'s ${what}.`;
 }
 
-// The refusal can be one a peer passed on about a third device, so both may have names.
+// The refusal can be one a peer passed on about a third device, so both may
+// have names.
 export function outdatedCallNote(
   older: string | undefined,
   newer: string | undefined,

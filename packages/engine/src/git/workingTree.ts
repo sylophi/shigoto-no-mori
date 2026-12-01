@@ -79,7 +79,8 @@ export const makeWorkingTree = ({
       const [files, tracked] = yield* Effect.all(
         [
           changedFiles(worktree),
-          // diff-index never writes the index back.
+          // diff-index never writes the index back. `-M` for the renames
+          // porcelain status finds.
           run(worktree, [
             "-c",
             "core.quotePath=false",

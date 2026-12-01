@@ -250,7 +250,8 @@ async function cutMoves(place: ReturnType<typeof dataDirFor>): Promise<Cut[]> {
   for (const [index, cut] of CUT.entries()) {
     const project = `p${index}`;
     const { fox } = await projectWithFox(place, project);
-    // A rename, so the worktree stays managed: an external one's title isn't shown.
+    // A rename, so the worktree stays managed: an external one's title isn't
+    // shown.
     const to = join(dirname(fox.path), "vixen");
     await place.killedAt(
       ["worktrees", "move", "fox", to, "-p", project],

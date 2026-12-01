@@ -14,7 +14,8 @@ import type { MergeMethod } from "@shigomori/contracts/schemas/pullRequest";
 import type { PullRequestSummary } from "../GitHub.ts";
 import * as Worktrees from "../Worktrees.ts";
 
-// done's checkout failed after it freed the branch, then the branch delete failed too.
+// done's checkout failed after it freed the branch, then the branch delete
+// failed too.
 export class DoneUnfinished extends Schema.TaggedError<DoneUnfinished>()(
   "DoneUnfinished",
   { branch: Schema.String, checkout: Schema.Defect(), delete: Schema.Defect() },
@@ -27,7 +28,8 @@ export class DoneUnfinished extends Schema.TaggedError<DoneUnfinished>()(
   }
 }
 
-// `numbers` and `names` are the PRs, branches and paths the message names, in order.
+// `numbers` and `names` are the PRs, branches and paths the message names, in
+// order.
 export class LandingRefused extends Schema.TaggedError<LandingRefused>()(
   "LandingRefused",
   {
@@ -240,8 +242,8 @@ export const MergePollInterval = Context.Reference<Duration.Duration>(
 // Failures in a row. An occasional one (a network blip) is waited out.
 export const MERGE_READ_ATTEMPTS = 5;
 
-// Polls in a row (about five minutes) a PR may sit BLOCKED with nothing
-// visible to wait on, such as a check that never reports, before it counts as stuck.
+// Polls in a row (about five minutes) a PR may sit BLOCKED with nothing visible
+// to wait on, such as a check that never reports, before it counts as stuck.
 export const MERGE_STALL_POLLS = 30;
 
 export type CatchUp = {
@@ -479,7 +481,8 @@ const doneFields = (done: Done, extra: object) => ({
 
 export const doneDocument = (done: Done) => doneFields(done, {});
 
-// A failed removal's document keeps `merged`, since one without it would read as nothing changed.
+// A failed removal's document keeps `merged`, since one without it would read
+// as nothing changed.
 const cleanupDocument = (cleanup: Cleanup, merged: object) => {
   const extra = {
     ...merged,

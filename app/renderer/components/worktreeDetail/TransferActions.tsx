@@ -102,7 +102,8 @@ export function TransferActions(props: TransferPartProps) {
   const { remote } = useHostScope();
   const mayTransfer = useMayTransfer();
   const hasLocalHost = useHasLocalHost();
-  // Keep mounted while a dialog is open so an in-progress run survives transient grant or link drops.
+  // Keep mounted while a dialog is open so an in-progress run survives
+  // transient grant or link drops.
   if (!(mayTransfer && hasOwnBranch(worktree)) && open === null) return null;
   if (project.identity == null) {
     return (

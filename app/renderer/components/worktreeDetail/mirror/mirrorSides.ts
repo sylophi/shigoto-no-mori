@@ -1,4 +1,5 @@
-// Null also while the other side's ids aren't known yet (only a served stream says so).
+// Null also while the other side's ids aren't known yet (only a served stream
+// says so).
 import type { DeviceRosterEntry } from "@/components/shared/DeviceTabs";
 import type { DeviceBarTab } from "@shigomori/ui/views/shared/DeviceTabBarView.tsx";
 import type {

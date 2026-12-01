@@ -20,7 +20,8 @@ export function getWebDeviceId(storage: KeyValueStorage): string {
   return minted;
 }
 
-// Restores a cleared id with raw setItem so storage write failures abort enrollment.
+// Restores a cleared id with raw setItem so storage write failures abort
+// enrollment.
 export function keepWebDeviceId(storage: KeyValueStorage, id: string): void {
   const stored = readWebDeviceId(storage);
   if (stored === null) {

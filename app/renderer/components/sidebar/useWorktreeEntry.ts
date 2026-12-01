@@ -53,7 +53,8 @@ export function useWorktreeEntry({
           open.deviceId === mirror.deviceId &&
           open.worktreeId === mirrorWorktreeId),
     }) === true;
-  // A failure is only news off the worktree's pages, where it's already on screen.
+  // A failure is only news off the worktree's pages, where it's already on
+  // screen.
   const onScreen = useParams({
     strict: false,
     select: (open) =>

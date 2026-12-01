@@ -4,7 +4,8 @@ import { chromium } from "playwright-core";
 
 const out = join(import.meta.dirname, "../public/img/og.jpg");
 
-// Needed so og.html can load stylesheets and fonts from packages/ui over file://.
+// Needed so og.html can load stylesheets and fonts from packages/ui over
+// file://.
 const browser = await chromium.launch({
   channel: "chrome",
   args: ["--allow-file-access-from-files"],

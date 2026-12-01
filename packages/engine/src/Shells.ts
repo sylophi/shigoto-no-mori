@@ -54,7 +54,7 @@ export class Shells extends Context.Service<
   }
 >()("sm/engine/Shells") {}
 
-// Holds a contained sh on Windows.
+// `nativefs` is the helper that holds a contained sh on Windows.
 const make = (nativefs: string) =>
   Effect.gen(function* () {
     return Shells.of(

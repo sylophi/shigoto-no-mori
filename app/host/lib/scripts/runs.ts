@@ -103,7 +103,8 @@ interface Killable {
   stream: RunStream;
   stop: (graceMs: number) => Effect.Effect<unknown>;
   stopNow: Effect.Effect<void>;
-  // Call before emitting other events so they stay ordered after buffered output.
+  // Call before emitting other events so they stay ordered after buffered
+  // output.
   flushOutput: () => void;
 }
 
@@ -112,7 +113,8 @@ interface RunRecord extends Killable {
   projectId: string;
   worktreeId: string;
   slot: ScriptRunSlot;
-  // Stored alongside the hash-derived id so deleted worktrees can still be named and probed.
+  // Stored alongside the hash-derived id so deleted worktrees can still be
+  // named and probed.
   worktreeName: string;
   worktreePath: string;
   startedAt: number;
@@ -154,7 +156,8 @@ export const makeRuns = ({
     ) {
       if (record.exited) return;
       if (record.cancelling) {
-        // Bound the wait so an unkillable child cannot wedge concurrent callers.
+        // Bound the wait so an unkillable child cannot wedge concurrent
+        // callers.
         yield* ProcessTrees.exitedWithin(
           Effect.promise(() => record.done),
           DEFAULT_GRACE_MS + UNKILLABLE_WAIT_MS,
@@ -263,7 +266,8 @@ export const makeRuns = ({
       }
       const runId = randomUUID();
 
-      // Omit data dir pin so child processes launched by the script do not inherit it.
+      // Omit data dir pin so child processes launched by the script do not
+      // inherit it.
       const env = {
         ...baseEnv(),
         ...UNATTENDED_ENV,
@@ -297,7 +301,8 @@ export const makeRuns = ({
           ),
         );
       const startedAt = yield* Clock.currentTimeMillis;
-      // Re-check after spawn in case a concurrent delete already swept this worktree.
+      // Re-check after spawn in case a concurrent delete already swept this
+      // worktree.
       const refusedNow = marks.refusal(args.worktree.id, args.project.id);
       if (refusedNow !== null) {
         yield* close({ graceMs: DEFAULT_GRACE_MS, wait: true });
@@ -357,7 +362,8 @@ export const makeRuns = ({
       });
 
       pty.onExit(({ exitCode, signal }) => {
-        // Report null on cancel or signal so the UI shows stopped instead of failed.
+        // Report null on cancel or signal so the UI shows stopped instead of
+        // failed.
         const wasSignal = signal !== undefined && signal !== 0;
         const reported = record.cancelling || wasSignal ? null : exitCode;
         flushOutput();
@@ -368,7 +374,8 @@ export const makeRuns = ({
         announce();
       });
 
-      // Record after attaching listeners because a fast command can exit before the store write finishes.
+      // Record after attaching listeners because a fast command can exit before
+      // the store write finishes.
       yield* pty.started;
       yield* sweep.record(
         {
@@ -404,7 +411,8 @@ export const makeRuns = ({
     });
 
     const live = () => [...ptyRuns.values()];
-    // Include lifecycle runs because their shells are not group leaders and would orphan children.
+    // Include lifecycle runs because their shells are not group leaders and
+    // would orphan children.
     const everyRun = (): ReadonlyArray<Killable> => [
       ...live(),
       ...lifecycle.values(),
@@ -490,7 +498,8 @@ export const makeRuns = ({
         (options: { readonly graceMs?: number } = {}) =>
           stopEach(everyRun(), "App quit", options.graceMs),
       ),
-      // Fire-and-forget for update-install quit so the kill chain does not block the installer.
+      // Fire-and-forget for update-install quit so the kill chain does not
+      // block the installer.
       stopAllNow: Effect.suspend(() =>
         Effect.forEach(everyRun(), (record) => record.stopNow, {
           discard: true,

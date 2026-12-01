@@ -20,8 +20,8 @@ import {
 } from "@shigomori/contracts/projectPaths";
 import * as Worktrees from "./Worktrees.ts";
 
-// bytes is du-style allocated blocks (each inode once).
-// reclaimableBytes excludes shared clones and hard links with external references.
+// bytes is du-style allocated blocks (each inode once). reclaimableBytes
+// excludes shared clones and hard links with external references.
 type DiskUsage = Omit<WorktreeDiskUsage, "worktreeId">;
 
 export class Hygiene extends Context.Service<
@@ -37,7 +37,8 @@ export class Hygiene extends Context.Service<
   }
 >()("sm/engine/Hygiene") {}
 
-// Excluded from lastActivityAt (matched against files too so a linked worktree's .git file does not count).
+// Excluded from lastActivityAt (matched against files too so a linked
+// worktree's .git file does not count).
 const ACTIVITY_EXCLUDED = new Set([
   ".git",
   ".shigomori",
@@ -90,7 +91,8 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => ({ at: null, hash: null })),
     );
 
-  // Return null on failure instead of 0 so unreadable repos are never marked clean.
+  // Return null on failure instead of 0 so unreadable repos are never marked
+  // clean.
   const uniqueCommits = (worktree: string, ref: string) =>
     git.run(worktree, ["rev-list", "--count", `${ref}..HEAD`]).pipe(
       Effect.map((stdout) => {
@@ -100,7 +102,8 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => null),
     );
 
-  // Treat read failures as dirty to avoid marking an unreadable worktree safe to delete.
+  // Treat read failures as dirty to avoid marking an unreadable worktree safe
+  // to delete.
   const hasUntracked = (worktree: string) =>
     git
       .run(worktree, ["ls-files", "--others", "--exclude-standard", "-z"])
@@ -109,8 +112,9 @@ const make = Effect.gen(function* () {
         Effect.orElseSucceed(() => true),
       );
 
-  // Detects squash and rebase merges via merge-tree.
-  // Treat conflicts as unmerged because git writes the candidate side for binary or deleted conflicts.
+  // Detects squash and rebase merges via merge-tree. Treat conflicts as
+  // unmerged because git writes the candidate side for binary or deleted
+  // conflicts.
   const contentAlreadyIn = (
     repo: string,
     candidate: PrimaryCandidate,
@@ -127,7 +131,8 @@ const make = Effect.gen(function* () {
             Effect.orElseSucceed(() => false),
           );
 
-  // Check canonical remote ref before local branch so reported primaryRef prefers the remote.
+  // Check canonical remote ref before local branch so reported primaryRef
+  // prefers the remote.
   const candidatesOf = (repo: string, target: Worktrees.PrimaryTarget) =>
     Effect.gen(function* () {
       if (target.primaryRef === "") return [];
@@ -268,7 +273,8 @@ const make = Effect.gen(function* () {
       lastActivityAt: null as number | null,
       partial: false,
     };
-    // Count multi-link inodes once, and reclaimable only if every link is inside this walk.
+    // Count multi-link inodes once, and reclaimable only if every link is
+    // inside this walk.
     const linked = new Map<
       string,
       { nlink: number; seen: number; allocated: number; own: number }
@@ -326,7 +332,8 @@ const make = Effect.gen(function* () {
     return total satisfies DiskUsage;
   });
 
-  // Key cache by exclude list too so adding or removing nested worktrees invalidates it.
+  // Key cache by exclude list too so adding or removing nested worktrees
+  // invalidates it.
   const measured = yield* keptAnswers(
     ({
       root,
@@ -347,7 +354,8 @@ const make = Effect.gen(function* () {
     if (worktree === undefined) {
       return yield* new UnknownWorktreeError({ worktreeId });
     }
-    // Exclude nested in-project worktrees because each is measured in its own row.
+    // Exclude nested in-project worktrees because each is measured in its own
+    // row.
     const nested = listed
       .map((identity) => identity.path)
       .filter(

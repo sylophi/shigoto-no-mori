@@ -134,7 +134,8 @@ export const engineServices = (options: EngineOptions) =>
 const engineLayer = (options: EngineOptions) =>
   engineServices(options).pipe(Layer.provideMerge(Paths.layer(options.flavor)));
 
-// Every other process leaves the 2.x moves to it (`Store.importOwed`).
+// The app's engine. Every other process leaves the 2.x moves to it
+// (`Store.importOwed`).
 export const migratingEngineLayer = (options: EngineOptions) =>
   WtFolder.drained.pipe(Layer.provideMerge(engineLayer(options)));
 

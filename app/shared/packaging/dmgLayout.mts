@@ -1,6 +1,7 @@
 // No imports so plain node scripts and forge.config.ts can load this directly.
 
-// ds-store budgets 22pt for the pre-Big Sur title bar, leaving the content area 10pt shorter on macOS 27.
+// ds-store budgets 22pt for the pre-Big Sur title bar, leaving the content area
+// 10pt shorter on macOS 27.
 export const DMG_WINDOW = { width: 700, height: 460 } as const;
 const DMG_TITLE_BAR_SHORTFALL = 10;
 

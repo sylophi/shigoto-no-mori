@@ -1,4 +1,5 @@
-// This machine's file manager: a reveal is only offered for this machine's disk.
+// This machine's file manager: a reveal is only offered for this machine's
+// disk.
 import explorerIconUrl from "../app-icons/explorer.png";
 import finderIconUrl from "../app-icons/finder.png";
 import { viewerOs } from "../lib/platform.ts";

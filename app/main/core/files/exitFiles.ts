@@ -1,4 +1,5 @@
-// Synchronous node:fs I/O for quit and crash exit paths where no event loop remains.
+// Synchronous node:fs I/O for quit and crash exit paths where no event loop
+// remains.
 import {
   mkdirSync,
   readFileSync,

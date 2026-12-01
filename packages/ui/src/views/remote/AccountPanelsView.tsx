@@ -62,8 +62,8 @@ function StatePanel({
   );
 }
 
-// Dev only: a packaged build reads the account service from its build
-// environment alone.
+// The .env.local hint is dev only: a packaged build reads the account
+// service from its build environment alone.
 export function NotConfiguredPanelView({
   isDev,
   desktop,

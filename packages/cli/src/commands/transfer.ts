@@ -44,8 +44,8 @@ const onProgress = Effect.map(
           : note(styles(stderrColor).dim(`  ${line}`)),
 );
 
-// Only the copy's path goes to stdout, so `cd "$(sm bring <name>)"` works. A caveat exits 3,
-// which a script mustn't read as a clean run.
+// Only the copy's path goes to stdout, so `cd "$(sm bring <name>)"` works. A
+// caveat exits 3, which a script mustn't read as a clean run.
 const report = (finished: {
   readonly document: { readonly caveats: readonly string[] };
   readonly headline: string;
@@ -305,7 +305,8 @@ export const listRemote = (input: {
       },
     );
     const { json, stdoutColor, stderrColor } = yield* Effect.service(Output);
-    // In both modes, so an empty list doesn't read as nothing there when a device wasn't asked.
+    // In both modes, so an empty list doesn't read as nothing there when a
+    // device wasn't asked.
     for (const name of listed.unreachable) {
       yield* note(
         styles(stderrColor).yellow(

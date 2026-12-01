@@ -32,7 +32,8 @@ const loadsFrom = (
 const REMOTE_SRC = "data-remote-src";
 const LOCAL_SRC = "data-local-src";
 
-// Dedicated DOMPurify instance so hooks stay scoped here. Server renders fall back to plain text.
+// Dedicated DOMPurify instance so hooks stay scoped here. Server renders fall
+// back to plain text.
 const purify = DOMPurify(typeof window === "undefined" ? undefined : window);
 if (purify.isSupported) {
   purify.addHook("uponSanitizeElement", (node, data) => {
@@ -44,6 +45,8 @@ if (purify.isSupported) {
     }
   });
   purify.addHook("afterSanitizeAttributes", (node) => {
+    // Inline styles and `background` go always: their url() loads from
+    // anywhere.
     node.removeAttribute("style");
     // Strip class so untrusted markdown cannot apply app utility classes.
     node.removeAttribute("class");
@@ -75,6 +78,8 @@ if (purify.isSupported) {
       node.removeAttribute(attribute);
     }
     if (node.tagName === "IMG") {
+      // A signed image (its signature is in the query) loads at once: lazily,
+      // one under a fold would wait past its signature.
       const signed = node.getAttribute("src")?.includes("?");
       if (!signed) node.setAttribute("loading", "lazy");
       node.setAttribute("referrerpolicy", "no-referrer");
@@ -139,7 +144,8 @@ export function Markdown({
   const { openUrl } = useOutside();
   const html = purify.isSupported ? htmlOf(source, breaks) : "";
   const ref = useRef<HTMLDivElement>(null);
-  // Set innerHTML imperatively so re-renders with identical html do not wipe images filled below.
+  // Set innerHTML imperatively so re-renders with identical html do not wipe
+  // images filled below.
   useLayoutEffect(() => {
     if (ref.current) ref.current.innerHTML = html;
   }, [html]);
@@ -152,7 +158,8 @@ export function Markdown({
       if (resolved !== undefined) img.src = resolved;
     }
   }, [html, images]);
-  // Load signed URLs (with query params) immediately before their short-lived signatures expire.
+  // Each loads as it nears the view, but a signed one at once: under a fold
+  // it would wait past its signature.
   useEffect(() => {
     let current = true;
     const load = (img: Element) => {
@@ -165,7 +172,8 @@ export function Markdown({
         (src) => {
           if (current && img instanceof HTMLImageElement) img.src = src;
         },
-        // Clear src on failure so stale image content from a previous render does not remain.
+        // Clear src on failure so stale image content from a previous render
+        // does not remain.
         () => {
           if (current) img.removeAttribute("src");
         },

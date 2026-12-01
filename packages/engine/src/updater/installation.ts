@@ -10,7 +10,8 @@ import type {
 } from "./documents.ts";
 
 export type Installation = {
-  // Anything else refuses, so a stray copy never updates the install.
+  // A run outside an installed app refuses, so a stray copy never updates the
+  // install.
   readonly installed: (
     executable: string,
   ) => Effect.Effect<string, NotInBundle>;

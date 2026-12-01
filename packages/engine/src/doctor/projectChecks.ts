@@ -224,7 +224,8 @@ export const makeProjectChecks = ({
       });
 
     // Checked again when it runs: a moved worktree still waiting to be
-    // re-linked would be severed by it. A pending dirty capture is kept, as it may hold the only copy of some work.
+    // re-linked would be severed by it. A pending dirty capture is kept, as it
+    // may hold the only copy of some work.
     const prune = (project: ListedProject) =>
       Effect.gen(function* () {
         const worktrees = yield* Worktrees.Worktrees;
@@ -736,7 +737,8 @@ export const makeProjectChecks = ({
         } satisfies ProjectChecked;
       });
 
-    // One line per healthy project, so a dozen projects don't bury the findings.
+    // One line per healthy project, so a dozen projects don't bury the
+    // findings.
     const checkProjects = (
       projects: ReadonlyArray<ListedProject>,
       projectFiles: ReadonlyMap<string, Entry>,

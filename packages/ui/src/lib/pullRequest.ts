@@ -91,7 +91,8 @@ function pullRequestBranchCandidates(pr: PullRequestCandidate): string[] {
   );
 }
 
-// Return the last candidate's holder because blocked fork PRs are usually already checked out under the fallback name.
+// Return the last candidate's holder because blocked fork PRs are usually
+// already checked out under the fallback name.
 export function pullRequestBlockedBy(
   pr: PullRequestCandidate,
   worktreeByBranch: Map<string, Worktree>,
@@ -211,7 +212,8 @@ export function ownBranchPullRequest(
   return pr !== null && isBranchsPullRequest(pr) ? pr : null;
 }
 
-// GitHub briefly reports DRAFT or UNKNOWN after marking a PR ready while recomputing merge state.
+// GitHub briefly reports DRAFT or UNKNOWN after marking a PR ready while
+// recomputing merge state.
 export function mergeStateSettling(pr: PullRequestDetail): boolean {
   return (
     pr.state === "OPEN" &&
@@ -252,7 +254,8 @@ export function describeChecks(
   };
 }
 
-// Ignore CHANGES_REQUESTED once GitHub marks the PR APPROVED (non-write reviewers cannot block).
+// Ignore CHANGES_REQUESTED once GitHub marks the PR APPROVED (non-write
+// reviewers cannot block).
 export function describeReviews({
   decision,
   reviewers,

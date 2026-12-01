@@ -23,7 +23,8 @@ export const globalConfigHandlers = {
     Effect.flatMap(EngineConfig.Config, (config) => config.readDevice),
   writeDeviceSettings: ({ patch }) =>
     Effect.flatMap(EngineConfig.Config, (config) => config.patch(patch)).pipe(
-      // Invalidate immediately (before the store-change tick) so the next readiness read sees the toggle.
+      // Invalidate immediately (before the store-change tick) so the next
+      // readiness read sees the toggle.
       Effect.andThen(Effect.flatMap(Terrier.Terrier, (it) => it.invalidate)),
     ),
 } satisfies EffectHandlers<

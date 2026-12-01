@@ -135,13 +135,15 @@ export function AppShell() {
   );
 }
 
-// Keep forest queries subscribed and openProject synced on phone, where ForestPage unmounts between tabs.
+// Keep forest queries subscribed and openProject synced on phone, where
+// ForestPage unmounts between tabs.
 function ForestKeepalive() {
   useOpenProject(useForestSources().items);
   return null;
 }
 
-// Match html/body background to the theme root for web rubber-banding and iOS Safari toolbar tinting.
+// Match html/body background to the theme root for web rubber-banding and iOS
+// Safari toolbar tinting.
 function usePageCanvas(phone: boolean): void {
   const root = useWindowRoot();
   useEffect(() => {

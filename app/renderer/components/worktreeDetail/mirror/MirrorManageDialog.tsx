@@ -101,8 +101,9 @@ export function MirrorManageDialog({
   );
 }
 
-// Only force-stop if a warning was shown when confirming or after a host refusal.
-// Key refusals by cycle and status so they clear once the session advances.
+// Only force-stop if a warning was shown when confirming or after a host
+// refusal. Key refusals by cycle and status so they clear once the session
+// advances.
 function useStopConfirm(
   controls: ReturnType<typeof useMirrorControls>,
   session: MirrorSession,
@@ -191,7 +192,8 @@ function Ignores({
     enabled: selection.base === "gitignored",
   });
   const settled = mirrorFilesSettled(session);
-  // Also allow applying when the session's existing mode differs from the normalized selection.
+  // Also allow applying when the session's existing mode differs from the
+  // normalized selection.
   const dirty =
     draft !== null &&
     (!sameSelection(draft, current) || modeOf(draft) !== session.ignoreMode);

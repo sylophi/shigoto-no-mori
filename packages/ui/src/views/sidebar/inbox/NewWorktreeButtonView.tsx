@@ -55,7 +55,7 @@ export function CreateMenuView({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  // Focused only as the list opens from a pointer: a tap would bring up a
+  // Not focused when the list opens from a touch: a tap would bring up a
   // phone's keyboard over the list.
   inputRef: RefObject<HTMLInputElement | null>;
   list: ReactNode;

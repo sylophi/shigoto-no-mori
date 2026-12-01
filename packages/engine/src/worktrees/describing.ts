@@ -96,7 +96,8 @@ export const makeDescribing = ({
       );
     });
 
-    // Never treat a PR on the primary branch (e.g. from a fork) as owning the worktree description.
+    // Never treat a PR on the primary branch (e.g. from a fork) as owning the
+    // worktree description.
     const owningPullRequest = Effect.fn(function* (located: Located) {
       const { project, worktree } = located;
       if (worktree.detached || !isRealBranch(worktree.branch)) {
@@ -124,7 +125,8 @@ export const makeDescribing = ({
         "pr",
         "edit",
         String(pr.number),
-        // Use inline = flags so values starting with "-" are not parsed as options.
+        // Use inline = flags so values starting with "-" are not parsed as
+        // options.
         ...(change.title === undefined ? [] : [`--title=${change.title}`]),
         ...(change.description === undefined
           ? []
@@ -181,7 +183,8 @@ export const makeDescribing = ({
         }
       }
       if (text !== undefined) {
-        // Preserve leading indentation on the first line so markdown code blocks stay valid.
+        // Preserve leading indentation on the first line so markdown code
+        // blocks stay valid.
         text = text.replace(/^[\r\n]+/, "").replace(GO_SPACE_END, "");
         if ([...text].length > MAX_DESCRIPTION) {
           return yield* new DescribeRefused({
@@ -191,6 +194,8 @@ export const makeDescribing = ({
         }
       }
       const pr = yield* owningPullRequest(located);
+      // A failed lookup changes nothing: an open PR it missed would hide the
+      // write.
       if (pr.uncertain) {
         return yield* new PullRequestUnchecked({
           reason: pr.unavailable ?? "gh failed",

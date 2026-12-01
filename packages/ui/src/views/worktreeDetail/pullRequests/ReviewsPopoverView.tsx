@@ -27,7 +27,8 @@ const SUMMARY_ICON: Partial<Record<PullRequestTone, typeof UserRound>> = {
 };
 
 // A required review nobody has been asked for has no list, so it reads as a
-// plain chip. Words that show carry data-reviews-label for MergeBox's measuring.
+// plain chip. Words that show carry data-reviews-label for MergeBox's
+// measuring.
 export function ReviewsPopoverView({
   pr,
   compact = false,
@@ -80,7 +81,8 @@ export function ReviewsPopoverView({
           {sortReviewersWorstFirst(reviewers).map(({ login, state }) => {
             const { Icon: StateIcon, tone, label } = REVIEWER_STATE[state];
             return (
-              // A re-requested reviewer is listed twice: their review, and the request.
+              // A re-requested reviewer is listed twice: their review, and the
+              // request.
               <li
                 key={`${state}::${login}`}
                 className="flex items-center gap-1.5 px-1.5 py-0.5 text-xs"

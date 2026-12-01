@@ -122,13 +122,16 @@ const make = Effect.gen(function* () {
         );
       const from = yield* at(row.from_path);
       if (from === undefined) {
-        // Already in wt/ without a moving record stays stuck instead of carrying state by path alone.
+        // Already in wt/ without a moving record stays stuck instead of
+        // carrying state by path alone.
         if ((yield* at(row.to_path)) !== undefined) {
           return yield* failed(
             fromPath,
             "git lists it in wt/ already, moved before a crash, but what sm kept under its old id wasn't carried",
           );
         }
+        // Listed nowhere, it is a stray folder, unless another process is
+        // moving it now.
         return yield* sql`DELETE FROM wt_moves
           WHERE from_path = ${fromPath} AND moved = 0
           AND NOT EXISTS (SELECT 1 FROM moving WHERE from_path = ${fromPath})`;
@@ -142,7 +145,8 @@ const make = Effect.gen(function* () {
             ),
           );
       if (busy !== undefined) return yield* failed(fromPath, busy);
-      // Worktrees.move marks the wt_moves row moved inside its carry transaction.
+      // Worktrees.move marks the wt_moves row moved inside its carry
+      // transaction.
       const outcome = yield* Effect.result(
         worktrees.move({ project, worktree: from }, row.to_path),
       );
@@ -251,7 +255,8 @@ const make = Effect.gen(function* () {
     ] as const;
   };
 
-  // Two projects with the same basename share a v2 managed root, so filter by git's list when readable.
+  // Two projects with the same basename share a v2 managed root, so filter by
+  // git's list when readable.
   const v2MovesOf = Effect.fnUntraced(function* (
     project: Registry.ListedProject,
   ) {
@@ -282,7 +287,8 @@ const make = Effect.gen(function* () {
     };
   });
 
-  // Check outside a write transaction because most startups have no scan pending.
+  // Check outside a write transaction because most startups have no scan
+  // pending.
   const scanOwed = sql`SELECT id FROM wt_move_scan LIMIT 1`.pipe(
     Effect.map((rows) => rows.length > 0),
   );
@@ -446,7 +452,8 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* scan;
         const stuck = (yield* migrationRows).filter((row) => row.moved === 0);
-        // Skip transitioning to "running" when empty so open windows do not jump back to the migration page.
+        // Skip transitioning to "running" when empty so open windows do not
+        // jump back to the migration page.
         if (stuck.length > 0) yield* stepNow("running");
         for (const projectId of new Set(stuck.map((row) => row.project_id))) {
           yield* moveProject(projectId, true, report);

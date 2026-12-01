@@ -145,7 +145,8 @@ export function resolveFolderIcon(
   return map[lower] ?? (expanded ? m.folderExpanded : m.folder);
 }
 
-// Packaged Electron builds with `base: './'` for file://, where a leading slash would resolve to the filesystem root.
+// Packaged Electron builds with `base: './'` for file://, where a leading slash
+// would resolve to the filesystem root.
 export function iconUrl(name: string): string {
   return `${import.meta.env.BASE_URL}material-icons/${name}.svg`;
 }

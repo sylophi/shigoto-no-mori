@@ -1,5 +1,6 @@
-// SVG stays out: it is text, and its source is what a code viewer is for. A .mov goes as MP4,
-// since Chromium turns away video/quicktime even when it can play what's inside.
+// SVG stays out: it is text, and its source is what a code viewer is for. A
+// .mov goes as MP4, since Chromium turns away video/quicktime even when it can
+// play what's inside.
 const MEDIA_TYPES: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",

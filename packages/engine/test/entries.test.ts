@@ -1,4 +1,5 @@
-// On Windows the link is a junction, which holds an absolute path, elsewhere a relative link, as pnpm's.
+// On Windows the link is a junction, which holds an absolute path, elsewhere a
+// relative link, as pnpm's.
 import assert from "node:assert/strict";
 import {
   mkdirSync,

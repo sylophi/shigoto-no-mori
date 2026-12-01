@@ -135,7 +135,8 @@ export function PullProgressView({
   const at = pullDone
     ? AFTER_PULL_POSITION
     : framePosition(frame, target.clone !== undefined);
-  // Show planned phases and any reported ones. Mark planned phases skipped once progress passes them unreported.
+  // Show planned phases and any reported ones. Mark planned phases skipped once
+  // progress passes them unreported.
   const phaseRow = (
     phase: CreatePhase,
     planned: boolean,

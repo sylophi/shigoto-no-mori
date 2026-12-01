@@ -1,4 +1,5 @@
-// `deviceLabel` is how the caller names the machine: "MacBook", "it", "this device".
+// `deviceLabel` is how the caller names the machine: "MacBook", "it", "this
+// device".
 export function peerReadOnlyNote(deviceLabel: string): string {
   return `Read-only until ${allowsControl(deviceLabel)}.`;
 }
@@ -29,7 +30,8 @@ type Switches = {
   readonly sharing?: boolean;
 };
 
-// Sharing first, as "Mirror here" names them. A switch not read yet counts as on.
+// Sharing first, as "Mirror here" names them. A switch not read yet counts as
+// on.
 export function copySwitchOff(copy: {
   readonly here: boolean;
   readonly own: Switches;
@@ -48,10 +50,12 @@ function sharesData(deviceLabel: string): string {
   return `${deviceLabel} turns on “Share with other devices” on its account page`;
 }
 
-// For the UI only. The peer's direct listener enforces the switch on every call regardless.
+// For the UI only. The peer's direct listener enforces the switch on every call
+// regardless.
 export interface CommandAccess {
   granted: boolean;
   isLoading: boolean;
-  // Assumes granted until the verdict is in, rather than flash a disabled control.
+  // Assumes granted until the verdict is in, rather than flash a disabled
+  // control.
   canCommand: boolean;
 }

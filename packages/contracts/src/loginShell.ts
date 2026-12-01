@@ -1,5 +1,6 @@
-// $SHELL first in the user's own environment. In one a launcher handed over (the packaged app's
-// before the launch rebuild) $SHELL is the launcher's, so the account's entry comes first.
+// $SHELL first in the user's own environment. In one a launcher handed over
+// (the packaged app's before the launch rebuild) $SHELL is the launcher's, so
+// the account's entry comes first.
 import * as Effect from "effect/Effect";
 
 export const loginShellOf = <E, R>(input: {

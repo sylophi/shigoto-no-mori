@@ -1,5 +1,6 @@
-// Use original-fs for rm because Electron's patched fs treats .asar files as directories
-// and fails halfway through deleting folders containing an Electron app.
+// Use original-fs for rm because Electron's patched fs treats .asar files as
+// directories and fails halfway through deleting folders containing an Electron
+// app.
 import * as NFS from "node:fs";
 import * as NodeServices from "@shared/nodeServices";
 import { reasonOf } from "@shigomori/engine/platformErrors";

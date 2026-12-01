@@ -19,7 +19,8 @@ function useSetupScript(localProject: Project | undefined): string {
 const includesOn = (config: ShigomoriConfig | null | undefined) =>
   config?.useWorktreeInclude ?? PROJECT_CONFIG_DEFAULTS.useWorktreeInclude;
 
-// The include status is read unconditionally so the two requests run side by side.
+// The include status is read unconditionally so the two requests run side by
+// side.
 export function useCarryOverRows(localProject: Project | undefined): {
   rows: { path: string; tag: string }[];
   isPending: boolean;
@@ -50,7 +51,8 @@ function useProvisionsPorts(localProject: Project | undefined): boolean {
   return active === true;
 }
 
-// A project not here yet is cloned into a checkout nobody configured, so its create does nothing.
+// A project not here yet is cloned into a checkout nobody configured, so its
+// create does nothing.
 export function useCreatePlan(localProject: Project | undefined): CreatePlan {
   return {
     carryOverCount: useCarryOverRows(localProject).rows.length,

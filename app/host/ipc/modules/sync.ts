@@ -62,7 +62,8 @@ export const syncHandlers = {
         ),
     ),
 
-  // Read fresh instead of cached picker data so tear-down never drops a new ignored file.
+  // Read fresh instead of cached picker data so tear-down never drops a new
+  // ignored file.
   allIgnoredPaths: (input) =>
     Effect.flatMap(
       Effect.all([findWorktreePath(input), Git.Git]),

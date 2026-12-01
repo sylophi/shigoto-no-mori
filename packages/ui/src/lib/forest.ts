@@ -109,7 +109,8 @@ export function worktreeShelfOf(
   return null;
 }
 
-// Missing local projects fall back to project.id so they do not group with healthy peer checkouts.
+// Missing local projects fall back to project.id so they do not group with
+// healthy peer checkouts.
 export function projectGroupKey(project: Project, device: DeviceRef): string {
   if (!device.isThisDevice)
     return project.identity ?? peerProjectKey(device.deviceId, project.id);
@@ -127,7 +128,8 @@ export interface ForestGroup {
   items: [ForestItem, ...ForestItem[]];
 }
 
-// A repo registered twice locally splits into two groups, keying the duplicate by project.id.
+// A repo registered twice locally splits into two groups, keying the duplicate
+// by project.id.
 export function forestGroups(items: readonly ForestItem[]): ForestGroup[] {
   const groups: ForestGroup[] = [];
   const byKey = new Map<string, ForestGroup>();

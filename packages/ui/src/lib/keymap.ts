@@ -162,7 +162,8 @@ export const TERMINAL_SCOPE_ACTIONS: ReadonlySet<string> = new Set(
 const actionOf = (id: string): KeymapAction | undefined =>
   KEYMAP_ACTIONS.find((action) => action.id === id);
 
-// Focused terminals claim keys before the window, so terminal scope never overlaps window.
+// Focused terminals claim keys before the window, so terminal scope never
+// overlaps window.
 const scopesOverlap = (a: KeymapScope, b: KeymapScope): boolean =>
   a === b ||
   (a !== "terminal" && b !== "terminal" && (a === "window" || b === "window"));
@@ -213,15 +214,20 @@ function keyOfCode(code: string): string | null {
   return NAMED_CODES[code] ?? null;
 }
 
+// A letter or digit is the one the layout types. Any other key is the
+// physical one: Ctrl+` names the key left of 1, which many layouts don't type
+// a backtick on.
 function keyOfPress(e: KeyPress): string | null {
   const physical = keyOfCode(e.code);
   const typed = e.key.length === 1 ? e.key.toUpperCase() : "";
-  // With Alt held, macOS Option and AltGr compose symbols, so fall back to the physical key.
+  // With Alt held, macOS Option and AltGr compose symbols, so fall back to the
+  // physical key.
   if (/^[A-Z0-9]$/.test(typed) && !e.altKey) return typed;
   if (!/^(Key[A-Z]|Digit\d)$/.test(e.code)) return physical;
   // Shift on a digit produces punctuation, so fall back to the physical key.
   if (e.altKey || typed === "" || e.code.startsWith("Digit")) return physical;
-  // Ignore letter keys typing ASCII punctuation (Dvorak), but fall back for non-Latin scripts.
+  // Ignore letter keys typing ASCII punctuation (Dvorak), but fall back for
+  // non-Latin scripts.
   return typed.charCodeAt(0) < 128 ? null : physical;
 }
 
@@ -420,7 +426,8 @@ export function bindingOf(
       if (twin && samePressed(held, twin)) {
         return !taken.some((other) => samePressed(other, held));
       }
-      // Mod chords allow extra modifiers unless another overlapping binding claims them. Non-Mac Ctrl+Alt is AltGr.
+      // Mod chords allow extra modifiers unless another overlapping binding
+      // claims them. Non-Mac Ctrl+Alt is AltGr.
       return (
         chord.mod &&
         held.key === keys.key &&
@@ -467,7 +474,8 @@ export function resolveKeymap(
   return keymap;
 }
 
-// Drop menu accelerators claimed by a focused terminal so the OS menu does not intercept them.
+// Drop menu accelerators claimed by a focused terminal so the OS menu does not
+// intercept them.
 export function menuAccelerators(
   keymap: ReadonlyMap<string, Binding>,
   inTerminal = false,

@@ -1,5 +1,5 @@
-// A browser hosts no projects and serves no peer calls, so its rows carry neither a project strip
-// nor the switches that expose a machine to the others.
+// A browser hosts no projects and serves no peer calls, so its rows carry
+// neither a project strip nor the switches that expose a machine to the others.
 import { hostsProjects } from "@shigomori/contracts/platform";
 import { platformLabel } from "./platformLabel.ts";
 

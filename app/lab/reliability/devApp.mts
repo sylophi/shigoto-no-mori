@@ -84,8 +84,8 @@ export class DevApp {
       stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
-        // main.log stamps local time with no zone, and the lab's Node and the app's
-        // Electron may read it by different time zone data.
+        // main.log stamps local time with no zone, and the lab's Node and the
+        // app's Electron may read it by different time zone data.
         TZ: "UTC",
         ...this.options.env,
         SHIGOMORI_DEBUG_PORT: String(this.debugPort),
@@ -203,7 +203,8 @@ export class DevApp {
     return match === null ? null : Number(match[1]);
   }
 
-  // Not the launcher, whose renderer server other apps of the worktree load from.
+  // Not the launcher, whose renderer server other apps of the worktree load
+  // from.
   appPids(): number[] {
     const rows = psTable("pid=,ppid=,command=").map((row) => {
       const [pid = "", ppid = "", ...command] = row.trim().split(/\s+/);
@@ -256,7 +257,8 @@ export class DevApp {
     const launched = this.launched;
     this.launched = null;
     if (launched?.pid === undefined) return;
-    // Electron leaves the launcher's process group, so the whole tree is signalled.
+    // Electron leaves the launcher's process group, so the whole tree is
+    // signalled.
     const tree = processTree(launched.pid);
     for (const pid of tree) signalIfAlive(pid, "SIGTERM");
     await waitFor(

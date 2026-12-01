@@ -109,7 +109,8 @@ function useOneLineWithRoom(
     const el = ref.current;
     if (!el || !enabled) return;
     const check = () => {
-      // The words' boxes alone: a range over the elements would answer their full-width blocks too.
+      // The words' boxes alone: a range over the elements would answer their
+      // full-width blocks too.
       const rects: DOMRect[] = [];
       const doc = el.ownerDocument;
       const words = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -122,7 +123,8 @@ function useOneLineWithRoom(
       }
       const first = rects[0];
       if (!first) return setOneLine(false);
-      // Inline code sits taller than the words around it, so a line is told by its middle.
+      // Inline code sits taller than the words around it, so a line is told by
+      // its middle.
       const middle = (first.top + first.bottom) / 2;
       const sameLine = rects.every(
         (r) => Math.abs((r.top + r.bottom) / 2 - middle) < first.height / 2,

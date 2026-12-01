@@ -1,5 +1,5 @@
-// doubutsuNames reads as off when unset, which an install from before it defaulted on has,
-// so an upgrade never changes its names.
+// doubutsuNames reads as off when unset, which an install from before it
+// defaulted on has, so an upgrade never changes its names.
 import {
   type ClientConfig,
   clientSetting,

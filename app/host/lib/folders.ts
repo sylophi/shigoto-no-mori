@@ -99,8 +99,8 @@ const linuxVolumes = Effect.tryPromise(() =>
   ),
 );
 
-// Windows adds the home, as a Mac's boot volume isn't among its mounts under
-// /Volumes.
+// Windows leaves out the home's drive, as a Mac's boot volume isn't among its
+// mounts under /Volumes.
 export const listVolumes = byPlatform({
   darwin: macVolumes,
   linux: linuxVolumes,

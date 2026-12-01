@@ -40,10 +40,12 @@ export function PortForwardSectionView({
     setPort("");
   }
 
-  // Clear draft when grant is revoked so a later re-grant doesn't reopen and steal focus.
+  // Clear draft when grant is revoked so a later re-grant doesn't reopen and
+  // steal focus.
   if (!canStart && (adding || port !== "")) close();
 
-  // Keep rendering live forwards when canStart is false so local listeners can still be stopped.
+  // Keep rendering live forwards when canStart is false so local listeners can
+  // still be stopped.
   if (!canStart && forwards.length === 0) return null;
 
   return (
@@ -114,7 +116,8 @@ export function PortForwardSectionView({
               value={port}
               onChange={(event) => setPort(event.target.value)}
               onKeyDown={(event) => {
-                // Disable Escape while pending so a late success callback can't close a reopened field.
+                // Disable Escape while pending so a late success callback can't
+                // close a reopened field.
                 if (event.key === "Escape" && !startPending) {
                   event.preventDefault();
                   close();

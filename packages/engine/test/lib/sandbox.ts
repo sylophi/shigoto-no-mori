@@ -84,8 +84,9 @@ export type Engine =
 export const HOOK_BINARY =
   "/Applications/Shigoto no Mori.app/Contents/Resources/smd";
 
-// The user's git config would reach the sandbox's repos, and the engine runs git under this process's env.
-// Commits need the fixture identity, since git can't guess one from a hostname without a domain.
+// The user's git config would reach the sandbox's repos, and the engine runs
+// git under this process's env. Commits need the fixture identity, since git
+// can't guess one from a hostname without a domain.
 isolateGit();
 Object.assign(process.env, {
   ...GIT_IDENTITY,
@@ -242,7 +243,8 @@ export function sandbox(
   // Read when a command runs, so a test's PATH change reaches it.
   const gitEnv = () => ({ ...childEnv(), ...GIT_IDENTITY });
 
-  // Only what the engine's runtime is given: PATH, the temp dir, and git's variables.
+  // Only what the engine's runtime is given: PATH, the temp dir, and git's
+  // variables.
   const sideEnv = (): NodeJS.ProcessEnv =>
     Object.fromEntries(
       Object.entries(gitEnv()).filter(

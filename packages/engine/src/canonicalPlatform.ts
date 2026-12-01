@@ -15,7 +15,8 @@ const canonicalPaths = (paths: ReadonlyArray<string>) =>
   paths.map(canonicalPath);
 
 // The folder's true spelling as git prints it. Node's and Bun's realPath work
-// it out a part at a time, keeping the case and 8.3 short names they were given.
+// it out a part at a time, keeping the case and 8.3 short names they were
+// given.
 const trueRealPath = (path: string) =>
   Effect.tryPromise({
     try: () => realpath(path),

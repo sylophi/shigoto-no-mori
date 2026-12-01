@@ -214,7 +214,8 @@ export type WorktreeMirrorLink = {
   engineFailure?: string;
 };
 
-// Scans other hosts' sessions rather than just served streams because paused or disconnected sessions serve no stream.
+// Scans other hosts' sessions rather than just served streams because paused or
+// disconnected sessions serve no stream.
 export function useWorktreeMirrorLinks(
   worktree: Worktree,
 ): WorktreeMirrorLink[] {
@@ -336,7 +337,8 @@ export function useMirrorControls() {
   const { api } = useHostScope();
   const queryClient = useQueryClient();
   const registry = useRegistry();
-  // Toasts live here because the dialog unmounts as soon as the session leaves the list.
+  // Toasts live here because the dialog unmounts as soon as the session leaves
+  // the list.
   const stop = useMutation({
     mutationFn: ({
       session,

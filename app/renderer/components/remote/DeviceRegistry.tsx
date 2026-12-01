@@ -101,7 +101,8 @@ export function DeviceRegistry({ accountId }: { accountId: string }) {
       {...row}
       showId={(nameCount.get(row.name) ?? 0) > 1}
       chips={hosts.byDevice.get(row.device.deviceId) ?? []}
-      // Gate on reachable so an unreachable peer does not suppress other rows' empty states.
+      // Gate on reachable so an unreachable peer does not suppress other rows'
+      // empty states.
       chipsLoading={
         row.isThisDevice
           ? hosts.localLoading
@@ -167,7 +168,8 @@ function AccountIdentity({ accountId }: { accountId: string }) {
   );
 }
 
-// Suppress during sign-out because Clerk drops its session before the hub revoke completes.
+// Suppress during sign-out because Clerk drops its session before the hub
+// revoke completes.
 function SessionMissingBanner() {
   const sessionMissing = useClerkSessionMissing();
   const signingOut = useIsMutating({ mutationKey: CLERK_SIGN_OUT_KEY }) > 0;

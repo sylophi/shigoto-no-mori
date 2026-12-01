@@ -1,6 +1,6 @@
 // A mirror is one worktree on two devices, so a delete takes the other side
-// too. A move's teardown, a forced removal and a delete the other side asked
-// for (`oneSide`) leave that side alone.
+// too. A move's teardown, a removal that must happen (`forceRemove`) and a
+// delete the other side asked for (`oneSide`) leave that side alone.
 import { isEntityGoneError } from "@shigomori/contracts/errors";
 import {
   type CleanupError,
@@ -159,8 +159,8 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
 
     const remove = Effect.fn("Worktrees.remove")(function* (
       input: RemoveInput & {
-        // A transplant's teardown must never take down work still running on the
-        // source device.
+        // A transplant's teardown must never take down work still running on
+        // the source device.
         readonly refuseRunningScripts?: boolean | undefined;
         readonly expect?: MovedSource | undefined;
         readonly expectHead?: ExpectedHead | undefined;
@@ -174,8 +174,8 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
         input.projectId,
         input.worktreeId,
       );
-      // Asked first, so a worktree that changed keeps its scripts and its cleanup
-      // unrun. The engine asks again right before the delete.
+      // Asked first, so a worktree that changed keeps its scripts and its
+      // cleanup unrun. The engine asks again right before the delete.
       const { expect, expectHead } = input;
       if (input.mirrorCopy === true) {
         const { worktree } = yield* asCall(
@@ -363,8 +363,8 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
           [worktreeId],
           { kind: "remove", busy: undefined },
           Effect.gen(function* () {
-            // A worktree already gone (another removal beat this one) is what this one
-            // was for.
+            // A worktree already gone (another removal beat this one) is what
+            // this one was for.
             const first = yield* once({ skipCleanup: false }).pipe(
               Effect.catch((error) =>
                 Effect.succeed({ ok: isEntityGoneError(error) }),

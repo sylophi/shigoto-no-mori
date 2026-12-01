@@ -1,5 +1,5 @@
-// A pick here navigates: each side is a worktree with its own route, so the page
-// stays one device's throughout.
+// A pick here navigates: each side is a worktree with its own route, so the
+// page stays one device's throughout.
 import { useDeviceRoster } from "@/components/shared/DeviceTabs";
 import { DeviceTabBarView } from "@shigomori/ui/views/shared/DeviceTabBarView.tsx";
 import { useHostScope } from "@/hooks/remote/useHostScope";

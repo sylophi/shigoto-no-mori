@@ -12,7 +12,8 @@ export const busyWithin = <A, E>(
     Effect.map(Option.flatMap(Exit.getSuccess)),
   );
 
-// A failing probe still proves the host responded. Only silence past limit triggers silent().
+// A failing probe still proves the host responded. Only silence past limit
+// triggers silent().
 export const watchHost = (options: {
   readonly probe: Effect.Effect<unknown, unknown>;
   readonly every: Duration.Input;

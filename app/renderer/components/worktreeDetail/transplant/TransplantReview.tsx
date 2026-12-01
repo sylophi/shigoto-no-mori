@@ -1,5 +1,6 @@
-// The destination half re-pins to the landing device, because carry-over,
-// the folder and the pre-flight come from the DESTINATION project's config.
+// The destination half re-pins to the landing device, because carry-over and
+// the folder come from the DESTINATION project's config, and the pre-flight
+// checks the branches that device holds.
 import type { SyncSourceFate } from "@shigomori/contracts/modules/sync";
 import type { Project, Worktree } from "@shigomori/contracts/schemas";
 import { changeEntries } from "@shigomori/ui/lib/patchFiles.ts";

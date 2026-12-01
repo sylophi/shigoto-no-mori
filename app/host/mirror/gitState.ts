@@ -42,7 +42,8 @@ export type GitState = {
   head: GitHead;
   tip: string;
   indexTree: string;
-  // Throwaway commit carrying indexTree for bundle transfer, or null when clean.
+  // Throwaway commit carrying indexTree for bundle transfer, or null when
+  // clean.
   indexCommit: string | null;
 };
 
@@ -127,8 +128,9 @@ function sameIdentity(a: IndexIdentity, b: IndexIdentity): boolean {
 }
 const indexSnapshots = new Map<string, IndexSnapshot>();
 
-// write-tree runs on a scratch copy so it never touches the real index or echoes
-// to watchers. Callers serialize per worktree to avoid tearing the scratch file.
+// write-tree runs on a scratch copy so it never touches the real index or
+// echoes to watchers. Callers serialize per worktree to avoid tearing the
+// scratch file.
 const copyIndexToScratch = Effect.fnUntraced(function* (
   worktreePath: string,
   indexPath: string,
@@ -209,7 +211,8 @@ const computeIndexTree = Effect.fnUntraced(function* (
   return tree;
 });
 
-// Check operationInProgress before write-tree because conflicted indexes cannot be snapshotted.
+// Check operationInProgress before write-tree because conflicted indexes cannot
+// be snapshotted.
 type Peek =
   | { operation: string }
   | (GitStateCore & { headTree: string; operation: null });
@@ -281,7 +284,8 @@ export const readGitState = Effect.fnUntraced(function* (
 });
 
 // Tracks branches created by mirroring in the copy's git dir so switching away
-// can delete them without touching pre-existing branches. Also marks mirror copies.
+// can delete them without touching pre-existing branches. Also marks mirror
+// copies.
 const madeBranches = Effect.fnUntraced(function* (worktreePath: string) {
   const fs = yield* FileSystem.FileSystem;
   const file = yield* (yield* Git.Git).gitPath(
@@ -465,8 +469,9 @@ const applyGitStateUnswept = Effect.fnUntraced(function* (
     );
   }
 
-  // Refresh re-stats entries against already-mirrored files so unchanged ones do
-  // not show as modified. A lock failure after moving refs heals on the next pass.
+  // Refresh re-stats entries against already-mirrored files so unchanged ones
+  // do not show as modified. A lock failure after moving refs heals on the next
+  // pass.
   yield* git.withIndexLock(
     worktree.path,
     git
@@ -484,7 +489,8 @@ export const watchIndexFile = (
       const fs = yield* FileSystem.FileSystem;
       const gitDir = yield* (yield* Git.Git).gitDir(worktreePath);
       const index = join(gitDir, "index");
-      // Wait until gitDir opens promptly so a stalled volume cannot hang the host.
+      // Wait until gitDir opens promptly so a stalled volume cannot hang the
+      // host.
       yield* untilWatchable(gitDir);
       const stampOf = fs.stat(index).pipe(
         Effect.map(
@@ -501,7 +507,8 @@ export const watchIndexFile = (
         Stream.filter((event) => event.path === "index"),
         Stream.ignore,
       );
-      // Serialized ticks prevent stalled volume stats from flooding the libuv thread pool.
+      // Serialized ticks prevent stalled volume stats from flooding the libuv
+      // thread pool.
       const beats = Stream.tick("10 seconds").pipe(
         Stream.drop(1),
         Stream.filterEffect(() =>

@@ -10,7 +10,8 @@ export function LaunchSectionView({
 }: {
   tools?: ReactNode;
   scripts: ReactNode;
-  // Holds the heading on a peer's page so the section doesn't pop in above the rest.
+  // Holds the heading on a peer's page so the section doesn't pop in above the
+  // rest.
   scriptsLoading?: boolean;
 }) {
   return (

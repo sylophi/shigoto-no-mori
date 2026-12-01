@@ -29,7 +29,8 @@ const ASSETS: Record<string, CloudflaredAsset> = {
     sha256: "ae5e8add7884b0531d66bbca4570d1de491ff6da51e4ebe7eb160cdf241d9e42",
   },
   "win32-x64": WINDOWS_X64,
-  // Cloudflare publishes no Windows arm64 build, so arm64 runs x64 under emulation.
+  // Cloudflare publishes no Windows arm64 build, so arm64 runs x64 under
+  // emulation.
   "win32-arm64": WINDOWS_X64,
 };
 

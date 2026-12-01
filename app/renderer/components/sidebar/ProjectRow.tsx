@@ -64,7 +64,8 @@ export function ProjectRow({
     isDragging,
   } = useSortable({
     id: groupId,
-    // Disable droppable outside arrangeMode so it does not intercept folder-filing drops.
+    // Disable droppable outside arrangeMode so it does not intercept
+    // folder-filing drops.
     disabled: { draggable: !reorderable, droppable: !arrangeMode },
   });
   const sortableStyle = {
@@ -86,7 +87,8 @@ export function ProjectRow({
   const terrierInGroup =
     (expanded || folded === false) &&
     group.some((member) => member.project.source === "terrier");
-  // Synthesize a click on the trigger to reuse base-ui's open flow without stray-pointer issues.
+  // Synthesize a click on the trigger to reuse base-ui's open flow without
+  // stray-pointer issues.
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const onHeaderContextMenu = (event: React.MouseEvent) => {

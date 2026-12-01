@@ -1,5 +1,5 @@
-// A push is a streaming Rpc with no payload. A view is a streaming Rpc with a payload
-// that answers a query, then again each time it changes.
+// A push is a streaming Rpc with no payload. A view is a streaming Rpc with a
+// payload that answers a query, then again each time it changes.
 import type { ChangeKind } from "./modules/session.ts";
 import * as Context from "effect/Context";
 import * as Rpc from "effect/rpc/Rpc";
@@ -22,14 +22,16 @@ const Scope = Context.Service<"sm/contracts/Scope", ContractScope>(
   "sm/contracts/Scope",
 );
 
-// Only calls annotated exactly true reach a peer, so a new call never goes remote by default.
+// Only calls annotated exactly true reach a peer, so a new call never goes
+// remote by default.
 export const Remote = Context.Service<"sm/contracts/Remote", boolean>(
   "sm/contracts/Remote",
 );
 
-// Served to another device only while the command switch is on: calls that change what
-// the user owns, and reads that disclose host paths or bytes. A call that only refreshes
-// the host's own cache is ungated, though it spawns a process.
+// Served to another device only while the command switch is on: calls that
+// change what the user owns, and reads that disclose host paths or bytes. A
+// call that only refreshes the host's own cache is ungated, though it spawns a
+// process.
 export const Gated = Context.Service<"sm/contracts/Gated", boolean>(
   "sm/contracts/Gated",
 );
@@ -47,8 +49,8 @@ const Version = Context.Service<"sm/contracts/Version", number>(
   "sm/contracts/Version",
 );
 
-// What a quit waits on while the call runs: git work a person starts. Calls that end in
-// moments or that nobody pressed have none.
+// What a quit waits on while the call runs: git work a person starts. Calls
+// that end in moments or that nobody pressed have none.
 export const Busy = Context.Service<"sm/contracts/Busy", ChangeKind>(
   "sm/contracts/Busy",
 );
@@ -189,7 +191,8 @@ export const defineContract = <
       },
   ...rpcs: Rpcs
 ): Contract<Name, S, Rpc.Prefixed<Rpcs[number], `${Name}:`>> => {
-  // The group keys by tag, so a duplicate name would silently replace the first call.
+  // The group keys by tag, so a duplicate name would silently replace the first
+  // call.
   const keys = rpcs.map((rpc) => rpc["_tag"]);
   const twice = keys.find((key, i) => keys.indexOf(key) !== i);
   if (twice !== undefined) throw new Error(`${name}:${twice} is defined twice`);

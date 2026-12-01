@@ -77,13 +77,15 @@ export function DiffFileIndexView({
   const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(
     null,
   );
-  // Single shared context menu avoids per-row menu state. Keep key while closing so items stay mounted.
+  // Single shared context menu avoids per-row menu state. Keep key while
+  // closing so items stay mounted.
   const [menu, setMenu] = useState<{
     key: string | null;
     open: boolean;
   } | null>(null);
   const menuEntry = menu && entries.find((entry) => entry.key === menu.key);
-  // Ref avoids a touch long-press releasing into a row click that selects the file.
+  // Ref avoids a touch long-press releasing into a row click that selects the
+  // file.
   const menuOpenRef = useRef(false);
   const selectRow = (key: string) => {
     if (!menuOpenRef.current) onSelect(key);
@@ -140,7 +142,8 @@ export function DiffFileIndexView({
             onChange={(e) => onQueryChange(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape" && query) {
-                // Stop Escape from bubbling to route-level handlers when clearing the filter.
+                // Stop Escape from bubbling to route-level handlers when
+                // clearing the filter.
                 e.stopPropagation();
                 onQueryChange("");
               }
@@ -288,7 +291,8 @@ export interface IndexWindow {
   measureRef: (node: Element | null) => void;
 }
 
-// Plain substring match preserves patch order instead of re-ranking like fuzzyMatch.
+// Plain substring match preserves patch order instead of re-ranking like
+// fuzzyMatch.
 export function matchingEntries(
   entries: IndexEntry[],
   query: string,
@@ -303,7 +307,8 @@ export function matchingEntries(
     : entries;
 }
 
-// Exclude conflicted rows so unchecking select-all doesn't leave a resolved conflict unstaged.
+// Exclude conflicted rows so unchecking select-all doesn't leave a resolved
+// conflict unstaged.
 function SelectAllCheckbox({ changes }: { changes: DiffChangesControls }) {
   const rows = changes.files.filter((file) => !file.conflicted);
   const total = rows.length;
@@ -367,7 +372,8 @@ function describeDiscard(
   return path ? `changes to ${path}` : "changes";
 }
 
-// Disable when nothing is ticked since "unticked" would duplicate "Discard all".
+// Disable when nothing is ticked since "unticked" would duplicate "Discard
+// all".
 function ChangesMenuItems({
   changes,
   onPick,
@@ -493,7 +499,8 @@ function IndexRow({
   const select = () => onSelect(entry.key);
 
   return (
-    // Outer div handles clicks and context-menu lookup so the checkbox isn't nested inside a button.
+    // Outer div handles clicks and context-menu lookup so the checkbox isn't
+    // nested inside a button.
     <div
       role="presentation"
       data-slot="diff-index-row"

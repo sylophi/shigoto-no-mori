@@ -84,7 +84,8 @@ const MINT_LOCK = "sm.web.accountChange";
 
 export const SHARED_SETTINGS_KEY = "sm.web.sharedSettings";
 
-// Serialize minting across tabs with navigator.locks so fresh tabs share one id.
+// Serialize minting across tabs with navigator.locks so fresh tabs share one
+// id.
 export async function establishWebDeviceId(
   storage: KeyValueStorage,
 ): Promise<string> {
@@ -153,7 +154,9 @@ export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
     knownAccountId = after;
     if (before === after) return;
     if (departed({ before, after })) {
-      // Clear peer-keyed localStorage state on sign-out for shared browser profiles.
+      // Leaving an account (a sign-out or a switch) clears the shared settings
+      // copy and the client config's peer-keyed picks, which would outlive the
+      // person on a shared profile.
       sharedSettingsCopy.clear();
       writeClientConfig(withoutPeerState(readClientConfig()));
     }
@@ -310,7 +313,8 @@ export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
     ...client.api,
   };
 
-  // Subscribe after sharedSettingsCopy and clientConfig exist so sign-out cleanup can clear them.
+  // Subscribe after sharedSettingsCopy and clientConfig exist so the
+  // account-leave cleanup can clear them.
   Effect.runSync(
     device.account.pipe(
       Stream.runForEach((state) => Effect.sync(() => accountChanged(state))),

@@ -1,4 +1,5 @@
-// Talks to the running app over loopback.json because only the app holds the hub socket and device links.
+// Talks to the running app over loopback.json because only the app holds the
+// hub socket and device links.
 import {
   CommandRefusedError,
   errorMessageOf,
@@ -338,7 +339,8 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
         }
         return yield* ask(link);
       }).pipe(
-        // App-side shutdown interrupts the RPC stream, so map that to ConnectionLost.
+        // App-side shutdown interrupts the RPC stream, so map that to
+        // ConnectionLost.
         Effect.catchCause((cause) =>
           Effect.fail(
             Cause.hasInterruptsOnly(cause)

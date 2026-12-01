@@ -4,8 +4,9 @@ import { plainMousePress } from "./pointerIntent.ts";
 const ROW = "[data-tick-drag]";
 const BOX = '[data-slot="checkbox"]';
 
-// Rows are set by clicking the element marked data-tick-drag, so each keeps its own handler.
-// Rows between two moves are set too, for a drag fast enough to skip some. Touch is left to scroll.
+// Rows are set by clicking the element marked data-tick-drag, so each keeps its
+// own handler. Rows between two moves are set too, for a drag fast enough to
+// skip some. Touch is left to scroll.
 export function startTickDrag(event: ReactPointerEvent<HTMLElement>) {
   if (!plainMousePress(event)) return;
   const list = event.currentTarget;

@@ -58,7 +58,8 @@ export const servedHub = (hub: () => HubHandlers) => ({
     },
   } satisfies EffectHandlers<typeof hubContract>,
   views: {
-    // Drop lagging windows instead of applying backpressure that stalls the whole RPC link.
+    // Drop lagging windows instead of applying backpressure that stalls the
+    // whole RPC link.
     watchPeer: (input) =>
       Stream.callback<unknown, unknown>(
         (queue) =>
@@ -184,7 +185,8 @@ function hubHandlers(
               new NoDirectConnectionError({ deviceId, reason: "closed" }),
             );
           }
-          // Evict failed dials so the peer can recover once its listener returns.
+          // Evict failed dials so the peer can recover once its listener
+          // returns.
           return Effect.andThen(
             Deferred.fail(entry.connection, Cause.squash(exit.cause)),
             Effect.sync(() =>

@@ -59,7 +59,8 @@ export function PackageScriptsView({
   const [query, setQuery] = useState("");
   const [arrangeRequested, setArrangeRequested] = useState(false);
   const names = sorted.map((e) => e.name);
-  // Drop out of arrange mode if switching to "manual" failed or another device changed the sort.
+  // Drop out of arrange mode if switching to "manual" failed or another device
+  // changed the sort.
   const arranging = canCommand && arrangeRequested && sortMode === "manual";
   const filtered = groups.map((group) => ({
     group,
@@ -120,7 +121,8 @@ export function PackageScriptsView({
             <SortMenuView
               value={sortMode}
               onChange={(mode) => {
-                // Clear arrangeRequested so choosing "manual" later doesn't re-enter arrange mode.
+                // Clear arrangeRequested so choosing "manual" later doesn't
+                // re-enter arrange mode.
                 setArrangeRequested(false);
                 onSort(mode);
               }}

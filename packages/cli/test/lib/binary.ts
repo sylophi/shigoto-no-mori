@@ -50,7 +50,8 @@ export function binaryPath(flavor: Flavor): string {
   );
 }
 
-// Built under a temp name and renamed into place, so two concurrent builds both end with a whole binary.
+// Built under a temp name and renamed into place, so two concurrent builds both
+// end with a whole binary.
 export function builtBinary(flavor: Flavor): string {
   const binary = binaryPath(flavor);
   if (existsSync(binary)) return binary;

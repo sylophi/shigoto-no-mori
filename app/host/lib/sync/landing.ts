@@ -168,7 +168,8 @@ export const landWorktree = (
       Effect.withSpan("Landing.symlinks"),
     );
 
-    // Check tip first because git bundle create silently drops a ref covered by a have.
+    // Check tip first because git bundle create silently drops a ref covered by
+    // a have.
     const branchTip = yield* source
       .tip(branch)
       .pipe(Effect.withSpan("Landing.tip"));
@@ -341,7 +342,8 @@ const landIncoming = (
   progress: IncomingProgress,
   move: Scope.Scope,
 ) =>
-  // Hold as one change so a data-dir move cannot re-key the worktree before the capture ref moves.
+  // Hold as one change so a data-dir move cannot re-key the worktree before the
+  // capture ref moves.
   changing(
     landWhole(project, input, ctx, progress, move),
     { projectId: project.id },
@@ -361,7 +363,8 @@ const landWhole = (
   move: Scope.Scope,
 ) =>
   Effect.gen(function* () {
-    // Leave checkout unset so the worktree creates branch instead of detaching on incomingRef.
+    // Leave checkout unset so the worktree creates branch instead of detaching
+    // on incomingRef.
     progress({ step: "create" });
     const notify = worktreeNotifiers(ctx);
     const { worktree, keep } = yield* (yield* Worktrees.Worktrees)
@@ -405,7 +408,8 @@ const landWhole = (
       if (localDirtyRef !== sourceDirtyRef) {
         yield* git.deleteRef(project.path, sourceDirtyRef);
       }
-      // Keep the worktree if apply fails. The capture stays parked under localDirtyRef.
+      // Keep the worktree if apply fails. The capture stays parked under
+      // localDirtyRef.
       dirtyApplied = yield* Effect.flatMap(Dirty.Dirty, (dirty) =>
         dirty.apply(
           {

@@ -1,5 +1,5 @@
-// Made by the running app, which refuses it while its scripts or terminals are open there.
-// With no app running, this process makes it.
+// Made by the running app, which refuses it while its scripts or terminals are
+// open there. With no app running, this process makes it.
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import * as Effect from "effect/Effect";

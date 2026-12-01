@@ -56,8 +56,8 @@ export const logout = Command.make("logout", { rest }, () =>
     const { json } = yield* Effect.service(Output);
     const app = (yield* Control.Control).client(loginContract);
     const status = yield* app.status();
-    // Even signed out, since a host upgraded from a build before Colibrii keeps its mirrors
-    // until it is signed in or out.
+    // Even signed out, since a host upgraded from a build before Colibrii keeps
+    // its mirrors until it is signed in or out.
     yield* app.signOut();
     if (json) return yield* emit({ ok: true, signedIn: false });
     yield* out(

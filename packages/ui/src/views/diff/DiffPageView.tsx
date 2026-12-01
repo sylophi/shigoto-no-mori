@@ -52,7 +52,8 @@ const DIFF_STYLE_OPTIONS = [
 
 const DIFF_THEME = {
   ...CODE_THEME,
-  // Hide the last hunk separator until sides load while keeping its space for pierre's layout.
+  // The separator under the last hunk is hidden: until the sides load it
+  // can't count what follows. It keeps its space, which pierre's layout counts.
   hunkSeparators: "line-info-basic" as const,
   expansionLineCount: 20,
   // Put additions before deletions to match DiffStats.
@@ -64,7 +65,8 @@ const BINARY_THEME = {
   unsafeCSS: `${DIFF_THEME.unsafeCSS} [data-deletions-count], [data-additions-count] { display: none; }`,
 };
 
-// Pierre's virtualizer uses these without measuring rows, so values must match CODE_STYLE in whole pixels.
+// Pierre's virtualizer uses these without measuring rows, so values must match
+// CODE_STYLE in whole pixels.
 const DIFF_METRICS: VirtualFileMetrics = {
   ...DEFAULT_VIRTUAL_FILE_METRICS,
   lineHeight: CODE_LINE_HEIGHT,
@@ -274,7 +276,8 @@ export function DiffFileRowView({
 }) {
   const binary = isBinaryChange(fileDiff);
   return (
-    // Pierre renders the header in shadow DOM, so trigger copy-button visibility from the file wrapper.
+    // Pierre renders the header in shadow DOM, so trigger copy-button
+    // visibility from the file wrapper.
     <div data-diff-file={fileKey(fileDiff)} className="group/copy">
       <FileDiff
         fileDiff={fileDiff}

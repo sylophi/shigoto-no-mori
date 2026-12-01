@@ -30,7 +30,8 @@ function brandLabel(brands: readonly string[] | undefined): string | null {
   return null;
 }
 
-// Specific tokens first: Edge/Opera include "Chrome", WebKit browsers include "Safari".
+// Specific tokens first: Edge/Opera include "Chrome", WebKit browsers include
+// "Safari".
 const BROWSERS: readonly [pattern: RegExp, label: string][] = [
   [/Edg\//, "Edge"],
   [/OPR\//, "Opera"],
@@ -39,7 +40,8 @@ const BROWSERS: readonly [pattern: RegExp, label: string][] = [
   [/Safari\//, "Safari"],
 ];
 
-// Specific platforms first: iPad/iPhone include "Mac OS X", Android includes "Linux".
+// Specific platforms first: iPad/iPhone include "Mac OS X", Android includes
+// "Linux".
 const PLATFORMS: readonly [pattern: RegExp, label: string][] = [
   [/iPad/, "iPad"],
   [/iPhone/, "iPhone"],

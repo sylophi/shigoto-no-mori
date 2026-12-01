@@ -213,7 +213,8 @@ function IgnoredList({
   }
   const listed = ignored.data?.paths ?? [];
   const paths = listed.filter((path) => !brought.has(normalizeRelPath(path)));
-  // Count brought paths against the listed page when complete. Past the cap, assume all apply.
+  // Count brought paths against the listed page when complete. Past the cap,
+  // assume all apply.
   const allListed = (ignored.data?.total ?? 0) <= listed.length;
   const broughtHere = allListed ? listed.length - paths.length : brought.size;
   const total = Math.max(0, (ignored.data?.total ?? 0) - broughtHere);

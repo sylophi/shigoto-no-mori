@@ -1,4 +1,5 @@
-// The fake host has no hygiene channel, so these are for a picture of the page (../scenes).
+// The fake host has no hygiene channel, so these are for a picture of the page
+// (../scenes).
 import type {
   Worktree,
   WorktreeDiskUsage,

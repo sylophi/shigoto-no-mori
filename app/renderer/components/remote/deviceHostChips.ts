@@ -1,4 +1,5 @@
-// Gathered once for the page: one hook call per row would mean one fan-out per row.
+// Gathered once for the page: one hook call per row would mean one fan-out per
+// row.
 import type { Project } from "@shigomori/contracts/schemas";
 import { useProjects } from "@/hooks/projects/useProjects";
 import { useRemoteForests } from "@/hooks/remote/useRemoteForests";
@@ -8,7 +9,8 @@ import type { HostChip } from "@shigomori/ui/views/remote/DeviceHostsView.tsx";
 export type HostChipIndex = {
   byDevice: ReadonlyMap<string, HostChip[]>;
   localLoading: boolean;
-  // Only meaningful for a reachable peer: a disconnected device's queries are disabled.
+  // Only meaningful for a reachable peer: a disconnected device's queries are
+  // disabled.
   remoteLoading: boolean;
 };
 

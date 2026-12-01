@@ -284,7 +284,8 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
         };
       }
       // A move that died after the repoint leaves the old tree behind. Both
-      // holding state means an upgrade seeded the current one while the old was unreachable.
+      // holding state means an upgrade seeded the current one while the old was
+      // unreachable.
       const ignored =
         paths.dataDirSource === "pointer"
           ? yield* ignoredCopy(
@@ -531,7 +532,8 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
         Effect.orElseSucceed(() => undefined),
       );
 
-    // Only while no stager holds the lock: mid-run, these are its working files.
+    // Only while no stager holds the lock: mid-run, these are its working
+    // files.
     const checkUpdateLeftovers = (version: string, holder: Holder) =>
       Effect.gen(function* () {
         if (Option.isSome(holder) && holder.value.alive) return [];

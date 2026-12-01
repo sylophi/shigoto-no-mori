@@ -1,6 +1,8 @@
-// Shared so the carry-over picker and .worktreeinclude resolution agree on what "gitignored" means.
+// Shared so the carry-over picker and .worktreeinclude resolution agree on what
+// "gitignored" means.
 
-// Mirrors how `git check-ignore` resolves nested paths against `--directory` output.
+// Mirrors how `git check-ignore` resolves nested paths against `--directory`
+// output.
 export function makeIgnoreMatcher(
   paths: readonly string[],
 ): (relative: string) => boolean {

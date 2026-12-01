@@ -1,5 +1,6 @@
 // B is the host, a dev app on this machine. Clients reach it through switches
-// (networkSwitch.mts): web (Chrome), A (desktop, LAN), C (tunnel only), and `smd` against A.
+// (networkSwitch.mts): web (Chrome), A (desktop, LAN), C (tunnel only), and
+// `smd` against A.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import {
   createWriteStream,
@@ -329,7 +330,8 @@ export class Lab {
     });
   }
 
-  // The devices match a repo by root commit: B's from a seed, A's a clone of it.
+  // The devices match a repo by root commit: B's from a seed, A's a clone of
+  // it.
   private seed(app: DevApp, origin: string | null): boolean {
     if (existsSync(app.dataDir)) return false;
     this.note(`seeding the profile ${app.profile}`);

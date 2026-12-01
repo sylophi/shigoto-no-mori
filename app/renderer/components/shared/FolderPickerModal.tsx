@@ -48,8 +48,8 @@ export function FolderPickerModal({
   const { paths, listingEnabled, listing, leafFilter, error, canBrowseUp } =
     browse;
 
-  // With the input ending in "/" it's the listed folder, otherwise the typed name
-  // under it, whose parent is what's listed.
+  // With the input ending in "/" it's the listed folder, otherwise the typed
+  // name under it, whose parent is what's listed.
   const confirmTarget =
     listingEnabled && listing
       ? `${leafFilter ? ensureTrailingSep(listing.path) : listing.path}${leafFilter}`

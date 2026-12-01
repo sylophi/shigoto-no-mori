@@ -77,7 +77,8 @@ export function makeScreen<A>(
     resize: ({ cols, rows }) => term.resize(cols, rows),
     snapshot: afterParsed(() => {
       const data = serializer.serialize();
-      // The scroll region puts the cursor home (the region's top in origin mode).
+      // The scroll region puts the cursor home (the region's top in origin
+      // mode).
       const region = REGION_LAST.exec(data)?.[1];
       const { cursorX, cursorY } = term.buffer.active;
       const top = term.modes.originMode ? Number(region) - 1 : 0;

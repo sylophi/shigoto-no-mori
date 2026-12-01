@@ -39,7 +39,8 @@ export const makeCleanup = ({
     const { refuse } = pullRequests;
     const github = yield* GitHub.GitHub;
 
-    // A head this clone lacks is fetched first, and none when it still can't be read.
+    // A head this clone lacks is fetched first, and none when it still can't be
+    // read.
     const commitsBeyond = (
       repo: string,
       branch: string,
@@ -427,7 +428,8 @@ export const makeCleanup = ({
             !other.isPrimary,
         );
         yield* guardOthers(located, chain, others, options, remote, headOf);
-        // The primary checkout stays, where `done` can land it back on the trunk.
+        // The primary checkout stays, where `done` can land it back on the
+        // trunk.
         const primary = located.worktree.isPrimary
           ? undefined
           : listed.find(

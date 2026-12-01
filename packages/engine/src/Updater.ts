@@ -42,7 +42,8 @@ export type { Progress, Running, UpdateInput } from "./updater/documents.ts";
 export class Updater extends Context.Service<
   Updater,
   {
-    // The only file it may touch is the release list copy a prerelease build keeps.
+    // The only file it may touch is the release list copy a prerelease build
+    // keeps.
     readonly check: (
       input: UpdateInput,
     ) => Effect.Effect<
@@ -64,7 +65,8 @@ export class Updater extends Context.Service<
     readonly staged: (
       version: string,
     ) => Effect.Effect<Option.Option<StagedManifest>>;
-    // The replaced app restarts into it on its own (a Linux host's unit starts it again).
+    // The replaced app restarts into it on its own (a Linux host's unit starts
+    // it again).
     readonly install: (
       running: Running,
     ) => Effect.Effect<StagedManifest, NotInBundle | InstallError>;

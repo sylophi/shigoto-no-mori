@@ -32,7 +32,8 @@ export function framePosition(
   );
 }
 
-// A skipped row never runs, so when the host emits its frame, advance to the next non-skipped row.
+// A skipped row never runs, so when the host emits its frame, advance to the
+// next non-skipped row.
 export type StepState = "done" | "running" | "queued" | "skipped";
 const taken = (row: { skipped?: boolean }) => !row.skipped;
 export function stepStates<R extends { position: number; skipped?: boolean }>(

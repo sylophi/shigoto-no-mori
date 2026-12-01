@@ -1,6 +1,7 @@
 const CRASH_LOOP = { windowMs: 30_000, max: 3 };
 
-// Counted rather than timed so wall-clock jumps across restarts cannot distort the limit.
+// Counted rather than timed so wall-clock jumps across restarts cannot distort
+// the limit.
 export const FATAL_RELAUNCH = { max: 2, stableMs: 3 * 60_000 };
 
 export const relaunchAllowed = (relaunches: number): boolean =>
@@ -16,9 +17,12 @@ function decide(
   return { allow: true, recent: [...within, now] };
 }
 
-// Coalesces windows killed together (e.g. OS memory pressure) into one budget hit.
+// Coalesces windows killed together (e.g. OS memory pressure) into one budget
+// hit.
 const GONE_TOGETHER_MS = 1_000;
 
+// Only the app's own teardown explains a gone renderer. An exit's reason
+// doesn't: an outside signal also reads as "killed" or "clean-exit".
 export function rendererGone(input: {
   readonly ownTeardown: boolean;
   readonly recent: readonly number[];

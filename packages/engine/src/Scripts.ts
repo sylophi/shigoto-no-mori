@@ -112,8 +112,9 @@ export class Scripts extends Context.Service<
       readonly sort: string;
       readonly order: ReadonlyArray<string>;
     }>;
-    // From a terminal a recipe can be two words (`just build`), which takes
-    // the first of `extra`. With `inShell` the tool is found as the script shell finds it.
+    // From a terminal a recipe can be two words (`just build`), which takes the
+    // first of `extra`. With `inShell` the tool is found as the script shell
+    // finds it.
     readonly command: (input: {
       readonly worktree: { readonly path: string; readonly name: string };
       readonly script: string;

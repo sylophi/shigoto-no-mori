@@ -24,7 +24,8 @@ export const makeKept = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const { dataDir } = yield* Paths.Paths;
 
-  // Forward earlier move chains past claimed paths before dropping obsolete entries.
+  // Forward earlier move chains past claimed paths before dropping obsolete
+  // entries.
   const claimed = (paths: ReadonlyArray<string>) =>
     Effect.andThen(
       sql`UPDATE wt_moves AS r SET to_path = (
@@ -80,7 +81,8 @@ export const makeKept = Effect.gen(function* () {
     return ids as ReadonlyMap<string, string>;
   }).pipe(Effect.withSpan("Worktrees.movedIds"));
 
-  // Drop move chains ending at a deleted worktree so old ids do not redirect to a new checkout at the same path.
+  // Drop move chains ending at a deleted worktree so old ids do not redirect to
+  // a new checkout at the same path.
   const forgetMovesInto = (worktreeId: string) =>
     Effect.gen(function* () {
       const starts = [...(yield* placed)]
@@ -230,7 +232,8 @@ export const makeKept = Effect.gen(function* () {
                 ),
         ),
       ),
-    // Bump worktree_marks version manually because a worktree with no marks still needs watchers notified of removal.
+    // Bump worktree_marks version manually because a worktree with no marks
+    // still needs watchers notified of removal.
     forget: (project: RegisteredProject, worktreeId: string) =>
       forgetRows(project, worktreeId).pipe(
         Effect.andThen(

@@ -81,8 +81,8 @@ const watchFolders = (
               yield* FiberMap.run(
                 watched,
                 folder,
-                // A folder that can't be watched (the user's watches all taken) goes
-                // unwatched, said once for the tree.
+                // A folder that can't be watched (the user's watches all taken)
+                // goes unwatched, said once for the tree.
                 eventsOf(folder).pipe(
                   Effect.catch((error) =>
                     Effect.sync(() => {

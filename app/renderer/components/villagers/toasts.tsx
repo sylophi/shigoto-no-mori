@@ -41,7 +41,8 @@ export function VillageToaster({
         containerAriaLabel="Village news"
         hotkey={["altKey", "shiftKey", "KeyT"]}
         position={`top-${corner}`}
-        // Sit below the title-bar drag strip so it does not swallow clicks.
+        // Below the title-bar drag strip, which would swallow clicks on its top
+        // edge.
         offset={{ top: 40, [corner]: 16 }}
         toastOptions={{
           className: "cursor-pointer",
@@ -90,7 +91,8 @@ export function toastVillagerMove(
     id,
     toasterId: VILLAGE_TOASTER,
     testId: id,
-    // Sonner only resets a toast's timer when duration changes, so bump by 1 ms per worktree.
+    // Sonner only resets a toast's timer when duration changes, so bump by 1 ms
+    // per worktree.
     duration: MOVE_TOAST_MS[news.rarity] + news.worktreeIds.length,
     onDismiss: onClose,
     onAutoClose: onClose,

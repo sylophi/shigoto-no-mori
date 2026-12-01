@@ -159,7 +159,8 @@ export const SPAWN_SLOTS = Math.max(
   globalThis.navigator?.hardwareConcurrency ?? 4,
 );
 
-// Read-only probes that do not wait on remotes or run user hooks, so they share spawn slots.
+// Read-only probes that do not wait on remotes, so they share spawn slots.
+// A status still runs a configured fsmonitor and a diff an external driver.
 export const SLOTTED_SUBCOMMANDS = new Set([
   "status",
   "rev-parse",
@@ -188,7 +189,8 @@ export const DEFAULT_MAX_OUTPUT = 10 * 1024 * 1024;
 // Patches can reach tens of MB (e.g. regenerated lockfiles).
 export const PATCH_MAX_OUTPUT = 64 * 1024 * 1024;
 
-// Pin a/ and b/ via config because stash show ignores --src-prefix under diff.noprefix and --default-prefix requires git > 2.40.
+// Pin a/ and b/ via config because stash show ignores --src-prefix under
+// diff.noprefix and --default-prefix requires git > 2.40.
 export const PATCH_CONFIG = [
   "-c",
   "diff.noprefix=false",
@@ -229,7 +231,8 @@ export const FIRST_PARENT_LIMIT = 2000;
 
 export const LOCAL_TIPS_LIMIT = 256;
 
-// Empty old value for update-ref compare-and-set, which works for both SHA-1 and SHA-256 repos.
+// Empty old value for update-ref compare-and-set, which works for both SHA-1
+// and SHA-256 repos.
 export const ABSENT_REF = "";
 
 export const DISCARD_SNAPSHOTS_KEPT = 40;

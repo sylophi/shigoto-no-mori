@@ -69,7 +69,8 @@ export function useProjects(): LiveViewState<readonly Project[]> {
   return state;
 }
 
-// Callers navigate immediately after add/clone/create, and routes show "not found" until the streamed list includes the project.
+// Callers navigate immediately after add/clone/create, and routes show "not
+// found" until the streamed list includes the project.
 function useWhenListed() {
   const registry = useRegistry();
   const { deviceId } = useHostScope();
@@ -117,18 +118,21 @@ export function useRemoveProject(deleteFiles = false) {
         deleteFiles ? api.projects.delete({ id }) : api.projects.remove({ id }),
       ),
     onMutate: async (id) => {
-      // Cancel in-flight fetches so they do not reject with "Unknown project" and toast.
+      // Cancel in-flight fetches so they do not reject with "Unknown project"
+      // and toast.
       await queryClient.cancelQueries({
         predicate: worktreeQueriesOn(deviceId, id),
       });
     },
     onSuccess: async (_data, id) => {
-      // Leave routes under this project before touching the cache so mounted queries do not refetch it.
+      // Leave routes under this project before touching the cache so mounted
+      // queries do not refetch it.
       const { pathname } = router.state.location;
       if (pathname.startsWith(`/devices/${deviceId}/projects/${id}`)) {
         await router.navigate({ to: "/" });
       }
-      // Only remove inactive queries so any mid-unmount observer does not trigger a refetch.
+      // Only remove inactive queries so any mid-unmount observer does not
+      // trigger a refetch.
       queryClient.removeQueries({
         type: "inactive",
         predicate: worktreeQueriesOn(deviceId, id),
@@ -182,7 +186,8 @@ const reorderProjectsAtom = Atom.family((deviceId: string) =>
 
 export function useReorderProjects() {
   const { deviceId } = useHostScope();
-  // Must apply synchronously so dnd-kit measures the reordered rect right after onDragEnd.
+  // Must apply synchronously so dnd-kit measures the reordered rect right after
+  // onDragEnd.
   const reorder = useAtomSet(reorderProjectsAtom(deviceId), {
     mode: "promise",
   });

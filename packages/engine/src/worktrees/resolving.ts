@@ -51,7 +51,8 @@ export const makeResolving = ({
         binary,
       });
 
-    // Returns owned separately to distinguish unregistered repos from registered ones with unreadable worktrees.
+    // Returns owned separately to distinguish unregistered repos from
+    // registered ones with unreadable worktrees.
     const worktreeAt = (
       projects: ReadonlyArray<RegisteredProject>,
       toplevel: string,
@@ -129,7 +130,8 @@ export const makeResolving = ({
           ? targetError(here, "unregistered-project", here.unregisteredRepo)
           : targetError(here, "not-in-project");
       }
-      // Match registered paths by string first so projects whose directory is missing remain addressable.
+      // Match registered paths by string first so projects whose directory is
+      // missing remain addressable.
       if (looksLikePath(ref)) {
         const abs = absolute(here, ref);
         const exact = here.projects.find((project) => project.path === abs);
@@ -225,7 +227,8 @@ export const makeResolving = ({
           : targetError(here, "not-in-worktree");
       }
 
-      // Resolve existing directories by git identity so externals with colliding basenames stay addressable.
+      // Resolve existing directories by git identity so externals with
+      // colliding basenames stay addressable.
       if (looksLikePath(ref)) {
         const abs = absolute(here, ref);
         if (yield* isDirectory(fs, abs)) {

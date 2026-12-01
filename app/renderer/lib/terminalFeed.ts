@@ -1,6 +1,7 @@
 // A dropped link is attached again after the screen's last chunk, so
-// nothing repeats or goes missing. A restarted host runs another
-// incarnation of the shell, so the screen starts over then.
+// nothing repeats or goes missing, or, once the host's history no longer
+// reaches back that far, starts over from all of it. A restarted host runs
+// another incarnation of the shell, so the screen starts over then too.
 import { isUnknownTerminalError } from "@shigomori/contracts/errors";
 import { backoffDelayMs } from "@shared/remote/ladder";
 import type { TerminalScreen } from "@shigomori/ui/views/terminal/TerminalView.tsx";

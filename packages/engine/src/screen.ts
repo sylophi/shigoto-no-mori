@@ -20,7 +20,8 @@ export const screenOpener = Effect.gen(function* () {
         ? Option.none<Opener>()
         : Option.some<Opener>({ program: "xdg-open", args: [] }),
     // rundll32 hands the rest of its command line, read by no shell, to the
-    // handler, so a link's & % # and spaces arrive as they are.
+    // handler, so a link's & % # and spaces arrive as they are. It exits 0
+    // whatever the handler does, which shows its own dialog when it fails.
     win32: Option.some<Opener>({
       program: "rundll32.exe",
       args: ["url.dll,FileProtocolHandler"],

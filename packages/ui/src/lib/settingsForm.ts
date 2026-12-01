@@ -43,7 +43,8 @@ export type DeviceFormState = Required<DeviceSettingsPatch>;
 
 const DEVICE_FIELDS = Object.keys(DEFAULTS) as (keyof DeviceFormState)[];
 
-// Each default comes from the table its store omits it by, never respelled here.
+// Each default comes from the table its store omits it by, never respelled
+// here.
 export function fromClientConfig(clientConfig: ClientConfig): ClientFormState {
   const picks = resolveDoubutsuPicks(clientConfig);
   return {
@@ -77,6 +78,7 @@ export function fromDeviceConfig(config: GlobalConfig): DeviceFormState {
   const form = Object.fromEntries(
     DEVICE_FIELDS.map((key) => [key, config[key] ?? DEFAULTS[key]]),
   ) as DeviceFormState;
-  // One canonical order, since useDirtyForm compares by JSON.stringify and hiding is set-semantic.
+  // One canonical order, since useDirtyForm compares by JSON.stringify and
+  // hiding is set-semantic.
   return { ...form, hiddenLaunchers: form.hiddenLaunchers.toSorted() };
 }

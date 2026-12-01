@@ -1,5 +1,6 @@
-// Clears its line when its scope closes, or sooner with `stop`, so a result printed after it
-// starts on a clean line without waiting on the terminal, since scope closing can't be interrupted.
+// Clears its line when its scope closes, or sooner with `stop`, so a result
+// printed after it starts on a clean line without waiting on the terminal,
+// since scope closing can't be interrupted.
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Ref from "effect/Ref";

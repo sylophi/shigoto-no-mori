@@ -58,7 +58,8 @@ async function main(): Promise<void> {
     shellCallsContract,
     await openPortLink(
       {
-        // Slice because data is a view into a reused encoder buffer that postMessage would clone whole.
+        // Slice because data is a view into a reused encoder buffer that
+        // postMessage would clone whole.
         postMessage: (data) => port.postMessage(data.slice()),
         close: () => port.close(),
         listen: (onMessage, onClose) => {

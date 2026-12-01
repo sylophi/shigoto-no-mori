@@ -55,7 +55,8 @@ export const makeAdopting = ({
       const clean = requireClean(worktree, options.force, "adopt", "adopting");
       yield* clean;
       const name = adoptedDirName(worktree);
-      // Create the replacement before removing the original so a crash never leaves zero checkouts.
+      // Create the replacement before removing the original so a crash never
+      // leaves zero checkouts.
       const adopted = yield* Effect.uninterruptible(
         Effect.gen(function* () {
           const added = yield* addWorktree(project, {
@@ -66,7 +67,8 @@ export const makeAdopting = ({
             clone: true,
             replacing: worktree.id,
           });
-          // Only remove the replacement on rollback if the original still holds the same HEAD.
+          // Only remove the replacement on rollback if the original still holds
+          // the same HEAD.
           const takeBack = Effect.gen(function* () {
             const [held, tip] = yield* Effect.all([
               git.verifyRev(worktree.path, "HEAD").pipe(Effect.option),
@@ -82,9 +84,11 @@ export const makeAdopting = ({
               );
             }
           });
-          // Re-check cleanliness after creating the replacement since forced removal skips git's check.
+          // Re-check cleanliness after creating the replacement since forced
+          // removal skips git's check.
           yield* clean.pipe(Effect.onError(() => takeBack));
-          // Ensure no commits landed in the original while adopting, otherwise keep both checkouts.
+          // Ensure no commits landed in the original while adopting, otherwise
+          // keep both checkouts.
           const [original, replacement] = yield* Effect.all([
             git.verifyRev(worktree.path, "HEAD").pipe(Effect.option),
             git.verifyRev(added.made.path, "HEAD").pipe(Effect.option),

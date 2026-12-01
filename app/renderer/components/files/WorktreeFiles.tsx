@@ -38,7 +38,8 @@ export function WorktreeFiles() {
   return <WorktreeFilesPage worktree={worktree} onBack={goBack} />;
 }
 
-// The pick lives in the route's search (`path`), so a link can open the page on a file.
+// The pick lives in the route's search (`path`), so a link can open the page on
+// a file.
 function WorktreeFilesPage({
   worktree,
   onBack,

@@ -40,7 +40,8 @@ export function onRunEnd(end: () => void): () => void {
   };
 }
 
-// Guard against empty strings: Number("") is 0, which signals our own process group.
+// Guard against empty strings: Number("") is 0, which signals our own process
+// group.
 export function pidIn(text: string): number | undefined {
   const pid = Number(text);
   return Number.isInteger(pid) && pid > 1 ? pid : undefined;
@@ -141,14 +142,15 @@ function grow(
 const sleepSync = (ms: number) =>
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-// Synchronous so exit and signal handlers can call it.
-// Walk the full tree before signalling because killing a parent orphans its detached children.
+// Synchronous so exit and signal handlers can call it. Walk the full tree
+// before signalling because killing a parent orphans its detached children.
 function endTrees(roots: ReadonlyMap<number, number>): void {
   if (roots.size === 0) return;
   let rows = processTable();
   const kept = keptOf(rows);
   const ours = new Map<number, number>();
   for (const [pid, ownedAt] of roots) {
+    // A root that started after it was owned took the pid once ours had gone.
     const start = rows.get(pid)?.start;
     if (pid > 1 && start !== undefined && start <= ownedAt) {
       ours.set(pid, start);

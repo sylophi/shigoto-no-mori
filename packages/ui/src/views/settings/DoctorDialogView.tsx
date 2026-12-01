@@ -53,7 +53,8 @@ export function DoctorDialogView({
   isFetching: boolean;
   repairing: boolean;
   repairError: string | undefined;
-  // Some repairs delete (a project's registration, locks), so Repair asks twice.
+  // Some repairs delete (a project's registration, locks), so Repair asks
+  // twice.
   armed: boolean;
   onRepair: () => void;
   onCheckAgain: () => void;

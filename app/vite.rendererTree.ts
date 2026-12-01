@@ -27,8 +27,8 @@ export function rendererTreeConfig(opts: {
     root: opts.root,
     publicDir: resolve(appRoot, "web/public"),
     resolve: { dedupe, alias: rendererTreeAliases },
-    // Prebundling contracts duplicates Effect Schema and breaks decoding.
-    // Scan ui and contracts source so their CJS deps are prebundled before load.
+    // Prebundling contracts duplicates Effect Schema and breaks decoding. Scan
+    // ui and contracts source so their CJS deps are prebundled before load.
     optimizeDeps: {
       entries: [
         opts.entry,
@@ -36,7 +36,8 @@ export function rendererTreeConfig(opts: {
         fromRoot("../packages/contracts/src/**/*.ts"),
       ],
       exclude: ["@shigomori/contracts"],
-      // Worker import isn't reached by dep scan and causes a mid-load reload if omitted.
+      // Worker import isn't reached by dep scan and causes a mid-load reload if
+      // omitted.
       include: ["@pierre/diffs/worker"],
     },
     css: { postcss: { plugins: [insideTheRoot(), woff2Only()] } },

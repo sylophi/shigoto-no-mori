@@ -77,7 +77,8 @@ export function DeviceRegistryRow({
       tunnel={tunnel}
       access={access}
       renaming={renaming}
-      // Outlives the arming while the removal is in flight, so the row shows "Removing…".
+      // Outlives the arming while the removal is in flight, so the row shows
+      // "Removing…".
       confirming={revoke.armed || revokePending}
       revokePending={revokePending}
       onRename={() => setRenaming(true)}

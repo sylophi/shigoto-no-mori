@@ -50,7 +50,8 @@ function onlyProvider(clerk: Clerk): OAuthStrategy | null {
     : null;
 }
 
-// Electron's Clerk bridge throws on concurrent sign-ins after clobbering the first attempt, so reopen its URL instead.
+// Electron's Clerk bridge throws on concurrent sign-ins after clobbering the
+// first attempt, so reopen its URL instead.
 let signingIn = false;
 
 export const codeSignIn = createExternalStore<LoginCode | null>(null);

@@ -15,7 +15,8 @@ export const ShellGroup = RpcGroup.make(
 export function shellLink(port: MessagePort) {
   return portLink(
     {
-      // Slice so MessagePort clones only this frame instead of the encoder's shared backing buffer.
+      // Slice so MessagePort clones only this frame instead of the encoder's
+      // shared backing buffer.
       postMessage: (data) => port.postMessage(data.slice()),
       close: () => port.close(),
       listen: (onMessage, onClose) => {

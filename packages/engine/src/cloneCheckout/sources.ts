@@ -21,7 +21,8 @@ export const makeSources = ({
     const path = yield* Path.Path;
 
     // A sparse checkout's new worktree is sparse too, which only git lays out,
-    // and a split index keeps entries whose raciness cutoff isn't the index's own.
+    // and a split index keeps entries whose raciness cutoff isn't the index's
+    // own.
     const sparseOrSplit = Effect.fnUntraced(function* (checkout: string) {
       return (
         (yield* configBool(checkout, "core.sparseCheckout")) ||

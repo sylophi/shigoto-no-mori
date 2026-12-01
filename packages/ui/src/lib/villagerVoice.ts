@@ -51,7 +51,8 @@ export function residentOf(
 // Non-Latin scripts read as glitches inside English sentences.
 const NON_LATIN_LETTER = /(?!\p{Script=Latin})\p{L}/u;
 const TRAILING_PUNCTUATION = /[\s.!?…,;:]+$/u;
-// Apostrophe is excluded because trailing apostrophes (rockin') still take punctuation.
+// Apostrophe is excluded because trailing apostrophes (rockin') still take
+// punctuation.
 const CLOSES_ITSELF = /[.!?…—–~]$/u;
 
 function sayable(text: string | undefined): string | null {
@@ -105,7 +106,8 @@ export function keyOf(worktree: Worktree): string {
   return `${worktree.projectId}\u0000${worktree.name}`;
 }
 
-// Relocates change path-derived ids, so pair by (projectId, name) to cancel out/in noise.
+// Relocates change path-derived ids, so pair by (projectId, name) to cancel
+// out/in noise.
 export function netMoves(
   movedIn: readonly Worktree[],
   movedOut: readonly Worktree[],

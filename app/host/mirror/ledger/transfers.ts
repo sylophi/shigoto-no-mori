@@ -9,7 +9,8 @@ export type TransferTarget = {
 };
 
 export const makeTransfers = Effect.sync(() => {
-  // Register token before daemon.create so early snapshots never treat an active transfer as orphaned.
+  // Register token before daemon.create so early snapshots never treat an
+  // active transfer as orphaned.
   const liveTransfers = new Map<string, TransferTarget>();
 
   const beginTransfer = (target: TransferTarget): string => {

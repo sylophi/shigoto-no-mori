@@ -34,8 +34,9 @@ const PASSED = [
   "SIGCONT",
 ] as const;
 
-// On a TTY, the kernel already delivers these to the entire foreground process group.
-// Re-sending would deliver them twice (for example, triggering a forced quit on dev servers).
+// On a TTY, the terminal or the shell already delivers these to the entire
+// foreground process group. Re-sending would deliver them twice (for example,
+// triggering a forced quit on dev servers).
 const FROM_TERMINAL = new Set<NodeJS.Signals>([
   "SIGINT",
   "SIGQUIT",
@@ -44,7 +45,8 @@ const FROM_TERMINAL = new Set<NodeJS.Signals>([
   "SIGCONT",
 ]);
 
-// Windows delivers console signals to all attached processes, so hold them without relaying.
+// Windows delivers console signals to all attached processes, so hold them
+// without relaying.
 const CONSOLE: ReadonlyArray<NodeJS.Signals> = ["SIGINT", "SIGBREAK", "SIGHUP"];
 
 export const handOver = (

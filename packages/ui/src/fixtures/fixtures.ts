@@ -471,7 +471,8 @@ const macbookWorktrees: Record<string, FakeWorktree[]> = {
   ],
 };
 
-// Mini is offline, but has a forest so the fake host can pose cached and reconnect states.
+// Mini is offline, but has a forest so the fake host can pose cached and
+// reconnect states.
 
 const miniProjects: Project[] = [
   {
@@ -734,7 +735,8 @@ export const fakeOpenTerminals: Record<string, Terminal[]> = {
   ],
 };
 
-// ?liveEdge=1 adds the Live page's hard cases. The Mini run pairs with mini:connected.
+// ?liveEdge=1 adds the Live page's hard cases. The Mini run pairs with
+// mini:connected.
 const pkg = (name: string) => ({ kind: "package" as const, name });
 
 export function addLiveEdgeRuns(): void {

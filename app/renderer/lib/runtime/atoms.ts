@@ -46,12 +46,14 @@ export const deviceStream = <A, E>(
 ): Stream.Stream<A, E, Api> =>
   Stream.unwrap(Effect.map(deviceApi(deviceId, localDeviceId), stream));
 
-// Incremented per host session landing so peer views and push atoms restart cleanly.
+// Incremented per host session landing so peer views and push atoms restart
+// cleanly.
 export const hostSessionAtom = Atom.family((_deviceId: string) =>
   Atom.keepAlive(Atom.make(0)),
 );
 
-// Incremented on sign-out so peer atoms reset even if a later account reuses a device id.
+// Incremented on sign-out so peer atoms reset even if a later account reuses a
+// device id.
 export const accountsLeftAtom = Atom.keepAlive(Atom.make(0));
 
 const endsView = (error: unknown) =>
@@ -73,7 +75,8 @@ const REDIAL = Schedule.exponential("250 millis", 2).pipe(
   ),
 );
 
-// About 8 seconds on REDIAL's ladder, enough for a session still dialing at boot.
+// About 8 seconds on REDIAL's ladder, enough for a session still dialing at
+// boot.
 const PEER_TRIES = 7;
 
 type PushedState<A> = {
@@ -81,7 +84,8 @@ type PushedState<A> = {
   readonly push: Stream.Stream<A>;
 };
 
-// Drops the initial seed if a push arrived while reading so newer pushes are not overwritten.
+// Drops the initial seed if a push arrived while reading so newer pushes are
+// not overwritten.
 function pushedState<A>({
   read,
   push,
@@ -148,7 +152,8 @@ export function valueNow<A>(
     : new Error("the atom answers when read");
 }
 
-// Unseen peer views give up after PEER_TRIES so unreachable peers surface an error. Seen ones keep redialing.
+// Unseen peer views give up after PEER_TRIES so unreachable peers surface an
+// error. Seen ones keep redialing.
 function redialing<A, R>(
   values: Stream.Stream<A, unknown, R>,
   options: { readonly peer: boolean; readonly memory: { seen: boolean } },
@@ -161,7 +166,8 @@ function redialing<A, R>(
         failures = 0;
       }),
     ),
-    // Peer refusals are real answers that a permission change can resolve, not transport failures.
+    // Peer refusals are real answers that a permission change can resolve, not
+    // transport failures.
     Stream.tapError((error) =>
       Effect.sync(() => {
         if (!isPeerRefusal(error)) failures += 1;
@@ -203,8 +209,9 @@ export function hostViewAtom<A>(options: {
   >;
 }
 
-// Atom.optimistic ignores waiting successes, which live streams always emit, so strip waiting.
-// Uses Atom.readable instead of Atom.map so transition-end refreshes do not resubscribe the stream.
+// Atom.optimistic ignores waiting successes, which live streams always emit, so
+// strip waiting. Uses Atom.readable instead of Atom.map so transition-end
+// refreshes do not resubscribe the stream.
 export function optimisticView<A, E>(
   view: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
 ) {

@@ -68,7 +68,8 @@ type SidebarRowKinds =
       shelf: GroupShelf | null;
       groupId: string;
     }
-  // Project and PR are denormalized here to avoid a query observer per visible row.
+  // Project and PR are denormalized here to avoid a query observer per visible
+  // row.
   | {
       kind: "inbox-worktree";
       key: string;
@@ -168,7 +169,8 @@ const ROW_SIZE_HINTS: Record<SidebarRow["kind"], number> = {
   "inbox-group": 36,
 };
 
-// Match phone touch-target sizing from phone.css so unmeasured reveal scrolls don't land short.
+// Match phone touch-target sizing from phone.css so unmeasured reveal scrolls
+// don't land short.
 const PHONE_ROW_SCALE = 1.15;
 const PHONE_ROW_MIN = 44;
 export function rowSizeHint(kind: SidebarRow["kind"], phone: boolean): number {

@@ -282,7 +282,8 @@ export const makeCarryOver = Effect.gen(function* () {
   const ignoredPaths: IgnoredPaths = ignored.get;
 
   return {
-    // A bare repo flags no identity as primary, so the first checkout stands in.
+    // A bare repo flags no identity as primary, so the first checkout stands
+    // in.
     carryOverCheckouts: Effect.fn("Worktrees.carryOverCheckouts")(function* (
       projectId: string,
       projectPath: string,

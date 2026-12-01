@@ -38,7 +38,8 @@ function foundOn(entry: RepoListingEntry) {
   );
 }
 
-// By name: a folder here may sit on a peer alone, under no path this device has.
+// By name: a folder here may sit on a peer alone, under no path this device
+// has.
 function RepoFolderPicker({
   project,
   ...browsing

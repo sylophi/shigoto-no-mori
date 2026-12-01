@@ -125,8 +125,9 @@ export function DiffPage({
     writeStored(WRAP_STORAGE_KEY, String(next));
   };
   const scrollRef = useRef<HTMLDivElement>(null);
-  // Read scroller via parentElement because this ref runs before scrollRef on mount.
-  // Keep listRef stable in state so rerenders do not trigger cleanUp and disconnect rows.
+  // Read scroller via parentElement because this ref runs before scrollRef on
+  // mount. Keep listRef stable in state so rerenders do not trigger cleanUp and
+  // disconnect rows.
   const [{ virtualizer, listRef }] = useState(() => {
     const made = new Virtualizer();
     return {
@@ -140,7 +141,8 @@ export function DiffPage({
   });
   const phone = usePhoneLayout();
   const [fileSheetOpen, setFileSheetOpen] = useState(false);
-  // Override Pierre's shadow-root color-scheme (which defaults to OS preference).
+  // Override Pierre's shadow-root color-scheme (which defaults to OS
+  // preference).
   const { resolved } = useLook();
   const loadSides = useDiffSides(worktree.projectId, worktree.id);
 
@@ -193,7 +195,8 @@ export function DiffPage({
 
   const row = shown && (
     <DiffFileRowView
-      // Remount per file so Pierre does not leave the previous file's rows in the DOM for find.
+      // Remount per file so Pierre does not leave the previous file's rows in
+      // the DOM for find.
       key={shownKey}
       fileDiff={shown}
       diffStyle={diffStyle}

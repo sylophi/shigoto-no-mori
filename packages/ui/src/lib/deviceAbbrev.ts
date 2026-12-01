@@ -1,5 +1,6 @@
 // "Studio Mac" -> SM, "MacBook" -> MA, "Work iMac" -> WI, "Mac (work)" -> MW.
-// One rule for every device mark, so two surfaces never abbreviate a machine differently.
+// One rule for every device mark, so two surfaces never abbreviate a machine
+// differently.
 export function deviceAbbrev(label: string): string {
   const words = label
     .split(/\s+/)

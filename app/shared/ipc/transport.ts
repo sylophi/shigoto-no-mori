@@ -22,7 +22,8 @@ export type HandlerContext = {
     key: K,
   ): (payload: PushProducerPayload<M, K>) => void;
   connection: AbortSignal;
-  // Authenticated peer deviceId. Set only on remote device links so local callers fail closed.
+  // Authenticated peer deviceId. Set only on remote device links so local
+  // callers fail closed.
   callerDeviceId?: string;
   windowId?: number;
   channels?: LinkChannels;

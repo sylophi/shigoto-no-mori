@@ -60,7 +60,8 @@ export function ProjectDevicePage({
     );
   }
 
-  // Without tabs, stay on the routed device so a missing local checkout never silently swaps to a peer.
+  // Without tabs, stay on the routed device so a missing local checkout never
+  // silently swaps to a peer.
   const devicePicked = tabbed && !locked;
   const showAllDevices =
     devicePicked && renderAllDevices !== undefined && allDevicesPicked;

@@ -1,4 +1,5 @@
-// For the proof that processes can open one store at once, and the crash proof (killAt.ts).
+// For the proof that processes can open one store at once, and the crash proof
+// (killAt.ts).
 import { countEvents } from "./killAt.ts";
 
 countEvents();

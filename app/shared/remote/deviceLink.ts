@@ -79,7 +79,8 @@ const linkOver = <E>(
         onDisconnect: Deferred.succeed(dropped, undefined),
       },
     });
-    // Protocol decode errors desync the frame parser, so drop the link and let callers redial.
+    // Protocol decode errors desync the frame parser, so drop the link and let
+    // callers redial.
     const protocol = RpcClient.Protocol.of({
       ...socketProtocol,
       run: (clientId, write) =>
@@ -112,7 +113,8 @@ const linkOver = <E>(
       local: options.local,
     });
 
-    // Round-trip barrier so the link is not ready before the server processes push subscriptions.
+    // Round-trip barrier so the link is not ready before the server processes
+    // push subscriptions.
     yield* call("link:ping", undefined);
 
     const channels = createChannelMux({

@@ -112,7 +112,8 @@ export function forgetWorktreeRows(
   });
 }
 
-// Bumped on worktree removal so recreated worktrees with the same path-hash id do not reuse idle-cached views.
+// Bumped on worktree removal so recreated worktrees with the same path-hash id
+// do not reuse idle-cached views.
 const viewGenerations = new Map<string, number>();
 
 export const worktreeViewGeneration = (deviceId: string, worktreeId: string) =>

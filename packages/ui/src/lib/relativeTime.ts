@@ -1,5 +1,6 @@
-// Past a fortnight it goes to weeks, months, years: "8mo ago" says more than "247d ago".
-// `now` is required because a label built from Date.now() at render freezes there.
+// Past a fortnight it goes to weeks, months, years: "8mo ago" says more than
+// "247d ago". `now` is required because a label built from Date.now() at render
+// freezes there.
 const DAY = 86_400;
 
 export function formatRelativeTime(ts: number, now: number): string {

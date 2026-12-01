@@ -121,7 +121,8 @@ export function buildInboxRows({
   };
   const shelfOf = new Map<string, InboxShelf>();
   const filed = new Map<string, string>();
-  // Only fold a mirror into a kept entry in the same shelf/live box so a shelved copy doesn't hide a live one.
+  // Only fold a mirror into a kept entry in the same shelf/live box so a
+  // shelved copy doesn't hide a live one.
   const boxOf = new Map(listed.map((entry) => [entry.at, entry.shelf]));
   for (const entry of listed) {
     const kept = keptOf.get(entry.at);

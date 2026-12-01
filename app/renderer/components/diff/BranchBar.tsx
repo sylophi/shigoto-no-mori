@@ -6,9 +6,11 @@ import {
   type Worktree,
 } from "@shigomori/contracts/schemas";
 
-// It stays up on a clean tree, since that is when a fresh commit waits to go out.
+// It stays up on a clean tree, since that is when a fresh commit waits to go
+// out.
 export function BranchBar({ worktree }: { worktree: Worktree }) {
-  // Mid-rebase git holds HEAD detached, but the branch is still the one replayed.
+  // Mid-rebase git holds HEAD detached, but the branch is still the one
+  // replayed.
   const { data: operation } = useWorktreeOperation(worktree);
   const rebasing = worktree.detached ? (operation?.rebasing ?? null) : null;
   const detached = worktree.detached && rebasing === null;

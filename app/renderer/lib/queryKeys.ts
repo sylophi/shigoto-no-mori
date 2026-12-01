@@ -84,7 +84,8 @@ function buildQueryKeys(deviceId: string) {
     pickedWorktreeName: (projectId: string) =>
       host("pickedWorktreeName", projectId),
 
-    // Split from worktreeHygiene because disk walks are slow and land per worktree.
+    // Split from worktreeDiskUsage: the git facts are cheap and the disk walk
+    // is not, so each worktree's size lands on its own.
     worktreeHygiene: (projectId: string | null) =>
       host("worktreeHygiene", projectId),
     worktreeDiskUsage: (projectId: string, worktreeId: string) =>
@@ -230,7 +231,8 @@ export function queryKeysFor(deviceId: string): QueryKeyRegistry {
 }
 
 // Domains skipped on git/disk external-change pings: unrelated to git state,
-// expensive to refetch (hygiene, doctor, githubCli), or self-polled (mirrorHistory).
+// expensive to refetch (hygiene, doctor, githubCli), or self-polled
+// (mirrorHistory).
 const externalChangeExempt = new Set([
   "cli",
   "cliShell",
@@ -266,7 +268,8 @@ export function invalidateHostDevice(
   });
 }
 
-// Device-scoped because worktree ids are path hashes that can collide across machines.
+// Device-scoped because worktree ids are path hashes that can collide across
+// machines.
 export function worktreeQueriesOn(
   deviceId: string,
   worktreeId: string,
@@ -295,7 +298,8 @@ export function invalidateDeviceSession(
   queryClient: QueryClient,
   deviceId: string,
 ): void {
-  // Uses invalidateQueries over refreshQueries to restart queries stuck in retry backoff.
+  // Uses invalidateQueries over refreshQueries to restart queries stuck in
+  // retry backoff.
   void queryClient.invalidateQueries({
     predicate: (query) => hostKeyDeviceId(query.queryKey) === deviceId,
   });

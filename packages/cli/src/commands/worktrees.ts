@@ -252,8 +252,8 @@ const path = Command.make("path", worktreeArgs, (input) =>
   }),
 );
 
-// It names this data dir's device, so a link printed on another machine opens that
-// machine's worktree wherever it's clicked.
+// It names this data dir's device, so a link printed on another machine opens
+// that machine's worktree wherever it's clicked.
 export const link = Command.make("link", worktreeArgs, (input) =>
   Effect.gen(function* () {
     const { worktree, project } = (yield* resolveWorktree(input)).located;

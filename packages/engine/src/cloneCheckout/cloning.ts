@@ -52,7 +52,8 @@ export const makeCloning = ({
     const digest = yield* Digest.Digest;
     const paths = yield* Paths.Paths;
 
-    // A clone can leave a flag pinning a file, or a folder that can't be listed or emptied.
+    // A clone can leave a flag pinning a file, or a folder that can't be listed
+    // or emptied.
     const forceRemove = (target: string) =>
       fs.remove(target, { recursive: true, force: true }).pipe(
         Effect.catch(() =>
@@ -83,7 +84,8 @@ export const makeCloning = ({
       source: string,
       worktree: string,
     ) {
-      // Before anything is read: an attributes file changed after this changed what the reads went by.
+      // Before anything is read: an attributes file changed after this changed
+      // what the reads went by.
       const started = yield* Clock.currentTimeNanos;
       const mask = yield* umask;
 
@@ -195,7 +197,8 @@ export const makeCloning = ({
         }),
       );
 
-      // SHA-1 alone: git's sha256 format is experimental, and GitHub hosts none.
+      // SHA-1 alone: git's sha256 format is experimental, and GitHub hosts
+      // none.
       const format = reads.format.trim();
       if (format !== "sha1") {
         return yield* new CloneFailed({
@@ -225,7 +228,8 @@ export const makeCloning = ({
         }
       }
 
-      // A conflicted path's stage entries carry stage bits, which ordinaryIndexFlags turns down.
+      // A conflicted path's stage entries carry stage bits, which
+      // ordinaryIndexFlags turns down.
       const bySourcePath = new Map<string, SourceEntry>(
         sourceEntries.map((entry) => [entry.path, entry]),
       );
@@ -379,7 +383,8 @@ export const makeCloning = ({
         Effect.mapError(fail("write")),
       );
       if (toGit.length > 0) {
-        // -f: a path cloned and then turned down is overwritten. -u records the stat.
+        // -f: a path cloned and then turned down is overwritten. -u records the
+        // stat.
         yield* git
           .run(worktree, ["checkout-index", "-f", "-u", "-z", "--stdin"], {
             stdin: toGit.join("\0"),

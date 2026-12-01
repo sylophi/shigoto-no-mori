@@ -142,7 +142,8 @@ const mcp = Command.make(
   "mcp",
   { session: Flag.String("session") },
   ({ session }) =>
-    // The agent closing its end interrupts the server: that is how it stops, not a failure.
+    // The agent closing its end interrupts the server: that is how it stops,
+    // not a failure.
     Layer.launch(server(session)).pipe(Effect.ignoreCause),
 );
 

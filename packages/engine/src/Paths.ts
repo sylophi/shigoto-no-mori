@@ -13,7 +13,7 @@ import { rescueStrandedMove } from "./dataDirMoveJournal.ts";
 import { isAbsent, isNotFound } from "./platformErrors.ts";
 import { byFamily } from "./platform.ts";
 
-// `refused` says why the target was refused, empty when it wasn't.
+// `problem` says why the target was refused, empty when it wasn't.
 export type PointerFile = {
   readonly file: string;
   readonly target: string;
@@ -179,7 +179,8 @@ const make = Effect.fn("Paths.make")(function* (flavor: Flavor) {
       names.legacyDataDir === null
         ? null
         : path.join(home, names.legacyDataDir);
-    // So an upgrade never runs against an empty data dir beside a full pre-2.0 one.
+    // So an upgrade never runs against an empty data dir beside a full pre-2.0
+    // one.
     if (
       legacy !== null &&
       (yield* holdsState(current)) !== "present" &&

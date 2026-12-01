@@ -137,7 +137,8 @@ function Forest({
   const { openKey, onScreenKey } = useOpenProject(items);
   const inline = useClientFlag("inlineWorktrees");
   const worktreeSort = useWorktreeSorts();
-  // Track explicit sidebar navigation separately from route-driven changes for transitions.
+  // Track explicit sidebar navigation separately from route-driven changes for
+  // transitions.
   const [askedLevel, setAskedLevel] = useState<string | null>();
   const goTo = (groupKey: string | null) => {
     setAskedLevel(groupKey);
@@ -224,8 +225,8 @@ function Forest({
     hasLocalHost,
   });
 
-  // Unmount while taken over because a hidden virtualizer measures rows at zero.
-  // Queries above stay subscribed so returning costs no refetch.
+  // Unmount while taken over because a hidden virtualizer measures rows at
+  // zero. Queries above stay subscribed so returning costs no refetch.
   if (takenOver) return null;
   if (!signedIn) {
     return (
@@ -259,7 +260,8 @@ function Forest({
         openFold={folds.openFold}
         foldsOpenedForRef={foldsOpenedForRef}
         scrollerRef={scrollerRef}
-        // Wait until loaded so the initial level does not animate as a navigation.
+        // Wait until loaded so the initial level does not animate as a
+        // navigation.
         level={loading ? undefined : level}
         asked={askedLevel === level}
         handlers={handlers}

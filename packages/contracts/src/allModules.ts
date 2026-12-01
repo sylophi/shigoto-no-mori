@@ -39,7 +39,8 @@ import { villagersContract } from "./modules/villagers.ts";
 import { windowContract } from "./modules/window.ts";
 import { worktreesContract } from "./modules/worktrees.ts";
 
-// The web bridge's stub fallback walks every call here to answer unhandled channels.
+// The web bridge's stub fallback walks every call here to answer unhandled
+// channels.
 export const allContractModules = [
   accountContract,
   agentsContract,

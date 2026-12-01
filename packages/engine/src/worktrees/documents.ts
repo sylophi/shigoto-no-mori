@@ -556,7 +556,8 @@ export const deriveBranch = (entry: WorktreeEntry): string => {
   return UNKNOWN_BRANCH;
 };
 
-// Bare repos have no primary checkout because crowning a linked worktree would make it unremovable.
+// Bare repos have no primary checkout because crowning a linked worktree would
+// make it unremovable.
 export const primaryCheckoutPath = (
   entries: ReadonlyArray<WorktreeEntry>,
   projectPath: string,
@@ -568,7 +569,8 @@ export const primaryCheckoutPath = (
   );
 };
 
-// Use the parent folder when the leaf just repeats the repo name (Codex layout).
+// Use the parent folder when the leaf just repeats the repo name (Codex
+// layout).
 export const externalWorktreeName = (
   path: Path.Path,
   worktreePath: string,

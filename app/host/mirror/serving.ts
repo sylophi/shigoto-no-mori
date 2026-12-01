@@ -75,7 +75,8 @@ export const serveStream = Effect.fn("Mirror.serveStream")(function* (
           ledger.forgetServing(key);
         },
       }),
-    // Destroying stdio alone will not stop the child because it runs in its own process group.
+    // Destroying stdio alone will not stop the child because it runs in its own
+    // process group.
     catch: (error) => {
       stopChild();
       return callFailureOf(error);
@@ -110,7 +111,8 @@ export const serveStream = Effect.fn("Mirror.serveStream")(function* (
       )
       .pipe(Effect.forkIn(child.scope));
   }
-  // Peer's git-dir watcher misses index-only changes, so push them under both requested and current ids.
+  // Peer's git-dir watcher misses index-only changes, so push them under both
+  // requested and current ids.
   yield* watchIndexFile(worktreePath).pipe(
     Stream.runForEach(() =>
       Effect.gen(function* () {

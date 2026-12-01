@@ -49,7 +49,8 @@ import {
 } from "./shared/packaging/dmgLayout.mts";
 import { runScript } from "./scripts/lib/runScript.mts";
 
-// Keep app/.env out of process.env so dev terminals and scripts don't inherit signing credentials.
+// Keep app/.env out of process.env so dev terminals and scripts don't inherit
+// signing credentials.
 const env = { ...process.env };
 loadEnv({ processEnv: env });
 
@@ -78,7 +79,8 @@ if (shouldSignMac && names.debuggable) {
 }
 const shouldNotarizeMac = shouldSignMac && Boolean(osxNotarizeConfig);
 
-// macos-alias asserts volume names are <= 27 bytes for .DS_Store instead of truncating.
+// macos-alias asserts volume names are <= 27 bytes for .DS_Store instead of
+// truncating.
 const DMG_VOLUME_NAME_MAX = 27;
 const dmgVolumeName =
   [`${names.appName} v${version}`, `Shigomori v${version}`].find(
@@ -98,8 +100,9 @@ const osPackage = byFamily({
   },
 });
 
-// node-pty loads its native addon and spawn-helper by path, so keep them unbundled.
-// Parent directories must match too so the packager visits their children.
+// node-pty loads its native addon and spawn-helper by path, so keep them
+// unbundled. Parent directories must match too so the packager visits their
+// children.
 const NODE_PTY_SHIPPED = new RegExp(
   `^/node_modules(/node-pty(/(package\\.json|lib(/.*)?|prebuilds(/${osPackage.ptyPrebuilds})?))?)?$`,
 );
@@ -109,7 +112,8 @@ const packagerIgnore = (file: string): boolean => {
   return !NODE_PTY_SHIPPED.test(file);
 };
 
-// Adds Apple Events entitlement so osascript can open external terminals under hardened runtime.
+// Adds Apple Events entitlement so osascript can open external terminals under
+// hardened runtime.
 const MAC_ENTITLEMENTS = path.join(
   import.meta.dirname,
   "assets",
@@ -126,7 +130,8 @@ const config: ForgeConfig = {
     appBundleId: names.bundleId,
     appCopyright: "© 2026 sylophi",
     win32metadata: { CompanyName: APP_REPO_OWNER },
-    // Dev sign-in uses a separate worktree bundle, so verify changes on a packaged build.
+    // Dev sign-in uses a separate worktree bundle, so verify changes on a
+    // packaged build.
     protocols: [{ name: names.appName, schemes: [rendererSchemeName(flavor)] }],
     extraResource: [
       "resources/licenses",
@@ -148,7 +153,8 @@ const config: ForgeConfig = {
       ? {
           osxSign: {
             identity: signingIdentity,
-            // Pass a file path so osx-sign does not write a temp plist per signed file.
+            // Pass a file path so osx-sign does not write a temp plist per
+            // signed file.
             optionsForFile: (filePath) =>
               /\((Plugin|GPU|Renderer)\)\.app/.test(filePath)
                 ? {}
@@ -195,7 +201,8 @@ const config: ForgeConfig = {
         }
       }
     },
-    // osx-sign only warns on signing failure, which can silently leave an ad-hoc bundle.
+    // osx-sign only warns on signing failure, which can silently leave an
+    // ad-hoc bundle.
     postPackage: async (_config, { platform, outputPaths }) => {
       if (!shouldSignMac || platform !== "darwin") return;
       for (const out of outputPaths) {
@@ -219,7 +226,8 @@ const config: ForgeConfig = {
     new MakerDMG(
       {
         title: dmgVolumeName,
-        // appdmg accepts ULMO (lzma), but electron-installer-dmg's type stops at ULFO.
+        // appdmg accepts ULMO (lzma), but electron-installer-dmg's type stops
+        // at ULFO.
         format: "ULMO" as "ULFO",
         icon: "assets/icon.icns",
         background: dmgBackgroundFor(version),

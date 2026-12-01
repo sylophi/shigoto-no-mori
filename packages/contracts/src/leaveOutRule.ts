@@ -1,4 +1,5 @@
-// Shared so the review dialog and the CLI come to the same rule and setup default from one preset.
+// Shared so the review dialog and the CLI come to the same rule and setup
+// default from one preset.
 import {
   anchorIgnoredPath,
   bringIgnores,
@@ -58,8 +59,8 @@ export function needsIgnoredList(selection: IgnoreSelection): boolean {
   return selection.base === "gitignored";
 }
 
-// Off when every file crosses, since what setup builds comes over too. On when gitignored
-// paths stay behind and the copy has to build its own.
+// Off when every file crosses, since what setup builds comes over too. On when
+// gitignored paths stay behind and the copy has to build its own.
 export function setupDefaultFor(selection: IgnoreSelection): boolean {
   return modeOf(selection) !== "everything";
 }

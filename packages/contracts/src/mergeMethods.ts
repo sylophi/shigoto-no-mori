@@ -10,8 +10,9 @@ export interface MergeSettings {
   readonly autoMerge: boolean;
 }
 
-// Unreadable config allows every method, so a merge isn't blocked by missing data, and no
-// auto-merge, which GitHub refuses where the repo doesn't allow it.
+// Unreadable config allows every method, so a merge isn't blocked by missing
+// data, and no auto-merge, which GitHub refuses where the repo doesn't allow
+// it.
 export function mergeSettingsOf(config: RepoMergeConfig | null): MergeSettings {
   if (config === null) {
     return { allowed: MergeMethodSchema.literals, autoMerge: false };

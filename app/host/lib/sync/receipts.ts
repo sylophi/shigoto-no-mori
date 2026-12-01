@@ -148,11 +148,11 @@ const tearDown = <R>(
     });
   }
   return Effect.gen(function* () {
-    // Force only when the dirty state was captured and applied. Force also means
-    // `git worktree remove --force`, which would silently destroy work a capture
-    // cannot carry (submodule-only dirt captures as clean) or edits made after
-    // the capture. Accepted cost: populated submodules report sourceRemoved:false
-    // on clean transplants.
+    // Force only when the dirty state was captured and applied. Force also
+    // means `git worktree remove --force`, which would silently destroy work a
+    // capture cannot carry (submodule-only dirt captures as clean) or edits
+    // made after the capture. Accepted cost: populated submodules report
+    // sourceRemoved:false on clean transplants.
     const removed = yield* Schema.decodeUnknownEffect(
       DeleteWorktreeResultSchema,
     )(yield* remove(moved.captured));

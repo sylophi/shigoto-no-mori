@@ -89,7 +89,8 @@ function stagedOf(x: string, y: string): StagedState {
   return y === "." ? "all" : "partial";
 }
 
-// Addition or deletion on either index (x) or worktree (y) takes precedence over modification.
+// Addition or deletion on either index (x) or worktree (y) takes precedence
+// over modification.
 function kindOf(x: string, y: string): ChangeKind {
   if (x === "A" || y === "A") return "added";
   if (x === "D" || y === "D") return "deleted";
@@ -137,7 +138,8 @@ export function parseStatus(stdout: string): ChangedFile[] {
   );
 }
 
-// Renames leave path empty and use the next two NUL fields. Binary "-" maps to undefined.
+// Renames leave path empty and use the next two NUL fields. Binary "-" maps to
+// undefined.
 export function parseNumstat(
   stdout: string,
 ): Map<string, ChangeCounts | undefined> {
@@ -168,12 +170,14 @@ export function parseLeftRight(
   return { ahead: Number(ahead) || 0, behind: Number(behind) || 0 };
 }
 
-// SOH opens each record and NUL separates fields because author names can contain tabs.
+// SOH opens each record and NUL separates fields because author names can
+// contain tabs.
 const LOG_SENTINEL = "\x01";
 export const LOG_FORMAT = `${LOG_SENTINEL}%h%x00%an%x00%aI%x00%s`;
 
 export function parseLog(stdout: string): CommitSummary[] {
-  // Git folds subject newlines into spaces, so a raw SOH in %s never starts a line.
+  // Git folds subject newlines into spaces, so a raw SOH in %s never starts a
+  // line.
   const records: { header: string; stats: string }[] = [];
   for (const line of stdout.split("\n")) {
     if (line.startsWith(LOG_SENTINEL)) {
@@ -186,7 +190,8 @@ export function parseLog(stdout: string): CommitSummary[] {
   const commits: CommitSummary[] = [];
   for (const { header, stats } of records) {
     const [hash, author, date, ...subject] = header.split("\0");
-    // Reject non-hash first fields so crafted commit text cannot reach git argv.
+    // Reject non-hash first fields so crafted commit text cannot reach git
+    // argv.
     if (!hash || !isCommitHash(hash)) continue;
     const insertions = /(\d+) insertions?\(\+\)/.exec(stats);
     const deletions = /(\d+) deletions?\(-\)/.exec(stats);
@@ -241,7 +246,8 @@ export function parseBranchList(stdout: string): BranchList {
   return { local, remote };
 }
 
-// Matches repo identity remote precedence so default ref and identity pick the same remote.
+// Matches repo identity remote precedence so default ref and identity pick the
+// same remote.
 export function orderRemotesByPrecedence(remotes: readonly string[]): string[] {
   const preferred = ["upstream", "origin"].filter((name) =>
     remotes.includes(name),
@@ -255,7 +261,9 @@ export function orderRemotesByPrecedence(remotes: readonly string[]): string[] {
 // Named in user-facing no-identity messages, so update those if changed.
 const DEFAULT_BRANCH_CANDIDATES = ["main", "master", "dev"] as const;
 
-// No first-local fallback because repo identity keys off this. Remote HEAD comes after candidates so merge targets stay stable on repos with a stale local main.
+// No first-local fallback because repo identity keys off this. Remote HEAD
+// comes after candidates so merge targets stay stable on repos with a stale
+// local main.
 export function pickDefaultRef(
   refs: BranchRefs,
   override: string | undefined,
@@ -275,7 +283,8 @@ export function pickDefaultRef(
     if (refs.locals.includes(candidate)) return `refs/heads/${candidate}`;
   }
   for (const remote of ordered) {
-    // Guard against dangling remote HEAD symrefs after a server-side default branch rename.
+    // Guard against dangling remote HEAD symrefs after a server-side default
+    // branch rename.
     const target = refs.remoteHeads.get(remote);
     if (
       target?.startsWith("refs/remotes/") &&
@@ -325,7 +334,8 @@ export const shortRefName = (fullRef: string): string =>
     ? fullRef.slice("refs/heads/".length)
     : fullRef.replace(/^refs\/remotes\//, "");
 
-// Match longest remote prefix so "origin/foo" beats "origin" for "origin/foo/bar".
+// Match longest remote prefix so "origin/foo" beats "origin" for
+// "origin/foo/bar".
 export function splitRemoteRef(
   ref: string,
   remotes: readonly string[],
@@ -359,7 +369,8 @@ const remoteEntriesBy = (pattern: RegExp, stdout: string) => {
 export const parseRemoteEntries = (stdout: string) =>
   remoteEntriesBy(/^(\S+)\s+(\S+)\s+\(/, stdout);
 
-// Reads raw config before url.insteadOf so URLs remain portable across machines.
+// Reads raw config before url.insteadOf so URLs remain portable across
+// machines.
 export const parseConfiguredRemoteEntries = (stdout: string) =>
   remoteEntriesBy(/^remote\.(.+)\.(?:url|pushurl) (\S+)$/, stdout);
 

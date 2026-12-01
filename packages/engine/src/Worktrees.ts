@@ -311,7 +311,8 @@ export class Worktrees extends Context.Service<
     readonly primaryTarget: (
       project: RegisteredProject,
     ) => Effect.Effect<PrimaryTarget>;
-    // Leaves the dirty capture ref because it may hold the only copy of uncommitted work.
+    // Leaves the dirty capture ref because it may hold the only copy of
+    // uncommitted work.
     readonly forgetKept: (
       project: RegisteredProject,
       worktreeId: string,

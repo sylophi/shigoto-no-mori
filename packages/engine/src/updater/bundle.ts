@@ -277,7 +277,8 @@ export const makeBundle = ({
       yield* prune(aside);
     });
 
-    // By path: a bundle id could still resolve to the aside bundle just deleted.
+    // By path: a bundle id could still resolve to the aside bundle just
+    // deleted.
     const relaunch = (bundle: string, carried: Relaunched) =>
       run("open", [...openEnvArgs(carried), bundle]);
 

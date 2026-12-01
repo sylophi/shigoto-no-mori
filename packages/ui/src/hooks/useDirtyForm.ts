@@ -41,7 +41,8 @@ export function useDirtyForm<T>(initial: T) {
     latest.current = { form, savedSnapshot };
   });
 
-  // A dirty form moves only the snapshot, so Save diffs against reality and the caller merges the change into the draft.
+  // A clean form takes `next` whole. A dirty one keeps its draft, merged by
+  // the caller, and its snapshot moves so Save diffs against reality.
   const reseed = (
     next: T,
     mergeWhenDirty: (prevForm: T, prevSnapshot: T, next: T) => T,

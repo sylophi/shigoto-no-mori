@@ -192,7 +192,8 @@ export const isProtocolVersionMismatchError = Schema.is(
 export const OutdatedSideSchema = Schema.Literals(["peer", "this"]);
 export type OutdatedSide = typeof OutdatedSideSchema.Type;
 
-// Each device by its id, since the refusal is passed on as is to a third device.
+// Each device by its id, since the refusal is passed on as is to a third
+// device.
 export class ModuleOutdatedError extends Schema.TaggedError<ModuleOutdatedError>()(
   "ModuleOutdatedError",
   { module: Schema.String, older: Schema.String, newer: Schema.String },
@@ -224,7 +225,8 @@ export class LinkUnauthenticatedError extends Schema.TaggedError<LinkUnauthentic
 }
 
 // Nothing retries it before `retryAfterSeconds`, and a write is not replayed.
-// Only the account service raises it, so it never reaches an older build over a device link.
+// Only the account service raises it, so it never reaches an older build over a
+// device link.
 export class HubRateLimitedError extends Schema.TaggedError<HubRateLimitedError>()(
   "HubRateLimitedError",
   { retryAfterSeconds: Schema.optional(Schema.Number) },
@@ -287,7 +289,8 @@ export class HubUnreachableError extends Schema.TaggedError<HubUnreachableError>
 
 export const isHubUnreachableError = Schema.is(HubUnreachableError);
 
-// Every ask answers the same until gh is installed or signed in, so nothing retries on its own.
+// Every ask answers the same until gh is installed or signed in, so nothing
+// retries on its own.
 export class GhUnavailableError extends Schema.TaggedError<GhUnavailableError>()(
   "GhUnavailableError",
   { reason: Schema.Literals(["gh-missing", "gh-signed-out"]) },

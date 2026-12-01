@@ -38,10 +38,12 @@ import {
   mirrorSessions,
 } from "./registry";
 
-// Bounds sign-out sweep so a stuck daemon request cannot block leaving the account.
+// Bounds sign-out sweep so a stuck daemon request cannot block leaving the
+// account.
 const LEAVE_ACCOUNT_LIMIT = "5 seconds";
 
-// Statuses worth auto-resuming on reconnect. Halted sessions wait for user action.
+// Statuses worth auto-resuming on reconnect. Halted sessions wait for user
+// action.
 const LINK_LOST: ReadonlySet<MirrorStatus> = new Set([
   "disconnected",
   "connecting-local",
@@ -139,8 +141,8 @@ const make = Effect.gen(function* () {
     ),
     Effect.forkScoped,
   );
-  // externalChange carries no worktree id (for example, sm describe updating a title),
-  // so notify every mirrored project to trigger a follow pass.
+  // externalChange carries no worktree id (for example, sm describe updating a
+  // title), so notify every mirrored project to trigger a follow pass.
   const written = yield* HostPushes.payloads(gitContract, "externalChange");
   yield* written.pipe(
     Stream.runForEach(() =>
@@ -211,7 +213,8 @@ const make = Effect.gen(function* () {
   });
 
   // Pause rather than terminate the old session first so a failed create leaves
-  // the mirror intact instead of gone. whileRecreating shields it from cleanup sweeps.
+  // the mirror intact instead of gone. whileRecreating shields it from cleanup
+  // sweeps.
   const recreate = Effect.fn("MirrorEngine.recreate")(
     (session: string, input: MirrorCreateInput) =>
       ledger.whileRecreating(
@@ -243,7 +246,8 @@ const make = Effect.gen(function* () {
       ),
   );
 
-  // Forget agreement even on failure so entries do not leak past a dead session.
+  // Forget agreement even on failure so entries do not leak past a dead
+  // session.
   const terminate = Effect.fn("MirrorEngine.terminate")((session: string) =>
     fromDaemon(daemon.terminate(session)).pipe(
       Effect.asVoid,
@@ -278,7 +282,8 @@ const make = Effect.gen(function* () {
   });
 
   // The daemon restores persisted sessions on startup. Sweep them once account
-  // status is reported if signed out, checking each session id once per snapshot.
+  // status is reported if signed out. Each session is asked about once, so the
+  // snapshots while it ends do not end it again.
   const endAll = withEngine(
     ledger.endMirrorsWithPeers(() => false, LEFT_ACCOUNT_DETAIL),
   );
@@ -329,7 +334,8 @@ const make = Effect.gen(function* () {
         duration: LEAVE_ACCOUNT_LIMIT,
         orElse: () => Effect.void,
       }),
-      // Cleared after the sweep so snapshots during leaveAccount do not re-trigger it.
+      // Cleared after the sweep so snapshots during leaveAccount do not
+      // re-trigger it.
       Effect.ensuring(Effect.sync(() => asked.clear())),
       Effect.withSpan("MirrorEngine.leaveAccount"),
     ),
@@ -388,7 +394,8 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  // Paused sessions waiting on a moved original emit no snapshots, so trigger bookkeeping on wt_moves.
+  // Paused sessions waiting on a moved original emit no snapshots, so trigger
+  // bookkeeping on wt_moves.
   yield* (yield* (yield* StoreChanges.StoreChanges).subscribe).pipe(
     Stream.filter((tables) => tables.has("wt_moves")),
     Stream.runForEach(() =>

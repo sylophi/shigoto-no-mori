@@ -38,7 +38,8 @@ function resolveSharedFromApp(): Plugin {
   };
 }
 
-// Stub app stylesheets already provided by the page so Astro does not block first paint with them.
+// Stub app stylesheets already provided by the page so Astro does not block
+// first paint with them.
 function pageHasAppStylesheets(): Plugin {
   const boot = resolve(app, "renderer/boot.tsx");
   const empty = "\0page-has-it";
@@ -76,7 +77,8 @@ export default defineConfig({
   devToolbar: { enabled: false },
   // Default "jsx" mode collapses "like\n<code>" into "like<code>".
   compressHTML: true,
-  // Exclude app/ and packages/ from Fast Refresh since there are no dev islands for them.
+  // Exclude app/ and packages/ from Fast Refresh since there are no dev islands
+  // for them.
   integrations: [react({ exclude: /\/(app|packages)\// }), materialIcons()],
   vite: {
     // Keep assets as separate files so CSP needs no inline or data exceptions.

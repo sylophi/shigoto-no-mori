@@ -102,8 +102,9 @@ export const copyCheckoutConfig = Effect.fnUntraced(function* (
     : checkout;
 });
 
-// Cross-platform sync can rewrite files with different byte sizes (CRLF vs LF) for the same content,
-// causing git to mark them modified by stat alone. Re-register unchanged blobs and refresh under the index lock.
+// Cross-platform sync can rewrite files with different byte sizes (CRLF vs LF)
+// for the same content, causing git to mark them modified by stat alone.
+// Re-register unchanged blobs and refresh under the index lock.
 export const resetStaleSizes = Effect.fnUntraced(function* (
   worktreePath: string,
 ) {
@@ -122,10 +123,13 @@ export const resetStaleSizes = Effect.fnUntraced(function* (
         ]),
       );
       let entries = "";
-      // diff-files -z format: ":<indexMode> <fileMode> <indexBlob> <fileBlob> <status>", then path.
+      // diff-files -z format: ":<indexMode> <fileMode> <indexBlob> <fileBlob>
+      // <status>", then path.
       for (let i = 0; i < parts.length; i += 2) {
         const [mode, , blob, , status] = (parts[i] ?? "").slice(1).split(" ");
         const file = parts[i + 1] ?? "";
+        // A path git printed in bytes that aren't UTF-8 would come back as
+        // another path.
         if (status === "M" && !changed.has(file) && !file.includes("\uFFFD")) {
           entries += `${mode} ${blob}\t${file}\0`;
         }

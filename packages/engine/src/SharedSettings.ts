@@ -16,7 +16,8 @@ import { parseJson } from "./json.ts";
 export class SharedSettings extends Context.Service<
   SharedSettings,
   {
-    // One this build can't read (a newer build's value) is left out and keeps its row.
+    // One this build can't read (a newer build's value) is left out and keeps
+    // its row.
     readonly read: Effect.Effect<SharedSettingsDoc>;
     // `next` handing back the copy it was given stores nothing. `next` may run
     // twice, so it stays pure.
@@ -59,7 +60,8 @@ const make = Effect.gen(function* () {
   const update = Effect.fn("SharedSettings.update")(function* (
     next: (current: SharedSettingsDoc) => SharedSettingsDoc,
   ) {
-    // Most merges are echoes, settled off a plain read without taking the write lock.
+    // Most merges are echoes, settled off a plain read without taking the write
+    // lock.
     const seen = yield* stored;
     if (next(seen) === seen) return seen;
     return yield* sql.withTransaction(

@@ -1,5 +1,6 @@
-// Higher is better, 0 is no match. An empty query scores 1 so unfiltered lists sort stably.
-// A space only separates words as a subsequence, so "fix st" finds fix-stale-locks.
+// Higher is better, 0 is no match. An empty query scores 1 so unfiltered lists
+// sort stably. A space only separates words as a subsequence, so "fix st" finds
+// fix-stale-locks.
 function scoreMatch(query: string, target: string): number {
   if (!query) return 1;
   const q = query.toLowerCase();
@@ -22,7 +23,8 @@ function scoreMatch(query: string, target: string): number {
   return Math.max(1, 80 - gaps);
 }
 
-// A query the whole target doesn't take falls back to its words, each shown where it appears as written.
+// A query the whole target doesn't take falls back to its words, each shown
+// where it appears as written.
 export function matchPositions(query: string, target: string): number[] | null {
   const q = query.trim().toLowerCase();
   if (!q) return null;

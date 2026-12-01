@@ -26,7 +26,8 @@ export const makeStacks = ({
   Effect.gen(function* () {
     const github = yield* GitHub.GitHub;
     const { refuse } = pullRequests;
-    // A failure is reported in that order, whichever came back first.
+    // Read at once. A failure is reported in the order listed, whichever
+    // came back first.
     const lookupStack = (
       target: Effect.Effect<Worktrees.PrimaryTarget, LandingRefused>,
       project: RegisteredProject,
@@ -221,7 +222,8 @@ export const makeStacks = ({
       });
 
     // GitHub recomputes mergeability after a retarget, and merging in that
-    // window fails with a bare "not mergeable". The merge itself is the real check.
+    // window fails with a bare "not mergeable". The merge itself is the real
+    // check.
     const settleMergeability = (repo: string, number: number) =>
       Effect.gen(function* () {
         const deadline = (yield* elapsedMillis) + SETTLE_TIMEOUT_MS;

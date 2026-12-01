@@ -237,7 +237,8 @@ it("finishes a move past a worktree whose folder is gone", async () => {
   assert.equal(await box.engine(retired), false);
 });
 
-// The old tree stays until the store opens at the new place, so a power loss before the copy reached the disk still has it.
+// The old tree stays until the store opens at the new place, so a power loss
+// before the copy reached the disk still has it.
 it("keeps a copied move's old tree until the store is opened at the new place", async () => {
   const dataDir = box.side("engine");
   await box.engine(Effect.void);

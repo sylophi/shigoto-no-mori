@@ -62,7 +62,8 @@ export function CreateForm({
   const publish = ghUnavailable === null && !publishOff;
   const [visibility, setVisibility] = useState<Visibility>("private");
   const { data: owners } = useGithubOwners(publish);
-  // Null is gh's signed-in user, for an owner list that never came.
+  // An undefined owner is gh's signed-in user, for an owner list that never
+  // came.
   const [pickedOwner, setPickedOwner] = useState<string | null>(null);
   const owner = pickedOwner ?? owners?.[0];
 

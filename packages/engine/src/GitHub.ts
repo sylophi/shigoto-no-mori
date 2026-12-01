@@ -124,7 +124,8 @@ export type Lookup<A> = {
 };
 
 export type OwningLookup = Lookup<OwningPullRequest> & {
-  // Set when a failure could have missed an open PR, unset when unauthenticated.
+  // Set when a failure could have missed an open PR, unset when
+  // unauthenticated.
   readonly uncertain?: true;
 };
 
@@ -154,7 +155,8 @@ export class GitHub extends Context.Service<
       args: ReadonlyArray<string>,
       options?: RunOptions,
     ) => Effect.Effect<string, GitHubCliError>;
-    // First remote on a known host, unlike hostOf which resolves a fork's parent.
+    // First remote on a known host, unlike hostOf which resolves a fork's
+    // parent.
     readonly repoOf: (cwd: string) => Effect.Effect<GithubRepo | null>;
     readonly knownHosts: Effect.Effect<
       ReadonlySet<string>,
@@ -275,7 +277,8 @@ const REPO_MERGE_QUERY =
 const ASYNC_MERGE_POLL = Duration.seconds(2);
 const ASYNC_MERGE_TIMEOUT_MS = 3 * 60 * 1000;
 
-// Check no-github-remote before unauthenticated because its stderr also mentions gh auth login.
+// Check no-github-remote before unauthenticated because its stderr also
+// mentions gh auth login.
 const reasonOfStderr = (stderr: string): GitHubCliError["reason"] =>
   stderr.includes("none of the git remotes")
     ? "no-github-remote"
@@ -396,7 +399,8 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const paths = yield* Paths.Paths;
 
-  // Matches gh's hosts.yml precedence, where XDG_CONFIG_HOME is ignored on Windows unless set.
+  // Matches gh's hosts.yml precedence, where XDG_CONFIG_HOME is ignored on
+  // Windows unless set.
   const knownHosts = Effect.gen(function* () {
     const dir = yield* envVar("GH_CONFIG_DIR");
     const xdg = yield* envVar("XDG_CONFIG_HOME");
@@ -696,7 +700,8 @@ const make = Effect.gen(function* () {
       ],
       { concurrency: 2 },
     );
-    // toSorted is stable, so a PR appearing on two pages keeps the earlier page's copy.
+    // toSorted is stable, so a PR appearing on two pages keeps the earlier
+    // page's copy.
     const rows = read.flat().toSorted((a, b) => b.number - a.number);
     return ownByBranch(rows.map(summaryOf), checkedOut);
   });
@@ -880,7 +885,8 @@ const make = Effect.gen(function* () {
         `merge_method=${method}`,
       ]),
     );
-    // Ignore transient poll errors within the budget and fall back to mergeProgress on timeout.
+    // Ignore transient poll errors within the budget and fall back to
+    // mergeProgress on timeout.
     const deadline = (yield* elapsedMillis) + ASYNC_MERGE_TIMEOUT_MS;
     while (ticket.status === "pending") {
       if ((yield* elapsedMillis) > deadline) {

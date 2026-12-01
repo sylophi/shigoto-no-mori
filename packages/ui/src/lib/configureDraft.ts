@@ -77,9 +77,9 @@ export function patchOf(
   ) as ProjectSettingsPatch;
 }
 
-// Only the fields the Save carried advance, as persisted. Snapshotting the raw form would mark
-// toConfig's dropped leftovers clean, and the refetch would reseed them away.
-// A change made elsewhere while the Save was out stays.
+// Only the fields the Save carried advance, as persisted. Snapshotting the raw
+// form would mark toConfig's dropped leftovers clean, and the refetch would
+// reseed them away. A change made elsewhere while the Save was out stays.
 export function snapshotAfterSave(
   original: ShigomoriConfig | null,
   resolvedDefaultBranch: string,
@@ -100,7 +100,8 @@ const byPath = (entries: readonly CarryOverEntry[]) =>
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-// Carry-overs take the draft's own adds, removals and mode changes per path over the new list.
+// Carry-overs take the draft's own adds, removals and mode changes per path
+// over the new list.
 export function rebaseConfigureDraft(
   form: ConfigureFormState,
   saved: ConfigureFormState,

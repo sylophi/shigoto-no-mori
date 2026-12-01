@@ -47,7 +47,8 @@ export const makeRelocating = ({
     const { identities } = listing;
     const { move, carryLease } = moving;
 
-    // Finds linked worktrees that moved with the repo or an enclosing parent directory.
+    // Finds linked worktrees that moved with the repo or an enclosing parent
+    // directory.
     const movedAlong = (repo: string, oldPath: string) =>
       Effect.gen(function* () {
         const moved = new Map<string, string>();
@@ -143,7 +144,8 @@ export const makeRelocating = ({
       if (Result.isFailure(repaired)) return yield* repaired.failure;
     });
 
-    // Managed bases include the repo folder name, so move worktrees to avoid turning them external.
+    // Managed bases include the repo folder name, so move worktrees to avoid
+    // turning them external.
     const rehomeManaged = (project: RegisteredProject, oldPath: string) =>
       Effect.gen(function* () {
         const oldBases = yield* layout.managedBases({
@@ -191,7 +193,8 @@ export const makeRelocating = ({
       if (to !== project.path) {
         const stillThere = yield* isDirectory(fs, project.path);
         if (stillThere) return yield* refuse("still-there", project.path);
-        // Terrier entries merge by path, so relocating onto one would duplicate the project.
+        // Terrier entries merge by path, so relocating onto one would duplicate
+        // the project.
         const { paths: listed } = yield* terrier.listing;
         if (listed.includes(to)) return yield* refuse("terrier-lists-new", to);
         // Check before mutating terrier so a path conflict aborts cleanly.
@@ -210,7 +213,8 @@ export const makeRelocating = ({
           { id: project.id, name: path.basename(to), path: to },
           moved,
         );
-        // Add the new terrier path before removing the old so a failed add leaves the project intact.
+        // Add the new terrier path before removing the old so a failed add
+        // leaves the project intact.
         if (listed.includes(project.path)) {
           yield* terrier.add(to);
           yield* terrier.remove(project.path);

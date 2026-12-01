@@ -10,10 +10,12 @@ import { Dialog } from "@base-ui/react/dialog";
 import { cn } from "../lib/utils.ts";
 import { useThemeRoot } from "../root.tsx";
 
-// Stack of open shells. Only the top shell handles Escape (even when closeOnEscape is false).
+// Escape reaches only the top shell. One with closeOnEscape off still holds
+// the top, so the shell under it stays open.
 const openShells: symbol[] = [];
 
-// Top-level helper so the cleanup closure only retains the clone, not the React tree.
+// Top-level helper so the cleanup closure only retains the clone, not the React
+// tree.
 function fadeOut(ghost: HTMLElement) {
   const exits = [ghost, ...ghost.children].flatMap((el) => el.getAnimations());
   void Promise.allSettled(exits.map((a) => a.finished)).then(() =>
@@ -45,7 +47,8 @@ export function ModalShell({
   still = false,
   children,
 }: ModalShellProps) {
-  // Document capture listener catches Escape even when focus falls to document.body after a backdrop click.
+  // Document capture listener catches Escape even when focus falls to
+  // document.body after a backdrop click.
   const escape = useEffectEvent((e: KeyboardEvent) => {
     if (!(closeOnEscape && dismissable)) return;
     e.preventDefault();
@@ -55,7 +58,8 @@ export function ModalShell({
   const root = useThemeRoot();
   const [opener] = useState(() => root?.ownerDocument.activeElement ?? null);
   const [backdrop, setBackdrop] = useState<HTMLDivElement | null>(null);
-  // Closing unmounts the dialog, so restore focus to the opener before nodes disappear.
+  // Closing unmounts the dialog, so restore focus to the opener before nodes
+  // disappear.
   useLayoutEffect(() => {
     if (!backdrop) return;
     return () => {
@@ -77,7 +81,8 @@ export function ModalShell({
     openShells.push(id);
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || openShells.at(-1) !== id) return;
-      // Let nested menus, listboxes, comboboxes, and popovers handle Escape first.
+      // Let nested menus, listboxes, comboboxes, and popovers handle Escape
+      // first.
       if (
         e.target instanceof Element &&
         e.target.closest(
@@ -94,7 +99,8 @@ export function ModalShell({
       openShells.splice(openShells.indexOf(id), 1);
     };
   }, [backdrop]);
-  // Clone on unmount to play exit animations. Track scroll offsets live to avoid forcing layout during commit.
+  // Clone on unmount to play exit animations. Track scroll offsets live to
+  // avoid forcing layout during commit.
   useLayoutEffect(() => {
     if (!backdrop) return;
     const scrolls = new Map<Element, [number, number]>();
@@ -105,7 +111,8 @@ export function ModalShell({
     backdrop.addEventListener("scroll", onScroll, true);
     return () => {
       backdrop.removeEventListener("scroll", onScroll, true);
-      // Skip exit clone if hidden, reduced-motion, still, or mid-enter animation.
+      // Skip exit clone if hidden, reduced-motion, still, or mid-enter
+      // animation.
       const doc = backdrop.ownerDocument;
       if (
         still ||
@@ -119,7 +126,8 @@ export function ModalShell({
       const ghost = backdrop.cloneNode(true) as HTMLElement;
       ghost.inert = true;
       ghost.dataset.closed = "";
-      // Insert before the portal so a dialog opening in the same commit stacks above it.
+      // Insert before the portal so a dialog opening in the same commit stacks
+      // above it.
       (backdrop.parentElement ?? backdrop).before(ghost);
       queueMicrotask(() => {
         // StrictMode rehearsal unmount leaves the shell mounted.
@@ -135,12 +143,14 @@ export function ModalShell({
       });
     };
   }, [backdrop, still]);
-  // Portal to theme root so doubutsu's isolation: isolate on main does not trap the dialog beneath the sidebar.
+  // Portal to theme root so doubutsu's isolation: isolate on main does not trap
+  // the dialog beneath the sidebar.
   return (
     <Dialog.Root
       open
       onOpenChange={(open, details) => {
-        // Escape is handled by the capture listener above to respect the openShells stack.
+        // Escape is handled by the capture listener above to respect the
+        // openShells stack.
         if (!open && dismissable && details.reason === "outside-press") {
           onClose();
         }

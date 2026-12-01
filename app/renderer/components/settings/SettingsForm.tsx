@@ -151,7 +151,8 @@ function SettingsPage({
     const saved = savedSnapshot;
     try {
       await save.mutateAsync({ state: form, saved });
-      // Advance only saved fields so concurrent edits from another window survive.
+      // Advance only saved fields so concurrent edits from another window
+      // survive.
       setSavedSnapshot((prev) => keepTouched(form, saved, prev));
     } catch {
       // Surfaced by the mutation toast and saveError.
@@ -213,7 +214,8 @@ function SettingsPage({
   useStagedUpdateLanding(updates);
 
   const heading = headingFor(activeTab);
-  // Show the tab bar whenever any peer exists so the user sees which device is selected.
+  // Show the tab bar whenever any peer exists so the user sees which device is
+  // selected.
   const tabs =
     hostTab !== undefined &&
     picked !== undefined &&
@@ -357,7 +359,8 @@ function SettingsPage({
       )}
 
       {peers.map((device) => (
-        // Mount on first visit so opening Settings does not fetch every peer's config.
+        // Mount on first visit so opening Settings does not fetch every peer's
+        // config.
         <MountOnceVisited
           key={device.deviceId}
           visited={hostTabFor(device.deviceId) !== undefined}

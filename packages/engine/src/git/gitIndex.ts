@@ -61,7 +61,8 @@ export const makeGitIndex = ({
             return yield* new UndoRefusedError({ reason: "off-history" });
           }
           const [older, newer] = backwards ? [target, head] : [head, target];
-          // Undo or redo a single top-level merge whole with reset --keep so it does not stage the other parent.
+          // Undo or redo a single top-level merge whole with reset --keep so it
+          // does not stage the other parent.
           const firstParent = yield* verifyRev(worktree, `${newer}^1`).pipe(
             Effect.orElseSucceed(() => undefined),
           );
@@ -134,7 +135,8 @@ export const makeGitIndex = ({
             ],
             { env },
           )).trim();
-          // Compare-and-set on sequential numbers avoids clock ordering issues and cross-worktree collisions.
+          // Compare-and-set on sequential numbers avoids clock ordering issues
+          // and cross-worktree collisions.
           const numbered = run(worktree, [
             "for-each-ref",
             "--format=%(refname)",
@@ -195,7 +197,8 @@ export const makeGitIndex = ({
             });
           }
           const snapshot = yield* snapshotPaths(worktree, paths);
-          // Split tracked and untracked because restore rejects untracked paths and clean ignores tracked ones.
+          // Split tracked and untracked because restore rejects untracked paths
+          // and clean ignores tracked ones.
           yield* runChunked(worktree, ["reset", "-q"], paths);
           const tracked = new Set(
             (yield* runChunked(worktree, ["ls-files", "-z"], paths)).flatMap(
@@ -272,7 +275,8 @@ export const makeGitIndex = ({
       return yield* withIndexLock(
         worktree,
         Effect.gen(function* () {
-          // Run refusals before status so an abort cannot leave status's index.lock behind.
+          // Run refusals before status so an abort cannot leave status's
+          // index.lock behind.
           const [, previousHead, target] = yield* Effect.all(
             [
               operation.refuseMidOperation(worktree),
@@ -282,7 +286,8 @@ export const makeGitIndex = ({
             { concurrency: "unbounded" },
           );
           const changed = yield* status(worktree);
-          // --no-renames ensures rename targets appear as A, and ls-files -o avoids case-insensitive APFS false positives.
+          // --no-renames ensures rename targets appear as A, and ls-files -o
+          // avoids case-insensitive APFS false positives.
           const added = splitZ(
             yield* run(worktree, [
               "diff",
@@ -300,7 +305,8 @@ export const makeGitIndex = ({
               ["ls-files", "-z", "--others", "--exclude-standard", ...extra],
               added,
             ).pipe(Effect.map((out) => out.flatMap(splitZ)));
-          // git add -N files look untracked in status but are index entries that reset --hard deletes.
+          // git add -N files look untracked in status but are index entries
+          // that reset --hard deletes.
           const intentToAdd = run(worktree, [
             "diff",
             "--name-only",
@@ -332,7 +338,8 @@ export const makeGitIndex = ({
           }
           const snapshot =
             paths.length > 0 ? yield* snapshotPaths(worktree, paths) : null;
-          // --quiet prevents huge commit subjects from tripping the stdout output cap.
+          // --quiet prevents huge commit subjects from tripping the stdout
+          // output cap.
           yield* run(worktree, [
             "reset",
             "--hard",

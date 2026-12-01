@@ -17,7 +17,8 @@ export function BackButton({
       variant="ghost"
       size="xs"
       onClick={onClick}
-      // Opts out of phone.css's resting fill. useEscapeGoesBack finds it by this.
+      // Opts out of phone.css's resting fill. useEscapeGoesBack finds it by
+      // this.
       data-back-button
       className={cn(
         "-ml-2 w-fit max-w-full gap-1 text-xs font-normal text-muted-foreground hover:text-foreground",

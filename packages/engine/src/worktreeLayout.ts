@@ -11,7 +11,8 @@ import {
 } from "@shigomori/contracts/projectPaths";
 import { createHash } from "node:crypto";
 
-// An on-disk format fixed for good: marks and per-worktree files are keyed by it.
+// An on-disk format fixed for good: marks and per-worktree files are keyed by
+// it.
 export const worktreeIdFromPath = (path: string) =>
   createHash("sha256").update(path).digest("hex").slice(0, 12);
 

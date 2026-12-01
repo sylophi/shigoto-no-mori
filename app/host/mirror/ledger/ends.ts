@@ -21,7 +21,8 @@ export type Copy = Pick<
 
 const COPY_PROBE_MS = 5_000;
 
-// Caller captures worktreeIdNow before terminate because the snapshot dropping the session can race ahead.
+// Caller captures worktreeIdNow before terminate because the snapshot dropping
+// the session can race ahead.
 const noteEnded = (
   daemon: Daemon,
   raw: MirrorSessionRaw,
@@ -37,8 +38,8 @@ export const makeEnds = ({ marks }: { readonly marks: Marks }) =>
   Effect.gen(function* () {
     const reach = yield* PeerReach;
 
-    // Terminate before deleting the copy so its removal push does not race the stop.
-    // Forced because copies hold mirrored uncommitted state by design.
+    // Terminate before deleting the copy so its removal push does not race the
+    // stop. Forced because copies hold mirrored uncommitted state by design.
     const endThenDeleteCopy = Effect.fn("MirrorLedger.endThenDeleteCopy")(
       function* (
         daemon: Daemon,
@@ -145,7 +146,8 @@ export const makeEnds = ({ marks }: { readonly marks: Marks }) =>
           ),
           (raw) =>
             daemon.terminate(raw.session).pipe(
-              // Clear history under the pre-move id too so a new worktree at the old path does not inherit it.
+              // Clear history under the pre-move id too so a new worktree at
+              // the old path does not inherit it.
               Effect.tap(() =>
                 Effect.sync(() => {
                   const labelled = raw.localWorktreeId;

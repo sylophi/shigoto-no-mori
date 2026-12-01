@@ -37,9 +37,11 @@ export function paintArt(
         show: false,
         frame: false,
         webPreferences: {
-          // A hidden window otherwise stops driving frames, which a capture waits on.
+          // A hidden window otherwise stops driving frames, which a capture
+          // waits on.
           backgroundThrottling: false,
-          // The page loads the stylesheet and webfont from elsewhere in the repo.
+          // The page loads the stylesheet and webfont from elsewhere in the
+          // repo.
           webSecurity: false,
         },
       });

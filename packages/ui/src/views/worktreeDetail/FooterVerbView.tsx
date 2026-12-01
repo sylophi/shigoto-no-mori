@@ -23,7 +23,8 @@ const CollapsedThrough = createContext(0);
 export const CollapsedThroughProvider = CollapsedThrough.Provider;
 
 // Collapsed, the label stays for screen readers and shows as the tooltip. No
-// rank: the label never collapses (an armed delete asking for its second click).
+// rank: the label never collapses (an armed delete asking for its second
+// click).
 export function FooterVerbView({
   rank,
   icon,

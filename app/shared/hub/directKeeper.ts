@@ -70,9 +70,12 @@ export const make = (
       deps.onCoreOutdatedChange();
     };
 
-    // Returns session uptime in ms (0 on dial failure) so flapping sessions keep climbing the backoff ladder.
+    // Returns session uptime in ms (0 on dial failure) so flapping sessions
+    // keep climbing the backoff ladder.
     const attempt = (deviceId: string, state: PeerState) =>
       Effect.gen(function* () {
+        // Armed before the dial, so a drop reported before it returns still
+        // ends the session's wait.
         const dropped = yield* Deferred.make<void>();
         state.dropped = dropped;
         const dialed = yield* Effect.result(deps.dial(deviceId));
@@ -80,14 +83,16 @@ export const make = (
           const error = dialed.failure;
           const message = errorMessageOf(error);
           state.failures += 1;
-          // Log only when the failure reason changes since retries run indefinitely.
+          // Log only when the failure reason changes since retries run
+          // indefinitely.
           if (message !== state.lastFailure) {
             log.warn(
               `[peers] dial to ${deviceId} failed (attempt ${state.failures}): ${message}`,
             );
           }
           state.lastFailure = message;
-          // Keep prior coreOutdated verdict across unrelated dial failures until a session succeeds.
+          // Keep prior coreOutdated verdict across unrelated dial failures
+          // until a session succeeds.
           const verdict = coreVerdictOf(error);
           if (verdict !== null) noteCore(state, verdict);
           return 0;

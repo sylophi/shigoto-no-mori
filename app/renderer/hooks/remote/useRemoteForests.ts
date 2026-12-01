@@ -35,7 +35,8 @@ const hadSessionAtom = Atom.family((joined: string) =>
 );
 const SEPARATOR = "\u0001";
 
-// Keep reading views for any device that had a session so offline peers keep their last-known rows.
+// Keep reading views for any device that had a session so offline peers keep
+// their last-known rows.
 export function useViewsWanted(
   deviceIds: readonly string[],
 ): (deviceId: string) => boolean {
@@ -56,7 +57,8 @@ export interface RemoteForests {
 }
 
 export interface RemoteForestsOptions {
-  // Only fetch per-project config when the inbox is shown to avoid fan-out reads at boot.
+  // Only fetch per-project config when the inbox is shown to avoid fan-out
+  // reads at boot.
   inboxFacts?: boolean;
 }
 

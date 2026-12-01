@@ -7,7 +7,8 @@ import { currentWorktreeId, findProject } from "@host/lib/projects";
 import * as WorktreeData from "@shigomori/engine/WorktreeData";
 
 export const worktreeDataHandlers = {
-  // Validate projectId first, and fall back to currentWorktreeId for peers holding a pre-move id.
+  // Validate projectId first, and fall back to currentWorktreeId for peers
+  // holding a pre-move id.
   read: ({ projectId, worktreeId }) =>
     Effect.gen(function* () {
       yield* findProject(projectId);

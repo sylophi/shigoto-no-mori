@@ -1,4 +1,5 @@
-// Private 0700 temp dir for scratch index copies, preventing predictable /tmp symlink attacks.
+// Private 0700 temp dir for scratch index copies, preventing predictable /tmp
+// symlink attacks.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

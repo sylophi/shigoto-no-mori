@@ -22,7 +22,8 @@ export type PortListState = ReturnType<typeof usePortList>;
 
 export function usePortList(worktree: Worktree) {
   const { deviceId, remote } = useHostScope();
-  // Granted while the verdict is in flight, so the list doesn't flash read-only.
+  // Granted while the verdict is in flight, so the list doesn't flash
+  // read-only.
   const { canCommand: granted } = useCommandAccess();
   const deviceLabel = useRemoteDeviceLabel(deviceId);
   const canEdit = granted && hasWorktreeData(worktree);

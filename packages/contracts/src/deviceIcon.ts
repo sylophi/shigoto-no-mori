@@ -1,5 +1,5 @@
-// The hub stores a device's icon beside its name, and every surface draws from this one
-// catalog so the set cannot drift. Pure: no node, no DOM.
+// The hub stores a device's icon beside its name, and every surface draws from
+// this one catalog so the set cannot drift. Pure: no node, no DOM.
 import * as Schema from "effect/Schema";
 import { WEB_PLATFORM } from "./platform.ts";
 

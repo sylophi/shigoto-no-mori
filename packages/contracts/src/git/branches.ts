@@ -1,14 +1,15 @@
 import { isValidWorktreeDirName } from "../predicates/worktreeDirName.ts";
 
-// A leading dash survives editing (stripping it would eat an interior dash whose prefix was
-// just deleted). The schemas refuse it at submit.
+// A leading dash survives editing (stripping it would eat an interior dash
+// whose prefix was just deleted). The schemas refuse it at submit.
 const INVALID_BRANCH_INPUT_CHARS = /[^A-Za-z0-9._/-]/g;
 
 export function sanitizeBranchName(name: string): string {
   return name.replace(INVALID_BRANCH_INPUT_CHARS, "-");
 }
 
-// Applies the ref rules sanitizeBranchName leaves to git. Null when nothing usable is left.
+// Applies the ref rules sanitizeBranchName leaves to git. Null when nothing
+// usable is left.
 export function newBranchName(query: string): string | null {
   const name = sanitizeBranchName(query.trim().replace(/\s+/g, "-"))
     .replace(/\.{2,}/g, ".")
@@ -27,7 +28,8 @@ export function sanitizeWorktreeNameInput(name: string): string {
   return name.replace(INVALID_WORKTREE_NAME_INPUT_CHARS, "-");
 }
 
-// The renderer can't see the remote list, so this drops the first segment of remote refs.
+// The renderer can't see the remote list, so this drops the first segment of
+// remote refs.
 export function localBranchOf(
   ref: string,
   remoteRefs: ReadonlySet<string>,
@@ -35,7 +37,8 @@ export function localBranchOf(
   return remoteRefs.has(ref) ? ref.replace(/^[^/]+\//, "") : ref;
 }
 
-// A fork head is named by its author, so collisions are routine, hence the owner-prefixed fallback.
+// A fork head is named by its author, so collisions are routine, hence the
+// owner-prefixed fallback.
 export function forkBranchCandidates(
   number: number,
   headRefName: string,
@@ -47,8 +50,9 @@ export function forkBranchCandidates(
   ];
 }
 
-// The other device's primary almost always holds the main line, and git allows a branch in
-// one worktree at a time. So the copy takes mirror/<branch>, read as the same branch.
+// The other device's primary almost always holds the main line, and git allows
+// a branch in one worktree at a time. So the copy takes mirror/<branch>, read
+// as the same branch.
 const MIRROR_BRANCH_PREFIX = "mirror/";
 
 export function mirrorBranchFor(branch: string): string {
@@ -71,8 +75,8 @@ export function pullLandingBranch(worktree: {
     : worktree.branch;
 }
 
-// The source's folder name, so both sides read as one worktree. Undefined when it isn't a
-// valid managed dirname, so the create picks a fresh name.
+// The source's folder name, so both sides read as one worktree. Undefined when
+// it isn't a valid managed dirname, so the create picks a fresh name.
 export function pullWorktreeName(worktree: {
   name: string;
   isPrimary: boolean;

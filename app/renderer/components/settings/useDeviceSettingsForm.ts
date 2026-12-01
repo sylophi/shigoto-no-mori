@@ -19,7 +19,8 @@ export function useDeviceSettingsForm(deviceId: string, config: GlobalConfig) {
   const save = useDeviceSettingsSave();
   const { form, setForm, savedSnapshot, setSavedSnapshot, isDirty, reseed } =
     useDirtyForm<DeviceFormState>(fromDeviceConfig(config));
-  // Follows a config change from elsewhere, keeping the fields changed here unsaved.
+  // Follows a config change from elsewhere, keeping the fields changed here
+  // unsaved.
   useEffect(() => {
     reseed(fromDeviceConfig(config), keepTouched);
   }, [config, reseed]);
@@ -39,7 +40,8 @@ export function useDeviceSettingsForm(deviceId: string, config: GlobalConfig) {
         ),
       );
     } catch {
-      // Surfaced by the mutation toast and the banner. The form stays dirty for a retry.
+      // Surfaced by the mutation toast and the banner. The form stays dirty for
+      // a retry.
     }
   };
 

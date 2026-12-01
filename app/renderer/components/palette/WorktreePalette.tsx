@@ -82,7 +82,8 @@ export function WorktreePalette() {
     if (previous instanceof HTMLElement) previous.focus();
   }, [open]);
 
-  // On macOS, skip Ctrl+K in editable targets (kill-line) while still allowing it to close.
+  // On macOS, skip Ctrl+K in editable targets (kill-line) while still allowing
+  // it to close.
   useKeymapAction(
     "palette",
     (e) => {
@@ -250,7 +251,8 @@ function PaletteDialog({
   });
   useEffect(() => warmResting(), [resting?.key]);
 
-  // Held here rather than in PaletteVerbs (which remounts per row) so arrowing does not churn shortcuts.
+  // Held here rather than in PaletteVerbs (which remounts per row) so arrowing
+  // does not churn shortcuts.
   const launchTarget =
     hasLocalHost && paneRow?.kind === "worktree" && !paneRow.entry.device
       ? paneRow.entry.worktree
@@ -326,7 +328,8 @@ function PaletteDialog({
   };
 
   const onInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    // Handle here because cmdk consumes Ctrl+K as Up before the window listener sees it.
+    // Handle here because cmdk consumes Ctrl+K as Up before the window listener
+    // sees it.
     if (
       !e.repeat &&
       !e.nativeEvent.isComposing &&
@@ -346,7 +349,8 @@ function PaletteDialog({
         e.preventDefault();
         back();
       } else if (e.key === "Tab") {
-        // Prevent Tab from leaving the modal since ModalShell does not trap focus.
+        // Prevent Tab from leaving the modal since ModalShell does not trap
+        // focus.
         e.preventDefault();
       }
       return;
@@ -354,7 +358,8 @@ function PaletteDialog({
     if (!current) return;
     const atEnd = e.currentTarget.selectionStart === query.length;
     if (changesKeys.matches(e)) {
-      // Prevent Mod+Enter from falling through to cmdk as a plain Enter on non-worktree rows.
+      // Prevent Mod+Enter from falling through to cmdk as a plain Enter on
+      // non-worktree rows.
       e.preventDefault();
       e.stopPropagation();
       if (current.kind === "worktree") go(current.entry, "diff");
@@ -430,7 +435,8 @@ function PaletteDialog({
         list={
           groups.length > 1
             ? groups.map((group) => (
-                // Headings can repeat above and below worktrees, so key by the first row.
+                // Headings can repeat above and below worktrees, so key by the
+                // first row.
                 <PaletteGroupView
                   key={group.rows[0]?.key}
                   heading={group.heading}

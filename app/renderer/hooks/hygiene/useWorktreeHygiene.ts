@@ -34,7 +34,8 @@ export function useAllProjectHygiene(
       queryKey: keys.worktreeHygiene(project.id),
       queryFn: ({ signal }) =>
         api.run(api.hygiene.list({ projectId: project.id }), { signal }),
-      // Matches host cache TTL to avoid probing every repo on focus. Removals invalidate explicitly.
+      // Matches the disk cache's TTL, so an alt-tab doesn't re-probe every
+      // repo. Removals invalidate explicitly.
       staleTime: 60_000,
       // Avoids one toast per project if a directory moved.
       meta: { silentError: true },

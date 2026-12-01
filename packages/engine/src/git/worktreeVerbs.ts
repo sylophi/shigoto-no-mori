@@ -243,7 +243,8 @@ export const makeWorktreeVerbs = ({
         readonly remotes?: readonly string[] | undefined;
         readonly noCheckout?: boolean | undefined;
         readonly config?: Readonly<Record<string, string>> | undefined;
-        // For an adopt's replacement, made before the checkout it replaces goes.
+        // For an adopt's replacement, made before the checkout it replaces
+        // goes.
         readonly force?: boolean | undefined;
       }) {
         const { target, track } = yield* resolveCheckoutRef(

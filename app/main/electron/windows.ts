@@ -87,7 +87,8 @@ type Held = {
   route: string;
   bounds: Rectangle;
   minimized: boolean;
-  // Extra width requested for side terminals (page px), applied width, and left shift.
+  // Extra width requested for side terminals (page px), applied width, and left
+  // shift.
   wanted: number;
   widened: number;
   shifted: number;
@@ -208,8 +209,9 @@ const TRAFFIC_LIGHTS: Frame = {
   recolor: () => {},
 };
 
-// Windows places caption buttons top-right, so the sidebar moves right to host them.
-// Transparent background lets the sidebar show through while its hue sets the hover shade.
+// Windows places caption buttons top-right, so the sidebar moves right to host
+// them. Transparent background lets the sidebar show through while its hue sets
+// the hover shade.
 const CAPTION_BUTTONS: Frame = {
   options: () => ({
     titleBarStyle: "hidden",
@@ -241,7 +243,8 @@ function create(
   } = {},
 ): Held {
   if (migrating) route = MIGRATION_ROUTE;
-  // Set native theme before BrowserWindow creation so first paint uses the right color.
+  // Set native theme before BrowserWindow creation so first paint uses the
+  // right color.
   applyThemeSource(readClientConfigSync().theme);
   const window = new BrowserWindow({
     ...placement(options.bounds),
@@ -255,7 +258,8 @@ function create(
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
-      // Passed via argv so preload reads client-build facts synchronously at boot.
+      // Passed via argv so preload reads client-build facts synchronously at
+      // boot.
       additionalArguments: [
         `${APP_VERSION_FLAG}${app.getVersion()}`,
         `${CLERK_PK_FLAG}${clerkPublishableKey()}`,
@@ -287,13 +291,15 @@ function create(
   };
   held.push(entry);
 
-  // Block popups and cross-URL navigation. Same-URL stays allowed for dev reloads.
+  // Block popups and cross-URL navigation. Same-URL stays allowed for dev
+  // reloads.
   const webContents = window.webContents;
   webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   webContents.on("will-navigate", (event, url) => {
     if (url !== webContents.getURL()) event.preventDefault();
   });
-  // Apply saved zoom on every load. zoomFactor would reset to the initial value.
+  // Apply saved zoom on every load. zoomFactor would reset to the initial
+  // value.
   webContents.on("did-navigate", () => {
     webContents.setZoomLevel(
       clientSetting(readClientConfigSync(), "zoomLevel"),
@@ -304,7 +310,8 @@ function create(
   // Both dev and packaged modes use the custom scheme required by Clerk.
   void window.loadURL(rendererSchemeUrl());
 
-  // Relay focus/blur manually because web focus events miss some Electron transitions like Cmd-Tab.
+  // Relay focus/blur manually because web focus events miss some Electron
+  // transitions like Cmd-Tab.
   window.on("focus", () => {
     held.splice(held.indexOf(entry), 1);
     held.push(entry);
@@ -314,7 +321,8 @@ function create(
   });
   window.on("blur", () => {
     broadcast(windowContract, "blurred", undefined, webContents);
-    // Focus moving between our windows blurs the old one before focusing the new one.
+    // Focus moving between our windows blurs the old one before focusing the
+    // new one.
     setImmediate(() =>
       noteWindowFocused(BrowserWindow.getFocusedWindow() !== null),
     );

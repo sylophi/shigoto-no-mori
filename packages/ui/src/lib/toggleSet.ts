@@ -6,7 +6,8 @@ export function withToggled<T>(value: T) {
   };
 }
 
-// Hands back the same set when nothing moves, so a no-op doesn't re-render what reads it.
+// Hands back the same set when nothing moves, so a no-op doesn't re-render what
+// reads it.
 export function withMember<T>(
   prev: ReadonlySet<T>,
   value: T,

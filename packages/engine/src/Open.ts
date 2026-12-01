@@ -80,7 +80,8 @@ const queryEscape = (text: string) =>
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-// Its id first, then its label or the part of its id after the colon, letter case aside.
+// Its id first, then its label or the part of its id after the colon, letter
+// case aside.
 const matching = (entries: ReadonlyArray<Launchers.Launchable>, tool: string) =>
   entries.find(({ id }) => same(id, tool)) ??
   entries.find(
@@ -101,8 +102,9 @@ export class AppTerminal extends Context.Service<
   }
 >()("sm/engine/AppTerminal") {}
 
-// `line` is typed only once the terminal's shell is known to hand the args
-// over as they are (Shells' untypable). `what` names them in the message when it doesn't.
+// `line` is typed only once the terminal's shell is known to hand the args over
+// as they are (Shells' untypable). `what` names them in the message when it
+// doesn't.
 export type TypedCommand<E> = {
   readonly label: string;
   readonly what: string;
@@ -125,7 +127,8 @@ export class Open extends Context.Service<
       command: TypedCommand<E>,
       terminal?: TerminalId,
     ) => Effect.Effect<void, LaunchFailed | E>;
-    // With the file's default app while the setting is unset or no longer installed.
+    // With the file's default app while the setting is unset or no longer
+    // installed.
     readonly edit: (
       located: Worktrees.Located,
       file: string,
@@ -227,8 +230,8 @@ const make = Effect.gen(function* () {
                   },
                 ),
               );
-              // Unreferenced, so the scope's close leaves the group the launched
-              // command shares with its sh alone.
+              // Unreferenced, so the scope's close leaves the group the
+              // launched command shares with its sh alone.
               yield* Effect.asVoid(handle.unref);
               yield* handle.exitCode;
             }),
@@ -363,7 +366,8 @@ const make = Effect.gen(function* () {
       });
       return absolute;
     }
-    // So the file opens in the window that has the worktree rather than the last one used.
+    // So the file opens in the window that has the worktree rather than the
+    // last one used.
     if (app.cli !== undefined && entry.cliOnPath) {
       if ((yield* launched(app.cli, [where, absolute])) === 0) return absolute;
     }

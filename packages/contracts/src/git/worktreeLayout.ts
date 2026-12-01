@@ -1,4 +1,5 @@
-// Pure string math, since the renderer previews the same paths the engine places.
+// Pure string math, since the renderer previews the same paths the engine
+// places.
 
 import {
   cleanPath,
@@ -34,7 +35,8 @@ export const managedRootOf = (projectPath: string, place: DataDirPlace) =>
 export const inProjectBaseOf = (projectPath: string) =>
   joinPath(projectPath, ".shigomori", WORKTREES_DIR);
 
-// Always managed, so worktrees placed there stay ours whatever happens to the setting later.
+// Always managed, so worktrees placed there stay ours whatever happens to the
+// setting later.
 export function driveBaseOf(
   projectPath: string,
   place: DataDirPlace,
@@ -50,7 +52,8 @@ export function driveBaseOf(
       );
 }
 
-// None when the data dir sits on the project's drive, where the managed root already is.
+// None when the data dir sits on the project's drive, where the managed root
+// already is.
 export function projectDriveBase(
   projectPath: string,
   place: DataDirPlace,
@@ -70,8 +73,8 @@ export function projectDriveBase(
 export const managedDriveBase = (projectPath: string, device: DeviceLayout) =>
   device.onProjectDrive ? projectDriveBase(projectPath, device) : undefined;
 
-// One under `~/` is in this device's home, whichever device wrote it. Cleaned, so `/` stays
-// the root rather than an empty, relative base.
+// One under `~/` is in this device's home, whichever device wrote it. Cleaned,
+// so `/` stays the root rather than an empty, relative base.
 export function customBaseOf(
   customPath: string | null | undefined,
   homedir: string,

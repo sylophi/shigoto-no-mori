@@ -253,8 +253,8 @@ export const makeVerbs = ({
       if (!worktree.isPrimary) {
         yield* worktrees.checkRemovable(located, options.force);
       }
-      // Its failure only skips the stack's trunk or the plain land's guard
-      // and cleanup.
+      // Its failure only skips a plain land's guard and cleanup. A stack land
+      // reports it after the PR's own refusals.
       const [[found, settings], target] = yield* Effect.all(
         [
           mergeTarget(

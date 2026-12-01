@@ -186,7 +186,8 @@ export const CarryOverListingPayloadSchema = Schema.Struct({
       { expected: 'a root-relative path, or "" for the root' },
     ),
   ),
-  // Treat rule-matched directories as ignored even if they contain a force-added file.
+  // Treat rule-matched directories as ignored even if they contain a
+  // force-added file.
   ruleIgnored: Schema.optional(Schema.Boolean),
 });
 
@@ -249,7 +250,8 @@ const GlobalConfigSchema = Schema.Struct({
   terrier: Schema.optional(Schema.Boolean),
   githubCli: Schema.optional(Schema.Boolean),
   directConnections: Schema.optional(Schema.Boolean),
-  // Absent means on. Excluded from DeviceSettingsPatchSchema so peers cannot write it.
+  // Absent means on. Excluded from DeviceSettingsPatchSchema so peers cannot
+  // write it.
   shareWithDevices: Schema.optional(Schema.Boolean),
   cloudflaredPath: Schema.optional(Schema.String),
 });
@@ -257,7 +259,8 @@ export type GlobalConfig = typeof GlobalConfigSchema.Type;
 
 export const StoredGlobalConfigSchema = loose(GlobalConfigSchema);
 
-// Strict so unmanaged keys (directConnections, cloudflaredPath, shareWithDevices) cannot be written by peers.
+// Strict so unmanaged keys (directConnections, cloudflaredPath,
+// shareWithDevices) cannot be written by peers.
 export const DeviceSettingsPatchSchema = strict(
   Schema.Struct({
     launchers: GlobalConfigSchema.fields.launchers.annotateKey({
@@ -391,7 +394,8 @@ export const ClientConfigSchema = Schema.Struct({
   zoomLevel: Schema.optional(Schema.Finite),
   widenForSideTerminals: Schema.optional(Schema.Boolean),
   keepReachable: Schema.optional(Schema.Boolean),
-  // Keyed by `${deviceId}:${remotePort}`. Only ports differing from the remote port are stored.
+  // Keyed by `${deviceId}:${remotePort}`. Only ports differing from the remote
+  // port are stored.
   forwardLocalPorts: Schema.optional(
     Schema.Record(Schema.String, PortNumberSchema),
   ),
@@ -403,7 +407,8 @@ export const ClientConfigSchema = Schema.Struct({
 });
 export type ClientConfig = typeof ClientConfigSchema.Type;
 
-// Prefix cannot collide with repo identities (root:, remote:) or local project ids (no /).
+// Prefix cannot collide with repo identities (root:, remote:) or local project
+// ids (no /).
 export const peerProjectKey = (deviceId: string, projectId: string) =>
   `device:${deviceId}/${projectId}`;
 

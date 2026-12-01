@@ -101,7 +101,8 @@ export const open = Command.make(
     }),
 );
 
-// A relative path reads from cwd when the worktree is cwd's, else from the worktree's root.
+// A relative path reads from cwd when the worktree is cwd's, else from the
+// worktree's root.
 export const edit = Command.make(
   "edit",
   { ...worktreeFlags, args: Argument.String("args").pipe(Argument.variadic()) },
@@ -119,7 +120,8 @@ export const edit = Command.make(
       const target = fromCwd ? path.resolve(yield* cwd, file) : file;
       const opened = yield* (yield* Open.Open).edit(located, target).pipe(
         Effect.asSome,
-        // With no screen to open it on (a Linux server over SSH), it opens in $VISUAL or $EDITOR.
+        // With no screen to open it on (a Linux server over SSH), it opens in
+        // $VISUAL or $EDITOR.
         Effect.catchTag("LaunchFailed", (error) =>
           Effect.gen(function* () {
             const editor = terminalEditor();

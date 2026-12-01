@@ -129,7 +129,8 @@ export function AddExistingForm({
     setStage("scanning");
     scanRun.current += 1;
     const run = scanRun.current;
-    // Avoid try/catch here because React Compiler bails on early returns inside it.
+    // Avoid try/catch here because React Compiler bails on early returns inside
+    // it.
     const results = await scope.api
       .run(scope.api.fs.scanForGitRepos({ path: browseDir }))
       .catch((err: unknown) => {
@@ -197,11 +198,12 @@ export function AddExistingForm({
     if (firstAddedId) void openAdded(firstAddedId);
   };
 
-  // Require an anchored path so going up does not strip a half-typed URL scheme.
+  // Require an anchored path so going up does not strip a half-typed URL
+  // scheme.
   const canBrowseUp = isAnchoredPath(query) && browse.canBrowseUp;
 
   const primaryAction = async () => {
-    // Fetch synchronously if the debounced hint has not settled yet.
+    // Ask now if the debounced hint has not settled yet.
     const isRepo = targetSettled
       ? targetIsGitRepo
       : await throughCancel(() =>

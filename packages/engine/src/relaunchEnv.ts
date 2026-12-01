@@ -1,5 +1,6 @@
-// The app strips these from its own environment as it starts, so a relaunch
-// passes them by name or a test build would come back on the real feeds.
+// The app strips the update stand-ins and the debug port from its own
+// environment as it starts, so a relaunch passes them by name or a test build
+// would come back on the real feeds. A data dir the environment chose goes too.
 export const RELAUNCH_ENV = {
   dataDir: "SHIGOMORI_DATA_DIR",
   feedUrl: "SHIGOMORI_UPDATE_FEED_URL",

@@ -104,7 +104,8 @@ export function setLaunchToolsEnabled(
   enabled: boolean,
   entries?: readonly LaunchToolMenuEntry[],
 ): void {
-  // Omitting entries keeps the previous list so unmount cleanups can disable items without clearing them.
+  // Omitting entries keeps the previous list so unmount cleanups can disable
+  // items without clearing them.
   const current = launchToolsByWindow.get(windowId) ?? NO_LAUNCH_TOOLS;
   showing(() =>
     launchToolsByWindow.set(windowId, {
@@ -159,7 +160,8 @@ function guideItems({
   }));
 }
 
-// Electron types focusedWindow as BaseWindow, but all app windows are BrowserWindows.
+// Electron types focusedWindow as BaseWindow, but all app windows are
+// BrowserWindows.
 function clickBroadcast<M extends ContractModule, K extends PushKeys<M>>(
   module: M,
   key: K,

@@ -29,8 +29,9 @@ import { shellCallsContract } from "./modules/shellCalls.ts";
 import { linkContract, type Welcome } from "./modules/link.ts";
 import type { PushKeys, PushProducerPayload } from "./types.ts";
 
-// The cap excludes the length header (at most 10 bytes). A 16 MiB media file crosses as
-// base64 in one frame (about 21.4 MiB), and the frame stays within Colibrii's 32 MiB message.
+// The cap excludes the length header (at most 10 bytes). A 16 MiB media file
+// crosses as base64 in one frame (about 21.4 MiB), and the frame stays within
+// Colibrii's 32 MiB message.
 export const LINK_MAX_FRAME_BYTES = 32 * 1024 * 1024 - 10;
 
 // Nothing against the dialer, which reads it as busy.
@@ -103,7 +104,8 @@ export class CommandGate extends RpcMiddleware.Service<
   { requires: LinkPeer }
 >()("sm/remote/CommandGate", { error: CommandRefusedError }) {}
 
-// Off, every call but the link's own is refused, reads included, and one under way ends.
+// Off, every call but the link's own is refused, reads included, and one under
+// way ends.
 export class SharingGate extends RpcMiddleware.Service<
   SharingGate,
   { requires: LinkPeer }
@@ -168,8 +170,8 @@ export type OutdatedModules = {
   readonly modules: readonly string[];
 };
 
-// A module the host names no version for differs too. Releases are a line, so one
-// module ahead on the host says this end is the older.
+// A module the host names no version for differs too. Releases are a line, so
+// one module ahead on the host says this end is the older.
 export const outdatedModules = (
   mine: ModuleVersions,
   theirs: ModuleVersions,

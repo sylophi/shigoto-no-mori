@@ -86,7 +86,8 @@ export const pull = Effect.fnUntraced(function* (
   if ("kind" in carry) return carry;
   const { wantRefs, sweep } = carry;
   if (wantRefs.length > 0) {
-    // Only include agreedTip if present locally, or git bundle would omit objects we lack.
+    // Only include agreedTip if present locally, or git bundle would omit
+    // objects we lack.
     const haves = tipIsLocal
       ? [peer.tip]
       : yield* pullHaves(project.path, local.tip, agreedTip);

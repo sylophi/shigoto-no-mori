@@ -76,7 +76,8 @@ export function parseAgentEvent(raw: string): AgentEvent | undefined {
 }
 
 // The prompt carries no call id, so the call is its tool and input, which its
-// PostToolUse repeats. A question's PostToolUse adds the answers, so those are left out.
+// PostToolUse repeats. A question's PostToolUse adds the answers, so those are
+// left out.
 function toolWait(event: AgentEvent): string {
   let input = event.toolInput;
   if (event.toolName === "AskUserQuestion" && Predicate.isObject(input)) {

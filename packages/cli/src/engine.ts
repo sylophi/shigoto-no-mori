@@ -31,8 +31,9 @@ export class Unmigrated extends Context.Service<
   { readonly owed: boolean }
 >()("sm/cli/Unmigrated") {}
 
-// A 2.x data dir is the app's or `doctor --fix`'s to migrate: a hook or script must not move
-// worktrees out from under running work. Until then writes are refused (`Store.fromFiles`).
+// A 2.x data dir is the app's or `doctor --fix`'s to migrate: a hook or script
+// must not move worktrees out from under running work. Until then writes are
+// refused (`Store.fromFiles`).
 export const engine = (flavor: Flavor) =>
   Layer.unwrap(
     Effect.map(Store.importOwed(open), (owed) =>
@@ -59,8 +60,8 @@ export const refuseUnmigrated = Effect.gen(function* () {
   }
 });
 
-// Held so no data-folder move starts mid command. A store-only write needs none, since a
-// move's store refuses it.
+// Held so no data-folder move starts mid command. A store-only write needs
+// none, since a move's store refuses it.
 const holdingLock = Layer.effectDiscard(
   Effect.flatMap(DataDirLock.DataDirLock, (lock) => lock.held),
 );
@@ -79,6 +80,7 @@ export const changingWithFix = <
 ) =>
   Command.provide(command, (input) => (input.fix ? holdingLock : Layer.empty));
 
-// Opens the store inside each run, so a store that won't open still gets its checklist.
+// Opens the store inside each run, so a store that won't open still gets its
+// checklist.
 export const doctor = (flavor: Flavor) =>
   doctorLayer({ flavor, open, nativefs });

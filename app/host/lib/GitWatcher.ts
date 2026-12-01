@@ -39,7 +39,8 @@ const OPERATION_MARKERS = [
   "rebase-apply",
 ];
 
-// Allowlist prevents watch loops from objects/, logs/, FETCH_HEAD, and .lock files.
+// Allowlist prevents watch loops from objects/, logs/, FETCH_HEAD, and .lock
+// files.
 const RELEVANT = [
   /^(HEAD|ORIG_HEAD|packed-refs)$/,
   /^config$/,
@@ -126,7 +127,8 @@ const gitStateOf = (gitDir: string) =>
     const stampIfThere = (relative: string) =>
       fs.stat(path.join(gitDir, relative)).pipe(
         Effect.map((info) => {
-          // Directory mtime moves on transient .lock files, so only presence counts.
+          // Directory mtime moves on transient .lock files, so only presence
+          // counts.
           if (info.type === "Directory") return `${relative}@dir`;
           const ino = Option.getOrElse(info.ino, () => 0);
           const mtime = Option.match(info.mtime, {
@@ -143,7 +145,8 @@ const gitStateOf = (gitDir: string) =>
       fs
         .readFileString(path.join(gitDir, relative))
         .pipe(Effect.catchIf(isNotFound, () => Effect.succeed("")));
-    // Recursive readDirectory also fails NotFound if a nested dir disappears mid-walk.
+    // Recursive readDirectory also fails NotFound if a nested dir disappears
+    // mid-walk.
     const listed = (relative: string, recursive: boolean) => {
       const dir = path.join(gitDir, relative);
       return fs
@@ -243,7 +246,8 @@ const make = Effect.gen(function* () {
   >();
   let beats = 0;
   const failing = new Set<string>();
-  // Keep at most one in-flight read per project so a hung volume doesn't exhaust the thread pool.
+  // Keep at most one in-flight read per project so a hung volume doesn't
+  // exhaust the thread pool.
   const reads = yield* FiberMap.make<string>();
 
   const readProject = (projectPath: string) =>
@@ -283,7 +287,8 @@ const make = Effect.gen(function* () {
   };
 
   const checkoutsOf = new Map<string, ReadonlySet<string>>();
-  // Trailing / on folders ensures deleted folders still match dir-only .gitignore rules.
+  // Trailing / on folders ensures deleted folders still match dir-only
+  // .gitignore rules.
   const verdictsOf = new Map<string, Map<string, boolean>>();
 
   const ignoredOf = (checkout: string, asked: ReadonlySet<string>) =>
@@ -464,7 +469,8 @@ const make = Effect.gen(function* () {
           Effect.flatMap((seen) =>
             Effect.andThen(
               seen === null ? Effect.void : filesChanged(projectId),
-              // Forked so restarting the tree watch doesn't interrupt this fiber.
+              // From a fiber of its own, since restarting the tree watch stops
+              // this one.
               seen === "rules"
                 ? Effect.forkDetach(
                     FiberMap.run(
@@ -481,7 +487,8 @@ const make = Effect.gen(function* () {
       Effect.ignore,
     );
 
-  // Skip checkouts nested inside another watched checkout to avoid double-counting.
+  // Skip checkouts nested inside another watched checkout to avoid
+  // double-counting.
   const followTrees = (projectId: string, checkouts: ReadonlySet<string>) =>
     Effect.gen(function* () {
       checkoutsOf.set(projectId, checkouts);
@@ -549,7 +556,8 @@ const make = Effect.gen(function* () {
       Stream.debounce(DEBOUNCE_MS),
       Stream.runForEach(() =>
         Effect.gen(function* () {
-          // Consume before reading so events arriving during the read start the next burst.
+          // Consume before reading so events arriving during the read start the
+          // next burst.
           const heardGit = hearingGit.delete(projectId);
           const read = stalled.has(projectId)
             ? ("busy" as const)
@@ -654,7 +662,8 @@ const make = Effect.gen(function* () {
         stalled.delete(project.id);
         const quiet = (hearing.get(project.id) ?? -2) < beats - 1;
         const moved = yield* apply(project.id, project.path, read);
-        // Record git move even while debouncing so the pending watch fire promotes to git.
+        // Record git move even while debouncing so the pending watch fire
+        // promotes to git.
         if (moved === "git") hearingGit.add(project.id);
         if (quiet) {
           yield* signal(

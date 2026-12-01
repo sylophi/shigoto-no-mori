@@ -33,7 +33,8 @@ export function sortEntries(
     case "manifest":
       return mapped;
     case "manual": {
-      // Stored places first, then the rest (added since, or never arranged) in file order.
+      // Stored places first, then the rest (added since, or never arranged) in
+      // file order.
       const rank = new Map(order.map((name, i) => [name, i]));
       const unranked = order.length;
       return mapped.toSorted(
@@ -52,7 +53,8 @@ export function sortEntries(
   }
 }
 
-// Pins only count under the "manual" sort. Null leaves the row to show as many as fit.
+// Pins only count under the "manual" sort. Null leaves the row to show as many
+// as fit.
 export function pinnedEntries(
   sorted: SortableEntry[],
   mode: PackageScriptSortMode,

@@ -1,4 +1,5 @@
-// Transient on purpose, to keep the noise down on a fresh window.
+// Transient on purpose, to keep the noise down on a fresh window, all but the
+// inline list's folded projects (useCollapsedProjects).
 import { useState } from "react";
 import { useCollapsedProjects } from "@/hooks/projects/useCollapsedProjects";
 import { withMember, withToggled } from "@shigomori/ui/lib/toggleSet.ts";
@@ -29,7 +30,8 @@ type FoldKind = StartsShut | keyof typeof NONE_SHUT;
 
 const startsShut = (kind: FoldKind): kind is StartsShut => kind in NONE_OPENED;
 
-// By group key, so a repo keeps its folds whichever device the forest is narrowed to.
+// By group key, so a repo keeps its folds whichever device the forest is
+// narrowed to.
 const worktreeGroupKey = (groupKey: string, prefix: string) =>
   `${groupKey}\n${prefix}`;
 
@@ -43,7 +45,8 @@ export function useForestFolds() {
       setShut((prev) => ({ ...prev, [kind]: withToggled(key)(prev[kind]) }));
     }
   };
-  // Sets rather than flips, so a second call before the first lands is harmless.
+  // Sets rather than flips, so a second call before the first lands is
+  // harmless.
   const open = (kind: FoldKind, key: string) => {
     if (startsShut(kind)) {
       setOpened((prev) => ({

@@ -9,7 +9,8 @@ import * as ProcessTable from "./ProcessTable.ts";
 export type RunningScript = {
   readonly runId: string;
   readonly ownerPid: number;
-  // On Windows the helper that holds a lifecycle script in a job.
+  // The script's shell, or on Windows the helper that holds a lifecycle
+  // script in a job.
   readonly pid: number;
   // A PTY run's does, while a lifecycle script runs in the app's group.
   readonly groupLeader: boolean;

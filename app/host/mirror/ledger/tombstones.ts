@@ -57,7 +57,8 @@ export const makeTombstones = ({
     // Tracks CLI-initiated deletes whose cleanup spans two IPC calls.
     const fromTerminal = new Map<string, Stopped>();
 
-    // Called after delete or relocate completes. Relocates pass the pre-move path-derived id.
+    // Called after delete or relocate completes. Relocates pass the pre-move
+    // path-derived id.
     const stopMirrorsForWorktree = Effect.fn(
       "MirrorLedger.stopMirrorsForWorktree",
     )(function* (localWorktreeId: string) {
@@ -89,7 +90,8 @@ export const makeTombstones = ({
         );
       });
 
-    // Verify branch tip and file settlement before deleting copies so unsynced work is kept.
+    // Verify branch tip and file settlement before deleting copies so unsynced
+    // work is kept.
     const lookAtCopiesOf = Effect.fn("MirrorLedger.lookAtCopiesOf")(
       function* (localWorktreeId: string, branch: string, tip: string) {
         const looks = new Map<string, MovedSource>();
@@ -115,8 +117,9 @@ export const makeTombstones = ({
       Effect.provideService(PeerReach, reach),
     );
 
-    // Confirm settlement before and after reading peerHolding, before delete kills the stream.
-    // Primary checkouts (mirror/*) are never deleted.
+    // Confirm settlement before and after reading peerHolding, before delete
+    // kills the stream. A primary's copy (on mirror/<branch>) takes nothing: a
+    // primary is never deleted.
     const lookAtOriginalOf = Effect.fn("MirrorLedger.lookAtOriginalOf")(
       function* (worktreeId: string, branch: string, tip: string) {
         const stream = streams.mirrorStreamInto(worktreeId);
@@ -153,7 +156,8 @@ export const makeTombstones = ({
       Effect.provideService(PeerReach, reach),
     );
 
-    // Pause before deleting files so Mutagen does not sync deletions to the peer.
+    // Pause before deleting files so Mutagen does not sync deletions to the
+    // peer.
     const pauseMirrorsOn = Effect.fn("MirrorLedger.pauseMirrorsOn")(function* (
       localWorktreeIds: readonly string[],
     ) {

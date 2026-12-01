@@ -1,4 +1,5 @@
-// On stderr so a command's result stays clean: `cd "$(sm path)"` opens it and still cds.
+// On stderr so a command's result stays clean: `cd "$(sm path)"` opens it and
+// still cds.
 import * as Effect from "effect/Effect";
 import { Cancelled } from "./errors.ts";
 import { alignRows, note, Output, styles } from "./output.ts";

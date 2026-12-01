@@ -1,4 +1,5 @@
-// The remote marker's "Up to date" stays outside on purpose: it is the marker's own.
+// The remote marker's "Up to date" stays outside on purpose: it is the marker's
+// own.
 import type { SyncTone } from "../views/worktreeDetail/SyncActionButtonView.tsx";
 import {
   ArrowDown,
@@ -201,7 +202,8 @@ export function worktreeSyncView(worktree: Worktree): WorktreeSyncView {
   return { ...view, state, waiting, move: waiting ? null : view.move };
 }
 
-// A rebase or merge needs a clean tree, so the move waits rather than fail after the click.
+// A rebase or merge needs a clean tree, so the move waits rather than fail
+// after the click.
 export function canSyncFromPrimary(worktree: Worktree): boolean {
   return (
     !worktree.isPrimary &&

@@ -345,7 +345,8 @@ const make = Effect.gen(function* () {
   const { binaryName: binary } = paths;
   const path = yield* Path.Path;
 
-  // Refuse blank --to/--from so an unset shell var does not fall back to the default device.
+  // Refuse blank --to/--from so an unset shell var does not fall back to the
+  // default device.
   const checkDeviceFlags = (flags: TransferFlags) => {
     for (const name of ["to", "from"] as const) {
       const value = flags[name];
@@ -487,7 +488,8 @@ const make = Effect.gen(function* () {
     if (input.into !== undefined && input.into.trim() === "") {
       return yield* refused(binary, "into-blank");
     }
-    // Resolve local --into against cwd, but send remote paths as typed so ~ expands on the peer.
+    // Resolve local --into against cwd, but send remote paths as typed so ~
+    // expands on the peer.
     const cloneInto =
       input.into === undefined
         ? {}

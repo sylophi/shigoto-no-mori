@@ -1,5 +1,6 @@
-// Scrubs GIT_* vars (e.g. from pre-commit hooks) and disables global/system git config
-// so test git invocations never touch this repository or trigger user signing keys.
+// Scrubs GIT_* vars (e.g. from pre-commit hooks) and disables global/system git
+// config so test git invocations never touch this repository or trigger user
+// signing keys.
 import { dirname } from "node:path";
 
 const repositoryRoot = dirname(import.meta.dirname);

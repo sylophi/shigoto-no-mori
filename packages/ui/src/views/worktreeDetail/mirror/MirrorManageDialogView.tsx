@@ -301,7 +301,8 @@ function PairEnd({
   );
 }
 
-// Hide file count and git status while paused because the engine tears down its scan.
+// Hide file count and git status while paused because the engine tears down its
+// scan.
 function Facts({
   session,
   paused,

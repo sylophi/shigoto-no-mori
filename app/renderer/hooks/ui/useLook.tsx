@@ -60,7 +60,8 @@ function readBootHint(): Look {
       theme === "light" || theme === "dark" || theme === "system"
         ? theme
         : "system",
-    // Default is on: only an explicit "false" disables doubutsu before config loads.
+    // Default is on: only an explicit "false" disables doubutsu before config
+    // loads.
     ...resolveDoubutsuPicks({
       doubutsu: readStored(STORAGE_KEYS.doubutsu) !== "false",
       lightTheme:
@@ -88,7 +89,8 @@ export function LookProvider({
   fromRoot,
   children,
 }: {
-  // When true (e.g. embedded frames), read the theme from root instead of writing settings to it.
+  // When true (e.g. embedded frames), read the theme from root instead of
+  // writing settings to it.
   fromRoot: boolean;
   children: ReactNode;
 }) {
@@ -96,7 +98,8 @@ export function LookProvider({
   const root = useWindowRoot();
   const rootTheme = useRootTheme(root);
   const { data: config, isLoading } = useClientConfig();
-  // Read live rather than captured at mount so cache clears see the current localStorage mirror.
+  // Read live rather than captured at mount so cache clears see the current
+  // localStorage mirror.
   const saved: Look = isLoading ? readBootHint() : lookOf(config ?? {});
   const [override, setOverrideState] = useState<Partial<Look> | null>(null);
   const setOverride = (next: Partial<Look> | null) => {
@@ -110,7 +113,8 @@ export function LookProvider({
   };
   usePauseAnimationsOnBattery();
 
-  // Clear during render once saved catches up so no committed frame holds a stale override.
+  // Clear during render once saved catches up so no committed frame holds a
+  // stale override.
   if (
     override !== null &&
     applied.theme === saved.theme &&
@@ -140,7 +144,8 @@ export function LookProvider({
       : applied.theme;
   const active = activeTheme(applied, resolved);
 
-  // Runs before paint to avoid flashing the boot mirror. Native controls follow color-scheme, not the class.
+  // Runs before paint to avoid flashing the boot mirror. Native controls follow
+  // color-scheme, not the class.
   useLayoutEffect(() => {
     if (fromRoot) return;
     root.classList.toggle("dark", resolved === "dark");

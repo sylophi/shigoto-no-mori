@@ -76,7 +76,8 @@ export class Registry extends Context.Service<
     readonly projects: Effect.Effect<ReadonlyArray<RegisteredProject>>;
     // The registry's, then terrier's while that integration is on.
     readonly listed: Effect.Effect<ReadonlyArray<ListedProject>>;
-    // Unordered, over a terrier listing the caller also reads for whether terrier answered.
+    // Unordered, over a terrier listing the caller also reads for whether
+    // terrier answered.
     readonly listedOver: (
       listing: Terrier.TerrierListing,
     ) => Effect.Effect<ReadonlyArray<ListedProject>>;
@@ -84,7 +85,8 @@ export class Registry extends Context.Service<
     readonly rows: (options?: {
       readonly rescanIconMisses?: boolean;
     }) => Effect.Effect<ReadonlyArray<ProjectRow>>;
-    // Under its terrier id when terrier lists the path, so its state carries over.
+    // Under its terrier id when terrier lists the path, so its state carries
+    // over.
     readonly register: (input: {
       readonly name: string;
       readonly path: string;
@@ -134,7 +136,8 @@ export class Registry extends Context.Service<
       readonly snapshots: ReadonlySet<string>;
       readonly unshelved: ReadonlySet<string>;
     }>;
-    // The shelf snapshot stays behind: a move can give every file a fresh mtime.
+    // The shelf snapshot stays behind: a move can give every file a fresh
+    // mtime.
     readonly moveWorktree: (from: string, to: string) => Effect.Effect<void>;
     readonly deviceId: Effect.Effect<string>;
   }
@@ -268,7 +271,8 @@ const make = Effect.gen(function* () {
             }
             yield* sql`DELETE FROM projects WHERE id = ${project.id}`;
           } else {
-            // No row of its own to delete, so the list's watchers are told by hand.
+            // No row of its own to delete, so the list's watchers are told by
+            // hand.
             yield* sql`UPDATE changes SET version = version + 1 WHERE name = 'projects'`;
           }
           yield* forgetKept(project);

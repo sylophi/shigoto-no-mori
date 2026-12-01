@@ -108,7 +108,7 @@ export const makeHistory = ({
     // Children before parents, so a merge never lists its side above what
     // it was merged into. Without a base it is HEAD as `git log` lists it:
     // sorting all of HEAD walks every commit of a repository that has no
-    // commit-graph. `merges` include the first commit: the commit menu
+    // commit-graph. `merges` carry each merge's first parent: the commit menu
     // won't rewrite across one, and a merge on top is undone back to its
     // first parent.
     const readBranchHistory = Effect.fn("Git.readBranchHistory")(function* (

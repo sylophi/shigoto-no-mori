@@ -138,7 +138,8 @@ export const make = (
       peerUnavailableReason: (deviceId) => keeper.unavailableReason(deviceId),
     });
 
-    // Registered before keeper's finalizer (LIFO) so peers close after the keeper stops redialing.
+    // Registered before keeper's finalizer (LIFO) so peers close after the
+    // keeper stops redialing.
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => handlers.closeDirectPeers()),
     );

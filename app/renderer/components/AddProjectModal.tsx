@@ -41,7 +41,8 @@ function AddProjectDialog() {
   const { setAddProjectOpen } = useOverlays();
   const onClose = () => setAddProjectOpen(false);
   const [mode, setMode] = useState<AddProjectMode>("existing");
-  // Held above the per-device views, so what was typed survives a change of device.
+  // Held above the per-device views, so what was typed survives a change of
+  // device.
   const [query, setQuery] = useState("~/");
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
@@ -83,7 +84,8 @@ function AddProjectDialog() {
               tabs={tabs}
               selectedId={picked.deviceId}
               onSelect={pick}
-              // phone:px-3 as well: the bar's own phone:px-4 outlives a bare px-3.
+              // phone:px-3 as well: the bar's own phone:px-4 outlives a bare
+              // px-3.
               className="px-3 phone:px-3"
             />
           )

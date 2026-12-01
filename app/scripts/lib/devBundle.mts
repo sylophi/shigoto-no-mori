@@ -123,7 +123,8 @@ export function ensureDevBundle(): string {
       plutilReplace(plist, "CFBundleIdentifier", "string", bundleId);
       plutilReplace(plist, "CFBundleName", "string", devName);
       plutilReplace(plist, "CFBundleDisplayName", "string", devName);
-      // So a dev build's first LAN dial and terminal tool get their prompts too.
+      // So a dev build's first LAN dial and terminal tool get their prompts
+      // too.
       for (const [key, description] of Object.entries({
         NSLocalNetworkUsageDescription: LOCAL_NETWORK_USAGE_DESCRIPTION,
         NSAppleEventsUsageDescription: APPLE_EVENTS_USAGE_DESCRIPTION,

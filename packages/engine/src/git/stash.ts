@@ -1,5 +1,6 @@
 // The stash list is shared by every worktree, so a stash is addressed by its
-// commit hash: stash@{n} positions shift whenever any worktree stashes or drops.
+// commit hash: stash@{n} positions shift whenever any worktree stashes or
+// drops.
 import type { StashEntry } from "@shigomori/contracts/schemas";
 import * as Effect from "effect/Effect";
 import { splitZ } from "../gitParse.ts";

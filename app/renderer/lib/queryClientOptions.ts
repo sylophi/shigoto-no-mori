@@ -32,7 +32,8 @@ declare module "@tanstack/react-query" {
   }
 }
 
-// Retries when a shared fetch is cancelled because the last mounted observer unmounted.
+// Retries when a shared fetch is cancelled because the last mounted observer
+// unmounted.
 export function throughCancel<A>(
   read: () => Promise<A>,
   rejoins = 3,
@@ -44,7 +45,8 @@ export function throughCancel<A>(
   );
 }
 
-// Remote refusals are normal permission state rendered inline, not toast errors.
+// Remote refusals are normal permission state rendered inline, not toast
+// errors.
 export function gatedHostReadMeta(remote: boolean, errorTitle: string) {
   return remote ? { silentError: true } : { errorTitle };
 }
@@ -65,16 +67,21 @@ export function createAppQueryClient(
 ): QueryClient {
   return new QueryClient({
     defaultOptions: {
-      // Local host IPC works offline. Remote and hub calls handle their own reconnect.
+      // Local host IPC works offline. Remote and hub calls handle their own
+      // reconnect.
       queries: {
         networkMode: "always",
-        // Needed because networkMode "always" disables refetchOnReconnect by default.
+        // Needed because networkMode "always" disables refetchOnReconnect by
+        // default.
         refetchOnReconnect: true,
-        // Use true, not "always", so per-query staleTime opt-outs are respected.
+        // Use true, not "always", so per-query staleTime opt-outs are
+        // respected.
         refetchOnWindowFocus: true,
         refetchOnMount: true,
         staleTime: 0,
-        // Retry indefinitely while the local host restarts. Skip retries on deterministic failures.
+        // Retry indefinitely while the local host restarts. Skip retries on
+        // deterministic failures, and on the hub's rate limit, which
+        // accountDevicesQueryOptions waits out instead.
         retry: (failureCount, error) =>
           isOwnAppDrop(error) ||
           (failureCount < 3 &&
@@ -89,7 +96,8 @@ export function createAppQueryClient(
     queryCache: new QueryCache({
       onError: (err, query) => {
         if (query.meta?.silentError) return;
-        // Surfaced by status UI, page missing states, or host band rather than per-query toasts.
+        // Surfaced by status UI, page missing states, or host band rather than
+        // per-query toasts.
         if (isNoDirectConnectionError(err)) return;
         if (isNotSharingError(err)) return;
         if (isModuleOutdatedError(err)) return;
@@ -101,7 +109,8 @@ export function createAppQueryClient(
     mutationCache: new MutationCache({
       onError: (err, _vars, _ctx, mutation) => {
         if (isCancelledError(err)) return;
-        // Must run before silentError because inline retry prompts do not handle refusals or version mismatches.
+        // Must run before silentError because inline retry prompts do not
+        // handle refusals or version mismatches.
         if (isCommandRefusedError(err)) {
           const label =
             err.deviceId === undefined

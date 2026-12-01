@@ -6,7 +6,8 @@ import { VoidSchema } from "../schemas/index.ts";
 import { DeviceIconSchema } from "../deviceIcon.ts";
 import { LoginCodeSchema } from "./login.ts";
 
-// Client-scoped on purpose: the account belongs to the machine showing the window.
+// Client-scoped on purpose: the account belongs to the machine showing the
+// window.
 
 const AccountStatusSchema = Schema.Struct({
   configured: Schema.Boolean,
@@ -15,7 +16,8 @@ const AccountStatusSchema = Schema.Struct({
   deviceName: Schema.String,
   deviceIcon: DeviceIconSchema,
   detectedDeviceIcon: DeviceIconSchema,
-  // A dev profile's --clone-login copy: ending the Clerk session here ends it there too.
+  // A dev profile's --clone-login copy: ending the Clerk session here ends it
+  // there too.
   sharedSignIn: Schema.Boolean,
   codeSignIn: Schema.Boolean,
 });
@@ -33,7 +35,8 @@ export const accountContract = defineContract(
   // Not deferred like signOut: nothing local stands in for "still enrolled".
   invoke("revokeDevice", DeviceIdSchema, VoidSchema),
   invoke("listDevices", VoidSchema, Schema.Array(DeviceInfoSchema)),
-  // Without asking the hub, so a window loaded while the hub is away can list its peers.
+  // Without asking the hub, so a window loaded while the hub is away can list
+  // its peers.
   invoke("lastListedDevices", VoidSchema, Schema.Array(DeviceInfoSchema)),
   invoke(
     "setDeviceName",
@@ -51,10 +54,11 @@ export const accountContract = defineContract(
   ),
   invoke("acceptsCommands", VoidSchema, Schema.Boolean),
   invoke("setAcceptsCommands", Schema.Boolean, VoidSchema),
-  // Carries the account, so a listener tells a rename from a sign-out or switch without a status read.
+  // Carries the account, so a listener tells a rename from a sign-out or switch
+  // without a status read.
   push("changed", Schema.Struct({ accountId: Schema.NullOr(Schema.String) })),
-  // Apart from `changed` so the toggle doesn't thrash status queries. Tagged remote because
-  // the switch is this host's answer to its peers.
+  // Apart from `changed` so the toggle doesn't thrash status queries. Tagged
+  // remote because the switch is this host's answer to its peers.
   push("commandAccessChanged", Schema.Boolean, {
     remote: true,
   }),

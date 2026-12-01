@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-// All at once under reduced motion or on a server. For a text that stays put: a new one wants a new component.
+// All at once under reduced motion or on a server. For a text that stays put: a
+// new one wants a new component.
 export function useTypedText(
   text: string,
   { delayMs = 0, letterMs = 28 }: { delayMs?: number; letterMs?: number } = {},

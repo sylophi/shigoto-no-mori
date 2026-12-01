@@ -14,7 +14,8 @@ const LINK_KINDS: ReadonlySet<MirrorEventKind> = new Set([
   "disconnected",
 ]);
 
-// Mutagen error substrings for dropped streams (disconnections, not sync failures).
+// Mutagen error substrings for dropped streams (disconnections, not sync
+// failures).
 const LINK_WORDS = [
   "unable to send ",
   "unable to receive ",
@@ -34,7 +35,8 @@ const isLinkError = (error: string) =>
 
 type Seen = {
   connected: boolean;
-  // Tracks an unrecovered disconnect so only regained connections log connected.
+  // Tracks an unrecovered disconnect so only regained connections log
+  // connected.
   lostConnection: boolean;
   halted: boolean;
   lastError: string;
@@ -77,7 +79,8 @@ export function createMirrorHistory(deps: {
   ): void {
     if (localWorktreeId === "") return;
     const thread = events[localWorktreeId] ?? [];
-    // Suppress duplicate link chatter from pause/reopen while allowing repeated conflict or git rows.
+    // Suppress duplicate link chatter from pause/reopen while allowing repeated
+    // conflict or git rows.
     const newest = thread[0];
     if (
       LINK_KINDS.has(kind) &&
@@ -132,8 +135,9 @@ export function createMirrorHistory(deps: {
       const previous = seen.get(session.session);
       const connected = session.local.connected && session.remote.connected;
       const error = session.lastError ?? "";
-      // Stay quiet on initial connect and deliberate pauses. After a restart or reopen,
-      // seed lostConnection from the thread so a subsequent reconnect is still logged.
+      // Stay quiet on initial connect and deliberate pauses. After a restart or
+      // reopen, seed lostConnection from the thread so a subsequent reconnect
+      // is still logged.
       const lost =
         !connected &&
         (previous === undefined
@@ -143,13 +147,16 @@ export function createMirrorHistory(deps: {
         connected,
         lostConnection: lost,
         halted: isHaltedStatus(session.status),
-        // Preserve previous non-link error while disconnected, since link drops report as disconnected.
+        // A link error is the loss the disconnected row says, and no error
+        // while the link is down isn't a recovery, so the last noted error
+        // stands for both.
         lastError:
           isLinkError(error) || (!connected && error === "")
             ? (previous?.lastError ?? "")
             : error,
         conflicts: session.conflicts.length + session.excludedConflicts,
-        // Hold the previous verdict while follow is off so later recovery still logs.
+        // Hold the previous verdict while follow is off so later recovery still
+        // logs.
         git:
           git?.status === "off"
             ? (previous?.git ?? null)
@@ -188,7 +195,8 @@ export function createMirrorHistory(deps: {
         if (gitTroubled(next.git)) {
           note(localWorktreeId, `git-${next.git}`, git.detail);
         } else if (next.git === "synced" && gitTroubled(previous.git)) {
-          // Only log git-synced when recovering from trouble, not on initial sync.
+          // Only log git-synced when recovering from trouble, not on initial
+          // sync.
           note(localWorktreeId, "git-synced", "");
         }
       }

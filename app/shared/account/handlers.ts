@@ -165,6 +165,8 @@ export function makeAccountHandlers(
     icon === (await shell.detectedIcon()) ? undefined : icon;
 
   const enroll = async (token: string): Promise<AccountStatus> => {
+    // An enrollment starts with the command switch off, however the last one
+    // ended.
     const { acceptsCommandsFor, ...profile } = shell.profile().read();
     if (acceptsCommandsFor !== undefined) {
       shell.profile().write(profile);
@@ -185,6 +187,7 @@ export function makeAccountHandlers(
     return status();
   };
 
+  // Commands are refused from the first moment, ahead of the sign-out.
   const signOut = async (): Promise<void> => {
     const store = shell.profile();
     const { acceptsCommandsFor: _, ...rest } = store.read();
@@ -226,7 +229,8 @@ export function makeAccountHandlers(
       );
     },
 
-    // Revoking an offline peer changes no roster, so notify listeners explicitly.
+    // Revoking an offline peer changes no roster, so notify listeners
+    // explicitly.
     revokeDevice: async (deviceId) => {
       await shell.device.removeDevice(deviceId);
       await shell.changed();
@@ -239,7 +243,8 @@ export function makeAccountHandlers(
       const askedWith = shell.profile().read();
       const devices = await shell.device.listDevices();
       lastListed = { accountId, devices };
-      // Adopt peer-made name or icon changes unless a local write happened during the fetch.
+      // Adopt peer-made name or icon changes unless a local write happened
+      // during the fetch.
       const self = await shell.deviceId();
       const listed = devices.find((device) => device.deviceId === self);
       if (listed === undefined) return [...devices];

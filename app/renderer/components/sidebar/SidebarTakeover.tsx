@@ -10,9 +10,10 @@ import {
   SidebarTakeoverView,
 } from "@shigomori/ui/views/sidebar/SidebarTakeoverView.tsx";
 
-// The page portals its list in, so the list keeps the page's context (the device scope).
-// Claims are a count, so one page's cleanup can't drop the next page's claim.
-// They're taken in a layout effect, so the tree never paints beside the page's list.
+// The page portals its list in, so the list keeps the page's context (the
+// device scope). Claims are a count, so one page's cleanup can't drop the next
+// page's claim. They're taken in a layout effect, so the tree never paints
+// beside the page's list.
 const claims = createExternalStore(0);
 const slot = createExternalStore<HTMLElement | null>(null);
 

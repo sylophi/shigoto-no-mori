@@ -420,7 +420,8 @@ export const stageAttachmentFromUrl = Effect.fn(
   return fetched;
 });
 
-// Block private hosts on every redirect hop to prevent SSRF into local services.
+// Block private hosts on every redirect hop to prevent SSRF into local
+// services.
 const MAX_REDIRECTS = 5;
 
 const fetchLink = Effect.fnUntraced(function* (url: string) {
@@ -530,7 +531,8 @@ export const createPullRequest = Effect.fn("NewPullRequest.create")(
 
     yield* pushForPullRequest(cwd, project.path);
 
-    // Join values with = because titles, logins, and labels may start with a dash.
+    // Join values with = because titles, logins, and labels may start with a
+    // dash.
     const args = [
       "pr",
       "create",
@@ -567,7 +569,8 @@ export const createPullRequest = Effect.fn("NewPullRequest.create")(
       Effect.catchTags({
         GhActionError: (err) =>
           Effect.gen(function* () {
-            // Partial attachment failure still creates the PR and exits non-zero, leaving local paths in the body.
+            // Partial attachment failure still creates the PR and exits
+            // non-zero, leaving local paths in the body.
             const url = pullRequestUrlOf(ghStream(err, "stdout"));
             if (url) {
               const unpublished = yield* restoreStagedReferences(
@@ -587,7 +590,8 @@ export const createPullRequest = Effect.fn("NewPullRequest.create")(
                 warning: [err.message, unpublished].filter(Boolean).join("\n"),
               });
             }
-            // Check raw stderr because cobra appends usage text after the error line.
+            // Check raw stderr because cobra appends usage text after the error
+            // line.
             if (ghStream(err, "stderr").includes("unknown flag: --attach")) {
               return yield* new GhActionError({
                 reason: "Attaching files needs GitHub CLI 2.99 or newer.",
@@ -602,7 +606,8 @@ export const createPullRequest = Effect.fn("NewPullRequest.create")(
   },
 );
 
-// gh --attach resolves paths relative to cwd (the worktree), so rewrite ./<name> outside code spans.
+// gh --attach resolves paths relative to cwd (the worktree), so rewrite
+// ./<name> outside code spans.
 function pointAtStaged(
   body: string,
   staged: readonly { name: string; path: string }[],
@@ -644,7 +649,8 @@ function pointAtStaged(
     .join("\n");
 }
 
-// Push an explicit refspec so push.default=matching does not push unrelated branches.
+// Push an explicit refspec so push.default=matching does not push unrelated
+// branches.
 const pushForPullRequest = Effect.fnUntraced(function* (
   cwd: string,
   projectPath: string,
@@ -666,7 +672,8 @@ const pushForPullRequest = Effect.fnUntraced(function* (
   yield* (yield* Git.Git).publish({ worktree: cwd, repo: projectPath });
 });
 
-// gh parses list flags as CSV, so quote values with commas, quotes, or edge whitespace.
+// gh parses list flags as CSV, so quote values with commas, quotes, or edge
+// whitespace.
 function csv(value: string): string {
   return /[",\n\r]|^\s|\s$/.test(value)
     ? `"${value.replaceAll('"', '""')}"`

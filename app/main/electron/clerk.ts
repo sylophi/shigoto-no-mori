@@ -1,5 +1,6 @@
-// Both dev and packaged modes serve the renderer over a custom scheme: clerk-js rejects
-// file:// null origins, OAuth redirects target the scheme, and Clerk FAPI rejects http Origin with Authorization.
+// Both dev and packaged modes serve the renderer over a custom scheme: clerk-js
+// rejects file:// null origins, OAuth redirects target the scheme, and Clerk
+// FAPI rejects http Origin with Authorization.
 import { flavor } from "../flavor";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -25,7 +26,8 @@ export function rendererSchemeUrl(): string {
   return `${rendererSchemeOrigin(flavor)}/`;
 }
 
-// Cache in memory to avoid an OS keychain decrypt on every clerk-js session refresh.
+// Cache in memory to avoid an OS keychain decrypt on every clerk-js session
+// refresh.
 function memoizedTokenStorage(): TokenStorage {
   const cache = new Map<string, string | null>();
   return {
@@ -50,7 +52,8 @@ function memoizedTokenStorage(): TokenStorage {
   };
 }
 
-// Must run before app ready (scheme privilege registration) and after dev userData setup.
+// Must run before app ready (scheme privilege registration) and after dev
+// userData setup.
 export function createDesktopClerkBridge(): { cleanup: () => void } {
   const bridge = createClerkBridge({
     storage: memoizedTokenStorage(),
@@ -74,8 +77,9 @@ function forRendererHost(serve: (url: URL) => Response | Promise<Response>) {
 
 function proxyHandler(devServerUrl: string): SchemeHandler {
   return forRendererHost((url) => {
-    // Mutate a URL built from devServerUrl instead of resolving url.pathname against it,
-    // so protocol-relative paths like //evil.example cannot redirect privileged fetches.
+    // Mutate a URL built from devServerUrl instead of resolving url.pathname
+    // against it, so protocol-relative paths like //evil.example cannot
+    // redirect privileged fetches.
     const target = new URL(devServerUrl);
     target.pathname = url.pathname;
     target.search = url.search;

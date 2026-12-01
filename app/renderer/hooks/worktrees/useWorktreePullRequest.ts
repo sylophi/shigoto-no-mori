@@ -59,9 +59,9 @@ export function useWorktreePullRequest(
         ),
       ),
     enabled: options.enabled ?? true,
-    // The sweep's map doesn't carry the merge state, so poll briefly. Not during
-    // a merge or draft toggle: its optimistic write reads as settling, and a
-    // poll landing mid-mutation would put the old state back.
+    // The sweep's map doesn't carry the merge state, so poll briefly. Not
+    // during a merge or draft toggle: its optimistic write reads as settling,
+    // and a poll landing mid-mutation would put the old state back.
     refetchInterval: (query) => {
       const pr = query.state.data;
       if (!pr || !mergeStateSettling(pr)) {

@@ -84,7 +84,8 @@ function BranchCommits({
   const base = history.base;
   const unpushed = new Set(history.unpushed);
 
-  // Without a base, paginate by offset because merge history has no single cutoff commit.
+  // Without a base, paginate by offset because merge history has no single
+  // cutoff commit.
   const earlier = base
     ? { from: (history.more && own.at(-1)?.hash) || base.hash }
     : history.more

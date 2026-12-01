@@ -39,8 +39,9 @@ function removeNotificationShortcut(): void {
   rmSync(shortcut);
 }
 
-// A Squirrel-to-Velopack upgrade boots once from Squirrel's app-<version> dir with
-// Squirrel's Update.exe still at root. Retry replacing it once Squirrel releases the lock.
+// A Squirrel-to-Velopack upgrade starts from Squirrel's app-<version> dir with
+// Squirrel's Update.exe still at root. Retry replacing it once Squirrel
+// releases the lock.
 export function movedToVelopack(): boolean {
   const folder = path.dirname(process.execPath);
   if (!app.isPackaged || !path.basename(folder).startsWith("app-")) {

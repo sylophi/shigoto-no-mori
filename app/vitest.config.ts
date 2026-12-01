@@ -21,7 +21,8 @@ export default defineConfig({
   test: {
     include: ["test/*.mts"],
     setupFiles: ["../test/testProcesses.setup.mts", "test/lib/hostSetup.mts"],
-    // Tests spawn real binaries and bind fixed ports, so isolate one file per fork.
+    // Tests spawn real binaries and bind fixed ports, so isolate one file per
+    // fork.
     pool: "forks",
     fileParallelism: false,
     // Cold Go builds and full mirror cycles can take minutes.

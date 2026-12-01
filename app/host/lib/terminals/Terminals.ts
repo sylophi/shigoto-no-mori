@@ -72,14 +72,16 @@ function pieces(data: string): string[] {
   }
   return out;
 }
-// Coalesce small reads into frames, flushing immediately on synchronized output end (DEC 2026).
+// Coalesce small reads into frames, flushing immediately on synchronized output
+// end (DEC 2026).
 const QUIET = Duration.millis(2);
 const BATCH = Duration.millis(16);
 const FRAME_END = "\x1b[?2026l";
 const CLIENT_BACKLOG = 64;
 const CLIENT_STALL = Duration.seconds(2);
 const RESTORE_WAIT = Duration.seconds(5);
-// UTF-16 code units: at most 768 KiB as UTF-8 so one chunk fits a framed message.
+// UTF-16 code units: at most 768 KiB as UTF-8 so one chunk fits a framed
+// message.
 const CHUNK_MAX = 256 * 1024;
 const PAUSE_AT = 1024 * 1024;
 const RESUME_AT = 256 * 1024;
@@ -88,7 +90,8 @@ const SAVE_QUIET = Duration.seconds(2);
 const SAVE_AT_MOST = Duration.minutes(1);
 const STOPPING = { graceMs: 1_000, wait: true, how: "hangup" } as const;
 const BUSY_EVERY = Duration.seconds(2);
-// Tracks DEC private modes, kitty keyboard ops, and RIS (\x1bc), skipping embedded controls except CAN/SUB.
+// Tracks DEC private modes, kitty keyboard ops, and RIS (\x1bc), skipping
+// embedded controls except CAN/SUB.
 const SCREEN_MODES = new RegExp(
   String.raw`(?:\x1b\[|\x9b)\?([\d;\x00-\x17\x19\x1c-\x1f]+)([hl])|(?:\x1b\[|\x9b)([=><])([\d;]*)u|\x1bc`,
   "g",
@@ -267,7 +270,8 @@ const make = <R, E>(options: {
     const startContext = yield* Effect.context<R>();
     const startOf = (owner: Owner) =>
       options.start(owner).pipe(Effect.provide(startContext));
-    // Return null on empty listing or uncertain errors so transient failures don't close live terminals.
+    // Return null on empty listing or uncertain errors so transient failures
+    // don't close live terminals.
     const presentIn = (
       projectId: string,
       gone: (projectId: string) => boolean,
@@ -300,7 +304,8 @@ const make = <R, E>(options: {
       ),
     );
 
-    // Gate list/lookups until restore finishes (or times out) so reconnecting clients don't see restored terminals as closed.
+    // Gate list/lookups until restore finishes (or times out) so reconnecting
+    // clients don't see restored terminals as closed.
     const back = yield* Latch.make(false);
 
     const listedSession = (terminalId: string, live = false) =>
@@ -377,7 +382,8 @@ const make = <R, E>(options: {
           }
           session.followed = followScreen(session.followed, data);
           const chunks = pieces(data);
-          // Queue into screen before publishing so an attaching client's snapshot includes these chunks.
+          // Queue into screen before publishing so an attaching client's
+          // snapshot includes these chunks.
           session.screen.write(
             data,
             { ...session.followed, seq: session.seq + chunks.length },
@@ -484,7 +490,8 @@ const make = <R, E>(options: {
           Effect.provideService(ProcessTrees.ProcessTrees, trees),
           Effect.provideService(FileSystem.FileSystem, fs),
         );
-        // Bump seq in a new incarnation so pre-restart clients perform a full reset.
+        // Bump seq in a new incarnation so pre-restart clients perform a full
+        // reset.
         const first = restored === undefined ? 0 : restored.seq + 1;
         const followed: Followed = {
           alternate: false,
@@ -528,7 +535,8 @@ const make = <R, E>(options: {
             pty.pause();
           }
         });
-        // Catch read errors so node-pty does not crash the host before the exit event arrives.
+        // Catch read errors so node-pty does not crash the host before the exit
+        // event arrives.
         pty.onError((error) => {
           log.warn(`[terminals] a terminal's PTY failed: ${error.message}`);
         });
@@ -536,7 +544,8 @@ const make = <R, E>(options: {
           Queue.offerUnsafe(reads, signal ? 128 + signal : exitCode);
         });
         yield* Effect.forkIn(pump(session, reads, backlog), scope);
-        // Registered before keepSaved so this finalizer runs after the saver stops and while the shell is still alive.
+        // Registered before keepSaved so this finalizer runs after the saver
+        // stops and while the shell is still alive.
         yield* Scope.addFinalizer(
           scope,
           Effect.gen(function* () {
@@ -691,7 +700,8 @@ const make = <R, E>(options: {
                 session.viewers -= 1;
               }),
           ).pipe(Scope.provide(subscribed));
-          // Read snapshot after subscribing and dedupe by seq so no chunk is missed.
+          // Read snapshot after subscribing and dedupe by seq so no chunk is
+          // missed.
           const { past, head } = yield* headOf;
           from = { incarnation: session.incarnation, seq: past.seq };
           const taken = yield* Queue.bounded<TerminalEvent, Cause.Done>(

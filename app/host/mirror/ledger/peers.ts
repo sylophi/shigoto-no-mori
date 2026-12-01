@@ -34,13 +34,15 @@ export const makePeers = ({
   readonly ends: Ends;
 }) =>
   Effect.sync(() => {
-    // Remembers recently ended mirrors so a peer's removal announcement arriving after gitFollow still finds the original.
+    // Remembers recently ended mirrors so a peer's removal announcement
+    // arriving after gitFollow still finds the original.
     const goneCopies = new Map<
       string,
       { readonly at: Stamp; readonly originals: readonly Original[] }
     >();
 
-    // Terminates both mirrors and one-shot transfers with departed peers, keeping copies since the peer is gone.
+    // Terminates both mirrors and one-shot transfers with departed peers,
+    // keeping copies since the peer is gone.
     const endMirrorsWithPeers = Effect.fn("MirrorLedger.endMirrorsWithPeers")(
       function* (
         stillOnAccount: (deviceId: string) => boolean,

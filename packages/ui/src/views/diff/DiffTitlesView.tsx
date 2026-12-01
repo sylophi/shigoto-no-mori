@@ -37,7 +37,7 @@ export function BranchDiffSubtitleView({
     : `${more ? `${commits}+ commits` : pluralize(commits, "commit")} since`;
 }
 
-// Only its hash when the author isn't known (a deep link), since a known
+// Only its hash when the commit isn't known (a deep link), since a known
 // one's hash ends its details' buttons.
 export function CommitBylineView({
   commit,

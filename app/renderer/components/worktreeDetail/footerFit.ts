@@ -21,7 +21,8 @@ export function useFittedLabels(
     if (!footer) return;
     const fits = () => !overflows(footer) && !overflows(leadingRef.current);
     const fit = () => {
-      // Cleared outright: a verb that stops collapsing (an armed delete) drops its rank.
+      // Cleared outright: a verb that stops collapsing (an armed delete) drops
+      // its rank.
       for (const label of footer.querySelectorAll("[data-collapsed]")) {
         label.removeAttribute("data-collapsed");
       }

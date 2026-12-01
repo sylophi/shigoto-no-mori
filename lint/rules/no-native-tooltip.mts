@@ -2,7 +2,8 @@ import type { Node, Rule } from "../types.mts";
 
 type JsxName = Node<"JSXOpeningElement">["name"];
 
-// Lowercase tags and namespaced primitives pass title to the DOM. Custom components may have their own title prop.
+// Lowercase tags and namespaced primitives pass title to the DOM. Custom
+// components may have their own title prop.
 function isDomElement(name: JsxName): boolean {
   if (name.type === "JSXIdentifier") return /^[a-z]/.test(name.name);
   return name.type === "JSXMemberExpression";

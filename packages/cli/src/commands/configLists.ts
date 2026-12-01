@@ -34,7 +34,8 @@ const entries = (doc: ConfigDoc | null, key: string) => {
   return Array.isArray(list) ? (list as ReadonlyArray<unknown>) : [];
 };
 
-// One transaction: a verb decides from the list `change` is handed, never from an earlier read.
+// One transaction: a verb decides from the list `change` is handed, never from
+// an earlier read.
 const rewrite = (
   settings: Settings,
   key: string,
@@ -136,7 +137,8 @@ export const launcherVerb = <E, R>(resolve: Effect.Effect<Settings, E, R>) =>
             if (rest.length !== 1 || ref === undefined) {
               return yield* usage(settings, "launcher rm <label-or-id>");
             }
-            // Matched in the write's own read, so an edit landing in between can't shift what goes.
+            // Matched in the write's own read, so an edit landing in between
+            // can't shift what goes.
             let outcome:
               | { readonly removed: unknown }
               | { readonly problem: string } = {
@@ -191,8 +193,8 @@ const outsideRoot = () =>
     problem: "Carry-over paths must stay within the project root.",
   });
 
-// One spelling per entry. An absolute path is read from the deepest checkout that holds it,
-// since one can sit inside another.
+// One spelling per entry. An absolute path is read from the deepest checkout
+// that holds it, since one can sit inside another.
 const carryOverPath = (project: Registry.ListedProject, raw: string) =>
   Effect.gen(function* () {
     let path = canonicalPath(raw.trim());
@@ -276,7 +278,8 @@ export const carryOverVerb = <E, R>(
             }
             const mode = input.copy ? "copy" : "symlink";
             const path = yield* carryOverPath(project, raw);
-            // Any checkout can be the source, so only none having it is worth a word.
+            // Any checkout can be the source, so only none having it is worth a
+            // word.
             const { rows } = yield* (yield* Worktrees.Worktrees).list([
               project,
             ]);

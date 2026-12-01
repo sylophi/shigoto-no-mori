@@ -62,7 +62,8 @@ function TitledHeader({
     enabled: pr !== null,
   });
   const projectStack = usePullRequestStack(worktree.projectId, worktree.branch);
-  // Only the PR that names the work. One it doesn't own (a fork's) keeps to its section.
+  // Only the PR that names the work. One it doesn't own (a fork's) keeps to its
+  // section.
   const detail = pr ? data : undefined;
   const stack = pr ? projectStack : null;
   const lineRef = useRef<HTMLDivElement>(null);

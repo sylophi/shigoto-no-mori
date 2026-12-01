@@ -85,7 +85,8 @@ const guideMcpConfig = ({ sm, dataDir, session }: GuideServer) =>
     },
   });
 
-// Allowed without asking each time: the app turns away what the user must do themselves.
+// Allowed without asking each time: the app turns away what the user must do
+// themselves.
 const guideArgs = (
   syntax: ShellSyntax,
   input: GuideServer & { readonly harness: GuideHarness },

@@ -280,7 +280,8 @@ export function PortReadoutView({
   );
 }
 
-// Keep mono and sans in one inline text run so they share a baseline instead of flex-centering separately.
+// Keep mono and sans in one inline text run so they share a baseline instead of
+// flex-centering separately.
 function PortText({
   prefix,
   port,

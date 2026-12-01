@@ -1,5 +1,5 @@
-// Builds partial index and working-tree contents directly from -U0 line ranges against HEAD
-// instead of applying patches, avoiding context-matching failures.
+// Builds partial index and working-tree contents directly from -U0 line ranges
+// against HEAD instead of applying patches, avoiding context-matching failures.
 import { isUtf8 } from "node:buffer";
 import {
   type FileHunks,
@@ -135,7 +135,8 @@ export const makeHunks = ({
         };
       });
 
-    // editable is false when the index holds staged edits not present in the working tree.
+    // editable is false when the index holds staged edits not present in the
+    // working tree.
     const readIndexed = (
       worktree: string,
       file: string,
@@ -156,7 +157,8 @@ export const makeHunks = ({
           staged.some(
             (s) =>
               sameRange(s, change) &&
-              // Normalize line endings because the index stores LF while CRLF checkouts smudge them.
+              // Normalize line endings because the index stores LF while CRLF
+              // checkouts smudge them.
               sameText(
                 linesAt(indexLines, newFrom(s), s.newCount),
                 linesAt(tree, newFrom(change), change.newCount),
@@ -283,7 +285,8 @@ export const makeHunks = ({
           );
           const snapshot = yield* snapshotPaths(worktree, [file]);
           const kept = changes.filter((c) => !picked.includes(c));
-          // --filters smudges HEAD to match working-tree line endings and filters.
+          // --filters smudges HEAD to match working-tree line endings and
+          // filters.
           const checkedOut = splitLines(
             yield* run(worktree, ["cat-file", "--filters", `HEAD:${file}`]),
           );

@@ -116,7 +116,8 @@ function devProfile(): string | null {
   }
 }
 
-// Per-flavor and per-profile userData isolates locks, tokens, credentials, and keychain items.
+// Per-flavor and per-profile userData isolates locks, tokens, credentials, and
+// keychain items.
 {
   const profile = devProfile();
   const userData = path.join(app.getPath("appData"), names.userDataDir);
@@ -129,13 +130,15 @@ function devProfile(): string | null {
 
 // Prevent dev Electron override from leaking into spawned child processes.
 delete process.env.ELECTRON_OVERRIDE_DIST_PATH;
-// Clear parent agent session env so spawned processes do not bind to the launcher's session.
+// Clear parent agent session env so spawned processes do not bind to the
+// launcher's session.
 for (const harness of HARNESSES) delete process.env[harness.sessionEnv];
 takeUpdateEndpointOverrides();
 
 let stuckNuke: readonly { readonly path: string; readonly why: string }[] = [];
 
-// app.exit skips before-quit so a losing instance never prompts or reaps the live instance's scripts.
+// app.exit skips before-quit so a losing instance never prompts or reaps the
+// live instance's scripts.
 if (!app.requestSingleInstanceLock()) {
   app.exit(headlessNuke ? NUKE_EXIT.running : 0);
 } else {
@@ -148,11 +151,13 @@ if (!app.requestSingleInstanceLock()) {
 // Must follow userData/name setup and any pending nuke cleanup.
 captureConsoleToFile();
 
-// Rebuild login shell env in parallel with Chromium startup, after the single-instance lock.
+// Rebuild login shell env in parallel with Chromium startup, after the
+// single-instance lock.
 const shellEnvReady = app.isPackaged ? applyUserShellEnv() : Promise.resolve();
 
-// Only Developer-ID-signed builds use the real keychain. Others use Chromium's mock keychain.
-// Must run after the single-instance lock and before safeStorage consumers.
+// Only Developer-ID-signed builds use the real keychain. Others use Chromium's
+// mock keychain. Must run after the single-instance lock and before safeStorage
+// consumers.
 if (currentPlatform() === "darwin") {
   if (app.isPackaged && __SM_SIGNED_MAC_BUILD__) {
     resetSafeStorageItemOnce();
@@ -303,7 +308,8 @@ app.on("ready", async () => {
   // Install before opening windows so early crashes are caught.
   installChildProcessLogging();
   installFatalRecovery({ isShuttingDown, rememberWindows });
-  // Wait for saved theme before first window, unless the layer graph fails first.
+  // Wait for saved theme before first window, unless the layer graph fails
+  // first.
   await Promise.race([
     ClientConfig.clientConfigRead(),
     graph.then(
@@ -333,7 +339,8 @@ function showHostFailure(failure: HostFailure): void {
     "[host] could not start:",
     failure.store?.report ?? failure.message,
   );
-  // Only relaunch on process crashes. A corrupt store will not recover on restart.
+  // Only relaunch on process crashes. A corrupt store will not recover on
+  // restart.
   if (
     failure.store === null &&
     !isShuttingDown() &&
@@ -374,8 +381,9 @@ app.on("before-quit", (event) => {
         quit();
         return;
       }
-      // Closing the last window triggers window-all-closed before before-quit, so the
-      // window is already gone if the user cancels. Reopen it so the app is not headless.
+      // Closing the last window triggers window-all-closed before before-quit,
+      // so the window is already gone if the user cancels. Reopen it so the app
+      // is not headless.
       reopenIfNone();
     });
 });

@@ -119,8 +119,9 @@ export const transferFilesOnce = (
     ),
   );
 
-// Only transfer ignored paths because tracked files differ across line-ending settings.
-// Fails if patterns exceed the cap or contain nested .git repos, which Mutagen skips.
+// Only transfer ignored paths because tracked files differ across line-ending
+// settings. Fails if patterns exceed the cap or contain nested .git repos,
+// which Mutagen skips.
 export const carryIgnoredOnce = <R>(
   {
     ignoreMode,
@@ -204,7 +205,9 @@ function settled(raw: MirrorSessionRaw): boolean {
   );
 }
 
-// Replica is a mirror's initial pass, which reports problems once running.
+// A file one side couldn't write or read never crossed, so a move's source
+// still holds the only one. Replica is a mirror's initial pass, which reports
+// problems once running.
 function outcome(
   raw: MirrorSessionRaw,
   direction: Direction,
@@ -247,7 +250,8 @@ const waitSettled = (
     const startedAt = now();
     let missingSince: number | null = null;
     let reportedBytes = -1;
-    // Fail dropped mid-transfer links at CONNECT_CEILING_MS instead of waiting out SETTLE_CEILING_MS.
+    // Fail dropped mid-transfer links at CONNECT_CEILING_MS instead of waiting
+    // out SETTLE_CEILING_MS.
     let disconnectedSince: number | null = null;
     let everConnected = false;
     while (now() - startedAt < SETTLE_CEILING_MS) {

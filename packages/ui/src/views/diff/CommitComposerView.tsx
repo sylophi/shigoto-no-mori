@@ -84,7 +84,8 @@ export function CommitComposerView({
     const after = draft.summary.slice(
       input.selectionEnd ?? draft.summary.length,
     );
-    // Strip a leading blank line (common in terminal copies) so it doesn't yield an empty summary.
+    // Strip a leading blank line (common in terminal copies) so it doesn't
+    // yield an empty summary.
     const [first = "", ...rest] = text
       .replace(/\r\n?/g, "\n")
       .replace(/^\s*\n/, "")
@@ -107,7 +108,8 @@ export function CommitComposerView({
     <div
       data-slot="commit-composer"
       className="flex flex-col gap-1.5 px-3 pt-1.5"
-      // Collapse only when focus leaves the composer so clicking Commit doesn't shift the button mid-click.
+      // Collapse only when focus leaves the composer so clicking Commit doesn't
+      // shift the button mid-click.
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setWriting(false);
       }}

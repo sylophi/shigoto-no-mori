@@ -162,8 +162,8 @@ export const makeCreating = (removing: {
       const reporter: EngineWorktrees.Reporter = {
         report: (event) =>
           Effect.sync(() => {
-            // After "created" the caller has its answer, so a mismatch is logged
-            // instead of lost.
+            // After "created" the caller has its answer, so a mismatch is
+            // logged instead of lost.
             try {
               onEvent(event);
             } catch (error) {
@@ -186,8 +186,8 @@ export const makeCreating = (removing: {
         Effect.onExit((exit) =>
           Effect.sync(() => {
             booked.end();
-            // Before the run ends, so a caller sequencing work after it finds the mark
-            // cleared.
+            // Before the run ends, so a caller sequencing work after it finds
+            // the mark cleared.
             if (created !== null) {
               setPhase(created.id, "idle");
               return;

@@ -9,7 +9,8 @@ export const makeStreams = ({ changes }: { readonly changes: Changes }) =>
     const stops = new Map<string, () => void>();
     const transfers = new Set<string>();
 
-    // Ends and blocks incoming peer streams during local deletes, since we cannot pause the peer's session.
+    // Ends and blocks incoming peer streams during local deletes, since we
+    // cannot pause the peer's session.
     const held = countedHolds();
 
     const holdServing = (worktreeIds: readonly string[]): (() => void) => {

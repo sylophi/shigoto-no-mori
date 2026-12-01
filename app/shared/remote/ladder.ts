@@ -1,4 +1,5 @@
-// Deterministic jitter-free backoff ladder (renderer runtime forbids Math.random).
+// Deterministic jitter-free backoff ladder (renderer runtime forbids
+// Math.random).
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -36,7 +37,8 @@ export function makeWake(): Wake {
   };
 }
 
-// Keep last in a Schedule pipe so earlier stages observe the real delay before wake.wait zeroes it.
+// Keep last in a Schedule pipe so earlier stages observe the real delay before
+// wake.wait zeroes it.
 export const wakeable =
   (wake: Wake) =>
   <Out, In, E, R>(

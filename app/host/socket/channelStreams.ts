@@ -55,14 +55,16 @@ export function bridgeDuplexToChannel(
   // Prevent uncaught error before the trailing close.
   duplex.on("error", () => {});
   duplex.on("close", () => {
-    // After a clean end, let buffered bytes drain instead of resetting the channel.
+    // After a clean end, let buffered bytes drain instead of resetting the
+    // channel.
     if (!endedCleanly) handle.reset();
     finish();
   });
   return handle;
 }
 
-// Split into pre-check (requireChannels) and post-await attach (attachFarEnd) because the connection can close or fill up mid-await.
+// Split into pre-check (requireChannels) and post-await attach (attachFarEnd)
+// because the connection can close or fill up mid-await.
 export function requireChannels(
   ctx: HandlerContext,
   channelId: string,
@@ -85,7 +87,8 @@ export function attachFarEnd(
   duplex: Duplex,
   opts: DuplexChannelOpts = {},
 ): ChannelHandle {
-  // Attached before requireChannels because destroying a rejected child stdio emits error.
+  // Attached before requireChannels because destroying a rejected child stdio
+  // emits error.
   duplex.on("error", () => {});
   try {
     const channels = requireChannels(ctx, channelId);

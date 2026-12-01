@@ -39,7 +39,8 @@ export function SyncActionButtonView({
     <SimpleTooltip tip={cancels ? "Cancel" : tip}>
       <button
         type="button"
-        // The second click of a double-click doesn't stop what the first started.
+        // The second click of a double-click doesn't stop what the first
+        // started.
         onClick={(event) => {
           if (!cancels) onClick();
           else if (event.detail < 2) onCancel();

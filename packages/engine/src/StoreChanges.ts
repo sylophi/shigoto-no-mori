@@ -18,7 +18,8 @@ export type Table = (typeof watchedTables)[number];
 // The WAL's first event can come before the commit reads as one, so a look
 // follows once the writes have been quiet this long.
 const SETTLE = Duration.millis(100);
-// For a commit no event announced: one made before the watch was up, or after it failed.
+// For a commit no event announced: one made before the watch was up, or after
+// it failed.
 const BACKSTOP = Duration.seconds(10);
 
 // The terminal doesn't watch.
@@ -102,7 +103,8 @@ const make = Effect.gen(function* () {
     ),
     release: FiberHandle.clear(watching).pipe(
       Effect.andThen(sql`PRAGMA wal_checkpoint(TRUNCATE)`),
-      // A checkpoint a reader holds back leaves the log, which the copy carries as well.
+      // A checkpoint a reader holds back leaves the log, which the copy carries
+      // as well.
       Effect.ignore,
       Effect.withSpan("StoreChanges.release"),
     ),

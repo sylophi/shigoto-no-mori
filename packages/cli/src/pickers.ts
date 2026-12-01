@@ -1,5 +1,5 @@
-// Only a person at a terminal sees one (`interactive`), so agents, pipelines and --json keep
-// the explicit-forms errors.
+// Only a person at a terminal sees one (`interactive`), so agents, pipelines
+// and --json keep the explicit-forms errors.
 import { tildify } from "@shigomori/contracts/projectPaths";
 import * as Launchers from "@shigomori/engine/Launchers";
 import * as Paths from "@shigomori/engine/Paths";

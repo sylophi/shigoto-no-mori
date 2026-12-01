@@ -11,7 +11,8 @@ import { rendererTreeConfig } from "./vite.rendererTree";
 import { ACCOUNT_ENV_KEYS } from "@shigomori/contracts/accountServiceConfig";
 import { fixedDevServerPort } from "./scripts/lib/portsEnvFile.mts";
 
-// Preload the dynamically imported boot chunk and its CSS to avoid a round-trip waterfall.
+// Preload the dynamically imported boot chunk and its CSS to avoid a round-trip
+// waterfall.
 function preloadBoot(): Plugin {
   return {
     name: "sm-preload-boot",
@@ -60,7 +61,8 @@ export default defineConfig(({ mode }) => {
       entry: "index.html",
     }),
     {
-      // Separate cache from the desktop dev server so concurrent re-optimizations don't collide.
+      // Separate cache from the desktop dev server so concurrent
+      // re-optimizations don't collide.
       cacheDir: resolve(__dirname, "node_modules/.vite-web"),
       envPrefix: ["VITE_", ...ACCOUNT_ENV_KEYS],
       envDir: __dirname,

@@ -4,7 +4,8 @@ import { GripVertical, Pin } from "lucide-react";
 import { SimpleTooltip } from "../../../primitives/tooltip.tsx";
 import { cn } from "../../../lib/utils.ts";
 
-// Same padding and type as ScriptRow, so the grid doesn't shift in or out of arranging.
+// Same padding and type as ScriptRow, so the grid doesn't shift in or out of
+// arranging.
 const CELL = "flex items-stretch text-xs";
 const HANDLE = "flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5";
 const PIN = "flex shrink-0 items-center px-2.5";
@@ -39,7 +40,8 @@ export function ArrangeScriptRowView({
   return (
     <div
       ref={setNodeRef}
-      // Translate, not Transform: cells of different widths would stretch as they shift.
+      // Translate, not Transform: cells of different widths would stretch as
+      // they shift.
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(CELL, isDragging && "opacity-30")}
     >

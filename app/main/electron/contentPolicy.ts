@@ -1,4 +1,5 @@
-// Renderer CSP. Tight because the page holds the loopback token. Dev relaxes script and ws for Vite.
+// Renderer CSP. Tight because the page holds the loopback token. Dev relaxes
+// script and ws for Vite.
 
 import { GITHUB_IMAGE_HOSTS } from "@shigomori/contracts/predicates/imageHosts";
 

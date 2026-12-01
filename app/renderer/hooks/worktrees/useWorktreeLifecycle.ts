@@ -166,7 +166,8 @@ function tellCarryOver(
   );
 }
 
-// Restarts per host session because a drop mid-operation loses the closing push.
+// Restarts per host session because a drop mid-operation loses the closing
+// push.
 export const worktreeLifecycleAtom = Atom.family((deviceId: string) =>
   clientAtoms.atom(
     (get) => {
@@ -230,7 +231,8 @@ export const worktreeLifecycleAtom = Atom.family((deviceId: string) =>
 const lifecycleOf = (result: AsyncResult.AsyncResult<Lifecycle, unknown>) =>
   AsyncResult.isSuccess(result) ? result.value : NOTHING;
 
-// Create phases are local-only, and remote worktrees can share a path-hash id with a local one.
+// Create phases are local-only, and remote worktrees can share a path-hash id
+// with a local one.
 export function useWorktreeCreatePhase(
   worktree: Pick<Worktree, "id">,
 ): CreatePhase | null {

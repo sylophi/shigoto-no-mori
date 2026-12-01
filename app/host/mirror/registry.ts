@@ -15,7 +15,8 @@ import {
 } from "@shigomori/contracts/modules/sync";
 import { MirrorEngine, MirrorError } from "@host/mirror/MirrorEngine";
 
-// Persisted in Mutagen session labels across daemon restarts. Values must fit Mutagen's label alphabet.
+// Persisted in Mutagen session labels across daemon restarts. Values must fit
+// Mutagen's label alphabet.
 export const MIRROR_LABEL_LOCAL_PROJECT = "localProjectId";
 
 export const MIRROR_LABEL_IGNORE_MODE = "ignoreMode";
@@ -111,7 +112,8 @@ export const findSession = (daemon: MirrorEngine["Service"], session: string) =>
     sessions.find((raw) => raw.session === session),
   );
 
-// Treat non-ENOENT errors (e.g. macOS permissions) and unmounted volumes as still present.
+// Treat non-ENOENT errors (e.g. macOS permissions) and unmounted volumes as
+// still present.
 export const rootExists = (path: string): Promise<boolean> =>
   access(path).then(
     () => true,

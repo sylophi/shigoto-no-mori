@@ -38,8 +38,9 @@ export function BranchSwitcher({
   for (const w of peerWorktrees) {
     if (w.id !== worktree.id && isRealBranch(w.branch)) occupied.add(w.branch);
   }
-  // Picking a remote orphan creates a local tracking branch. checkoutBranch takes
-  // the qualified ref, so the picked remote survives when several share a name.
+  // Picking a remote orphan creates a local tracking branch. checkoutBranch
+  // takes the qualified ref, so the picked remote survives when several share a
+  // name.
   const localSet = new Set(branches?.local ?? []);
   const remoteSet = new Set(branches?.remote ?? []);
   const taken = new Set([worktree.branch, ...localSet, ...remoteSet]);

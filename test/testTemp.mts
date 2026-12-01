@@ -36,7 +36,8 @@ export function ownTestTemp(family: string): string {
   process.env[ROOT] = root;
   process.env[RUN] = run;
   for (const name of ["TMPDIR", "TEMP", "TMP"]) process.env[name] = run;
-  // Isolate XDG_CONFIG_HOME so test runs do not contend on the machine's data-dir lock.
+  // Isolate XDG_CONFIG_HOME so test runs do not contend on the machine's
+  // data-dir lock.
   const config = join(run, "config");
   mkdirSync(config, { recursive: true });
   copyPackageManagers(config, userConfig);
@@ -52,7 +53,8 @@ export function leaveTestTemp(): void {
   sweep(owned.root);
 }
 
-// Preserve pnpm/Bun global security settings (cooldown, ignore-scripts) under the isolated XDG_CONFIG_HOME.
+// Preserve pnpm/Bun global security settings (cooldown, ignore-scripts) under
+// the isolated XDG_CONFIG_HOME.
 function copyPackageManagers(config: string, userConfig?: string): void {
   const home = homedir();
   const sources: Record<string, string> = {

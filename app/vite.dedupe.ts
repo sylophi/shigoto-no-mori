@@ -1,4 +1,5 @@
-// Prevent duplicate React, Base UI, and Effect instances across workspace packages.
+// Prevent duplicate React, Base UI, and Effect instances across workspace
+// packages.
 import app from "./package.json" with { type: "json" };
 import ui from "../packages/ui/package.json" with { type: "json" };
 

@@ -1,5 +1,6 @@
-// The engine spells every path with `/`. A device is told by its home's spelling, and by the path's
-// only when its home is unknown: a typed `//x` is a share on Windows and `/x` elsewhere.
+// The engine spells every path with `/`. A device is told by its home's
+// spelling, and by the path's only when its home is unknown: a typed `//x` is a
+// share on Windows and `/x` elsewhere.
 import {
   appendBrowsePathSegment,
   getBrowseDirectoryPath,

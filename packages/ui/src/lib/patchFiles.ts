@@ -9,8 +9,8 @@ import type { ChangedFile, ChangeKind } from "@shigomori/contracts/schemas";
 import { mediaTypeOf } from "@shigomori/contracts/mediaTypes";
 import type { ChangeMark, IndexEntry } from "./indexEntry.ts";
 
-// `name` alone collides on a rename pair, so the previous name is part of the key,
-// quoted since a path can hold any separator.
+// `name` alone collides on a rename pair, so the previous name is part of the
+// key, quoted since a path can hold any separator.
 export function fileKey(file: FileDiffMetadata): string {
   return JSON.stringify([file.prevName ?? null, file.name]);
 }
@@ -30,12 +30,13 @@ export function filePatch(patch: string, file: FileDiffMetadata): string {
 
 const EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
 
-// Neither git's zeros (no side) nor the empty blob, in full or short (GitHub's patch).
+// Neither git's zeros (no side) nor the empty blob, in full or short (GitHub's
+// patch).
 const holdsContents = (oid: string | undefined) =>
   oid !== undefined && !/^0+$/.test(oid) && !EMPTY_BLOB.startsWith(oid);
 
-// A pure rename or mode change names no blobs, and an empty file added or removed
-// names only the empty one.
+// A pure rename or mode change names no blobs, and an empty file added or
+// removed names only the empty one.
 export function isBinaryChange(file: FileDiffMetadata): boolean {
   return (
     file.hunks.length === 0 &&
@@ -125,7 +126,8 @@ export function patchEntries(files: readonly FileDiffMetadata[]): IndexEntry[] {
   }));
 }
 
-// Kept in listChangedFiles' order, so the rail, the first pick and the commit agree.
+// Kept in listChangedFiles' order, so the rail, the first pick and the commit
+// agree.
 export function changeEntries(files: readonly ChangedFile[]): IndexEntry[] {
   return files.map((row): IndexEntry => ({
     key: changeKey(row),

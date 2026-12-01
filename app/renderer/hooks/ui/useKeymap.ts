@@ -110,7 +110,8 @@ const MENU_ACTIONS = KEYMAP_ACTIONS.filter((action) => action.menu).map(
   (action) => action.id,
 );
 
-// Windows Ctrl chords reserved for the app (Ctrl+Shift+letter, Ctrl+digit, Ctrl+,) so shell Ctrl chords pass through.
+// Windows Ctrl chords reserved for the app (Ctrl+Shift+letter, Ctrl+digit,
+// Ctrl+,) so shell Ctrl chords pass through.
 const pastShell = (e: KeyboardEvent): boolean =>
   viewerOs === "windows" &&
   e.ctrlKey &&
@@ -122,7 +123,8 @@ const CTRL_TWIN_ACTIONS = new Set(
   KEYMAP_ACTIONS.filter((action) => action.ctrlTwin).map((action) => action.id),
 );
 
-// Terminal shortcuts capture before xterm sees them. Page shortcuts bubble so editors can consume keys first.
+// Terminal shortcuts capture before xterm sees them. Page shortcuts bubble so
+// editors can consume keys first.
 export function useKeymapListener(): void {
   const keymap = useKeymap();
   const paused = useExternalStore(recording);
@@ -153,7 +155,8 @@ export function useKeymapListener(): void {
         ({ id }) => TERMINAL_ACTIONS.has(id) || (isMac && e.metaKey) || app,
       );
       if (run(e, found)) e.stopPropagation();
-      // Stop xterm from consuming Windows menu chords so Electron's menu can handle them.
+      // Stop xterm from consuming Windows menu chords so Electron's menu can
+      // handle them.
       else if (app && MENU_ACTIONS.some((id) => keymap.get(id)?.matches(e))) {
         e.stopPropagation();
       }
@@ -182,7 +185,8 @@ export function useKeymapListener(): void {
   useMenuChords(keymap, paused);
 }
 
-// Strips terminal-scoped chords from the native menu while terminal tabs have focus so the menu does not steal them.
+// Strips terminal-scoped chords from the native menu while terminal tabs have
+// focus so the menu does not steal them.
 function useMenuChords(
   keymap: ReadonlyMap<string, Binding>,
   paused: boolean,
@@ -222,7 +226,8 @@ const modifiersOf = (e: KeyboardEvent): HeldModifiers => ({
 
 const MODIFIER_KEYS = new Set(["Meta", "Control", "Alt", "Shift"]);
 
-// Delay before showing held-modifier hints so normal chords (Cmd+C) do not flash them.
+// Delay before showing held-modifier hints so normal chords (Cmd+C) do not
+// flash them.
 const HOLD_MS = 400;
 
 // Cleared on blur because switching apps swallows the keyup event.

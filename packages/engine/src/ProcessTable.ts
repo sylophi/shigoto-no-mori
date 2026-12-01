@@ -46,7 +46,7 @@ export class ProcessTable extends Context.Service<
   }
 >()("sm/engine/ProcessTable") {}
 
-// Reads the table on Windows.
+// `nativefs` is the helper that reads the table on Windows.
 const make = (nativefs: string) =>
   Effect.gen(function* () {
     const table = yield* byFamily({

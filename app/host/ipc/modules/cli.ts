@@ -22,7 +22,8 @@ import * as Effect from "effect/Effect";
 // Caps hung git/gh probes. Fix mode runs the checklist twice so it gets 2x.
 const DOCTOR_TIMEOUT_MS = 60_000;
 
-// Passes only zdotdir (not XDG_CONFIG_HOME) so doctor inspects this app's data dir.
+// Passes only zdotdir (not XDG_CONFIG_HOME) so doctor inspects this app's data
+// dir.
 const runDoctor = (fix: boolean) =>
   Effect.gen(function* () {
     const { zdotdir } = yield* (yield* HookShell).read;

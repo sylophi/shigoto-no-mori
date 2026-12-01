@@ -32,8 +32,9 @@ export function WorktreeSyncPill({
   const { state, move, held, waiting } = worktreeSyncView(worktree);
   const input = { projectId: worktree.projectId, worktreeId: worktree.id };
   const mutations = useSyncMoveMutations();
-  // Held here: a merge that stops on conflicts dirties the tree, which swaps out
-  // MergeUpstream before its answer lands, and the way to the diff has to outlive that.
+  // Held here: a merge that stops on conflicts dirties the tree, which swaps
+  // out MergeUpstream before its answer lands, and the way to the diff has to
+  // outlive that.
   const mergeUpstream = useMergeUpstreamWorktree();
   const { running, cancel } = useRunningSyncs(worktree);
   const { canCommand } = useCommandAccess();
@@ -71,7 +72,8 @@ export function WorktreeSyncPill({
       if (state.kind !== "pullAndPush") return button;
       return (
         <PickSide
-          // Remounted per split, so a confirm armed on the old one can't fire here.
+          // Remounted per split, so a confirm armed on the old one can't fire
+          // here.
           key={`${state.kind}:${state.ahead}/${state.behind}`}
           worktree={worktree}
           lead={button}
@@ -87,7 +89,8 @@ export function WorktreeSyncPill({
     case "diverged":
       return (
         <PickSide
-          // Remounted per split, so a confirm armed on the old one can't fire here.
+          // Remounted per split, so a confirm armed on the old one can't fire
+          // here.
           key={`${state.kind}:${state.ahead}/${state.behind}`}
           worktree={worktree}
           lead={
@@ -169,7 +172,8 @@ function PickSide({
   const input = { projectId: worktree.projectId, worktreeId: worktree.id };
   const pushForce = usePushForceWorktree();
   const overwrite = useOverwriteWorktree();
-  // Arming one disarms the other, so a stray second click can't land on the wrong button.
+  // Arming one disarms the other, so a stray second click can't land on the
+  // wrong button.
   const confirmPushForce = useConfirmTwice(CONFIRM_QUICK_MS);
   const confirmOverwrite = useConfirmTwice(CONFIRM_QUICK_MS);
   return (

@@ -1,4 +1,5 @@
-// Windows modes deny the owner nothing, so there entries deny everyone in the ACL. Each answers its release.
+// Windows modes deny the owner nothing, so there entries deny everyone in the
+// ACL. Each answers its release.
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { chmodSync, existsSync, statSync } from "node:fs";
@@ -24,7 +25,8 @@ const chmod = (at: string, mode: number) => {
 export const unreadable = (file: string): (() => void) =>
   process.platform === "win32" ? deny(file, "(R)") : chmod(file, 0o000);
 
-// Windows lets a file's own right to be deleted stand in for its folder's, so the files' is denied too.
+// Windows lets a file's own right to be deleted stand in for its folder's, so
+// the files' is denied too.
 export const readOnly = (folder: string): (() => void) =>
   process.platform === "win32"
     ? deny(folder, "(WD,AD,DC)", "(OI)(CI)(IO)(DE)")
@@ -34,7 +36,8 @@ export const readOnly = (folder: string): (() => void) =>
 export const unlistable = (folder: string): (() => void) =>
   process.platform === "win32" ? deny(folder, "(RD)") : chmod(folder, 0o311);
 
-// `settle` ends it before the sandbox goes, as Windows deletes no folder a process works in.
+// `settle` ends it before the sandbox goes, as Windows deletes no folder a
+// process works in.
 export const heldIn = (dir: string) => {
   const held = spawn(process.execPath, ["-e", "setInterval(() => {}, 1e9)"], {
     cwd: dir,

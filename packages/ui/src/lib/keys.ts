@@ -1,6 +1,7 @@
 import { isMac } from "./platform.ts";
 
-// Keys no one rebinds. A hint spelled at its call site would show a Mac's glyph beside "Ctrl+Enter".
+// Keys no one rebinds. A hint spelled at its call site would show a Mac's glyph
+// beside "Ctrl+Enter".
 export const KEYS = isMac
   ? {
       enter: "↩",

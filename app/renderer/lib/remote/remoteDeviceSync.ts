@@ -42,7 +42,8 @@ export type PeerFollower = {
 
 type Pass = { readonly status?: HubStatus; readonly hubDriven: boolean };
 
-// Falls back to had when absent from the snapshot so an active entry does not revert to unknown.
+// Falls back to had when absent from the snapshot so an active entry does not
+// revert to unknown.
 function accessOf(
   status: HubStatus,
   deviceId: string,
@@ -74,7 +75,8 @@ export function startRemoteDeviceSync({
   // Tracked to detect departures because the hub does not push device removals.
   let lastRoster: ReadonlySet<string> = new Set();
 
-  // Diffed per snapshot, not in coalesced reconcile, so a drop-and-redial inside one pass still triggers a cache sweep.
+  // Diffed per snapshot, not in coalesced reconcile, so a drop-and-redial
+  // inside one pass still triggers a cache sweep.
   let liveSessions: ReadonlySet<string> = new Set();
 
   let lastSharing: Readonly<Record<string, boolean>> = {};
@@ -89,7 +91,8 @@ export function startRemoteDeviceSync({
     }
   };
 
-  // Overlays the latest hubStatusAtom so a slower reconcile pass never overwrites newer command access.
+  // Overlays the latest hubStatusAtom so a slower reconcile pass never
+  // overwrites newer command access.
   const applyNewestAccess = (devices: readonly RemoteDevice[]): void => {
     const newest = registry.get(hubStatusAtom);
     setRemoteDevices(
@@ -109,7 +112,8 @@ export function startRemoteDeviceSync({
   };
 
   const askListAgain = (): void => {
-    // Uses fetchAgain on the query directly because refetchQueries skips inactive queries that never landed.
+    // Uses fetchAgain on the query directly because refetchQueries skips
+    // inactive queries that never landed.
     const query = queryClient
       .getQueryCache()
       .find({ queryKey: queryKeys.accountDevices(), exact: true });
@@ -235,7 +239,8 @@ export function startRemoteDeviceSync({
     const reconnected =
       phase === "connected" && lastSocketPhase !== "connected";
     lastSocketPhase = phase;
-    // Clear immediately rather than relying on refetch, which falls back to the cached list on error.
+    // Clear immediately rather than relying on refetch, which falls back to the
+    // cached list on error.
     if (
       current.socket.phase === "stopped" ||
       credentialRevoked(current.socket)
@@ -252,7 +257,8 @@ export function startRemoteDeviceSync({
     const kept = api.account
       .lastListedDevices()
       .pipe(Effect.orElseSucceed((): readonly DeviceInfo[] => []));
-    // Paint last-known devices immediately so offline retries do not block the UI.
+    // Paint last-known devices immediately so offline retries do not block the
+    // UI.
     if (cachedList() === undefined) applyNewestAccess(entries(yield* kept));
     const list = yield* Effect.tryPromise(fetchDeviceList).pipe(
       Effect.catch(() => {
@@ -261,7 +267,8 @@ export function startRemoteDeviceSync({
       }),
     );
     const knownIds = new Set(list.map((info) => info.deviceId));
-    // Hub pushes no enroll or removal events. Gate on hubDriven so a roster ghost re-asks once per hub event, not in a loop.
+    // Hub pushes no enroll or removal events. Gate on hubDriven so a roster
+    // ghost re-asks once per hub event, not in a loop.
     let someoneLeft = false;
     if (phase === "connected") {
       for (const id of lastRoster) if (!online.has(id)) someoneLeft = true;
@@ -292,7 +299,8 @@ export function startRemoteDeviceSync({
       Effect.gen(function* () {
         const passes = yield* Queue.sliding<Pass>(1);
         const reconcile = (pass: Pass) => Queue.offerUnsafe(passes, pass);
-        // Hub does not push renames or removals, so reconcile on every device-list query success.
+        // Hub does not push renames or removals, so reconcile on every
+        // device-list query success.
         yield* Effect.acquireRelease(
           Effect.sync(() =>
             queryClient.getQueryCache().subscribe((event) => {

@@ -150,8 +150,8 @@ export function decide(
   local: GitState,
   peer: GitState,
 ): Direction | "ancestry" {
-  // Compare indexes first when tips already match, so a half-applied state (ref moved
-  // before an index lock failure) heals instead of reading as diverged.
+  // Compare indexes first when tips already match, so a half-applied state (ref
+  // moved before an index lock failure) heals instead of reading as diverged.
   if (
     agreed !== null &&
     local.tip === peer.tip &&
@@ -160,7 +160,8 @@ export function decide(
     return decideIndex(agreed, local, peer);
   }
   if (agreed === null) {
-    // On equal tips with no prior agreement, the local original wins over the copy.
+    // On equal tips with no prior agreement, the local original wins over the
+    // copy.
     if (local.tip === peer.tip) return "push";
     return "ancestry";
   }

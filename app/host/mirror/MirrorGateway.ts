@@ -225,7 +225,8 @@ const make = Effect.gen(function* () {
         socket.write("ok\n");
       },
       onOpenFailed: (error) => {
-        // Expected peer refusals and offline retries repeat every 15s, so skip warning logs.
+        // Expected peer refusals and offline retries repeat every 15s, so skip
+        // warning logs.
         if (
           !isPeerRefusal(error) &&
           !isModuleOutdatedError(error) &&
@@ -274,7 +275,8 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  // First bind runs synchronously during layer startup so the daemon gets an address immediately.
+  // The first bind is part of the layer's start, so the daemon spawns with an
+  // address.
   if (Exit.isFailure(yield* Effect.exit(bind))) {
     yield* bind.pipe(
       Effect.retry(Schedule.spaced(BIND_RETRY)),

@@ -54,7 +54,8 @@ export function TerminalTabsView({
   onPopOut?: () => void;
   onHide?: () => void;
   titleBar?: boolean;
-  // Shown in place of the bodies while none can be (a peer that takes no commands).
+  // Shown in place of the bodies while none can be (a peer that takes no
+  // commands).
   note?: string | null;
   children: ReactNode;
 }) {

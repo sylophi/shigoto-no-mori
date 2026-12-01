@@ -120,7 +120,8 @@ export const runtimeHandlers = {
       const shell = yield* Shell.Shell;
       const holders = yield* DataDirHolders;
       const scripts = yield* Scripts.Scripts;
-      // Serialize moves so concurrent callers cannot clobber the staged pointer file.
+      // Serialize moves so concurrent callers cannot clobber the staged pointer
+      // file.
       if (moveInFlight) {
         return yield* new MoveRefusedError({
           reason: "The data folder is already being moved.",
@@ -160,14 +161,16 @@ export const runtimeHandlers = {
               moveInFlight = false;
               return updaterHeld ? shell.resumeUpdater : Effect.void;
             }
-            // After releasing watchers and loopback the process cannot continue cleanly, so relaunch or prompt.
+            // After releasing watchers and loopback the process cannot continue
+            // cleanly, so relaunch or prompt.
             if (unattended) return shell.relaunch;
             return shell.moveFailed(messageOf(Cause.squash(cause)));
           }),
         ),
       );
-      // Keep moveInFlight set until restart because initDataDir is a boot-time constant.
-      // Local windows call relaunch after receiving the reply. Remote or CLI callers rely on the host.
+      // Keep moveInFlight set until restart because initDataDir is a boot-time
+      // constant. Local windows call relaunch after receiving the reply. Remote
+      // or CLI callers rely on the host.
       if (ctx.windowId === undefined) yield* shell.relaunch;
     }),
 

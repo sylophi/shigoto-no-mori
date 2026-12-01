@@ -1,5 +1,6 @@
-// Windows runs a batch file only through cmd.exe, which Node starts as
-// `cmd /d /s /c "<line>"` with the line as given, so this is the one place that quotes for cmd.
+// Windows runs a batch file only through cmd.exe, which Node starts as `cmd /d
+// /s /c "<line>"` with the line as given, so this is the one place that quotes
+// for cmd.
 import { basename } from "node:path";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -45,7 +46,8 @@ export const startable = (
       }
     : { command: program, args, shell: false };
 
-// A bare name is found with cmd's `find`, since Node's spawn finds no batch file.
+// A bare name is found with cmd's `find`, since Node's spawn finds no batch
+// file.
 export const startOnWindows = <E, R>(
   find: (name: string) => Effect.Effect<Option.Option<string>, E, R>,
   program: string,

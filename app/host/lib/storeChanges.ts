@@ -49,8 +49,9 @@ export const layer = Layer.effectDiscard(
       Effect.ignoreCause,
     );
 
-    // The app's only chance to notice an `sm rm` run in a terminal, which leaves
-    // a script the app started there running in a deleted cwd, holding its port.
+    // The app's only chance to notice an `sm rm` run in a terminal, which
+    // leaves a script the app started there running in a deleted cwd, holding
+    // its port.
     const reapRemoved = scripts.reapRemoved.pipe(
       Effect.flatMap((removed) =>
         Effect.forEach(

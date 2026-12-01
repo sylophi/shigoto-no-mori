@@ -446,7 +446,8 @@ it("a cancelled copy across volumes frees its folder for the next move", async (
   assert.deepEqual(result, { left: 0, at: true });
 });
 
-// The cut lands at the `.git`, which an rm takes while other entries are left, in no set order.
+// The cut lands at the `.git`, which an rm takes while other entries are left,
+// in no set order.
 it("a copy across volumes whose delete of the original was cut short is finished by the resume", async () => {
   let cut: string | undefined;
   const crashing = sandbox({

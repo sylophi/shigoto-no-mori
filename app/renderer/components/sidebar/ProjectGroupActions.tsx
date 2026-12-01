@@ -70,7 +70,8 @@ function useGroupMembers(
   ];
 }
 
-// Keep the last live device id while peers sleep so the cached icon query key stays stable.
+// Keep the last live device id while peers sleep so the cached icon query key
+// stays stable.
 function useIconMember(
   group: readonly GroupMember[],
   local: boolean,

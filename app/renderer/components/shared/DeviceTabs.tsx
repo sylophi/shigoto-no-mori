@@ -80,7 +80,8 @@ export function usePickedDevice<T extends DeviceTab>(
   return [resolvePick(tabs, pickedId, initialId), setPickedId];
 }
 
-// Keep raw pick across fallbacks so a late-arriving peer takes over once rostered.
+// Keep raw pick across fallbacks so a late-arriving peer takes over once
+// rostered.
 const hostPick = createExternalStore<string | null>(null);
 
 export function pickHostDevice(deviceId: string): void {
@@ -105,8 +106,9 @@ export function DeviceTabPanel({
   subject: string;
   children: ReactNode;
 }) {
-  // Always wrap in DeviceScope so a "this device" tab escapes an enclosing peer route scope.
-  // Key by deviceId so state resets instead of carrying over between devices.
+  // Always wrap in DeviceScope so a "this device" tab escapes an enclosing peer
+  // route scope. Key by deviceId so state resets instead of carrying over
+  // between devices.
   const offline = tab.block === "offline";
   const offlineNote = `${capitalized(tab.label)} is offline, and ${subject} loads when it reconnects.`;
   return (

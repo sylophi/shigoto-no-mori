@@ -172,7 +172,8 @@ const reconcileOf = (
       setStatus(record, { status: "off", detail: "paused" });
       return;
     }
-    // A restarting daemon has stale file status, so wait for its first fresh idle snapshot.
+    // A restarting daemon has stale file status, so wait for its first fresh
+    // idle snapshot.
     if (!(yield* deps.fresh ?? Effect.succeed(true))) {
       record.waitingForFiles = true;
       return;
@@ -286,8 +287,9 @@ const reconcileOf = (
         });
         return;
       }
-      // Landing a new HEAD or tip before file sync finishes would show a reverse diff
-      // on the other side, which a commit there would record as a revert.
+      // Landing a new HEAD or tip before file sync finishes would show a
+      // reverse diff on the other side, which a commit there would record as a
+      // revert.
       const movesTip =
         local.tip !== peer.tip || !sameHead(local.head, peer.head);
       if (movesTip && !(yield* filesSettled(record))) return;
@@ -319,7 +321,8 @@ const reconcileOf = (
       Effect.catchCause((cause) =>
         Effect.sync(() => {
           const failure = Cause.squash(cause);
-          // Peer refusals and disconnects are not git errors. onPeerAdmitted re-triggers.
+          // Peer refusals and disconnects are not git errors. onPeerAdmitted
+          // re-triggers.
           if (
             isPeerRefusal(failure) ||
             isModuleOutdatedError(failure) ||
@@ -423,7 +426,8 @@ function makeFollower(
       return false;
     });
 
-  // File sync can overwrite identical bytes with new mtimes, leaving stale index sizes.
+  // The same git content can differ in byte size across devices (CRLF and LF),
+  // leaving stale index sizes.
   const unchecked = (cause: Cause.Cause<unknown>) =>
     Effect.sync(() =>
       warn(
@@ -466,7 +470,8 @@ function makeFollower(
         do {
           record.pending = false;
           yield* reconcile(record);
-          // Forked outside the loop so stop checks do not block on index refreshes.
+          // Forked outside the loop so stop checks do not block on index
+          // refreshes.
           if (record.sizesDue && record.status.status === "synced") {
             record.sizesDue = false;
             yield* fork(resetSizes(record.session));
@@ -495,7 +500,8 @@ function makeFollower(
       { discard: true },
     );
 
-  // Dropped sessions keep stored[id] until forget(), so a re-open can transfer it via rename().
+  // Dropped sessions keep stored[id] until forget(), so a re-open can transfer
+  // it via rename().
   const syncSessions = Effect.gen(function* () {
     const current = new Map((yield* deps.sessions).map((s) => [s.session, s]));
     let changed = false;

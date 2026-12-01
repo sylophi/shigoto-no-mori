@@ -3,7 +3,8 @@ import type { HubStatus } from "@shigomori/contracts/modules/hub";
 import type { OutdatedSide } from "@shigomori/contracts/errors";
 
 // "online" is rostered with no direct session yet, so not connected.
-// "notSharing" is a session whose peer's sharing switch is off, so it serves nothing.
+// "notSharing" is a session whose peer's sharing switch is off, so it serves
+// nothing.
 export type RemoteDeviceStatus =
   | HubStatus["socket"]
   | { phase: "online" }
@@ -19,7 +20,8 @@ export type DeviceStatusView = {
 
 const UPDATE_NEEDED = { tone: "amber", label: "Update needed" } as const;
 
-// `reachable` is derived once below, never per arm, so a phase can't disagree with its label.
+// `reachable` is derived once below, never per arm, so a phase can't disagree
+// with its label.
 function presentationOf(status: RemoteDeviceStatus): {
   tone: StatusTone;
   label: string;
@@ -31,7 +33,8 @@ function presentationOf(status: RemoteDeviceStatus): {
         : { tone: "emerald", label: "Connected" };
     case "outdated":
       return UPDATE_NEEDED;
-    // The keeper dials on presence and redials forever, so this reads as a dial in flight.
+    // The keeper dials on presence and redials forever, so this reads as a dial
+    // in flight.
     case "online":
     case "connecting":
       return { tone: "amber", label: "Connecting" };

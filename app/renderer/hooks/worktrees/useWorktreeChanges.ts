@@ -51,7 +51,8 @@ const treeViewAtom = Atom.family((key: string) => {
   return hostViewAtom({
     deviceId,
     view: (api) => api.view(worktreesContract, view, input),
-    // Short idle TTL so switching back to a file is instant without keeping reviewed files open.
+    // Short idle TTL so switching back to a file is instant without keeping
+    // reviewed files open.
     ...(view === "watchFileDiff" || view === "watchFileHunks"
       ? { idle: "5 seconds" }
       : {}),
@@ -93,7 +94,8 @@ export function useTreeView<A>(
     () =>
       ended && atom !== null
         ? onWindowFocus((focused) => {
-            // Guard before registry.get because hide can fire after registry disposal.
+            // Guard before registry.get because hide can fire after registry
+            // disposal.
             if (!focused) return;
             const result = registry.get(atom);
             if (AsyncResult.isFailure(result) && !result.waiting) {
@@ -198,7 +200,8 @@ export function useCommitChanges() {
   return useMutation<CommitChangesResult, Error, CommitInput>({
     mutationFn: (input) => api.run(api.worktrees.commit(input)),
     onSuccess: (data, vars) => {
-      // Cleared here in case the user left the page. Summary is absent on amends that keep HEAD's message.
+      // Cleared here in case the user left the page. Summary is absent on
+      // amends that keep HEAD's message.
       if (vars.summary !== undefined) {
         setCommitDraft(
           {
@@ -211,7 +214,8 @@ export function useCommitChanges() {
       }
       writeBack(vars, data.worktree);
     },
-    // Refresh on error because git stages picks before hooks or identity checks can fail.
+    // Refresh on error because git stages picks before hooks or identity checks
+    // can fail.
     onError: (_err, vars) => refreshChanges(api, vars),
     // Composer renders full hook and git errors inline.
     meta: { silentError: true },

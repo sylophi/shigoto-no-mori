@@ -108,8 +108,8 @@ const bridge = Effect.try({ try: hubHandlers, catch: callFailureOf });
 const channelsFor = (deviceId: string) => () =>
   Effect.runPromise(hubHandlers().peerChannels(deviceId));
 
-// Reuse the cached peer sessions from invokeOnPeer. A second link would displace
-// remote queries because a peer keeps only one link per device.
+// Reuse the cached peer sessions from invokeOnPeer. A second link would
+// displace remote queries because a peer keeps only one link per device.
 const peerReachLayer = Layer.effect(
   PeerReach.PeerReach,
   Effect.gen(function* () {
@@ -251,8 +251,9 @@ const applyNow = (): Promise<void> =>
       );
 
 export function noteDeviceAccount(state: AccountState): Promise<void> {
-  // Pre-Colibrii installs boot signed out while waiting to re-enroll. Keep account
-  // unknown so mirror sweep does not terminate existing sessions before sign-in.
+  // Pre-Colibrii installs boot signed out while waiting to re-enroll. Keep
+  // account unknown so mirror sweep does not terminate existing sessions before
+  // sign-in.
   if (
     reportedAccount === undefined &&
     Predicate.isTagged(state, "SignedOut") &&
@@ -284,7 +285,8 @@ const endWithDeparted = (stillOn: (deviceId: string) => boolean): void => {
       ),
     ),
   ).catch(() => {});
-  // Forwards follow account membership rather than live presence so sleeping peers keep them.
+  // Forwards follow account membership rather than live presence so sleeping
+  // peers keep them.
   void stopPortForwardsTo(stillOn);
 };
 

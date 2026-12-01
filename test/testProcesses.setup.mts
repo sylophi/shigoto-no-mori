@@ -7,5 +7,6 @@ beforeEach(() => {
 });
 afterAll(endAll);
 endsWithRun();
-// vitest makes process.exit throw, so signal ourselves when the parent disconnects.
+// vitest makes process.exit throw, so signal ourselves when the parent
+// disconnects.
 process.once("disconnect", () => process.kill(process.pid, "SIGTERM"));

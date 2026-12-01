@@ -13,7 +13,8 @@ import { rankByScore } from "../../lib/fuzzyMatch.ts";
 
 export interface PickerOption {
   value: string;
-  // What the search matches beside the value (a person's name).
+  // What the search matches beside the value (a person's name, a label's
+  // description).
   detail?: string | null;
   // Hex without the hash, as GitHub stores it.
   color?: string;

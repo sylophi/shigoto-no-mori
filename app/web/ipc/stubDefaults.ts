@@ -1,4 +1,5 @@
-// Derives empty fallback values from output schemas. Rejects enums and unions unless fabricateArms is true.
+// Derives empty fallback values from output schemas. Rejects enums and unions
+// unless fabricateArms is true.
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";

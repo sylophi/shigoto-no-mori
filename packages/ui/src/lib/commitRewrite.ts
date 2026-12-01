@@ -10,8 +10,9 @@ export interface CommitRewrite {
   // Pins HEAD to `head`, the commit the list showed on top.
   reword: { head: string } | null;
   squash: { head: string } | null;
-  // The reset is refused if HEAD moved since `head`, so an undo never takes more than the rows it named.
-  // `merge` puts the branch back to before the merge, rather than its changes coming back staged.
+  // The reset is refused if HEAD moved since `head`, so an undo never takes
+  // more than the rows it named. `merge` puts the branch back to before the
+  // merge, rather than its changes coming back staged.
   undo: { target: string; count: number; head: string; merge: boolean } | null;
 }
 
@@ -30,9 +31,10 @@ export type CommitActions = {
   dialog: ReactNode;
 };
 
-// Only while the affected commits exist nowhere but here and hold no merge, since the rewrites replay
-// one parent at a time. An amend keeps a merge's parents, so HEAD can be amended either way.
-// `below` is the commit under the list's oldest, which a lone commit is undone back to.
+// Only while the affected commits exist nowhere but here and hold no merge,
+// since the rewrites replay one parent at a time. An amend keeps a merge's
+// parents, so HEAD can be amended either way. `below` is the commit under the
+// list's oldest, which a lone commit is undone back to.
 export function commitRewriteAt(
   worktree: Worktree,
   commits: readonly CommitSummary[],
@@ -66,7 +68,8 @@ export function commitRewriteAt(
   };
 }
 
-// A commit off HEAD's line: a search's results and the history before the branch.
+// A commit off HEAD's line: a search's results and the history before the
+// branch.
 export const NO_REWRITE: CommitRewrite = {
   canAmend: false,
   undo: null,

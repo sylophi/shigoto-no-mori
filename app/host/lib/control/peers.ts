@@ -317,8 +317,8 @@ export const targetFolder = (typed: string) => {
   return tildified.startsWith("~") ? tildified : typed;
 };
 
-// Matches the dialogs' default (shared/cloneDestination.ts). parent is read as
-// the same path under the target's home.
+// Matches the dialogs' default (shared/cloneDestination.ts). A parent under
+// this device's home is read as the same path under the target's home.
 export const cloneIntoOn = (
   deviceId: string,
   project: Project,

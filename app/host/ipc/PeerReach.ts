@@ -160,7 +160,8 @@ export const peerChannelsFor = (deviceId: string) =>
     }),
   );
 
-// Read the root path from the peer's own worktree list rather than trusting caller input.
+// Read the root path from the peer's own worktree list rather than trusting
+// caller input.
 export const peerWorktree = (
   deviceId: string,
   projectId: string,

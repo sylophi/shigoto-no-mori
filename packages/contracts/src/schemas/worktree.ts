@@ -7,7 +7,8 @@ import {
 import { WorktreeLayoutSchema } from "./config.ts";
 import { GitRefNameSchema, isRealBranch } from "./project.ts";
 
-// Hex only to prevent git flag injection and forged log rows. Up to 64 chars for sha256 repos.
+// Hex only to prevent git flag injection and forged log rows. Up to 64 chars
+// for sha256 repos.
 const COMMIT_HASH_RE = /^[0-9a-f]{4,64}$/;
 
 export const isCommitHash = (value: string): boolean =>
@@ -58,12 +59,14 @@ export const WorktreeSchema = Schema.Struct({
   hasRemote: Schema.Boolean,
   divergedClean: Schema.Boolean,
   behindPrimary: Schema.Natural,
-  // Commits not on any remote-tracking ref, unlike ahead which only checks upstream.
+  // Commits not on any remote-tracking ref, unlike ahead which only checks
+  // upstream.
   unpushedCount: Schema.Natural,
   primaryRef: Schema.optional(Schema.String),
   primaryBranch: Schema.optional(Schema.String),
   base: Schema.optional(WorktreeBaseSchema),
-  // Local fast-forward merges are indistinguishable from unused worktrees and read false.
+  // Local fast-forward merges are indistinguishable from unused worktrees and
+  // read false.
   mergedIntoPrimary: Schema.Boolean,
   // Null when git status failed (not clean, count unknown).
   changedCount: Schema.NullOr(Schema.Natural),
@@ -193,7 +196,8 @@ export function baseRefOf(
   return worktree.base?.ref ?? worktree.primaryRef;
 }
 
-// Stay toggleable when already on so the user can turn it off if upstream disappears.
+// Stay toggleable when already on so the user can turn it off if upstream
+// disappears.
 export function canSetAutoPull(
   worktree: Pick<Worktree, "autoPull" | "hasUpstream" | "detached">,
 ): boolean {
@@ -241,7 +245,8 @@ export const CarryOverReportSchema = Schema.Struct({
   applied: Schema.Natural,
   failures: Schema.Array(CarryOverFailureSchema),
   includeFailures: Schema.optional(Schema.Array(CarryOverFailureSchema)),
-  // copiedInstead is set when a symlink entry was copied because links only target primary.
+  // copiedInstead is set when a symlink entry was copied because links only
+  // target primary.
   sourced: Schema.optional(
     Schema.Array(
       Schema.Struct({

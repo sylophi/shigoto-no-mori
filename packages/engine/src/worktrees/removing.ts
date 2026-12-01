@@ -131,7 +131,8 @@ export const makeRemoving = ({
         Effect.orElseSucceed(() => false),
       );
 
-    // Retry while watchers refill the folder or Windows AV/indexer holds a handle.
+    // Retry while watchers refill the folder or Windows AV/indexer holds a
+    // handle.
     const wipe = (dir: string) =>
       fs.remove(dir, { recursive: true, force: true }).pipe(
         Effect.retry({
@@ -147,7 +148,8 @@ export const makeRemoving = ({
         }),
       );
 
-    // git drops its admin entry even if directory removal fails. Wipe the leftover only when git removed the admin dir.
+    // git drops its admin entry even if directory removal fails. Wipe the
+    // leftover only when git removed the admin dir.
     const removeCheckout = (
       repo: string,
       worktreePath: string,
@@ -177,7 +179,8 @@ export const makeRemoving = ({
         );
       });
 
-    // Detects a worktree whose git remove was killed mid-delete (folder remains without .git), which git refuses to remove.
+    // Detects a worktree whose git remove was killed mid-delete (folder remains
+    // without .git), which git refuses to remove.
     const halfRemoved = Effect.fnUntraced(function* (
       worktree: WorktreeIdentity,
     ) {
@@ -202,7 +205,8 @@ export const makeRemoving = ({
           dataDir: paths.dataDir,
           canonicalDataDirName: paths.dataDirName,
         };
-        // Compare both written and resolved paths because git resolves symlinks in worktree paths.
+        // Compare both written and resolved paths because git resolves symlinks
+        // in worktree paths.
         const real = (at: string) =>
           fs.realPath(at).pipe(Effect.orElseSucceed(() => at));
         const projects = [projectPath, yield* real(projectPath)];
@@ -226,6 +230,7 @@ export const makeRemoving = ({
       force: boolean,
     ) {
       yield* notPrimary(worktree);
+      // A .git deleted by mistake looks the same, so this needs force.
       if (!force && (yield* halfRemoved(worktree))) {
         return yield* new DirtyWorktree({
           reason: "half-removed",
@@ -341,7 +346,8 @@ export const makeRemoving = ({
         : removable(worktree, options.force);
       const half = yield* halfRemoved(worktree);
       const deletingBranch = yield* deletesBranch(located, options.keepBranch);
-      // Stop mirrors before cleanup so teardown writes do not sync to the remote device.
+      // Stop mirrors before cleanup so teardown writes do not sync to the
+      // remote device.
       let end: DeleteEnd = "short";
       yield* Effect.acquireRelease(
         stopMirrors(project.id, worktree),
@@ -414,14 +420,16 @@ export const makeRemoving = ({
           }
         }
       }
-      // Re-check after cleanup because scripts or editors may have modified the worktree.
+      // Re-check after cleanup because scripts or editors may have modified the
+      // worktree.
       if (options.expect !== undefined) {
         yield* refuseChangedSince(located, options.expect);
       }
       if (options.expectHead !== undefined) {
         yield* refuseHeadMoved(located, options.expectHead);
       }
-      // Keep removal, metadata cleanup, and branch deletion atomic once git starts removing the checkout.
+      // Uninterruptible, so once git's side is done the kept rows (a later
+      // worktree at this path would take them over) and the branch go too.
       const removed = yield* Effect.uninterruptible(
         Effect.gen(function* () {
           yield* releaseHolders({
@@ -448,7 +456,8 @@ export const makeRemoving = ({
             yield* pruneEmptyParents(worktree.path, project.path);
           }
           if (deletingBranch) {
-            // Skip deleting the branch if new commits landed while the worktree was being removed.
+            // Skip deleting the branch if new commits landed while the worktree
+            // was being removed.
             const held = options.expectHead?.tip ?? options.expect?.branchTip;
             yield* Effect.gen(function* () {
               const tip = yield* git.refTip(

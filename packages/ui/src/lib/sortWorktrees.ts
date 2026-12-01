@@ -5,7 +5,8 @@ import {
   worktreeLastActivityAt,
 } from "@shigomori/contracts/schemas";
 
-// The primary checkouts lead whatever the mode, as the CLI lists them, this machine's first.
+// The primary checkouts lead whatever the mode, as the CLI lists them, this
+// machine's first.
 export function sortWorktrees<T>(
   items: readonly T[],
   mode: WorktreeSortMode,

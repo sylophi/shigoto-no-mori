@@ -73,7 +73,8 @@ export function startApp({ api }: { api: RendererApi }): AppClient {
       [queryClientAtom, queryClient],
     ],
   });
-  // Aborted before registry.dispose() so listeners and trees stop touching the registry first.
+  // Aborted before registry.dispose() so listeners and trees stop touching the
+  // registry first.
   const page = new AbortController();
   window.addEventListener("pagehide", (event) => {
     if (event.persisted) return;
@@ -170,7 +171,8 @@ export function mountWindow(
     shown = next;
   });
 
-  // Lets CSS pause infinite animations while unfocused to cut idle compositor work.
+  // Lets CSS pause infinite animations while unfocused to cut idle compositor
+  // work.
   const syncFocusClass = (focused: boolean) =>
     element.classList.toggle("unfocused", !focused);
   syncFocusClass(documentFocused());
@@ -251,8 +253,9 @@ function startLocalHost(
   window.addEventListener("offline", () => networkChanged(api), { signal });
 }
 
-// Electron misses window focus/blur on Cmd+Tab, so supplement DOM events with BrowserWindow IPC.
-// React Query keeps its own visibility signal for retries and only takes focus refetches here.
+// Electron misses window focus/blur on Cmd+Tab, so supplement DOM events with
+// BrowserWindow IPC. React Query keeps its own visibility signal for retries
+// and only takes focus refetches here.
 function followFocus(api: RendererApi, queryClient: QueryClient): void {
   window.addEventListener("focus", () => setWindowFocused(true));
   window.addEventListener("blur", () => setWindowFocused(false));

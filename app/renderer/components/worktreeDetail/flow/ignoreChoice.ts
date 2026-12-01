@@ -34,7 +34,8 @@ export function usePullChoice(
   const preset = useLeaveOutPreset(identity);
   const presetRead = useSharedSettingsSettled();
   const savePreset = useSaveLeaveOutPreset(identity);
-  // Snapshot the preset once on open so remote preset updates do not shift the review mid-edit.
+  // Snapshot the preset once on open so remote preset updates do not shift the
+  // review mid-edit.
   const [opened, setOpened] = useState<IgnoreSelection | null>(null);
   if (opened === null && presetRead) setOpened(selectionOfPreset(preset));
   const [picked, setSelection] = useState<IgnoreSelection | null>(null);
@@ -93,7 +94,7 @@ export function selectionOf(session: {
   };
 }
 
-// Ignore exceptions belonging to the inactive base.
+// The other base's exceptions are not in force, so they do not count.
 export function sameSelection(a: IgnoreSelection, b: IgnoreSelection) {
   if (a.base !== b.base) return false;
   const [ours, theirs] = [exceptionsOf(a), exceptionsOf(b)];

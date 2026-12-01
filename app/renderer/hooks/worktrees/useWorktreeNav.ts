@@ -14,7 +14,8 @@ import { rememberedFile } from "@/store/lastFiles";
 import { terminalsAtom } from "@/hooks/terminals/useTerminals";
 import { useRegistry, whenViewShows } from "@/lib/runtime/viewHooks";
 
-// Non-strict because callers share these params across multiple worktree routes.
+// Non-strict because callers share these params across multiple worktree
+// routes.
 export function useScopedWorktreeParams() {
   return useParams({ strict: false }) as {
     projectId: string;
@@ -38,7 +39,8 @@ export function useWorktreeNav() {
   const { deviceId } = useHostScope();
   const registry = useRegistry();
 
-  // Cast needed because TanStack Router cannot type-check a union of route paths.
+  // Cast needed because TanStack Router cannot type-check a union of route
+  // paths.
   const goOn = (
     on: string,
     page: WorktreePage,
@@ -197,7 +199,8 @@ export function useWorktreeNav() {
       });
     },
 
-    // Wait until the terminal appears in the list so the drawer does not auto-open a fresh shell.
+    // Wait until the terminal appears in the list so the drawer does not
+    // auto-open a fresh shell.
     toTerminalOn(
       on: string,
       projectId: string,
@@ -240,7 +243,8 @@ export function useWorktreeNav() {
   };
 }
 
-// Consumes the dialog search param and strips it from the URL so Back or reload does not reopen it.
+// Consumes the dialog search param and strips it from the URL so Back or reload
+// does not reopen it.
 export function useTakeWorktreeDialog(
   open: (dialog: WorktreeDialog) => void,
 ): void {

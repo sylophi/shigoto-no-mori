@@ -1,5 +1,6 @@
 // A module store because the phone layout unmounts the forest between its tabs.
-// Session-only on purpose: a relaunch that hid machines' work would read as work lost.
+// Session-only on purpose: a relaunch that hid machines' work would read as
+// work lost.
 import {
   useDeviceRoster,
   type DeviceRosterEntry,
@@ -17,7 +18,8 @@ export function setDeviceFilter(deviceId: string | null): void {
 
 export interface DeviceFilter {
   choices: DeviceRosterEntry[];
-  // A pick naming a device no longer offered reads as All, and comes back with the peer.
+  // A pick naming a device no longer offered reads as All, and comes back with
+  // the peer.
   selected: DeviceRosterEntry | null;
 }
 

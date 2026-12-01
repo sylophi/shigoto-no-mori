@@ -35,7 +35,8 @@ const MirrorSessionIdSchema = Schema.String.check(
 
 // Label rather than field because peers parse sessions strictly.
 export const MIRROR_LABEL_MODE = "mode";
-// Prior session replaced by an ignore change so the host can end it if it outlived re-open.
+// Prior session replaced by an ignore change so the host can end it if it
+// outlived re-open.
 export const MIRROR_LABEL_REPLACES = "replaces";
 export function isHaltedStatus(status: string): status is MirrorHaltedStatus {
   return status.startsWith("halted-");
@@ -64,6 +65,7 @@ export function summarizeIgnores(
     mode === "bring" ? broughtPaths(ignores).length : ignores.length,
   );
 }
+// Must match file-sync/engine.go's mirrorStatusCodes.
 const MirrorStatusSchema = Schema.Literals([
   "disconnected",
   "halted-on-root-emptied",
@@ -400,7 +402,8 @@ export const MirrorStartToResultSchema = strict(
   Schema.Struct({
     ...SyncPullWorktreeResultSchema.struct.fields,
     session: MirrorSessionIdSchema,
-    // True when a Windows original tracks CRLF shebang scripts on a non-Windows copy.
+    // True when a Windows original tracks CRLF shebang scripts on a non-Windows
+    // copy.
     crlfScripts: Schema.Boolean,
   }),
 );
@@ -459,7 +462,8 @@ export function mirrorStopBlocker(
       ? "a file changed on both sides"
       : `${conflicts} files changed on both sides`;
   }
-  // Problems cover both read and write errors, so either side may mean edits exist only on the copy.
+  // Problems cover both read and write errors, so either side may mean edits
+  // exist only on the copy.
   const problems = mirrorProblemCount(session.local, session.remote);
   if (problems > 0) {
     return problems === 1

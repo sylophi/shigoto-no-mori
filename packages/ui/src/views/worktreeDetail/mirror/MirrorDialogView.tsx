@@ -82,7 +82,8 @@ export function MirrorLiveView({
   sourceDeviceLabel: string;
   thisDeviceLabel: string;
   dirtyApplied: boolean;
-  // The copy's scripts carry the Windows original's CRLF on a non-Windows device.
+  // The copy's scripts carry the Windows original's CRLF on a non-Windows
+  // device.
   crlfScripts: boolean;
   onDone: () => void;
 }) {

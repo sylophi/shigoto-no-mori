@@ -1,4 +1,5 @@
-// Relays the MessagePort via postMessage because contextBridge cannot transfer ports.
+// Relays the MessagePort via postMessage because contextBridge cannot transfer
+// ports.
 import { ipcRenderer } from "electron";
 import { SHELL_PORT_CHANNEL } from "@shared/ipc/shell";
 

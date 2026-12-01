@@ -120,7 +120,8 @@ export function FolderSectionTargetView({
       ref={dropRef}
       aria-hidden
       className={cn(
-        // Expand by half the section gap so adjacent targets meet without overlapping.
+        // Expand by half the section gap so adjacent targets meet without
+        // overlapping.
         "pointer-events-none absolute -inset-1.5 rounded-xl transition-colors",
         dropping && "bg-primary/15",
       )}

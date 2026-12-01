@@ -82,8 +82,8 @@ export function useSettingsEditorRegistry() {
     };
   });
 
-  // In parallel: each editor settles its own outcome, so one slow or refusing peer
-  // never holds the rest.
+  // In parallel: each editor settles its own outcome, so one slow or refusing
+  // peer never holds the rest.
   const saveAll = async () => {
     const dirty = [...latest.current.values()].filter((e) => e.isDirty);
     await Promise.all(dirty.map((editor) => editor.save()));
@@ -107,8 +107,8 @@ export function SettingsEditorRegistryProvider({
   );
 }
 
-// No dependency array on purpose: the registry wants the latest closures, and its
-// summary comparison keeps that from re-rendering anything.
+// No dependency array on purpose: the registry wants the latest closures, and
+// its summary comparison keeps that from re-rendering anything.
 export function useRegisterSettingsEditor(
   id: string,
   editor: SettingsEditor,

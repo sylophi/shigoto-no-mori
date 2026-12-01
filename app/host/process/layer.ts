@@ -147,7 +147,8 @@ const foundation = (
     Layer.provideMerge(DeviceId.layer),
     Layer.provideMerge(HostAccount.layer),
     Layer.provideMerge(Engine.layer(engine)),
-    // Provided from outside so a failed graph startup can still report migration state.
+    // Provided from outside so a failed graph startup can still report
+    // migration state.
     Layer.provideMerge(MigrationShell.tellShell),
     Layer.provideMerge(Layer.succeed(Migration.Migration, migration)),
   );
@@ -161,7 +162,8 @@ const scriptsAndFoundation = (options: {
     Layer.provideMerge(
       Scripts.layer({ hurried: options.hurried, env: () => process.env }),
     ),
-    // Claims leftover script records before any new script spawns, then reaps in the background.
+    // Claims leftover script records before any new script spawns, then reaps
+    // in the background.
     Layer.provideMerge(OrphanSweep.layer),
     // Closes terminals holding a worktree before deletes or moves on Windows.
     Layer.provideMerge(
@@ -199,7 +201,8 @@ export const layer = (options: {
   readonly migration: Migration.Migration["Service"];
   readonly loopback: HostRpc.HandlerLayer;
 }) =>
-  // Topmost so in-flight queued moves roll back on quit while dependencies are still up.
+  // Topmost so in-flight queued moves roll back on quit while dependencies are
+  // still up.
   MoveQueue.layer.pipe(Layer.provideMerge(below(options)));
 
 const device = followDeviceAccount.pipe(
@@ -212,9 +215,11 @@ const device = followDeviceAccount.pipe(
 const below = (options: Parameters<typeof layer>[0]) =>
   dataDirHolders.pipe(
     Layer.provideMerge(scriptGate),
-    // Above remotePlanes so best-effort port-forward closes still have sockets during quit.
+    // Above remotePlanes so best-effort port-forward closes still have sockets
+    // during quit.
     Layer.provideMerge(PortForwards.layer),
-    // Unpublishes its address first on quit so CLI calls see not-running instead of a closing socket.
+    // Unpublishes its address first on quit so CLI calls see not-running
+    // instead of a closing socket.
     Layer.provideMerge(
       loopbackLayer.pipe(
         Layer.provide(

@@ -57,6 +57,7 @@ async function readFileAt(
   }
   let handle;
   try {
+    // Non-blocking, in case a pipe took the file's place since the stat.
     handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   } catch (err) {
     if (isGoneError(err)) return { kind: "missing" };

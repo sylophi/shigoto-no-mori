@@ -4,7 +4,8 @@ import * as Option from "effect/Option";
 export function busyAsks<H, B>(options: { readonly idle: B }) {
   let unanswered: H | null = null;
   return {
-    // Records a host as kill-on-quit only when a quit-bound busy ask went unanswered.
+    // Records a host as kill-on-quit only when a quit-bound busy ask went
+    // unanswered.
     ask: (
       host: H | null,
       answer: Effect.Effect<Option.Option<B>>,

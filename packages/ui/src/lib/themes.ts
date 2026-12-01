@@ -18,7 +18,8 @@ export interface ThemeOption<Id extends string> {
   id: Id;
   label: string;
   blurb: string;
-  // Off the picker, reached only by the hidden hotkey, which steps light picks alone.
+  // Off the picker, reached only by the hidden hotkey, which steps light picks
+  // alone.
   variants?: readonly Id[];
 }
 
@@ -133,7 +134,8 @@ const ROTATION_MS: Record<Exclude<ThemeRotation, "launch">, number> = {
   weekly: 7 * 24 * HOUR_MS,
 };
 
-// A stamp ahead of `now` is a clock set back, which turns again rather than waiting the clock out.
+// A stamp ahead of `now` is a clock set back, which turns again rather than
+// waiting the clock out.
 export function rotationTurn(
   config: ClientConfig,
   now: number,
@@ -153,7 +155,8 @@ export function rotationTurn(
   return { ...storedPicks(light, darkTwin(light)), themeRotatedAt: now };
 }
 
-// The launch's turn comes once in the owner's life, however many windows open or reload in it.
+// The launch's turn comes once in the owner's life, however many windows open
+// or reload in it.
 export function rotationOwner(): (
   config: ClientConfig,
   now: number,

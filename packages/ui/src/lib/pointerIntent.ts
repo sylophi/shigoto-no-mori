@@ -16,8 +16,9 @@ export function warmOnRest(warm: (() => void) | undefined) {
 // "mouse" pointerType (WebKit bug 282988).
 let pressOpened: EventTarget | undefined;
 
-// Keys, touch (where a press may start a scroll) and a modified click go by the click.
-// A key's click (detail 0) opens even after a press whose own click never came.
+// Keys, touch (where a press may start a scroll) and a modified click go by the
+// click. A key's click (detail 0) opens even after a press whose own click
+// never came.
 export function opensOnPress(open: () => void) {
   return {
     onPointerDown: (event: PressEvent & { currentTarget: EventTarget }) => {

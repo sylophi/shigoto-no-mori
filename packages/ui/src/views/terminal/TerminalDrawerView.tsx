@@ -58,7 +58,8 @@ export function TerminalDrawerView({
           const section = sectionRef.current;
           const startSize =
             (side ? section?.offsetWidth : section?.offsetHeight) ?? 0;
-          // `relative` for the phone sheet. Its parent can be a box-less theme scope.
+          // `relative` for the phone sheet. Its parent can be a box-less theme
+          // scope.
           const [min, max] = side
             ? [MIN_WIDTH, (section?.offsetParent?.clientWidth ?? 0) - PAGE_ROOM]
             : [MIN_HEIGHT, window.innerHeight * MAX_SHARE];

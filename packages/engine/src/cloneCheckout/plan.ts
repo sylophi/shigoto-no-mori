@@ -243,7 +243,8 @@ export const attributeCutoffs = (
       ),
     ],
   ]);
-  // git doesn't look past a symlinked folder for a tracked path, and neither does this.
+  // git doesn't look past a symlinked folder for a tracked path, and neither
+  // does this.
   const realDir = new Map<string, boolean>([[".", true]]);
   for (const dir of folders) {
     const st = stats.get(join(source, dir));
@@ -264,7 +265,8 @@ export const attributeCutoffs = (
   return { newest, attrsChanged, realDir };
 };
 
-// Strictly before: a change at the very instant the file last changed is that change.
+// Strictly before: a change at the very instant the file last changed is that
+// change.
 export const stale = (
   p: string,
   bySourcePath: ReadonlyMap<string, SourceEntry>,

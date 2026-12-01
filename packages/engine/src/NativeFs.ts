@@ -92,7 +92,8 @@ export class NativeFs extends Context.Service<
       readonly to: string;
       readonly paths?: readonly string[] | undefined;
     }) => Stream.Stream<Entry<typeof Cloned.Type>, NativeFsError>;
-    // Swaps `a` and `b` in one step, so neither path is ever missing. Both must be on one volume.
+    // Swaps `a` and `b` in one step, so neither path is ever missing. Both must
+    // be on one volume.
     readonly exchange: (input: {
       readonly a: string;
       readonly b: string;

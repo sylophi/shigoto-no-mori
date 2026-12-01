@@ -8,7 +8,8 @@ import { installFakeHostBridge } from "./bridge";
 let started: ReturnType<typeof start> | undefined;
 
 function start() {
-  // No last version, so a fixture version that moved brings no update toast.
+  // Every visit starts on the sidebar's inbox, and with no last version, so a
+  // fixture version that moved brings no update toast.
   localStorage.setItem(
     "sm.fakeHost.clientConfig",
     JSON.stringify({ sidebarView: "inbox" }),

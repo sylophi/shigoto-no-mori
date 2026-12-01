@@ -1,4 +1,5 @@
-// Reading a peer's files rides its command grant, so a read-only peer's footer leaves it out.
+// Reading a peer's files rides its command grant, so a read-only peer's footer
+// leaves it out.
 import { FolderSearch } from "lucide-react";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useWarmFilesPage } from "@/hooks/worktrees/useWarmFilesPage";

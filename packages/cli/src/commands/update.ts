@@ -13,8 +13,8 @@ import { UsageError } from "../errors.ts";
 import { emit, note, out, Output, styles } from "../output.ts";
 import { spinner } from "../spinner.ts";
 
-// Refused when set in the environment, so one exported for the app doesn't leave a test
-// build's `update` on the real feeds unawares.
+// Refused when set in the environment, so one exported for the app doesn't
+// leave a test build's `update` on the real feeds unawares.
 const STAND_INS: ReadonlyArray<readonly [string, string]> = [
   [RELAUNCH_ENV.feedUrl, "--feed-url"],
   [RELAUNCH_ENV.releasesUrl, "--releases-url"],
@@ -86,7 +86,8 @@ export const update = Command.make(
           appPid: /^[+-]?\d+$/.test(pid) ? Number(pid) : 0,
           feedUrl: text(flags.feedUrl),
           releasesUrl: text(flags.releasesUrl),
-          // Only a debuggable (test) flavor passes its port to the app it brings back.
+          // Only a debuggable (test) flavor passes its port to the app it
+          // brings back.
           ...(flavorNames(flavor).debuggable
             ? { debugPort: process.env[RELAUNCH_ENV.debugPort] ?? "" }
             : {}),

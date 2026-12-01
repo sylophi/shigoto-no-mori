@@ -72,7 +72,8 @@ export type Link = {
   post(message: unknown): void;
   end(): void;
   reset(): void;
-  // Completes only on remote reset or an already-closed handle, not on clean end or local reset.
+  // Completes only on remote reset or an already-closed handle, not on clean
+  // end or local reset.
   closed: Deferred.Deferred<void>;
 };
 
@@ -429,7 +430,8 @@ const sendBundle = (
           Effect.gen(function* () {
             yield* link.write({ bundle: { bytes } });
             for (let offset = 0; offset < bytes;) {
-              // Allocate per chunk because the channel retains unwritten buffers.
+              // Allocate per chunk because the channel retains unwritten
+              // buffers.
               const piece = Buffer.allocUnsafe(
                 Math.min(CHANNEL_MAX_WRITE_BYTES, bytes - offset),
               );
@@ -446,7 +448,8 @@ const sendBundle = (
               report(offset);
             }
           }).pipe(
-            // Header is already on the wire, so any mid-stream failure must break the link.
+            // Header is already on the wire, so any mid-stream failure must
+            // break the link.
             Effect.catchCause((cause) =>
               Cause.hasInterruptsOnly(cause)
                 ? Effect.interrupt
@@ -758,7 +761,8 @@ export const peerSource = (
   Effect.gen(function* () {
     const reach = yield* PeerReach;
     let attached: Link | undefined;
-    // Attach before calling openSource so the peer's first bytes have a receiver.
+    // Attach before calling openSource so the peer's first bytes have a
+    // receiver.
     const open = Effect.gen(function* () {
       const channelId = mintHexId();
       const mux = yield* peerChannelsFor(deviceId);
@@ -770,7 +774,8 @@ export const peerSource = (
       return link;
     }).pipe(Effect.provideService(PeerReach, reach));
     const linkOf = yield* Effect.cached(open);
-    // Reset via the captured handle so cancellation does not wait on openSource.
+    // Reset via the captured handle so cancellation does not wait on
+    // openSource.
     yield* Effect.addFinalizer((exit) =>
       Effect.sync(() => {
         if (Exit.isSuccess(exit)) attached?.end();

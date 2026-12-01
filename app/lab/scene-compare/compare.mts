@@ -1,5 +1,6 @@
 // pnpm scenes:compare [--base <ref>] [--threshold <pixels>]: every scene drawn
-// by the working tree and by a base ref, with the differing pairs written to a report.
+// by the working tree and by a base ref, with the differing pairs written to a
+// report.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import {
   existsSync,
@@ -185,8 +186,8 @@ function compare(
 
 const INSTALL_TIMEOUT_MS = 10 * 60_000;
 
-// Bases older than the postinstall copying icons into public/ need it run,
-// since the install runs no scripts, or every comparison carries the icons.
+// A base whose postinstall copies icons into public/ needs it run, since the
+// install runs no scripts, or every comparison carries the icons.
 const copyIconsInto = (checkout: string) => {
   const script = join(checkout, "app", "scripts", "copy-material-icons.mts");
   if (existsSync(script)) {
@@ -271,7 +272,8 @@ try {
         shoot(basePage, baseOrigin, scene, theme),
         shoot(headPage, headOrigin, scene, theme),
       ]);
-      // A scene that never settles is named in the report, not the end of the run.
+      // A scene that never settles is named in the report, not the end of the
+      // run.
       if (baseShot.status === "rejected" || headShot.status === "rejected") {
         const why = [
           ["base", baseShot],

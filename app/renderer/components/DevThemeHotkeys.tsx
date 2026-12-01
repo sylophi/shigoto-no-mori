@@ -7,10 +7,10 @@ import { useApi } from "@/lib/runtime/pageApi";
 const DARK_CYCLE = DARK_THEMES.map((option) => option.id);
 const LIGHT_CYCLE = LIGHT_THEMES.map((option) => option.id);
 
-// Dev-only: Ctrl+T light/dark, Ctrl+D doubutsu, Ctrl+P next palette,
-// Ctrl+R reset. Bare Ctrl keeps clear of the menu accelerators.
-// Capture phase, to claim a key before a raw-key surface (the script console)
-// does: there Ctrl+D is EOF, which dev servers read as "terminal closed" and exit on.
+// Dev-only: Ctrl+T light/dark, Ctrl+D doubutsu, Ctrl+P next palette, Ctrl+R
+// reset. Bare Ctrl keeps clear of the menu accelerators. Capture phase, to
+// claim a key before a raw-key surface (the script console) does: there Ctrl+D
+// is EOF, which dev servers read as "terminal closed" and exit on.
 export function DevThemeHotkeys() {
   const api = useApi();
   // This build's flag, never the host's.

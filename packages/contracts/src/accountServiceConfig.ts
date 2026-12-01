@@ -1,4 +1,5 @@
-// Public endpoints and a publishable key, never a secret: safe to log and to ship empty.
+// Public endpoints and a publishable key, never a secret: safe to log and to
+// ship empty.
 
 export type AccountServiceConfig = {
   hubUrl: string;
@@ -10,7 +11,8 @@ export type AccountServiceConfig = {
   oauthClientId: string;
 };
 
-// Both build bakes derive from this, so a field can't be renamed on one side and silently drop out.
+// Both build bakes derive from this, so a field can't be renamed on one side
+// and silently drop out.
 export const ACCOUNT_ENV = {
   hubUrl: "SM_DEVICE_HUB_URL",
   app: "SM_DEVICE_HUB_APP",
@@ -40,7 +42,8 @@ export function isConfigured(config: AccountServiceConfig): boolean {
   );
 }
 
-// Lowest to highest: dev .env.local, the bundle's baked values, the real environment.
+// Lowest to highest: dev .env.local, the bundle's baked values, the real
+// environment.
 export function mergeServiceEnv(
   fileEnv: Record<string, string | undefined>,
   bakedEnv: Record<string, string>,
@@ -49,7 +52,8 @@ export function mergeServiceEnv(
   return { ...fileEnv, ...bakedEnv, ...processEnv };
 }
 
-// A publishable key encodes it: base64 after its pk_test_ or pk_live_ prefix, ending in "$".
+// A publishable key encodes it: base64 after its pk_test_ or pk_live_ prefix,
+// ending in "$".
 export function clerkFrontendHost(publishableKey: string): string | null {
   const match = /^pk_(?:test|live)_([A-Za-z0-9+/=_-]+)$/.exec(publishableKey);
   if (match === null) return null;

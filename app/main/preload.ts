@@ -24,7 +24,8 @@ const bridge = {
   isExperimental: currentPlatform() === "win32" && process.arch === "arm64",
   isLab: process.argv.includes(LAB_FLAG),
   sidebarSide: process.argv.includes(SIDEBAR_RIGHT_FLAG) ? "right" : "left",
-  // Widened past as const so the shared RendererApi type accepts the web bridge's false.
+  // Widened past as const so the shared RendererApi type accepts the web
+  // bridge's false.
   isElectron: true as boolean,
   platform: currentPlatform() as string,
   pathOfFile: ((file: File) => webUtils.getPathForFile(file)) as

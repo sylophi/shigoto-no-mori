@@ -10,7 +10,8 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { remoteDevicesAtom } from "./devices";
 import type { PeerFollower } from "./remoteDeviceSync";
 
-// Best-effort push for browser clients nobody can pull from. Peers without command access reject and catch up via pull.
+// Best-effort push for browser clients nobody can pull from. Peers without
+// command access reject and catch up via pull.
 function offerToPeers(
   api: Pick<RendererApi, "peerApi">,
   registry: AtomRegistry.AtomRegistry,

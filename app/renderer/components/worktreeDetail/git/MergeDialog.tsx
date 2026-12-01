@@ -76,7 +76,8 @@ export function MergeDialog({
   };
 
   return (
-    // Held open while the move runs: closed, its stop or failure would go unsaid.
+    // Held open while the move runs: closed, its stop or failure would go
+    // unsaid.
     <ModalShell
       label={`Merge into ${branch}`}
       onClose={() => {

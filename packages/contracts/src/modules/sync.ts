@@ -79,7 +79,8 @@ const SyncWorktreeFolderPayloadSchema = strict(
           isSafeRelPath(relative) || "Path must stay within the worktree",
       ),
     ),
-    // Mark rule-matched directories ignored even when they contain tracked files.
+    // Mark rule-matched directories ignored even when they contain tracked
+    // files.
     ruleIgnored: Schema.Boolean,
   }),
 );
@@ -185,7 +186,8 @@ export type SyncPullProgress = typeof SyncPullProgressSchema.Type;
 export const SyncPullWorktreeResultSchema = strict(
   Schema.Struct({
     worktree: WorktreeSchema,
-    // captured && !dirtyApplied means the worktree landed but the dirty capture stayed parked.
+    // captured && !dirtyApplied means the worktree landed but the dirty capture
+    // stayed parked.
     captured: Schema.Boolean,
     dirtyApplied: Schema.Boolean,
     files: Schema.optional(FilesBroughtSchema),
@@ -385,7 +387,8 @@ const SyncQueuedMoveSchema = strict(
 );
 export type SyncQueuedMove = typeof SyncQueuedMoveSchema.Type;
 
-// Lets the sender skip refs whose tip the receiver already has (git bundle create drops them silently).
+// Lets the sender skip refs whose tip the receiver already has (git bundle
+// create drops them silently).
 const SYNC_HAS_COMMITS_LIMIT = 64;
 const SyncHasCommitsPayloadSchema = strict(
   Schema.Struct({

@@ -29,7 +29,8 @@ export type TerrierListing = {
   readonly trouble: Option.Option<TerrierTrouble>;
 };
 
-// The id is minted from the path, so every process agrees on it without storing it.
+// The id is minted from the path, so every process agrees on it without storing
+// it.
 export type TerrierProject = {
   readonly id: string;
   readonly name: string;
@@ -196,7 +197,8 @@ const make = Effect.gen(function* () {
         `Run \`terrier ls --json\` by hand to see what it says, and update ${binaryName} if its output changed.`,
       );
     }
-    // Never resolved against the working directory, which differs between the app and a shell.
+    // Never resolved against the working directory, which differs between the
+    // app and a shell.
     const paths = listed.paths.flatMap((path) => {
       const expanded = expandHome(path);
       return isAbsolute(expanded) ? [expanded] : [];
@@ -206,7 +208,8 @@ const make = Effect.gen(function* () {
 
   // Kept briefly, so a listing's several asks share one spawn and a long-lived
   // host still sees terrier change. Invalidating it also drops a probe under
-  // way, which may have started before terrier was installed or its toggle flipped.
+  // way, which may have started before terrier was installed or its toggle
+  // flipped.
   const cache = yield* keptAnswers((_: void) => probe, "10 seconds");
   const answered = cache.get(undefined);
   const invalidate = cache.invalidate(undefined);

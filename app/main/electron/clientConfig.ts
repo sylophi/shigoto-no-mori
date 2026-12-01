@@ -70,8 +70,8 @@ export function readClientConfigSync(): ClientConfig {
 export const clientConfigChanges: Stream.Stream<ClientConfig> =
   SubscriptionRef.changes(memo);
 
-// Merge-on-write: drop only keys this build models so unknown keys written by newer
-// builds are preserved, while omitted modeled keys are still cleared.
+// Merge-on-write: drop only keys this build models so unknown keys written by
+// newer builds are preserved, while omitted modeled keys are still cleared.
 const write = Effect.fnUntraced(function* (config: ClientConfig) {
   const onDisk = yield* readStoredDoc;
   const merged: Record<string, unknown> = { ...onDisk };
@@ -129,7 +129,8 @@ export const rotatePalette = (launching: boolean): Promise<number | null> =>
     }),
   );
 
-// Called at boot and previewTheme only, not on save, so a delayed write cannot overwrite a newer preview.
+// Called at boot and previewTheme only, not on save, so a delayed write cannot
+// overwrite a newer preview.
 export function applyThemeSource(theme: Theme | undefined): void {
   nativeTheme.themeSource = clientSetting({ theme }, "theme");
 }

@@ -20,7 +20,8 @@ import {
   useHostDevicePick,
 } from "@/components/shared/DeviceTabs";
 
-// Module state on purpose: the selection only needs to last this window's lifetime.
+// Module state on purpose: the selection only needs to last this window's
+// lifetime.
 
 const selectedTab = createExternalStore<string>(APPEARANCE_TAB);
 

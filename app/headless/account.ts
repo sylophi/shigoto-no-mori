@@ -46,7 +46,8 @@ const signedIn = async () => {
 
 export type HeadlessAccount = ReturnType<typeof headlessAccount>;
 
-// Built before host boot so loopback can mount loginContract. Calls await deviceIdOf until boot().
+// Built before host boot so loopback can mount loginContract. Calls await
+// deviceIdOf until boot().
 export function headlessAccount(facts: HostFacts) {
   const config = serviceConfigOf(facts.packaged);
   let deviceIdIs!: (deviceId: string) => void;
@@ -98,7 +99,8 @@ export function headlessAccount(facts: HostFacts) {
           ),
         ),
       ),
-    // Notify host even if already signed out so any pending upgrade hold is released.
+    // Notify host even if already signed out so any pending upgrade hold is
+    // released.
     signOut: () =>
       call(async () => {
         await account.signOut(undefined, null);

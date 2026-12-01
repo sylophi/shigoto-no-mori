@@ -51,7 +51,8 @@ import { withToggled } from "@shigomori/ui/lib/toggleSet.ts";
 import { cleanupFailedNote } from "@shigomori/ui/lib/scriptRun.ts";
 import { useApi } from "@/lib/runtime/pageApi";
 
-// Shared sentinel so unstarted rows keep a stable status prop across disk-walk updates.
+// Shared sentinel so unstarted rows keep a stable status prop across disk-walk
+// updates.
 const IDLE: RowStatus = { kind: "idle" };
 
 export function TidyForest() {
@@ -60,7 +61,8 @@ export function TidyForest() {
   const tabs = useDeviceTabs();
   const picked = useHostDevicePick(tabs);
   const tabbed = tabs.length > 1 && picked !== undefined;
-  // Keep DeviceTabPanel mounted in one tree position before the device roster resolves.
+  // Keep DeviceTabPanel mounted in one tree position before the device roster
+  // resolves.
   const shown: DeviceTab = picked ?? {
     deviceId: localDeviceId,
     label: "",
@@ -101,7 +103,8 @@ function TidyBody() {
   const hygiene = useAllProjectHygiene(projects);
   const { data: globalConfig } = useGlobalConfig();
 
-  // Exclude primary checkouts everywhere since they cannot be removed or reclaimed.
+  // Exclude primary checkouts everywhere since they cannot be removed or
+  // reclaimed.
   const worktreesByProject = new Map<string, readonly Worktree[]>(
     projects.map((project, index) => [
       project.id,
@@ -114,7 +117,8 @@ function TidyBody() {
   const disk = useWorktreeDiskUsage(allWorktrees);
 
   const [sort, setSort] = useState<TidySort>("recommended");
-  // Null means untouched, tracking safeIds as hygiene arrives until the first toggle.
+  // Null means untouched, tracking safeIds as hygiene arrives until the first
+  // toggle.
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [confirming, setConfirming] = useState(false);
   const { status, batchRunning, runBatch } = useSequentialBatch();
@@ -159,7 +163,8 @@ function TidyBody() {
           worktreeId: entry.worktree.id,
           force: forcedRemoval(entry, acknowledged),
         });
-        // Delete resolves with ok: false on cleanup failure. Throw so the batch marks the row failed.
+        // Delete resolves with ok: false on cleanup failure. Throw so the batch
+        // marks the row failed.
         if (!result.ok) {
           throw new Error(cleanupFailedNote(result.cleanupError));
         }

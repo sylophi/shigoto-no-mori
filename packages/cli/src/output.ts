@@ -87,7 +87,8 @@ const drainOf = (to: Stream) => {
   return to.drained;
 };
 
-// Wait on drain in the same turn as write because Bun invokes write callbacks before the pipe accepts bytes.
+// Wait on drain in the same turn as write because Bun invokes write callbacks
+// before the pipe accepts bytes.
 const write = (to: Stream, text: string) =>
   Effect.callback<void>((resume) => {
     if (to.ended || to.stream.write(text)) {
@@ -101,7 +102,8 @@ export const out = (line: string) => write(STDOUT, `${line}\n`);
 
 export const emit = (doc: unknown) => out(JSON.stringify(doc));
 
-// Write to stderr directly because Bun's console.error colors terminal output red.
+// Write to stderr directly because Bun's console.error colors terminal output
+// red.
 export const note = (line: string) => write(STDERR, `${line}\n`);
 
 export const toStderr = (text: string) => write(STDERR, text);

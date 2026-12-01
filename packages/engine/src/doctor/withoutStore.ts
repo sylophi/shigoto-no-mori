@@ -28,7 +28,8 @@ export const makeWithoutStore = ({
       checkUpdateLeftovers,
     } = dataDirChecks;
     const { checkEnvironment, checkOrphanTunnel } = checklist;
-    // `failed` is a line of its own unless the data dir's line already says why.
+    // `failed` is a line of its own unless the data dir's line already says
+    // why.
     const checkWithoutState = (input: RunInput, failed: boolean) =>
       Effect.gen(function* () {
         const environment = yield* checkEnvironment(input);

@@ -54,7 +54,8 @@ export function axOutline(answer: unknown): string {
   );
   const lines: string[] = [];
 
-  // heldBy is the nearest shown ancestor name, used to skip redundant child text.
+  // heldBy is the nearest shown ancestor name, used to skip redundant child
+  // text.
   const walk = (node: AxNode, depth: number, heldBy: string) => {
     if (lines.length > MAX_LINES) return;
     const role = text(node.role);

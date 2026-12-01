@@ -98,7 +98,8 @@ const RESTART_LADDER_MS: readonly [number, ...number[]] = [
 ];
 // Create blocks on remote process spawn and Mutagen handshake.
 const REQUEST_TIMEOUT_MS = 120_000;
-// Wait this long for a snapshot to confirm whether a timed-out create succeeded.
+// Wait this long for a snapshot to confirm whether a timed-out create
+// succeeded.
 const READ_BACK_MS = 30_000;
 const HALT_GRACE_MS = 3_000;
 const CREATE_LABEL = "createToken";
@@ -141,7 +142,8 @@ const make = (options: Options) =>
     const lastSaid = yield* Ref.make<string | undefined>(undefined);
     const sessions = yield* Ref.make<readonly MirrorSessionRaw[]>([]);
     const fresh = yield* Ref.make(false);
-    // Tokens from failed creates. Any session arriving later with one is terminated.
+    // Tokens from failed creates. Any session arriving later with one is
+    // terminated.
     const abandoned = new Set<string>();
     const stdin = yield* Ref.make(
       Option.none<Queue.Queue<Uint8Array, Cause.Done>>(),
@@ -156,9 +158,11 @@ const make = (options: Options) =>
     let nextRequestId = 1;
     const runInScope = yield* FiberSet.makeRuntime<never>();
 
-    // Replay last change so subscribers attached after startup still get the initial snapshot.
+    // Replay last change so subscribers attached after startup still get the
+    // initial snapshot.
     const changes = yield* PubSub.unbounded<void>({ replay: 1 });
-    // Registered first so it runs last and the final stopped status still publishes.
+    // Registered first so it runs last and the final stopped status still
+    // publishes.
     yield* Effect.addFinalizer(() => PubSub.shutdown(changes));
     const changed = Effect.asVoid(PubSub.publish(changes, undefined));
 
@@ -192,7 +196,8 @@ const make = (options: Options) =>
         { discard: true },
       );
 
-    // Deduplicate repeated protocol-error logs per line kind until a valid line succeeds.
+    // Deduplicate repeated protocol-error logs per line kind until a valid line
+    // succeeds.
     const lastRejection = new Map<string, string>();
 
     const rejectLine = (kind: string, line: string, reason: string) =>
@@ -280,7 +285,8 @@ const make = (options: Options) =>
       });
 
     const runOnce = Effect.gen(function* () {
-      // Gateway binds asynchronously, so wait without marking the engine unavailable.
+      // Gateway binds asynchronously, so wait without marking the engine
+      // unavailable.
       const listening = yield* gateway.listening;
       if (Option.isNone(listening)) {
         yield* Effect.logWarning(
@@ -318,7 +324,8 @@ const make = (options: Options) =>
       }
       const child = spawned.success;
       // Close stdin so the daemon halts cleanly before the spawner kills it.
-      // Windows has no SIGTERM, so a hard kill can leave Mutagen temp files behind.
+      // Windows has no SIGTERM, so a hard kill can leave Mutagen temp files
+      // behind.
       yield* Effect.addFinalizer(() =>
         Queue.end(input).pipe(
           Effect.andThen(child.exitCode),
@@ -365,7 +372,8 @@ const make = (options: Options) =>
       yield* changed;
     }).pipe(
       Effect.scoped,
-      // Route unexpected defects onto the restart ladder instead of killing the supervisor.
+      // Route unexpected defects onto the restart ladder instead of killing the
+      // supervisor.
       Effect.catchDefect((defect) =>
         Effect.logWarning(
           `[mirror] daemon run failed, restarting: ${messageOf(defect)}`,
@@ -394,7 +402,8 @@ const make = (options: Options) =>
       timeoutMs: number,
     ) =>
       Effect.gen(function* () {
-        // Register before checking status so a concurrent daemon exit fails this request.
+        // Register before checking status so a concurrent daemon exit fails
+        // this request.
         const id = String(nextRequestId++);
         const deferred = yield* Deferred.make<
           DaemonResponse,
@@ -477,7 +486,8 @@ const make = (options: Options) =>
         ...input,
         labels: { ...input.labels, [CREATE_LABEL]: token },
       }).pipe(
-        // Only read back when the request outcome is unknown (timeout, exit, or malformed reply).
+        // Only read back when the request outcome is unknown (timeout, exit, or
+        // malformed reply).
         Effect.catchIf(
           (error) =>
             error.reason !== "refused" &&

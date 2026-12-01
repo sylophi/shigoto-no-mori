@@ -74,8 +74,9 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
         ),
       );
 
-    // Not FileSystem.remove: Electron's fs takes the app.asar inside a bundle
-    // for a folder, so a recursive remove of an .app fails on it.
+    // rm on POSIX, not FileSystem.remove: Electron's fs takes the app.asar
+    // inside a bundle for a folder, so a recursive remove of an .app fails
+    // on it.
     const removeAll = (target: string) =>
       byFamily({
         posix: removeByRm,
@@ -105,7 +106,8 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
       );
     const prune = (target: string) => removeAll(target).pipe(Effect.ignore);
 
-    // Shared with the app and a v2 Go sm, so anything malformed reads as absent.
+    // Shared with the app and a v2 Go sm, so anything malformed reads as
+    // absent.
     const readShared = <A>(
       file: string,
       decode: (value: unknown) => Option.Option<A>,

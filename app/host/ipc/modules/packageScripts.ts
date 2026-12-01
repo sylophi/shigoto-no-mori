@@ -98,7 +98,8 @@ export const packageScriptsHandlers = {
 function groupByFile(
   scripts: PackageScriptsDoc["scripts"],
 ): ReadonlyArray<ScriptGroup> {
-  // Use Map instead of plain objects so a script named "__proto__" works safely.
+  // Use Map instead of plain objects so a script named "__proto__" works
+  // safely.
   const groups = new Map<string, Map<string, string>>();
   for (const script of scripts) {
     const labels = groups.get(script.file) ?? new Map<string, string>();

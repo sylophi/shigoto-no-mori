@@ -1,4 +1,5 @@
-// Seeded from `changedCount` on first read, then kept, so commit and discard show their outcome.
+// Seeded from `changedCount` on first read, then kept, so commit and discard
+// show their outcome.
 import type {
   ChangedFile,
   CommitPicks,

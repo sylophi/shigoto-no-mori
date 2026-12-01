@@ -63,7 +63,8 @@ const deniedFolder = (cause: unknown): StoreError | undefined =>
     ? new StoreError({ category: "read-only", cause })
     : undefined;
 
-// Runtime-specific opener because Bun's SQLite cannot load extensions required by the Node driver.
+// Runtime-specific opener because Bun's SQLite cannot load extensions required
+// by the Node driver.
 export type OpenDatabase = (
   filename: string,
   options?: {
@@ -82,13 +83,15 @@ type Platform = Context.Context<
   Paths.Paths | FileSystem.FileSystem | Path.Path
 >;
 
-// Strip ambient SqlClient so file-reading migrations cannot accidentally write to an outer store.
+// Strip ambient SqlClient so file-reading migrations cannot accidentally write
+// to an outer store.
 const platformOnly = Effect.map(
   Effect.context<Paths.Paths | FileSystem.FileSystem | Path.Path>(),
   Context.pick(Paths.Paths, FileSystem.FileSystem, Path.Path),
 );
 
-// Never edit released migrations in place because the store only records applied migration ids.
+// Never edit released migrations in place because the store only records
+// applied migration ids.
 const history = (platform: Platform, lenient: boolean) => ({
   "1_tables": tables,
   "2_import_json": Effect.provideContext(importFiles(lenient), platform),
@@ -146,7 +149,8 @@ const importVerified = (open: OpenDatabase, platform: Platform) =>
 const removeImported = (open: OpenDatabase, platform: Platform) =>
   Effect.gen(function* () {
     const files = yield* v2Files;
-    // Re-hash after verifying to catch any v2 build writing to the files mid-check.
+    // Re-hash after verifying to catch any v2 build writing to the files
+    // mid-check.
     const before = yield* hashesOf(files);
     const verified = yield* importVerified(open, platform);
     const after = yield* hashesOf(yield* v2Files);
@@ -237,10 +241,12 @@ export const layer = (
           );
         });
       const sql = yield* Effect.gen(function* () {
-        // Restrict dataDir and store to the owner because they hold worktrees, script output, and terminal history.
+        // Restrict dataDir and store to the owner because they hold worktrees,
+        // script output, and terminal history.
         yield* fs.makeDirectory(dataDir, { recursive: true });
         yield* Effect.ignore(fs.chmod(dataDir, 0o700));
-        // Pre-create with 0o600 because SQLite inherits the database file's mode for its journal files.
+        // Pre-create with 0o600 because SQLite inherits the database file's
+        // mode for its journal files.
         yield* fs.writeFile(store, new Uint8Array(), {
           flag: "a",
           mode: 0o600,
@@ -256,7 +262,8 @@ export const layer = (
             worktrees: Migration.WAITING_MOVE,
           }));
         }
-        // Skip running the migrator when up to date because it takes a write lock that blocks read-only callers.
+        // Skip running the migrator when up to date because it takes a write
+        // lock that blocks read-only callers.
         const migrations = history(platform, false);
         const newest = Math.max(
           ...Object.keys(migrations).map((key) => Number.parseInt(key, 10)),
@@ -273,7 +280,8 @@ export const layer = (
               Effect.provideService(SqlClient.SqlClient, client),
             )
           : [];
-        // Only clean up v2 files if this process ran migration 2, not a concurrent one.
+        // Only clean up v2 files if this process ran migration 2, not a
+        // concurrent one.
         if (ran.some(([id]) => id === 2)) {
           yield* removeImported(open, platform).pipe(
             Effect.provideService(SqlClient.SqlClient, client),
@@ -289,7 +297,8 @@ export const layer = (
     }),
   ).pipe(Layer.provide(Reactivity.layer));
 
-// Read-only in-memory import of v2 files. Triggers abort any write with UNMIGRATED.
+// Read-only in-memory import of v2 files. Triggers abort any write with
+// UNMIGRATED.
 export const fromFiles = (
   open: OpenDatabase,
   lenient: boolean,

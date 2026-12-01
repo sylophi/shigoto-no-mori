@@ -61,7 +61,8 @@ export function takeRestartVisibility(): RestartVisibility | null {
   return visibility;
 }
 
-// Expects windows created with show: false so they never flash before hiding or minimizing.
+// Expects windows created with show: false so they never flash before hiding or
+// minimizing.
 export function applyRestartVisibility(
   window: BrowserWindow,
   { hidden }: RestartVisibility,

@@ -179,7 +179,7 @@ export const makeUpdater = (seat: UpdaterSeat) => {
   // The engine's cross-process staging lock makes a racing `sm update` safe.
   // Its loser reports "update-in-progress", treated as a skip.
   // Re-checks after staging keep "ready" up: the engine keeps the staged
-  // bundle until a newer one is verified.
+  // bundle until a newer one is verified or the feed confirms there is none.
   const stage = (shown: UpdaterState | null) =>
     Effect.flatMap(Updater.Updater, (updater) =>
       updater.stage({

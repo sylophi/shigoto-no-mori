@@ -41,7 +41,8 @@ import { envSetting } from "@shared/config";
 import { warnOnFailure } from "@shared/log";
 import { current as currentPlatform } from "@shigomori/engine/platform";
 
-// Lazy because app.getPath and dev userData suffixes are only finalized after startup.
+// Lazy because app.getPath and dev userData suffixes are only finalized after
+// startup.
 let cachedProfile: ProfileStore | null = null;
 let cachedConfig: AccountServiceConfig | null = null;
 
@@ -53,8 +54,9 @@ function serviceConfig(): AccountServiceConfig {
   return (cachedConfig ??= serviceConfigOf(app.isPackaged));
 }
 
-// Linux skips keychain encryption because Chromium's fallback key is hardcoded without
-// a keyring, relying on 0600 file permissions instead. Regenerates if decryption fails.
+// Linux skips keychain encryption because Chromium's fallback key is hardcoded
+// without a keyring, relying on 0600 file permissions instead. Regenerates if
+// decryption fails.
 const STORE_KEY_FILE = "device-store-key";
 export function deviceStoreKey(): string | null {
   const keychain = byPlatform({ darwin: true, linux: false, win32: true });
@@ -72,7 +74,8 @@ export function deviceStoreKey(): string | null {
   }
 }
 
-// Cache only settled names. Provisional answers (when scutil fails) re-probe next time.
+// Cache only settled names. Provisional answers (when scutil fails) re-probe
+// next time.
 let settledDefaultName: string | null = null;
 let defaultNameInFlight: Promise<DefaultDeviceName> | null = null;
 async function defaultDeviceName(): Promise<DefaultDeviceName> {
@@ -145,7 +148,8 @@ export async function accountReported(state: DeviceAccount): Promise<void> {
     );
   }
   broadcastAll(accountContract, "changed", { accountId: after });
-  // Switching accounts while signed in can change command access without a toggle event.
+  // Switching accounts while signed in can change command access without a
+  // toggle event.
   broadcastAll(
     accountContract,
     "commandAccessChanged",

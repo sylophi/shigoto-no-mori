@@ -397,7 +397,8 @@ const relocate = Command.make(
           project,
           destination,
         );
-      // A repeated relocate won't move them, since the project is already where it went.
+      // A repeated relocate won't move them, since the project is already where
+      // it went.
       const warning = styles(stderrColor).yellow("warning:");
       yield* Effect.forEach(
         stayed,

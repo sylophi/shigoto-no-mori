@@ -18,7 +18,8 @@ export const terminalEditor = () =>
 export const runEditor = (editor: string, file: string) =>
   Effect.gen(function* () {
     const shells = yield* Shells.Shells;
-    // The script shell's environment has the tools an editor's launcher script calls.
+    // The script shell's environment has the tools an editor's launcher script
+    // calls.
     const { env } = yield* shells.script;
     const sh = yield* shells.sh;
     const ran = spawnSync(sh.program, sh.runArgs(`${editor} "$0"`, [file]), {
@@ -36,7 +37,8 @@ export const confirm = (question: string) =>
     const answer = yield* Effect.callback<string | undefined>((resume) => {
       // Stdin's first reader, as a menu's is (stdinFd.ts).
       attachStdin();
-      // The terminal stays cooked, so Ctrl-C stops the command rather than answering no.
+      // The terminal stays cooked, so Ctrl-C stops the command rather than
+      // answering no.
       const lines = createInterface({
         input: process.stdin,
         output: process.stderr,

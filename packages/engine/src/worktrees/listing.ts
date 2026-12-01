@@ -95,7 +95,8 @@ const identityRowOf = (
     refs,
   );
 
-// Cache key for ref-derived counts. Skips replace refs since core.useReplaceRefs can toggle them.
+// Cache key for ref-derived counts. None while a replace ref exists, since
+// core.useReplaceRefs can turn replacement off.
 const countsKeyOf = (
   entry: WorktreeEntry,
   worktree: Pick<WorktreeIdentity, "isPrimary">,
@@ -139,7 +140,10 @@ const countsKeyOf = (
   };
 };
 
-// Diverged branches are not cached because their merge check depends on git config and attributes.
+// Whether the counts were read in full at the key's commits: the probes answer
+// a failed read with what looks like an answer, which a cache would keep.
+// Diverged branches are not cached because their merge check depends on git
+// config and attributes.
 const readAt = (
   counts: {
     readonly sync: UpstreamSync;
@@ -178,7 +182,8 @@ export const makeListing = Effect.gen(function* () {
       .read(Config.projectScope(project))
       .pipe(Effect.map(Config.projectSettingsOf));
 
-  // Fingerprints the files git worktree list reads (with inode and mtime so an undone change still invalidates).
+  // Fingerprints the files git worktree list reads (with inode and mtime so an
+  // undone change still invalidates).
   const worktreeFilesOf = (projectPath: string) =>
     Effect.gen(function* () {
       const common = yield* Git.commonDirOf(projectPath);
@@ -249,7 +254,8 @@ export const makeListing = Effect.gen(function* () {
       Effect.orElseSucceed(() => Option.none<string>()),
     );
 
-  // Cache only when the fingerprint matches before and after git runs to avoid concurrent races.
+  // Cache only when the fingerprint matches before and after git runs to avoid
+  // concurrent races.
   const lastListed = new Map<
     string,
     { readonly files: string; readonly entries: ReadonlyArray<WorktreeEntry> }
@@ -371,7 +377,8 @@ export const makeListing = Effect.gen(function* () {
     return { ...primary, bases };
   });
 
-  // Read marks and snapshots before probes so a concurrent shelve or unshelve wins over stale probe results.
+  // Read marks and snapshots before probes so a concurrent shelve or unshelve
+  // wins over stale probe results.
   const marks = Effect.gen(function* () {
     const [shelved, autoPull, agentSessions, idleAfter] = yield* Effect.all(
       [
@@ -558,7 +565,8 @@ export const makeListing = Effect.gen(function* () {
     });
   type Probed = Effect.Success<ReturnType<typeof probe>>;
 
-  // Each write re-checks pre-probe state so concurrent shelve or unshelve actions win.
+  // Each write re-checks pre-probe state so concurrent shelve or unshelve
+  // actions win.
   const settle = (
     probed: ReadonlyArray<Probed>,
     marked: Pick<
@@ -669,7 +677,8 @@ export const makeListing = Effect.gen(function* () {
     const entries = new Map(
       found.map(({ worktree, entry }) => [worktree.path, entry]),
     );
-    // Disable caching when extensions.worktreeConfig is on because per-worktree config can override upstreams.
+    // Disable caching when extensions.worktreeConfig is on because per-worktree
+    // config can override upstreams.
     const graph = Option.flatMap(
       Option.filter(tips, () => Option.exists(worktreeConfig, (on) => !on)),
       (all) =>

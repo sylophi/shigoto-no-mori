@@ -24,7 +24,8 @@ export function useCanForwardPorts(): boolean {
   return useHasLocalHost();
 }
 
-// Subscribed once at boot so multiple peer surfaces do not multiply invalidations. Mutations rely on this push.
+// Subscribed once at boot so multiple peer surfaces do not multiply
+// invalidations. Mutations rely on this push.
 export function watchPortForwards(
   api: RendererApi,
   queryClient: QueryClient,

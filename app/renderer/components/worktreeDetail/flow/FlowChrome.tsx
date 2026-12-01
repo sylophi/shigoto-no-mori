@@ -2,7 +2,8 @@ import { PathSpan } from "@shigomori/ui/primitives/path-span.tsx";
 import { DestinationScope } from "@/hooks/remote/useHostScope";
 import { useRuntimeInfo } from "@/hooks/system/useRuntimeInfo";
 
-// Tildified against the landing machine's home, since the dialogs sit in the source's scope.
+// Tildified against the landing machine's home, since the dialogs sit in the
+// source's scope.
 export function LandedPath({ path }: { path: string }) {
   return (
     <DestinationScope>

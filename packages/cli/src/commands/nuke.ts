@@ -1,5 +1,6 @@
-// The bundled app runs the nuke itself (--sm-nuke), since only it can revoke the device
-// and turn its login item off. This then removes what the app can't while it still runs.
+// The bundled app runs the nuke itself (--sm-nuke), since only it can revoke
+// the device and turn its login item off. This then removes what the app can't
+// while it still runs.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, realpathSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -145,7 +146,8 @@ const windowsApp = (appName: string): NukedApp | null => {
     gone: until(closed, GONE_WITHIN_MS).pipe(Effect.asVoid),
     removal: {
       place: windowsInstallRoot(resources),
-      // Velopack's uninstall stops what runs from the install, this command included, so it runs detached.
+      // Velopack's uninstall stops what runs from the install, this command
+      // included, so it runs detached.
       remove: Effect.sync(() =>
         spawn(updateExe, ["uninstall", "--silent"], {
           detached: true,

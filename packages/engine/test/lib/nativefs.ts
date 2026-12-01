@@ -1,4 +1,5 @@
-// No side effects on import, so the app's proofs can take it without the sandbox's environment.
+// No side effects on import, so the app's proofs can take it without the
+// sandbox's environment.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -51,8 +52,8 @@ export function nativefs(): string {
   return binary;
 }
 
-// Built once before the files start, which would otherwise each build it at once,
-// past a hook's timeout from a cold Go cache.
+// Built once before the files start, which would otherwise each build it at
+// once, past a hook's timeout from a cold Go cache.
 export function setup(): void {
   nativefs();
 }

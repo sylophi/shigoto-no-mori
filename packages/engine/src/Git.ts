@@ -246,7 +246,8 @@ export class Git extends Context.Service<
       revs: readonly string[],
       flags?: readonly string[],
     ) => Effect.Effect<number, GitError>;
-    // Compare-and-set when expected is given (use ABSENT_REF to require absence).
+    // Compare-and-set when expected is given (use ABSENT_REF to require
+    // absence).
     readonly updateRef: (input: {
       readonly repo: string;
       readonly ref: string;
@@ -279,7 +280,8 @@ export class Git extends Context.Service<
     readonly listRemoteEntries: (
       repo: string,
     ) => Effect.Effect<{ name: string; url: string }[]>;
-    // Raw configured URLs without url.insteadOf, for sharing with other machines.
+    // Raw configured URLs without url.insteadOf, for sharing with other
+    // machines.
     readonly listConfiguredRemoteEntries: (
       repo: string,
     ) => Effect.Effect<{ name: string; url: string }[]>;

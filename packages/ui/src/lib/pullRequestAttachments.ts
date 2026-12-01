@@ -7,7 +7,8 @@ import {
   attachmentReference,
 } from "@shigomori/contracts/attachments";
 
-// Attachments are referenced in the text as `./<name>`, which is how gh's --attach finds where an uploaded file goes.
+// Attachments are referenced in the text as `./<name>`, which is how gh's
+// --attach finds where an uploaded file goes.
 
 export interface Attachment {
   id: string;
@@ -43,7 +44,8 @@ export function attachmentName(
   return `${unique(stem, stems)}${ext ? `.${ext}` : ""}`;
 }
 
-// A new name takes a stem none of them has, so no extension can make two the same.
+// A new name takes a stem none of them has, so no extension can make two the
+// same.
 export function attachmentStems(
   attachments: readonly Attachment[],
 ): Set<string> {
@@ -119,7 +121,8 @@ export function refersTo(body: string, name: string): boolean {
   return body.includes(`](${attachmentReference(name)})`);
 }
 
-// Image bytes stay out of the markdown, since Markdown caches what it renders by its source.
+// Image bytes stay out of the markdown, since Markdown caches what it renders
+// by its source.
 export function previewSource(
   body: string,
   attachments: readonly Attachment[],
@@ -157,7 +160,8 @@ export function withoutReference(body: string, name: string): string {
     .replace(/^\n+/, "");
 }
 
-// `alone` says the HTML is nothing but its images, so taking them loses no text.
+// `alone` says the HTML is nothing but its images, so taking them loses no
+// text.
 export function linkedImages(
   html: string,
   uriList: string,

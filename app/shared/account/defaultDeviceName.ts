@@ -12,11 +12,13 @@ function shortHostname(host: string): string {
 
 export type DefaultDeviceName = {
   name: string;
-  // True when macOS scutil failed and hostname is standing in, so callers retry before persisting.
+  // True when macOS scutil failed and hostname is standing in, so callers retry
+  // before persisting.
   provisional: boolean;
 };
 
-// macOS keeps the friendly ComputerName separate from hostname. Only scutil reads it.
+// macOS keeps the friendly ComputerName separate from hostname. Only scutil
+// reads it.
 async function macComputerName(): Promise<string | null> {
   try {
     const { stdout } = await execFileP(

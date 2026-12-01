@@ -1,9 +1,11 @@
-// Splits large stream chunks so one RPC message never exceeds the link frame limit.
+// Splits large stream chunks so one RPC message never exceeds the link frame
+// limit.
 import * as Stream from "effect/Stream";
 
 export const MAX_MESSAGE_BYTES = 1 << 20;
 
-// Conservative upper bound on binary wire size (3 UTF-8 bytes per UTF-16 code unit).
+// Conservative upper bound on binary wire size (3 UTF-8 bytes per UTF-16 code
+// unit).
 function encodedSizeBound(value: unknown): number {
   if (typeof value === "string") return 3 * value.length + 9;
   if (value instanceof Uint8Array) return value.byteLength + 9;

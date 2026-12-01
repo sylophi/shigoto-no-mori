@@ -1,5 +1,5 @@
-// None of these binds the calling session on its own, as every other command in a managed
-// worktree does: they change bindings themselves.
+// None of these binds the calling session on its own, as every other command in
+// a managed worktree does: they change bindings themselves.
 import * as Agents from "@shigomori/engine/Agents";
 import { HARNESSES } from "@shigomori/engine/agentHooks";
 import { shortSession } from "@shigomori/engine/agentSessions";
@@ -136,8 +136,9 @@ const resume = Command.make(
     }),
 );
 
-// Always exits 0 with nothing on stdout: a hook's exit code and output are instructions to its
-// harness (2 blocks the action), and a missed state change must never be one.
+// Always exits 0 with nothing on stdout: a hook's exit code and output are
+// instructions to its harness (2 blocks the action), and a missed state change
+// must never be one.
 const event = Command.make(
   "event",
   { harness: Flag.String("harness").pipe(Flag.optional), rest },

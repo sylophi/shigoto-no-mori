@@ -7,7 +7,8 @@ import { splitZ } from "../gitParse.ts";
 import { GitRefusedError, stderrOf } from "./documents.ts";
 import { type RunningArea, waitingForIndex } from "./running.ts";
 
-// Ordered by specificity: rebase-apply/applying distinguishes git am from rebase.
+// Ordered by specificity: rebase-apply/applying distinguishes git am from
+// rebase.
 const OPERATION_MARKERS: { path: string; operation: string }[] = [
   { path: "rebase-merge", operation: "rebase" },
   { path: "rebase-apply/applying", operation: "git am" },
@@ -196,7 +197,8 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
             case "rebase":
               yield* run(worktree, ["rebase", "--continue"], NO_EDITOR);
               return;
-            // Skip when conflict resolution made the commit empty, since git refuses to commit it.
+            // Skip when conflict resolution made the commit empty, since git
+            // refuses to commit it.
             case "cherry-pick":
             case "revert":
               if (!(yield* hasStagedChanges(worktree))) {
@@ -265,7 +267,8 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
             return;
           }
           const operation = yield* operationInProgress(yield* gitDir(worktree));
-          // During a rebase, git's --ours/--theirs are inverted relative to the worktree's branch.
+          // During a rebase, git's --ours/--theirs are inverted relative to the
+          // worktree's branch.
           const ours = (side === "mine") !== (operation === "rebase");
           const checkedOut = yield* run(worktree, [
             "--literal-pathspecs",

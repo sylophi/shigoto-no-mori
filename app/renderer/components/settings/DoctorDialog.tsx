@@ -24,7 +24,8 @@ export function DoctorDialog({ onClose }: { onClose: () => void }) {
     <ModalShell label={title} onClose={onClose} popoverClassName="max-w-2xl">
       <DoctorDialogView
         title={title}
-        // The last run's report stays cached, and a re-run must not pass it off as its own.
+        // The last run's report stays cached, and a re-run must not pass it off
+        // as its own.
         report={isFetching || repairing || error ? undefined : data}
         error={error}
         isFetching={isFetching}

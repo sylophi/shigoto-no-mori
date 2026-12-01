@@ -1,7 +1,9 @@
-// Wrappers first on PATH for git, cp and rmdir. Before or after the command whose arguments hold `match`,
-// they write their pid to `mark` and sleep, so a test can kill or interrupt the process there.
-// The stop is written beside the wrappers, since the engine hands a command only part of its environment.
-// Windows copies and removes in process, so `holdingFs` holds the same steps in node:fs/promises.
+// Wrappers first on PATH for git, cp and rmdir. Before or after the command
+// whose arguments hold `match`, they write their pid to `mark` and sleep, so a
+// test can kill or interrupt the process there. The stop is written beside the
+// wrappers, since the engine hands a command only part of its environment.
+// Windows copies and removes in process, so `holdingFs` holds the same steps in
+// node:fs/promises.
 import { mkdirSync, writeFileSync } from "node:fs";
 import type * as FsPromises from "node:fs/promises";
 import { delimiter, join } from "node:path";

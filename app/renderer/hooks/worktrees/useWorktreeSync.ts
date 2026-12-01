@@ -70,7 +70,8 @@ function useSyncMutation(
     mutationKey: syncKey(deviceId, move),
     mutationFn: (input, signal) =>
       api.run(api.worktrees[move](input), { signal }),
-    // These rewrite the working tree, so an open changes page must re-read.
+    // Pull, overwrite and sync rewrite the working tree, so an open changes
+    // page must re-read.
     // PR queries refresh off the refs-changed broadcast a push triggers.
     onSuccess: (data, vars) => writeBack(vars, data),
     onError,

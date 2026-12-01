@@ -107,7 +107,8 @@ interface ConvertExternalWorktreeInput {
   force: boolean;
 }
 
-// Tracked so the detail page waits for an in-flight rename instead of navigating away.
+// Tracked so the detail page waits for an in-flight rename instead of
+// navigating away.
 const renameKey = (deviceId: string) => ["rename-worktree", deviceId] as const;
 
 export function useRenamingWorktree(
@@ -202,7 +203,8 @@ interface DeleteWorktreeInput {
   skipCleanup?: boolean;
 }
 
-// Device-scoped because worktree ids are path hashes that can collide across machines.
+// Device-scoped because worktree ids are path hashes that can collide across
+// machines.
 const deleteWorktreeMutationKey = (deviceId: string) =>
   ["delete-worktree", deviceId] as const;
 
@@ -219,7 +221,8 @@ const deleteFilters = (deviceId: string, worktreeId: string) => ({
   },
 });
 
-// Host removal broadcasts arrive before the RPC replies. Lets the follower leave row cleanup to this mutation.
+// Host removal broadcasts arrive before the RPC replies. Lets the follower
+// leave row cleanup to this mutation.
 export function isOwnDeletePending(
   queryClient: QueryClient,
   deviceId: string,
@@ -266,7 +269,8 @@ function forgetWorktreeState(
   for (const query of cache.findAll({
     predicate: worktreeQueriesOn(deviceId, worktreeId),
   })) {
-    // Reset active queries instead of removing them so mounted readers do not refetch the deleted worktree.
+    // Reset active queries instead of removing them so mounted readers do not
+    // refetch the deleted worktree.
     if (query.isActive()) query.reset();
     else cache.remove(query);
   }
@@ -297,7 +301,8 @@ export function useDeleteWorktree() {
     mutationKey: deleteWorktreeMutationKey(deviceId),
     mutationFn: (input) => api.run(api.worktrees.delete(input)),
     onMutate: async (vars) => {
-      // Cancel in-flight fetches so they do not reject with "Unknown worktree" and toast.
+      // Cancel in-flight fetches so they do not reject with "Unknown worktree"
+      // and toast.
       await queryClient.cancelQueries({
         predicate: worktreeQueriesOn(deviceId, vars.worktreeId),
       });
@@ -325,7 +330,8 @@ export interface StackCleanupOutcome {
 
 export interface StackCleanupInput {
   devices: readonly ReadyStackCleanupDevice[];
-  // Used by deleteFilters via mutation variables to match pending stack deletes on this device.
+  // Used by deleteFilters via mutation variables to match pending stack deletes
+  // on this device.
   worktreeIds: readonly string[];
   force?: boolean;
   skipCleanup?: boolean;
@@ -520,7 +526,8 @@ export function useResumeAgent() {
   });
 }
 
-// Trigger an immediate refresh so newly marked worktrees fast-forward without waiting for the sweep.
+// Trigger an immediate refresh so newly marked worktrees fast-forward without
+// waiting for the sweep.
 export function useSetAutoPull() {
   return useWorktreeRowMutation(
     (api, input: WorktreeVars & { autoPull: boolean }) =>

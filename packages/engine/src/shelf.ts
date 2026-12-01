@@ -1,6 +1,7 @@
 import { type AgentSession, anyActive } from "./agentSessions.ts";
 
-// `head` is null when the log came back empty: no commits yet, or a failed read.
+// `head` is null when the log came back empty: no commits yet, or a failed
+// read.
 export type ShelfSnapshot = {
   readonly at: number;
   readonly head: string | null;
@@ -8,7 +9,8 @@ export type ShelfSnapshot = {
 };
 
 export type ShelfObservation = {
-  // When the row's probes started: a snapshot from them covers every older change.
+  // When the row's probes started: a snapshot from them covers every older
+  // change.
   readonly at: number;
   readonly head: string;
   readonly changed: number;

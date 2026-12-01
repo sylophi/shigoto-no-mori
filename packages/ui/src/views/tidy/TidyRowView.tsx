@@ -23,12 +23,14 @@ interface TidyRowProps {
   status: RowStatus;
   disabled: boolean;
   onToggle: () => void;
-  // Two repos can both hold a "misty-otter", so a bare directory name isn't an identity.
+  // Two repos can both hold a "misty-otter", so a bare directory name isn't an
+  // identity.
   showProject: boolean;
   icon: ReactNode;
 }
 
-// A <label> around a native checkbox: doubutsu.css hangs its row-hover stripe off that shape.
+// A <label> around a native checkbox: doubutsu.css hangs its row-hover stripe
+// off that shape.
 export function TidyRowView({
   entry,
   checked,
@@ -53,7 +55,8 @@ export function TidyRowView({
     ageAt !== null
       ? `Last commit ${new Date(ageAt).toLocaleString()}`
       : undefined;
-  // Otherwise it just restates the commit date.
+  // Only for files touched past the last commit: otherwise it just restates
+  // the commit date.
   const editedSince =
     ageAt !== null &&
     lastActivityAt !== null &&

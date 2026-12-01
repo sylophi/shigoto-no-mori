@@ -165,7 +165,8 @@ export async function runHost<E>(root: {
       ...engine,
       version: facts.appVersion,
     });
-    // Pass migration state directly because graph startup may have failed before reporting it.
+    // Pass migration state directly because graph startup may have failed
+    // before reporting it.
     await root.failed(
       { message: messageOf(error), store },
       await Effect.runPromise(migration.current),

@@ -3,7 +3,8 @@ import type {
   VillagerProfiles,
 } from "@shigomori/contracts/schemas";
 
-// Frillard and Lloid carry the longest species and a wiki-flavored one, for the back of a card.
+// Frillard and Lloid carry the longest species and a wiki-flavored one, for the
+// back of a card.
 export const DAY = 24 * 60 * 60_000;
 export const FAKE_VISITS: [string, number, number, number][] = [
   ["raymond", 17, 200, 1],

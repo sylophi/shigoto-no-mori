@@ -37,7 +37,8 @@ export const hostLink = Effect.fnUntraced(function* (options: {
 
   yield* Effect.gen(function* () {
     const { port, token, deviceId } = yield* options.address;
-    // Drop stale reconnect signals queued before this dial so they don't immediately close the new link.
+    // Drop stale reconnect signals queued before this dial so they don't
+    // immediately close the new link.
     yield* Queue.clear(reconnects);
     const dialed = yield* dialHost({
       url: `ws://127.0.0.1:${port}`,

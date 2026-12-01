@@ -24,8 +24,8 @@ export function BaseBranchPicker({
   base: string;
 }) {
   const setBase = useSetBase();
-  // The row answers with the base it resolved to, so a pick that changes nothing
-  // (the primary branch by another name) shows what is in force.
+  // The row answers with the base it resolved to, so a pick that changes
+  // nothing (the primary branch by another name) shows what is in force.
   const shown = setBase.isPending
     ? (setBase.variables.base ?? base)
     : (baseRefOf(worktree) ?? base);

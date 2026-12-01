@@ -28,7 +28,8 @@ import { type BridgedConn, bridgeSocket, listenLoopback } from "./bridge";
 
 export type ForwardApi = PeerCalls<typeof forwardContract>;
 
-// Per-device cap across all forwards, kept under the remote peer's per-connection limit.
+// Per-device cap across all forwards, kept under the remote peer's
+// per-connection limit.
 export const MAX_CONNS_PER_DEVICE = 16;
 
 const NO_IPV6_LOOPBACK = new Set<string | undefined>([
@@ -112,8 +113,9 @@ export const makePortForwardEngine = Effect.gen(function* () {
     return { forwardId: forward.forwardId, localPort: forward.localPort };
   }
 
-  // Probe before binding so auth or offline errors fail fast instead of creating a dead
-  // listener. Ignore connect-refused because forwards stay active before the server starts.
+  // Probe before binding so auth or offline errors fail fast instead of
+  // creating a dead listener. Ignore connect-refused because forwards stay
+  // active before the server starts.
   const probe = Effect.fnUntraced(function* (
     api: ForwardApi,
     channels: PeerChannels,
@@ -166,8 +168,8 @@ export const makePortForwardEngine = Effect.gen(function* () {
       }),
       () => Effect.sync(() => v4.close()),
     );
-    // Bind ::1 too because browsers try IPv6 localhost first, so a local server on ::1
-    // would shadow the forward. Skip if the host has no IPv6 loopback.
+    // Bind ::1 too because browsers try IPv6 localhost first, so a local server
+    // on ::1 would shadow the forward. Skip if the host has no IPv6 loopback.
     yield* Effect.acquireRelease(
       Effect.tryPromise({
         try: () => listenLoopback(v6, localPort, "::1"),
@@ -227,7 +229,8 @@ export const makePortForwardEngine = Effect.gen(function* () {
         return;
       }
       waiting.set(socket, forward);
-      // Prevent uncaught error before the trailing close removes the socket from waiting.
+      // Prevent uncaught error before the trailing close removes the socket
+      // from waiting.
       socket.on("error", () => {});
       socket.once("close", () => waiting.delete(socket));
     };
@@ -236,7 +239,8 @@ export const makePortForwardEngine = Effect.gen(function* () {
       // Swallow late listener errors so they cannot crash the process.
       server.on("error", () => {});
     }
-    // Registered last so teardown closes listeners and sockets before interrupting open calls.
+    // Registered last so teardown closes listeners and sockets before
+    // interrupting open calls.
     yield* Effect.acquireRelease(
       Effect.sync(() => {
         forwards.set(forward.forwardId, forward);
@@ -247,7 +251,8 @@ export const makePortForwardEngine = Effect.gen(function* () {
           forwards.delete(forward.forwardId);
           v4.close();
           v6.close();
-          // Evict queued sockets before closing conns, since conn close admits from waiting.
+          // Evict queued sockets before closing conns, since conn close admits
+          // from waiting.
           for (const [socket, owner] of waiting) {
             if (owner !== forward) continue;
             waiting.delete(socket);
@@ -267,7 +272,8 @@ export const makePortForwardEngine = Effect.gen(function* () {
       localPort?: number;
       worktree?: PortForwardWorktree;
     }) {
-      // Keep the old listener up until the replacement binds so a failed localPort move is non-destructive.
+      // Keep the old listener up until the replacement binds so a failed
+      // localPort move is non-destructive.
       const existing = findForward(input.deviceId, input.remotePort);
       if (
         existing !== undefined &&

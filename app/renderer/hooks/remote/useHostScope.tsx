@@ -19,7 +19,8 @@ export interface HostScope {
   keys: QueryKeyRegistry;
 }
 
-// Memoized per (page, deviceId) for referential stability in context and hook deps.
+// Memoized per (page, deviceId) for referential stability in context and hook
+// deps.
 const scopes = new WeakMap<RendererApi, Map<string, HostScope>>();
 
 function scopeFor(page: RendererApi, deviceId: string): HostScope {
@@ -59,7 +60,8 @@ export function hostScopeOf(
   return live ? scopeFor(page, deviceId) : undefined;
 }
 
-// Once reached, keep children mounted across transient blips so form and scroll state survive.
+// With `absent`, children show once the device is reached and stay mounted
+// across blips, so form and scroll state survive. Without it they always show.
 export function DeviceScope({
   deviceId,
   absent,

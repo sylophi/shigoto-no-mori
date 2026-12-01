@@ -14,7 +14,7 @@ import { makeWindowsShell, windowsLaunchers } from "./windowsShell.ts";
 import { linuxLaunchers, makeXdg } from "./xdg.ts";
 
 export type Desktop = {
-  // Or in a copy of it the desktop knows by the same name.
+  // In the app at `found`, or in a copy the desktop knows by the same name.
   readonly openApp: (
     label: string,
     found: string,

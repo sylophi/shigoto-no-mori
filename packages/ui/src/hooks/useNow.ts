@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-// One interval serves every subscriber, and only while someone subscribes and the document is visible.
-// Coarse on purpose: under a minute labels show seconds, so they lag by up to a tick.
+// One interval serves every subscriber, and only while someone subscribes and
+// the document is visible. Coarse on purpose: under a minute labels show
+// seconds, so they lag by up to a tick.
 const TICK_MS = 10_000;
 
 let now = Date.now();

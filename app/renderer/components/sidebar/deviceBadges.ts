@@ -5,7 +5,8 @@ import type { ForestDevice } from "@shigomori/ui/lib/forest.ts";
 import { deviceStatusView } from "@shigomori/ui/lib/deviceStatus.ts";
 import type { SidebarDeviceBadge } from "@shigomori/ui/views/sidebar/DeviceBadgeView.tsx";
 
-// Off the registry rather than the rows on screen, so it holds whatever the device filter hides.
+// Off the registry rather than the rows on screen, so it holds whatever the
+// device filter hides.
 export function useDeviceBadges(): ReadonlyMap<string, SidebarDeviceBadge> {
   const devices = usePeers();
   const badges = new Map<string, SidebarDeviceBadge>();

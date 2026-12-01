@@ -23,7 +23,8 @@ export function StashList({
   const stashChanges = useStashChanges();
   const { canCommand } = useCommandAccess();
   const [message, setMessage] = useState("");
-  // The stashes before one was made, until the list shows the new one, which then opens.
+  // The stashes before one was made, until the list shows the new one, which
+  // then opens.
   const [before, setBefore] = useState<{
     readonly branch: string;
     readonly hashes: ReadonlySet<string>;

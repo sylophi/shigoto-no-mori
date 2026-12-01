@@ -218,7 +218,8 @@ export const makeServer = (options: {
         };
       });
 
-    // Re-check on read/write in case a channel attached while a switch was turning off.
+    // Re-check on read/write in case a channel attached while a switch was
+    // turning off.
     const underSwitch = (connection: Connection) =>
       Effect.gen(function* () {
         const shared = yield* sharingNow;
@@ -277,7 +278,8 @@ export const makeServer = (options: {
         ? (pushes: Stream.Stream<unknown>) => pushes
         : Stream.filterEffect(() => sharing.current);
 
-    // Emit current switch state on subscribe so flips after welcome are not missed.
+    // Emit current switch state on subscribe so flips after welcome are not
+    // missed.
     const switchNow: Record<string, Effect.Effect<boolean>> = local
       ? {}
       : {
@@ -371,7 +373,8 @@ export const makeServer = (options: {
         if (annotation(rpc as ContractCall, Gated) === false) {
           return yield* effect;
         }
-        // Subscribe before reading the switch so a concurrent turn-off is not missed.
+        // Subscribe before reading the switch so a concurrent turn-off is not
+        // missed.
         return yield* Effect.scoped(
           Effect.gen(function* () {
             const pushes = yield* hostPushes.subscribe;
@@ -438,7 +441,8 @@ export const makeServer = (options: {
 
     yield* RpcServer.make(group, {
       spanPrefix: "DeviceLink",
-      // Isolate handler defects to the single call instead of crashing the RPC server.
+      // Isolate handler defects to the single call instead of crashing the RPC
+      // server.
       disableFatalDefects: true,
     }).pipe(
       Effect.provide(
@@ -465,7 +469,8 @@ export const makeServer = (options: {
           for (const frame of frames) {
             if (connection.phase.kind === "dead") return;
             const messages = decodeFrame(connection.parser, frame);
-            // Desynced stream framing cannot recover on this socket, so force a reconnect.
+            // Desynced stream framing cannot recover on this socket, so force a
+            // reconnect.
             if (Result.isFailure(messages)) {
               log.warn(
                 `[link] an unreadable frame, closing the connection (${frameWords(frame, messages.failure)})`,

@@ -190,8 +190,9 @@ const make = (binary: string) =>
     const open = yield* Open.Open;
     const launchers = yield* Launchers.Launchers;
     const shells = yield* Shells.Shells;
-    // Resolve symlinks so app and CLI agree on hook currency.
-    // Use Linux's current symlink or Windows' CLI launcher so updates do not break installed hooks.
+    // Resolve symlinks so app and CLI agree on hook currency. Use Linux's
+    // current symlink or Windows' CLI launcher so updates do not break
+    // installed hooks.
     const realBinary = yield* fs
       .realPath(binary)
       .pipe(Effect.orElseSucceed(() => binary));
@@ -210,7 +211,8 @@ const make = (binary: string) =>
         : launched
           ? launcher
           : realBinary;
-    // Capture the engine's ConfigProvider so fibers read it instead of a cached default.
+    // Capture the engine's ConfigProvider so fibers read it instead of a cached
+    // default.
     const configProvider = yield* ConfigProvider.ConfigProvider;
     const env = (name: string) =>
       envVar(name).pipe(
@@ -230,7 +232,8 @@ const make = (binary: string) =>
     const detected = (harness: Harness) =>
       Effect.flatMap(dirOf(harness), (dir) => isDirectory(fs, dir));
 
-    // Follow symlinks (including dangling ones) so writing replaces the target and keeps the symlink.
+    // Follow symlinks (including dangling ones) so writing replaces the target
+    // and keeps the symlink.
     const linkTarget = (file: string) =>
       Effect.gen(function* () {
         const target = yield* fs.readLink(file).pipe(Effect.option);
@@ -306,7 +309,8 @@ const make = (binary: string) =>
           .readFileString(path.join(yield* dirOf(harness), "config.toml"))
           .pipe(Effect.orElseSucceed(() => ""));
         const hashes = codexTrustedHashes(toml);
-        // Codex keys trusted hashes by the resolved config dir plus the file's own basename.
+        // Codex keys trusted hashes by the resolved config dir plus the file's
+        // own basename.
         const keyPath = yield* fs.realPath(path.dirname(file)).pipe(
           Effect.map((dir) => path.join(dir, path.basename(file))),
           Effect.orElseSucceed(() => file),
@@ -340,7 +344,8 @@ const make = (binary: string) =>
           `.${path.basename(file)}.tmp-${yield* secureRandom.uuidV4()}`,
         );
         yield* fs.writeFileString(temp, text, { mode }).pipe(
-          // Re-apply mode explicitly because umask masks writeFileString's mode.
+          // Re-apply mode explicitly because umask masks writeFileString's
+          // mode.
           Effect.andThen(fs.chmod(temp, mode)),
           Effect.andThen(fs.rename(temp, file)),
           Effect.tapError(() => fs.remove(temp).pipe(Effect.ignore)),
@@ -357,7 +362,8 @@ const make = (binary: string) =>
         if (upToDate || !(removed || install)) return;
         if (install) addOurs(doc, harness, command(harness));
         const { text, empty } = hooksDocText(doc);
-        // Keep symlinked dotfiles in place when empty rather than deleting the link.
+        // Keep symlinked dotfiles in place when empty rather than deleting the
+        // link.
         const symlink = Option.isSome(
           yield* fs.readLink(file).pipe(Effect.option),
         );
@@ -428,7 +434,8 @@ const make = (binary: string) =>
       return Option.none<SessionRef>();
     });
 
-    // Start "working" only when hooks are installed so sessions without hooks do not stay stuck working.
+    // Start "working" only when hooks are installed so sessions without hooks
+    // do not stay stuck working.
     const starting = Effect.fn("Agents.starting")(function* (ref: SessionRef) {
       const harness = harnessById(ref.harness);
       const hooked =
@@ -519,7 +526,8 @@ const make = (binary: string) =>
       });
     });
 
-    // Reuse one folder across guide launches so harnesses only ask to trust it once.
+    // Reuse one folder across guide launches so harnesses only ask to trust it
+    // once.
     const guide = Effect.fn("Agents.guide")(function* (input: GuideLaunch) {
       const label = harnessById(input.harness)?.label ?? input.harness;
       if (
@@ -571,7 +579,8 @@ const make = (binary: string) =>
         if (harness?.subagentIds === true && event.agentId !== "") {
           key = event.agentId;
         } else if (event.name === "SubagentStop") {
-          // Ignore SubagentStop when keyed by the parent session id so a subagent ending does not stop the parent.
+          // Ignore SubagentStop when keyed by the parent session id so a
+          // subagent ending does not stop the parent.
           return;
         }
         const ref = { harness: harnessId, session: key };

@@ -1,4 +1,5 @@
-// Shared by main and the sandboxed preload bundle, so keep this file import-free.
+// Shared by main and the sandboxed preload bundle, so keep this file
+// import-free.
 
 export const APP_VERSION_FLAG = "--sm-app-version=";
 
