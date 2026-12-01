@@ -240,7 +240,8 @@ export class DevApp {
     const launched = this.launched;
     this.launched = null;
     if (launched?.pid === undefined) return;
-    // Electron leaves the launcher's process group, so the whole tree is signalled.
+    // Electron leaves the launcher's process group, so the whole tree is
+    // signalled.
     const tree = treeOf([launched.pid]);
     for (const pid of tree) signalIfAlive(pid, "SIGTERM");
     await waitFor(
