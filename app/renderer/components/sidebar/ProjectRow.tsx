@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS, useCombinedRefs } from "@dnd-kit/utilities";
-import type { Project } from "@shigomori/contracts/schemas";
 import { ProjectIcon } from "@/components/shared/ProjectIcon";
 import { useSidebarMarks } from "@/hooks/config/useSidebarMarks";
 import { DeviceBadgeClusterView } from "@shigomori/ui/views/sidebar/DeviceBadgeView.tsx";
@@ -10,26 +9,14 @@ import { useFolderDrag } from "./ProjectFolder";
 import { ProjectGroupActions, useProjectGroup } from "./ProjectGroupActions";
 import { ProjectHeaderView } from "@shigomori/ui/views/sidebar/ProjectHeaderView.tsx";
 import { ProjectRowView } from "@shigomori/ui/views/sidebar/ProjectRowView.tsx";
-import type { RemoteProjectMember } from "@shigomori/ui/views/sidebar/sidebarRow.ts";
+import type { ProjectListRow } from "@shigomori/ui/views/sidebar/sidebarRow.ts";
 
-interface ProjectRowProps {
-  project: Project;
-  local: boolean;
-  groupId: string;
-  groupKey: string;
-  pinned: boolean;
-  folder: string | null;
-  folders: readonly string[];
-  section: string;
-  expanded: boolean;
-  folded: boolean | undefined;
+type ProjectRowProps = Omit<ProjectListRow, "key"> & {
   current: boolean;
-  branches: number | undefined;
-  members: readonly RemoteProjectMember[];
   onToggle: () => void;
   arrangeMode: boolean;
   isHovered: boolean;
-}
+};
 
 export function ProjectRow({
   project,
