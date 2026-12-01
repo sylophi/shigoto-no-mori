@@ -6,7 +6,6 @@ import {
   MissingWorktreeScene,
   PathPickerScene,
   PeerProjectPageScene,
-  ProjectPageScene,
 } from "./shared.tsx";
 import {
   CrashScene,
@@ -20,7 +19,6 @@ import {
   SettingsAppearanceScene,
   SettingsDialogsScene,
   SettingsGeneralScene,
-  SettingsKeyboardScene,
   SettingsKeyboardStatesScene,
   SettingsPartsScene,
 } from "./settings.tsx";
@@ -72,7 +70,7 @@ import {
   PullRequestPartsScene,
 } from "./pullRequests.tsx";
 import { SidebarPartsScene } from "./sidebarParts.tsx";
-import { PeerTerminalsHiddenScene, TerminalPartsScene } from "./terminal.tsx";
+import { TerminalPartsScene } from "./terminal.tsx";
 import { WorktreePagePartsScene, WorktreePageScene } from "./worktreePage.tsx";
 import { WorktreeSectionsScene } from "./worktreeSections.tsx";
 
@@ -113,7 +111,6 @@ export const scenes = {
   settingsGeneral: { Scene: SettingsGeneralScene, ...DESKTOP },
   settingsAppearance: { Scene: SettingsAppearanceScene, ...DESKTOP },
   settingsParts: { Scene: SettingsPartsScene, size: [1200, 2050] },
-  settingsKeyboard: { Scene: SettingsKeyboardScene, ...DESKTOP },
   settingsKeyboardStates: {
     Scene: SettingsKeyboardStatesScene,
     size: [1500, 1250],
@@ -143,12 +140,10 @@ export const scenes = {
   guideParts: { Scene: GuidePartsScene, size: [720, 620] },
   hostBand: { Scene: HostBandScene, size: [720, 200] },
   crash: { Scene: CrashScene, size: [480, 360] },
-  projectPage: { Scene: ProjectPageScene, ...DESKTOP },
   peerProjectPage: { Scene: PeerProjectPageScene, ...DESKTOP },
   missingWorktree: { Scene: MissingWorktreeScene, ...DESKTOP },
   marks: { Scene: MarksScene, size: [640, 480] },
   folderPicker: { Scene: FolderPickerScene, ...DESKTOP },
   pathPicker: { Scene: PathPickerScene, ...DESKTOP },
-  terminalParts: { Scene: TerminalPartsScene, size: [900, 640] },
-  peerTerminalsHidden: { Scene: PeerTerminalsHiddenScene, size: [900, 320] },
+  terminalParts: { Scene: TerminalPartsScene, size: [900, 960] },
 } satisfies Record<string, Scene>;

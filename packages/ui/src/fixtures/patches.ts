@@ -46,6 +46,7 @@ const TEST_FILLER = [
   '+export const scope = (all: boolean) => (all ? "all" : "some");',
 ];
 
+// Four files, one an image, so the diff pages pose a file index and an image preview.
 export const COMMIT_PATCH = patch([
   "diff --git a/public/icon.png b/public/icon.png",
   "index fd71f53be0b0be2e10c86b0c3d69e43d414f966c..0081a1eba3316323a2e7a75462ef228ba1f048b1 100644",

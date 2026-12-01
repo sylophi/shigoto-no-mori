@@ -91,7 +91,6 @@ import { disposeWithPage, startClientNow } from "@/lib/runtime/client";
 import type { RendererApi } from "@/lib/runtime/pageApi";
 import { pushFanOut } from "@shared/remote/rpcTransport";
 import {
-  FAKE_DIFF,
   FAKE_PULL_REQUEST_OPTIONS,
   FAKE_REPO_MERGE_CONFIG,
   fakeCreatePullRequest,
@@ -105,6 +104,7 @@ import {
   fakePullRequests,
 } from "@shigomori/ui/fixtures/pullRequestFixtures.ts";
 import { createFakeChanges } from "@shigomori/ui/fixtures/changesFixtures.ts";
+import { COMMIT_PATCH } from "@shigomori/ui/fixtures/patches.ts";
 import {
   FAKE_TREE,
   fakeBlob,
@@ -1449,7 +1449,7 @@ let pushFromPeer: (
   payload: unknown,
 ) => void = () => {};
 let fakeSessionSerial = 1;
-let fakePatch = FAKE_DIFF;
+let fakePatch = COMMIT_PATCH;
 let fakeLatency = 0;
 
 function mirrorChanged() {
@@ -1750,7 +1750,7 @@ let migrationContinued = false;
 function posedMigration(): MigrationProgress {
   const pose = new URLSearchParams(location.search).get("migration");
   return pose !== null && pose in MIGRATION_POSES
-    ? MIGRATION_POSES[pose as MigrationPose].migration
+    ? MIGRATION_POSES[pose as MigrationPose]
     : { planned: true, import: null, worktrees: null };
 }
 

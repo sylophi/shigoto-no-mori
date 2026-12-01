@@ -25,52 +25,42 @@ const MOVED = { ...MOVE, state: "done", moved: 6, total: 6 } as const;
 
 export const MIGRATION_POSES = {
   waiting: {
-    migration: {
-      planned: true,
-      import: { state: "running" },
-      worktrees: MOVE,
-    },
+    planned: true,
+    import: { state: "running" },
+    worktrees: MOVE,
   },
   importStuck: {
-    migration: {
-      planned: true,
-      import: {
-        state: "stuck",
-        reason:
-          "~/.sm/registry.json could not be imported into the store. Fix the file or move it aside, then retry.\nRegistry: registry.json doesn't parse (Unexpected token '}' at position 312)",
-      },
-      worktrees: MOVE,
+    planned: true,
+    import: {
+      state: "stuck",
+      reason:
+        "~/.sm/registry.json could not be imported into the store. Fix the file or move it aside, then retry.\nRegistry: registry.json doesn't parse (Unexpected token '}' at position 312)",
     },
+    worktrees: MOVE,
   },
   moving: {
-    migration: {
-      planned: true,
-      import: { state: "done" },
-      worktrees: {
-        state: "running",
-        moved: 3,
-        total: 6,
-        current: "happy-hummingbird",
-        stuck: [],
-      },
+    planned: true,
+    import: { state: "done" },
+    worktrees: {
+      state: "running",
+      moved: 3,
+      total: 6,
+      current: "happy-hummingbird",
+      stuck: [],
     },
   },
   stuck: {
-    migration: {
-      planned: true,
-      import: { state: "done" },
-      worktrees: {
-        state: "stuck",
-        moved: 4,
-        total: 6,
-        current: null,
-        stuck: [LOCKED, BUSY],
-      },
+    planned: true,
+    import: { state: "done" },
+    worktrees: {
+      state: "stuck",
+      moved: 4,
+      total: 6,
+      current: null,
+      stuck: [LOCKED, BUSY],
     },
   },
-  done: {
-    migration: { planned: true, import: { state: "done" }, worktrees: MOVED },
-  },
-} satisfies Record<string, { migration: MigrationProgress }>;
+  done: { planned: true, import: { state: "done" }, worktrees: MOVED },
+} satisfies Record<string, MigrationProgress>;
 
 export type MigrationPose = keyof typeof MIGRATION_POSES;

@@ -7,7 +7,7 @@ import {
   TerminalView,
 } from "../views/terminal/TerminalView.tsx";
 import { MACBOOK_ID } from "../fixtures/fixtures.ts";
-import { deviceById } from "./world.ts";
+import { deviceById, IDLE_RUN } from "./world.ts";
 
 const prompt: TerminalFeed = (screen) => {
   screen.replay(
@@ -36,7 +36,7 @@ const tabs = [
 
 export function TerminalPartsScene() {
   return (
-    <div className="grid h-full grid-rows-2">
+    <div className="grid h-full grid-rows-3">
       <div className="relative flex flex-col justify-end">
         <TerminalDrawerView size={300} onSize={() => {}}>
           <TerminalTabsView
@@ -50,14 +50,12 @@ export function TerminalPartsScene() {
             <ScriptConsoleView
               command="vite --port 5173"
               state={{
+                ...IDLE_RUN,
                 runId: "r",
                 status: "running",
                 hasOutput: true,
                 interactive: true,
-                exitCode: null,
                 startedAt: 0,
-                endedAt: null,
-                cancelling: false,
               }}
               busy
               readOnlyNote={null}
@@ -84,26 +82,20 @@ export function TerminalPartsScene() {
           </TerminalTabsView>
         </TerminalDrawerView>
       </div>
-    </div>
-  );
-}
-
-export function PeerTerminalsHiddenScene() {
-  const macbook = deviceById(MACBOOK_ID);
-  return (
-    <div className="relative flex h-full flex-col justify-end bg-background">
-      <TerminalDrawerView size={240} onSize={() => {}}>
-        <TerminalTabsView
-          tabs={[]}
-          selectedId={null}
-          onSelect={() => {}}
-          onClose={() => {}}
-          onHide={() => {}}
-          note={peerTerminalsHiddenNote(macbook.label)}
-        >
-          {null}
-        </TerminalTabsView>
-      </TerminalDrawerView>
+      <div className="relative flex flex-col justify-end">
+        <TerminalDrawerView size={240} onSize={() => {}}>
+          <TerminalTabsView
+            tabs={[]}
+            selectedId={null}
+            onSelect={() => {}}
+            onClose={() => {}}
+            onHide={() => {}}
+            note={peerTerminalsHiddenNote(deviceById(MACBOOK_ID).label)}
+          >
+            {null}
+          </TerminalTabsView>
+        </TerminalDrawerView>
+      </div>
     </div>
   );
 }

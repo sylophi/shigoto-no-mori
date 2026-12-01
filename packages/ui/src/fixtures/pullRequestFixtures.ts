@@ -15,7 +15,6 @@ import {
   summarizeChecks,
 } from "@shigomori/contracts/schemas";
 import { armsAutoMerge } from "../lib/pullRequest.ts";
-import { COMMIT_PATCH } from "./patches.ts";
 
 const FAKE_SM_PROJECT_IDS = new Set(["p_sm", "mb_sm", "mini_sm"]);
 
@@ -578,7 +577,3 @@ const FAKE_PR_DETAIL = {
     { name: "theme:check", bucket: "passed" },
   ]),
 };
-
-// Four files, one an image, so the diff pages pose a file index and an image
-// preview.
-export const FAKE_DIFF = COMMIT_PATCH;

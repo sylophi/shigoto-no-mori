@@ -41,6 +41,7 @@ import {
 } from "../views/remote/deviceRegistryStatus.ts";
 import {
   accountDevices,
+  FAKE_ACCOUNT_ID,
   forests,
   LOCAL_DEVICE_ID,
   MACBOOK_ID,
@@ -49,7 +50,6 @@ import { ScenePart, SceneWindowFrame } from "./frame.tsx";
 import { SceneSidebar } from "./sidebar.tsx";
 import { deviceById, noop } from "./world.ts";
 
-const ACCOUNT_ID = "user_2rin8xk3";
 const GRANTED = { granted: true, isLoading: false, canCommand: true };
 const REFUSED = { granted: false, isLoading: false, canCommand: false };
 
@@ -162,7 +162,10 @@ function registry(
   return (
     <DeviceRegistryView
       account={
-        <AccountIdentityView person="rin@forest.dev" accountId={ACCOUNT_ID} />
+        <AccountIdentityView
+          person="rin@forest.dev"
+          accountId={FAKE_ACCOUNT_ID}
+        />
       }
       signOut={
         <SignOutButtonView
@@ -241,7 +244,7 @@ export function DevicesPartsScene() {
           <AccountLoadingView />
           <DeviceRegistryView
             account={
-              <AccountIdentityView person={null} accountId={ACCOUNT_ID} />
+              <AccountIdentityView person={null} accountId={FAKE_ACCOUNT_ID} />
             }
             signOut={null}
             banner={null}
@@ -260,7 +263,7 @@ export function DevicesPartsScene() {
             account={
               <AccountIdentityView
                 person="rin@forest.dev"
-                accountId={ACCOUNT_ID}
+                accountId={FAKE_ACCOUNT_ID}
               />
             }
             signOut={null}

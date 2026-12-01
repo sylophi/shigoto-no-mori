@@ -44,7 +44,6 @@ import { SettingsPanelView } from "../views/settings/SettingsPanelView.tsx";
 import {
   ACCOUNT_SECTION,
   APPEARANCE_TAB,
-  KEYBOARD_TAB,
   GENERAL_TAB,
   settingsPanelId,
   settingsSections,
@@ -525,22 +524,6 @@ function keyboard(
       onReset={noop}
       onResetAll={noop}
     />
-  );
-}
-
-export function SettingsKeyboardScene() {
-  return (
-    <SceneWindowFrame
-      sidebar={settingsSidebar(KEYBOARD_TAB)}
-      pathname="/settings"
-    >
-      {page(
-        { eyebrow: "Settings", title: "Keyboard" },
-        KEYBOARD_TAB,
-        null,
-        keyboard(undefined, null, null),
-      )}
-    </SceneWindowFrame>
   );
 }
 

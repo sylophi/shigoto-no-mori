@@ -58,16 +58,14 @@ import {
   type ForestItem,
   projectGroupKey,
 } from "../lib/forest.ts";
-import { deviceStatusView } from "../lib/deviceStatus.ts";
 import { assertNever } from "../lib/utils.ts";
 import {
   accountDevices,
   forests,
   LOCAL_DEVICE_ID,
-  MACBOOK_ID,
 } from "../fixtures/fixtures.ts";
 import { unposedPullRequests } from "../fixtures/pullRequestFixtures.ts";
-import { noop, projectNamed } from "./world.ts";
+import { deviceById, noop, projectNamed } from "./world.ts";
 
 // In the web shell every machine is a peer.
 type SceneShell = "desktop" | "web";
@@ -80,21 +78,15 @@ const MARKS: SidebarMarks = {
 };
 
 function roster(shell: SceneShell): DeviceRosterEntry[] {
-  return accountDevices.map((device) => {
-    const isThisDevice =
-      shell === "desktop" && device.deviceId === LOCAL_DEVICE_ID;
-    const connected =
-      device.deviceId === MACBOOK_ID || device.deviceId === LOCAL_DEVICE_ID;
+  return accountDevices.map(({ deviceId }) => {
+    const isThisDevice = shell === "desktop" && deviceId === LOCAL_DEVICE_ID;
+    const { label, icon, status } = deviceById(deviceId);
     return {
-      deviceId: device.deviceId,
-      label: device.name,
-      icon: device.icon ?? "desktop",
+      deviceId,
+      label,
+      icon,
       isThisDevice,
-      status: isThisDevice
-        ? null
-        : deviceStatusView(
-            connected ? { phase: "connected" } : { phase: "stopped" },
-          ),
+      status: isThisDevice ? null : status,
     };
   });
 }
