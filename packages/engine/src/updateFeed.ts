@@ -127,39 +127,9 @@ export const parseRfc3339 = (text: string) => {
   return Number.isNaN(ms) ? undefined : ms;
 };
 
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-const RFC1123 =
-  /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}:\d{2}:\d{2}) (?:([+-]\d{2})(\d{2})|[A-Z]{3,5})$/;
-
-// Every zone abbreviation reads as UTC, as Go reads one it doesn't know.
-const parseRfc1123 = (text: string) => {
-  const match = RFC1123.exec(text);
-  const month = MONTHS.indexOf(match?.[2] ?? "") + 1;
-  if (match === null || month === 0) return undefined;
-  const [, day, , year, time, hours, minutes] = match;
-  const zone = hours === undefined ? "Z" : `${hours}:${minutes}`;
-  return parseRfc3339(
-    `${year}-${String(month).padStart(2, "0")}-${day}T${time}${zone}`,
-  );
-};
-
 // Anything unreadable is "" rather than a failed update.
 export const parseReleaseDate = (raw: string) => {
-  const ms = parseRfc3339(raw) ?? parseRfc1123(raw);
+  const ms = parseRfc3339(raw);
   return ms === undefined
     ? ""
     : new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
