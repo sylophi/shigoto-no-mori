@@ -19,29 +19,33 @@ export function WorktreeOptions({
   busy: boolean;
   children?: ReactNode;
 }) {
-  const setAutoPull = useSetAutoPull();
-  const setShelved = useSetShelved();
-  const target = { projectId: worktree.projectId, worktreeId: worktree.id };
-  const canAutoPull = canSetAutoPull(worktree);
   return (
-    <WorktreeOptionsView
-      autoPull={{
-        checked: worktree.autoPull,
-        can: canAutoPull,
-        disabled: !canAutoPull || busy || setAutoPull.isPending,
-        onChange: (autoPull) => setAutoPull.mutate({ ...target, autoPull }),
-      }}
-      shelve={
-        isManagedWorktree(worktree)
-          ? {
-              checked: worktree.shelved,
-              disabled: busy || setShelved.isPending,
-              onChange: (shelved) => setShelved.mutate({ ...target, shelved }),
-            }
-          : undefined
-      }
-    >
+    <WorktreeOptionsView {...useWorktreeSwitches(worktree, busy)}>
       {children}
     </WorktreeOptionsView>
   );
+}
+
+export function useWorktreeSwitches(worktree: Worktree, busy: boolean) {
+  const setAutoPull = useSetAutoPull();
+  const setShelved = useSetShelved();
+  const target = { projectId: worktree.projectId, worktreeId: worktree.id };
+  const can = canSetAutoPull(worktree);
+  return {
+    autoPull: {
+      checked: worktree.autoPull,
+      can,
+      disabled: !can || busy || setAutoPull.isPending,
+      onChange: (autoPull: boolean) =>
+        setAutoPull.mutate({ ...target, autoPull }),
+    },
+    shelve: isManagedWorktree(worktree)
+      ? {
+          checked: worktree.shelved,
+          disabled: busy || setShelved.isPending,
+          onChange: (shelved: boolean) =>
+            setShelved.mutate({ ...target, shelved }),
+        }
+      : undefined,
+  };
 }

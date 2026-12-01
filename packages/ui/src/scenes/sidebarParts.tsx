@@ -98,7 +98,7 @@ export function SidebarPartsScene() {
             />
             <WorktreeMenuManageView
               autoPull={{ checked: true, disabled: false, onChange: noop }}
-              shelve={{ shelved: false, disabled: false, onToggle: noop }}
+              shelve={{ checked: false, disabled: false, onChange: noop }}
               remove={{ armed: false, disabled: false, onClick: noop }}
             />
           </StaticMenu>

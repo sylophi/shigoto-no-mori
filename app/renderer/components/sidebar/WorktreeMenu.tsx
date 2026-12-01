@@ -1,11 +1,9 @@
 import type { ReactElement } from "react";
 import { isCommandRefusedError } from "@shigomori/contracts/errors";
-import {
-  canSetAutoPull,
-  isManagedWorktree,
-  type Project,
-  type PullRequest,
-  type Worktree,
+import type {
+  Project,
+  PullRequest,
+  Worktree,
 } from "@shigomori/contracts/schemas";
 import {
   WorktreeMenuLeadView,
@@ -31,13 +29,12 @@ import { useDeleteBlockedReason } from "@/hooks/worktrees/useDeleteAndNavigate";
 import {
   useDeleteWorktree,
   useIsDeletingWorktree,
-  useSetAutoPull,
-  useSetShelved,
 } from "@/hooks/worktrees/useWorktreeMutations";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import type { WorktreeDialog } from "@/lib/routePaths";
 import { notifyError } from "@/lib/toast";
 import { cleanupFailedNote } from "@shigomori/ui/lib/scriptRun.ts";
+import { useWorktreeSwitches } from "@/components/worktreeDetail/WorktreeOptions";
 import { useGoToProject } from "./openProject";
 
 type DeleteArm = ReturnType<typeof useConfirmTwice>;
@@ -156,10 +153,9 @@ function ManageItems({
   worktree: Worktree;
   deleteArm: DeleteArm;
 }) {
-  const setAutoPull = useSetAutoPull();
-  const setShelved = useSetShelved();
   const deleteWorktree = useDeleteWorktree();
   const deleting = useIsDeletingWorktree(worktree.id);
+  const switches = useWorktreeSwitches(worktree, deleting);
   const deleteBlocked = useDeleteBlockedReason(worktree) !== undefined;
   const target = { projectId: worktree.projectId, worktreeId: worktree.id };
 
@@ -185,22 +181,7 @@ function ManageItems({
 
   return (
     <WorktreeMenuManageView
-      autoPull={{
-        checked: worktree.autoPull,
-        disabled:
-          !canSetAutoPull(worktree) || deleting || setAutoPull.isPending,
-        onChange: (autoPull) => setAutoPull.mutate({ ...target, autoPull }),
-      }}
-      shelve={
-        isManagedWorktree(worktree)
-          ? {
-              shelved: worktree.shelved,
-              disabled: deleting || setShelved.isPending,
-              onToggle: () =>
-                setShelved.mutate({ ...target, shelved: !worktree.shelved }),
-            }
-          : undefined
-      }
+      {...switches}
       remove={
         worktree.isPrimary
           ? undefined
