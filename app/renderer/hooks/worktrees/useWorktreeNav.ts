@@ -8,7 +8,7 @@ import {
 import { inboxTopRow } from "@/components/sidebar/inbox/inboxOrder";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { WORKTREE_ROUTE_PATHS, type WorktreeDialog } from "@/lib/routePaths";
-import { paramToSlot, slotToParam, type ScriptSlot } from "@/store/scriptSlot";
+import type { ScriptSlot } from "@/store/scriptSlot";
 import { openScriptTab, openTerminalTab } from "@/store/terminalDrawer";
 import { rememberedFile } from "@/store/lastFiles";
 import { terminalsAtom } from "@/hooks/terminals/useTerminals";
@@ -24,13 +24,12 @@ export function useScopedWorktreeParams() {
   };
 }
 
-type WorktreePage = keyof typeof WORKTREE_ROUTE_PATHS | "script";
+type WorktreePage = keyof typeof WORKTREE_ROUTE_PATHS;
 
 interface WorktreePageParams {
   projectId: string;
   worktreeId: string;
   hash?: string;
-  scriptKey?: string;
 }
 
 export function useWorktreeNav() {
@@ -48,24 +47,6 @@ export function useWorktreeNav() {
     replace = false,
     search?: Record<string, unknown>,
   ) => {
-    if (page === "script") {
-      const slot = paramToSlot(params.scriptKey ?? "");
-      if (slot !== null) {
-        openScriptTab(
-          {
-            deviceId: on,
-            projectId: params.projectId,
-            worktreeId: params.worktreeId,
-          },
-          slot,
-        );
-      }
-      goOn(on, "detail", {
-        projectId: params.projectId,
-        worktreeId: params.worktreeId,
-      });
-      return;
-    }
     if (page === "files" && search?.["path"] === undefined) {
       const last = rememberedFile({
         deviceId: on,
@@ -87,6 +68,15 @@ export function useWorktreeNav() {
     replace = false,
     search?: Record<string, unknown>,
   ) => goOn(deviceId, page, params, replace, search);
+  const toScriptOn = (
+    on: string,
+    projectId: string,
+    worktreeId: string,
+    slot: ScriptSlot,
+  ) => {
+    openScriptTab({ deviceId: on, projectId, worktreeId }, slot);
+    goOn(on, "detail", { projectId, worktreeId });
+  };
 
   return {
     toWorktree(projectId: string, worktreeId: string, replace = false) {
@@ -183,21 +173,10 @@ export function useWorktreeNav() {
     },
 
     toScript(projectId: string, worktreeId: string, slot: ScriptSlot) {
-      go("script", { projectId, worktreeId, scriptKey: slotToParam(slot) });
+      toScriptOn(deviceId, projectId, worktreeId, slot);
     },
 
-    toScriptOn(
-      on: string,
-      projectId: string,
-      worktreeId: string,
-      slot: ScriptSlot,
-    ) {
-      goOn(on, "script", {
-        projectId,
-        worktreeId,
-        scriptKey: slotToParam(slot),
-      });
-    },
+    toScriptOn,
 
     // Wait until the terminal appears in the list so the drawer does not
     // auto-open a fresh shell.
