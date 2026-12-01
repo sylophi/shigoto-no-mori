@@ -1,3 +1,4 @@
+import { useHoldWhile } from "@/hooks/ui/useHoldWhile";
 import { throughCancel } from "@/lib/queryClientOptions";
 import {
   useEffect,
@@ -168,11 +169,7 @@ export function AddExistingForm({
   });
 
   const adding = bulkAdding || addProject.isPending;
-  useEffect(() => {
-    if (!adding) return;
-    setWorking(true);
-    return () => setWorking(false);
-  }, [adding, setWorking]);
+  useHoldWhile(adding, setWorking);
 
   const toggleSelected = (path: string) => {
     setSelected(withToggled(path));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { GitBranch } from "lucide-react";
 import { cloneFolderName, stripUrlCredentials } from "@shared/cloneUrl";
 import {
@@ -7,6 +7,7 @@ import {
   isGithubShorthand,
   normalizeRemoteUrl,
 } from "@shigomori/contracts/predicates/remoteUrl";
+import { useHoldWhile } from "@/hooks/ui/useHoldWhile";
 import { useGithubCliReadiness } from "@/hooks/githubCli/useGithubCliReadiness";
 import { useGithubRepos } from "@/hooks/githubCli/useGithubRepos";
 import { useCloneProgress } from "@/hooks/projects/useCloneProgress";
@@ -37,11 +38,7 @@ export function CloneForm({
   const [cloning, setCloning] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   // Undone on unmount too, or a view gone midway would leave the dialog held.
-  useEffect(() => {
-    if (!cloning) return;
-    setWorking(true);
-    return () => setWorking(false);
-  }, [cloning, setWorking]);
+  useHoldWhile(cloning, setWorking);
   const { data: readiness } = useGithubCliReadiness();
   const { data: repos = [] } = useGithubRepos(readiness?.unavailable === null);
   const typed = url.trim();
