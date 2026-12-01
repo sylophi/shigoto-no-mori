@@ -44,6 +44,12 @@ const AgentSessionSchema = Schema.Struct({
 });
 export type AgentSession = typeof AgentSessionSchema.Type;
 
+// `ref` with its remote prefix when remote-tracking, as primaryRef.
+const WorktreeBaseSchema = Schema.Struct({
+  ref: Schema.String,
+  branch: Schema.String,
+});
+
 export const WorktreeSchema = Schema.Struct({
   id: Schema.String,
   projectId: Schema.NonEmptyString,
@@ -60,7 +66,8 @@ export const WorktreeSchema = Schema.Struct({
   // When diverged: a merge probe found no conflicts, so a pull-and-push
   // can land (rebase first, else the merge the probe vouched for).
   divergedClean: Schema.Boolean,
-  // Measured against primaryRef. 0 when that can't be resolved.
+  // Measured against `base` when there is one, else primaryRef. 0 when
+  // that can't be resolved.
   behindPrimary: Schema.Natural,
   // HEAD's newest commits on no remote-tracking ref at all (unlike
   // `ahead`, which only measures the upstream): what amend and undo may
@@ -71,6 +78,10 @@ export const WorktreeSchema = Schema.Struct({
   // "main" for "origin/main", resolved with the remote list in hand, so
   // no client splits the ref.
   primaryBranch: Schema.optional(Schema.String),
+  // The branch's own base (`branch.<name>.gh-merge-base`), measured and
+  // synced against in the primary's place. Absent when it has none, it
+  // doesn't resolve, or it is the primary branch.
+  base: Schema.optional(WorktreeBaseSchema),
   // A local fast-forward merge doesn't count: its history is
   // indistinguishable from a worktree that never committed.
   mergedIntoPrimary: Schema.Boolean,
@@ -120,6 +131,7 @@ export const WorktreeIdentitySchema = Schema.Struct({
   agentWorking: WorktreeSchema.fields.agentWorking,
   primaryRef: WorktreeSchema.fields.primaryRef,
   primaryBranch: WorktreeSchema.fields.primaryBranch,
+  base: WorktreeSchema.fields.base,
 });
 export type WorktreeIdentity = typeof WorktreeIdentitySchema.Type;
 
@@ -211,6 +223,14 @@ export function isManagedWorktree(
   worktree: Pick<Worktree, "isPrimary" | "isExternal">,
 ): boolean {
   return !worktree.isPrimary && !worktree.isExternal;
+}
+
+// What the branch is measured and synced against: its own base, else
+// the primary ref.
+export function baseRefOf(
+  worktree: Pick<WorktreeIdentity, "base" | "primaryRef">,
+): string | undefined {
+  return worktree.base?.ref ?? worktree.primaryRef;
 }
 
 // Once on, it stays switchable if the upstream vanishes, so it can be
@@ -424,6 +444,12 @@ export const SetShelvedPayloadSchema = Schema.Struct({
 export const SetAutoPullPayloadSchema = Schema.Struct({
   ...WorktreeScopedPayloadSchema.fields,
   autoPull: Schema.Boolean,
+});
+
+// Null, or the primary branch, clears it.
+export const SetBasePayloadSchema = Schema.Struct({
+  ...WorktreeScopedPayloadSchema.fields,
+  base: Schema.NullOr(GitRefNameSchema),
 });
 
 export const AgentSessionPayloadSchema = Schema.Struct({

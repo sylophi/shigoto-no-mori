@@ -226,8 +226,21 @@ function buildQueryKeys(deviceId: string) {
     pullRequestDiff: (projectId: string, number: number | undefined) =>
       host("githubCli", "pullRequestDiff", projectId, number),
     // The create pull request dialog's reads.
-    pullRequestDraft: (projectId: string, worktreeId: string, branch: string) =>
-      host("githubCli", "pullRequestDraft", projectId, worktreeId, branch),
+    // The base is in the key: the draft's suggested base follows it.
+    pullRequestDraft: (
+      projectId: string,
+      worktreeId: string,
+      branch: string,
+      base: string | undefined,
+    ) =>
+      host(
+        "githubCli",
+        "pullRequestDraft",
+        projectId,
+        worktreeId,
+        branch,
+        base,
+      ),
     pullRequestCompare: (projectId: string, worktreeId: string, base: string) =>
       host("githubCli", "pullRequestCompare", projectId, worktreeId, base),
     pullRequestOptions: (projectId: string) =>

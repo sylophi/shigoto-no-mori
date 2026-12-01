@@ -5,7 +5,10 @@ import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs";
 import type { ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
 import { BranchBarView } from "../views/diff/BranchBarView.tsx";
-import { BranchComboboxView } from "../views/shared/BranchComboboxView.tsx";
+import {
+  BranchComboboxView,
+  INLINE_BRANCH_PICKER,
+} from "../views/shared/BranchComboboxView.tsx";
 import type { DiffChangesControls } from "../views/diff/changesControls.ts";
 import { defaultBinding } from "../lib/keymap.ts";
 import { CommitComposerView } from "../views/diff/CommitComposerView.tsx";
@@ -25,7 +28,6 @@ import {
   DiffPaneView,
 } from "../views/diff/DiffPageView.tsx";
 import {
-  BRANCH_DIFF_BASE_PICKER,
   BranchDiffSubtitleView,
   CommitBylineView,
   PullRequestDiffSubtitleView,
@@ -392,7 +394,7 @@ export function DiffPartsScene() {
                   fetching={false}
                   value="origin/main"
                   onChange={noop}
-                  className={BRANCH_DIFF_BASE_PICKER}
+                  className={INLINE_BRANCH_PICKER}
                 />
               ),
             },

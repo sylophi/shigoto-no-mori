@@ -8,6 +8,7 @@ import {
   anchorRule,
   escapeGitignorePattern,
   ignoreRulesOf,
+  parseBranchBases,
   parseBranchList,
   parseBranchRefs,
   parseConfiguredRemoteEntries,
@@ -25,6 +26,10 @@ import {
 } from "./documents.ts";
 import type { RunningArea } from "./running.ts";
 import type { WorktreeVerbsArea } from "./worktreeVerbs.ts";
+
+// Where `gh pr create` reads a branch's default base from too, and which
+// `git branch -m` and `-D` carry along.
+const baseKey = (branch: string) => `branch.${branch}.gh-merge-base`;
 
 export const makeBranches = ({
   running,
@@ -161,6 +166,31 @@ export const makeBranches = ({
       },
     );
 
+    const branchBases = Effect.fn("Git.branchBases")(function* (repo: string) {
+      return parseBranchBases(
+        yield* run(
+          repo,
+          ["config", "--get-regexp", "^branch\\..*\\.gh-merge-base$"],
+          { okExitCodes: [1] },
+        ).pipe(Effect.orElseSucceed(() => "")),
+      );
+    });
+
+    const setBranchBase = Effect.fn("Git.setBranchBase")(function* (
+      repo: string,
+      branch: string,
+      base: string | null,
+    ) {
+      yield* run(
+        repo,
+        base === null
+          ? ["config", "--unset-all", baseKey(branch)]
+          : ["config", "--replace-all", baseKey(branch), base],
+        // Nothing to unset.
+        { okExitCodes: [5] },
+      );
+    });
+
     const checkoutBranch = Effect.fn("Git.checkoutBranch")(function* (
       worktree: string,
       branch: string,
@@ -216,11 +246,30 @@ export const makeBranches = ({
       ]);
     });
 
+    // `git branch -m` carries the branch's own base. The branches based
+    // on it move to the new name here.
+    const moveChildBases = Effect.fn("Git.moveChildBases")(function* (
+      repo: string,
+      from: string,
+      to: string,
+    ) {
+      for (const [branch, base] of yield* branchBases(repo)) {
+        if (base === from) yield* setBranchBase(repo, branch, to);
+      }
+    });
+
     const renameCurrentBranch = Effect.fn("Git.renameCurrentBranch")(function* (
       worktree: string,
       name: string,
     ) {
+      const from = (yield* run(worktree, [
+        "symbolic-ref",
+        "--quiet",
+        "--short",
+        "HEAD",
+      ])).trim();
       yield* run(worktree, ["branch", "-m", "--", name]);
+      yield* moveChildBases(worktree, from, name);
     });
 
     const renameBranch = Effect.fn("Git.renameBranch")(function* (input: {
@@ -229,6 +278,7 @@ export const makeBranches = ({
       readonly to: string;
     }) {
       yield* run(input.repo, ["branch", "-m", "--", input.from, input.to]);
+      yield* moveChildBases(input.repo, input.from, input.to);
     });
 
     const deleteBranch = Effect.fn("Git.deleteBranch")(function* (input: {
@@ -339,6 +389,8 @@ export const makeBranches = ({
       listBranches,
       resolvePrimaryRef,
       resolveDefaultBranch,
+      branchBases,
+      setBranchBase,
       checkoutBranch,
       checkoutNewBranch,
       createBranch,

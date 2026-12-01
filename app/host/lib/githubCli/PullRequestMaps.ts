@@ -4,14 +4,16 @@
 // change lands, so no caller announces it.
 import { githubCliContract } from "@shigomori/contracts/modules/githubCli";
 import {
+  isFromThisRepository,
   matchesMapEntry,
   type Project,
   type PullRequest,
   type PullRequestDetail,
   toSlimPullRequest,
 } from "@shigomori/contracts/schemas";
-import type * as Git from "@shigomori/engine/Git";
+import * as Git from "@shigomori/engine/Git";
 import type * as GitHub from "@shigomori/engine/GitHub";
+import * as EngineWorktrees from "@shigomori/engine/Worktrees";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -70,6 +72,8 @@ const make = Effect.gen(function* () {
   const gh = yield* Effect.context<
     Git.Git | GitHub.GitHub | ChildProcessSpawner.ChildProcessSpawner
   >();
+  const git = yield* Git.Git;
+  const worktrees = yield* EngineWorktrees.Worktrees;
   // By project: the last good map and when it was read, null once a
   // change on GitHub made it stale.
   const maps = new Map<
@@ -95,6 +99,30 @@ const make = Effect.gen(function* () {
       projectId: project.id,
     });
 
+  // An open PR says what its branch merges into, so the branch's base
+  // follows it however it was opened or retargeted.
+  const followBases = (project: ProjectRef, value: PullRequestMap) =>
+    Effect.gen(function* () {
+      const registered = yield* worktrees.resolveProjectById(
+        yield* worktrees.nowhere,
+        project.id,
+      );
+      const [{ primaryBranch }, bases, { locals }] = yield* Effect.all([
+        worktrees.primaryTarget(registered),
+        git.branchBases(project.path),
+        git.branchRefs(project.path),
+      ]);
+      for (const branch of locals) {
+        const pr = value.get(branch);
+        if (branch === primaryBranch || pr?.state !== "OPEN") continue;
+        if (!isFromThisRepository(pr)) continue;
+        const base =
+          pr.baseRefName === primaryBranch ? undefined : pr.baseRefName;
+        if (bases.get(branch) === base) continue;
+        yield* git.setBranchBase(project.path, branch, base ?? null);
+      }
+    }).pipe(Effect.ignore);
+
   const write = (
     project: ProjectRef,
     value: PullRequestMap,
@@ -104,9 +132,12 @@ const make = Effect.gen(function* () {
       const last = maps.get(project.id);
       maps.set(project.id, { value, readAt });
       const shown = !gated.delete(project.id) && last !== undefined;
-      return shown && pullRequestMapsEqual(last.value, value)
-        ? Effect.void
-        : announce(project);
+      return Effect.andThen(
+        shown && pullRequestMapsEqual(last.value, value)
+          ? Effect.void
+          : announce(project),
+        followBases(project, value),
+      );
     });
 
   const read = Effect.fnUntraced(function* (project: ProjectRef) {

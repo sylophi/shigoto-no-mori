@@ -107,6 +107,8 @@ const OPERATION_MARKERS = [
 // moved.
 const RELEVANT = [
   /^(HEAD|ORIG_HEAD|packed-refs)$/,
+  // A branch's upstream or base set.
+  /^config$/,
   /^refs(\/|$)/,
   /^worktrees\/[^/]+(\/(HEAD|ORIG_HEAD))?$/,
   // A reftable repository's refs, a worktree's own among them: HEAD and
@@ -252,7 +254,7 @@ const gitStateOf = (gitDir: string) =>
     };
     const worktrees = (yield* listed("worktrees", false)).toSorted();
     const dirs = ["", ...worktrees.map((name) => `worktrees/${name}/`)];
-    const parts = [yield* stamp("packed-refs")];
+    const parts = [yield* stamp("packed-refs"), yield* stamp("config")];
     const indexes: string[] = [];
     for (const dir of dirs) {
       parts.push(

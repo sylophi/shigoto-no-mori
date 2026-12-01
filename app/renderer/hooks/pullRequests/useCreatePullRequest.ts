@@ -21,6 +21,7 @@ export function usePullRequestDraft(worktree: Worktree) {
       input.projectId,
       input.worktreeId,
       worktree.branch,
+      worktree.base?.branch,
     ),
     queryFn: ({ signal }) =>
       api.run(api.githubCli.pullRequestDraft(input), { signal }),

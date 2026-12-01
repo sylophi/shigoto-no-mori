@@ -13,6 +13,7 @@ import * as Config from "../Config.ts";
 import * as Git from "../Git.ts";
 import type { UpstreamSync } from "../Git.ts";
 import {
+  pickBaseRef,
   shortRefName,
   splitRemoteRef,
   type WorktreeEntry,
@@ -54,6 +55,27 @@ import { mtimeOf } from "../entries.ts";
 
 const NO_RELATION = { behindPrimary: 0, mergedIntoPrimary: false };
 
+// A branch's own base: the branch git config names and the ref it
+// resolves to.
+type ResolvedBase = {
+  readonly ref: string;
+  readonly fullRef: string;
+  readonly branch: string;
+};
+
+// A worktree's base among the resolved ones (measuredRefsOf): none for
+// the primary checkout and a detached HEAD.
+export const baseOf = (
+  bases: ReadonlyMap<string, ResolvedBase>,
+  worktree: Pick<WorktreeIdentity, "branch" | "isPrimary" | "detached">,
+): ResolvedBase | undefined =>
+  worktree.isPrimary || worktree.detached
+    ? undefined
+    : bases.get(worktree.branch);
+
+const baseField = (base: ResolvedBase | undefined) =>
+  base === undefined ? {} : { base: { ref: base.ref, branch: base.branch } };
+
 const identityRowOf = (
   worktree: WorktreeIdentity,
   marked: {
@@ -61,7 +83,7 @@ const identityRowOf = (
     readonly autoPull: ReadonlySet<string>;
     readonly agentSessions: Registry.BoundSessions;
   },
-  refs: Pick<IdentityRow, "primaryRef" | "primaryBranch">,
+  refs: Pick<IdentityRow, "primaryRef" | "primaryBranch" | "base">,
 ): IdentityRow =>
   Object.assign(
     {
@@ -91,6 +113,7 @@ const countsKeyOf = (
   entry: WorktreeEntry,
   worktree: Pick<WorktreeIdentity, "isPrimary">,
   context: { readonly primaryFullRef: string },
+  base: ResolvedBase | undefined,
   tips: Effect.Success<ReturnType<Git.Git["Service"]["refTips"]>>,
   graph: string,
 ) => {
@@ -99,9 +122,11 @@ const countsKeyOf = (
   const upstream = branch?.upstream ?? "";
   const primary =
     context.primaryFullRef === "" ? "" : tips.get(context.primaryFullRef)?.tip;
+  const baseTip = base === undefined ? "" : tips.get(base.fullRef)?.tip;
   if (
     !head ||
     primary === undefined ||
+    baseTip === undefined ||
     [...tips.keys()].some((ref) => ref.startsWith("refs/replace/")) ||
     (upstream !== "" &&
       !upstream.startsWith("refs/heads/") &&
@@ -118,6 +143,8 @@ const countsKeyOf = (
       upstreamTip,
       context.primaryFullRef,
       primary,
+      base?.fullRef ?? "",
+      baseTip,
       graph,
     ]),
     head,
@@ -357,6 +384,44 @@ export const makeListing = Effect.gen(function* () {
     };
   });
 
+  // The primary ref, and the bases of the branches `worktrees` have out
+  // (every branch's without them), each resolved to its ref. None is
+  // kept that doesn't resolve or is the primary branch, which a branch
+  // without one is measured against anyway. The refs are read only when
+  // one has a base.
+  const measuredRefsOf = Effect.fn(function* (
+    project: RegisteredProject,
+    worktrees?: ReadonlyArray<Pick<WorktreeIdentity, "branch">>,
+  ) {
+    const [primary, configured] = yield* Effect.all(
+      [primaryRefOf(project), git.branchBases(project.path)],
+      { concurrency: 2 },
+    );
+    const bases = new Map<string, ResolvedBase>();
+    const wanted = (
+      worktrees === undefined
+        ? [...configured]
+        : worktrees.flatMap(({ branch }) => {
+            const base = configured.get(branch);
+            return base === undefined ? [] : [[branch, base] as const];
+          })
+    ).filter(([, base]) => base !== primary.primaryBranch);
+    if (wanted.length === 0) return { ...primary, bases };
+    const refs = yield* Effect.option(git.branchRefs(project.path));
+    if (Option.isNone(refs)) return { ...primary, bases };
+    for (const [branch, base] of wanted) {
+      const fullRef = pickBaseRef(refs.value, base, primary.remotes);
+      if (fullRef !== undefined) {
+        bases.set(branch, {
+          ref: shortRefName(fullRef),
+          fullRef,
+          branch: base,
+        });
+      }
+    }
+    return { ...primary, bases };
+  });
+
   // The marks, with any worktree shelved the shelf's snapshots, and with
   // the idle shelf on the unshelve times, read before the probes: a
   // snapshot taken after a row's probes started must not be compared
@@ -398,11 +463,13 @@ export const makeListing = Effect.gen(function* () {
   });
 
   // What every row of one project is built against, read once.
+  // `worktrees` narrows the bases read to theirs.
   const contextOf = Effect.fn(function* (
     project: RegisteredProject,
     marked: Effect.Success<typeof marks>,
+    worktrees?: ReadonlyArray<WorktreeIdentity>,
   ) {
-    const primary = yield* primaryRefOf(project);
+    const primary = yield* measuredRefsOf(project, worktrees);
     const chain = yield* Effect.cached(
       git.firstParentChain(project.path, primary.primaryFullRef),
     );
@@ -452,20 +519,39 @@ export const makeListing = Effect.gen(function* () {
       ? data.description(worktree.projectId, worktree.id)
       : Effect.succeed(WorktreeData.NO_DESCRIPTION);
 
+  // How the branch sits against the primary, with how far behind
+  // measured against its own base when it has one.
+  const relationOf = (worktree: WorktreeIdentity, context: RowContext) => {
+    if (context.primaryRef === "" || worktree.isPrimary || worktree.detached)
+      return Effect.succeedSome(NO_RELATION);
+    const relation = git.primaryRelation({
+      worktree: worktree.path,
+      primaryRef: context.primaryFullRef,
+      chain: context.chain,
+    });
+    const base = baseOf(context.bases, worktree);
+    if (base === undefined) return relation;
+    return Effect.zipWith(
+      relation,
+      git.aheadBehind(worktree.path, base.fullRef),
+      (read, against) =>
+        Option.flatMap(read, (r) =>
+          Option.map(against, ({ behind }) => ({
+            ...r,
+            behindPrimary: behind,
+          })),
+        ),
+      { concurrent: true },
+    );
+  };
+
   // What of a row only its refs decide: how it sits against its
-  // upstream, the primary and every remote.
+  // upstream, the primary, its own base and every remote.
   const countsOf = (worktree: WorktreeIdentity, context: RowContext) =>
     Effect.all(
       {
         sync: git.upstreamSync(worktree.path),
-        relation:
-          context.primaryRef === "" || worktree.isPrimary || worktree.detached
-            ? Effect.succeedSome(NO_RELATION)
-            : git.primaryRelation({
-                worktree: worktree.path,
-                primaryRef: context.primaryFullRef,
-                chain: context.chain,
-              }),
+        relation: relationOf(worktree, context),
         unpushed: git.unpushedCount(worktree.path),
       },
       { concurrency: "unbounded" },
@@ -520,6 +606,7 @@ export const makeListing = Effect.gen(function* () {
         unpushedCount: Option.getOrElse(probes.counts.unpushed, () => 0),
         ...nonEmpty("primaryRef", context.primaryRef),
         ...nonEmpty("primaryBranch", context.primaryBranch),
+        ...baseField(baseOf(context.bases, worktree)),
         mergedIntoPrimary: relation.mergedIntoPrimary,
         changedCount: changes.count,
         ...nonEmpty("lastChangeAt", changes.lastChangeAt),
@@ -696,7 +783,14 @@ export const makeListing = Effect.gen(function* () {
           const read =
             entry === undefined || Option.isNone(tips) || Option.isNone(graph)
               ? undefined
-              : countsKeyOf(entry, worktree, context, tips.value, graph.value);
+              : countsKeyOf(
+                  entry,
+                  worktree,
+                  context,
+                  baseOf(context.bases, worktree),
+                  tips.value,
+                  graph.value,
+                );
           const last = kept?.get(worktree.path);
           if (read !== undefined && last?.key === read.key) {
             keeping.set(worktree.path, last);
@@ -731,24 +825,32 @@ export const makeListing = Effect.gen(function* () {
     located: Located,
     options: { readonly settle?: boolean } = {},
   ) {
-    const context = yield* contextOf(located.project, yield* marks);
+    const context = yield* contextOf(located.project, yield* marks, [
+      located.worktree,
+    ]);
     const probed = yield* probe(located.worktree, context);
     if (!options.settle) return probed.row;
     const [settled] = yield* settle([probed], context);
     return settled ?? probed.row;
   });
 
-  // The project's primary ref as the identity rows carry it, asked for
-  // or not.
-  const refsOf = (project: RegisteredProject, withPrimaryRef: boolean) =>
+  // The project's primary ref and each branch's own base as the
+  // identity rows carry them, asked for or not. `worktrees` narrows the
+  // bases read to theirs.
+  const refsOf = (
+    project: RegisteredProject,
+    withPrimaryRef: boolean,
+    worktrees?: ReadonlyArray<WorktreeIdentity>,
+  ) =>
     withPrimaryRef
-      ? primaryRefOf(project).pipe(
-          Effect.map(({ primaryRef, primaryBranch }) => ({
-            ...nonEmpty("primaryRef", primaryRef),
-            ...nonEmpty("primaryBranch", primaryBranch),
+      ? measuredRefsOf(project, worktrees).pipe(
+          Effect.map((primary) => (worktree: WorktreeIdentity) => ({
+            ...nonEmpty("primaryRef", primary.primaryRef),
+            ...nonEmpty("primaryBranch", primary.primaryBranch),
+            ...baseField(baseOf(primary.bases, worktree)),
           })),
         )
-      : Effect.succeed({});
+      : Effect.succeed(() => ({}));
 
   const identityList = Effect.fn("Worktrees.identityList")(function* (
     projects: ReadonlyArray<RegisteredProject>,
@@ -761,7 +863,7 @@ export const makeListing = Effect.gen(function* () {
       }).pipe(
         Effect.map(([found, refs]) =>
           primaryFirst(found).map((worktree) =>
-            identityRowOf(worktree, marked, refs),
+            identityRowOf(worktree, marked, refs(worktree)),
           ),
         ),
       ),
@@ -772,10 +874,13 @@ export const makeListing = Effect.gen(function* () {
     located: Located,
     options: { readonly primaryRef: boolean },
   ) {
+    const refs = yield* refsOf(located.project, options.primaryRef, [
+      located.worktree,
+    ]);
     return identityRowOf(
       located.worktree,
       yield* marks,
-      yield* refsOf(located.project, options.primaryRef),
+      refs(located.worktree),
     );
   });
 
@@ -798,6 +903,7 @@ export const makeListing = Effect.gen(function* () {
     projectSettings,
     identities,
     primaryRefOf,
+    measuredRefsOf,
     primaryTarget,
     marks,
     descriptionOf,

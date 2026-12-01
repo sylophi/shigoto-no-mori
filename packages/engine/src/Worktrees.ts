@@ -197,6 +197,12 @@ export class Worktrees extends Context.Service<
       worktree: WorktreeIdentity,
       on: boolean,
     ) => Effect.Effect<void>;
+    // The branch's own base, measured and synced against in the
+    // primary's place. Null, or the primary branch, clears it.
+    readonly setBase: (
+      located: Located,
+      base: string | null,
+    ) => Effect.Effect<void, Git.GitRefusedError | Git.GitError>;
     readonly description: (
       located: Located,
     ) => Effect.Effect<DescriptionView, DescribeRefused>;
@@ -486,7 +492,12 @@ const make = Effect.gen(function* () {
   const kept = yield* makeKept;
   const resolving = yield* makeResolving({ listing, kept });
   const describing = yield* makeDescribing({ listing });
-  const creating = yield* makeCreating({ listing, statusCard, kept });
+  const creating = yield* makeCreating({
+    listing,
+    statusCard,
+    kept,
+    describing,
+  });
   const removing = yield* makeRemoving({ listing, creating, kept });
   const moving = yield* makeMoving({ listing, creating, removing, kept });
   const adopting = yield* makeAdopting({ listing, creating, removing, kept });

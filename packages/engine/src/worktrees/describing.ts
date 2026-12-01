@@ -13,6 +13,8 @@
 import { hasWorktreeData } from "@shigomori/contracts/schemas";
 import { isRealBranch } from "@shigomori/contracts/schemas/project";
 import * as Effect from "effect/Effect";
+import * as Git from "../Git.ts";
+import { branchNamedBy } from "../gitParse.ts";
 import * as GitHub from "../GitHub.ts";
 import * as Paths from "../Paths.ts";
 import * as Registry from "../Registry.ts";
@@ -42,12 +44,15 @@ const refuseUnshelfable = (worktree: WorktreeIdentity, on: boolean) =>
       )
     : Effect.void;
 
+const refuse = (reason: string) => new Git.GitRefusedError({ reason });
+
 export const makeDescribing = ({
   listing,
 }: {
   readonly listing: ListingArea;
 }) =>
   Effect.gen(function* () {
+    const git = yield* Git.Git;
     const github = yield* GitHub.GitHub;
     const registry = yield* Registry.Registry;
     const data = yield* WorktreeData.WorktreeData;
@@ -67,6 +72,43 @@ export const makeDescribing = ({
       on: boolean,
     ) {
       yield* registry.setMark("autoPull", worktree.id, on);
+    });
+
+    // The branch's own base, set as the branch a ref names (`feat` for
+    // `origin/feat`), which is what gh reads. Null and the primary branch
+    // clear it.
+    const setBase = Effect.fn("Worktrees.setBase")(function* (
+      located: Located,
+      base: string | null,
+    ) {
+      const { project, worktree } = located;
+      if (worktree.isPrimary) {
+        return yield* refuse("The primary checkout has no base branch.");
+      }
+      if (worktree.detached || !isRealBranch(worktree.branch)) {
+        return yield* refuse(
+          "A detached HEAD has no branch to set a base for.",
+        );
+      }
+      if (base === null) {
+        return yield* git.setBranchBase(project.path, worktree.branch, null);
+      }
+      const [primary, refs] = yield* Effect.all(
+        [primaryRefOf(project), git.branchRefs(project.path)],
+        { concurrency: 2 },
+      );
+      const named = branchNamedBy(refs, base, primary.remotes);
+      if (named === undefined) {
+        return yield* refuse(`No branch ${base} here.`);
+      }
+      if (named === worktree.branch) {
+        return yield* refuse("A branch can't be its own base.");
+      }
+      yield* git.setBranchBase(
+        project.path,
+        worktree.branch,
+        named === primary.primaryBranch ? null : named,
+      );
     });
 
     // The open pull request that owns the description: never one on the
@@ -236,8 +278,11 @@ export const makeDescribing = ({
     return {
       setShelved,
       setAutoPull,
+      setBase,
       description,
       describe,
       describeOrEditPullRequest,
     };
   });
+
+export type DescribingArea = Effect.Success<ReturnType<typeof makeDescribing>>;

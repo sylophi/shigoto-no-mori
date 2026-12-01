@@ -61,6 +61,7 @@ import {
   ResolveConflictPayloadSchema,
   RewordCommitPayloadSchema,
   SetAutoPullPayloadSchema,
+  SetBasePayloadSchema,
   SetShelvedPayloadSchema,
   SquashCommitPayloadSchema,
   StashChangesPayloadSchema,
@@ -159,6 +160,7 @@ export const worktreesContract = defineContract(
     WorktreeSchema,
     trackedCodeChange,
   ),
+  invoke("setBase", SetBasePayloadSchema, WorktreeSchema, trackedCodeChange),
   // For a turn whose end no hook reported.
   worktreeMutation("idleAgents"),
   worktreeMutationOf("unbindAgent", AgentSessionPayloadSchema),

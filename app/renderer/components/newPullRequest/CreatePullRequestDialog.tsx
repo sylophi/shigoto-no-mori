@@ -65,7 +65,7 @@ export function CreatePullRequestDialog({
   const { data: options, isPending: optionsPending } = usePullRequestOptions(
     worktree.projectId,
   );
-  const primary = worktree.primaryBranch ?? "";
+  const primary = worktree.base?.branch ?? worktree.primaryBranch ?? "";
   // Waits for the seed, so a stacked branch doesn't first compare
   // against the primary branch.
   const base =

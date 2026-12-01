@@ -93,7 +93,8 @@ export type StatusCard = {
   readonly git: {
     // Null without an upstream (never pushed, or detached).
     readonly upstream: Sync | null;
-    // Null when the project's base branch doesn't resolve here.
+    // The branch's own base, else the primary ref. Null when that
+    // doesn't resolve here.
     readonly base: (Sync & { readonly ref: string }) | null;
     readonly staged: number;
     readonly unstaged: number;

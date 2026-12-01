@@ -399,6 +399,17 @@ export class Git extends Context.Service<
       repo: string,
       override?: string,
     ) => Effect.Effect<Option.Option<string>>;
+    // Each branch's own base (`branch.<name>.gh-merge-base`), keyed by
+    // branch. Empty when none is set or the config can't be read.
+    readonly branchBases: (
+      repo: string,
+    ) => Effect.Effect<ReadonlyMap<string, string>>;
+    // Null unsets it.
+    readonly setBranchBase: (
+      repo: string,
+      branch: string,
+      base: string | null,
+    ) => Effect.Effect<void, GitError>;
     // What to hand git so a checkout of `ref` lands on a branch. An
     // exact local branch wins. A qualified remote ref resolves to its
     // local branch where that exists, and otherwise stays the ref, with

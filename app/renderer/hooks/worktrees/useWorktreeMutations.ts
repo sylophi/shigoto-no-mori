@@ -532,6 +532,16 @@ export function useSetShelved() {
   );
 }
 
+// Not optimistic: the ref it resolves to is the host's to say.
+export function useSetBase() {
+  return useWorktreeRowMutation(
+    (api, input: WorktreeVars & { base: string | null }) =>
+      api.worktrees.setBase(input),
+    (w) => w,
+    "Couldn't set the base branch",
+  );
+}
+
 // The worktree's title or description, as edited on its page: its own,
 // or its open PR's while one holds them. An empty one clears it. Not
 // optimistic: the editor stays open until the save lands, so one the

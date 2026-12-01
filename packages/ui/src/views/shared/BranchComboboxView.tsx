@@ -13,6 +13,11 @@ import {
   ComboboxPopup,
 } from "../../primitives/combobox.tsx";
 
+// A picker sized to sit in a line of text (a base named where it is
+// measured against).
+export const INLINE_BRANCH_PICKER =
+  "w-auto max-w-56 shrink-0 gap-1 px-1.5 py-0.5 text-xs";
+
 // The branch picker (BranchCombobox reads the project's branches).
 export interface BranchComboboxProps {
   value: string;
