@@ -25,30 +25,14 @@ export function MergeBox({
   lastMergeMethod: MergeMethod | undefined;
   stack: PullRequestStack | null;
 }) {
-  const {
-    merge,
-    setDraft,
-    disableAutoMerge,
-    armed,
-    trigger,
-    activeMethod,
-    mode,
-    status,
-    disabled,
-    others,
-    blocked,
-    label,
-    landsStack,
-    pendingLabel,
-    reach,
-    showReach,
-    runMerge,
-    pickMethod,
-    pickReach,
-    toggleDraft,
-    runDisableAutoMerge,
-  } = useMergeBox({ worktree, pr, repoConfig, lastMergeMethod, stack });
-  const canMerge = activeMethod !== null;
+  const { mode, status, controls } = useMergeBox({
+    worktree,
+    pr,
+    repoConfig,
+    lastMergeMethod,
+    stack,
+  });
+  const canMerge = controls !== null;
   const { canCommand } = useCommandAccess();
   const rowRef = useRef<HTMLDivElement>(null);
   const verdict = describeMergeVerdict(pr, status, mode === "armed");
@@ -65,31 +49,8 @@ export function MergeBox({
         compact={compact}
         rowRef={rowRef}
         merge={
-          activeMethod && canCommand
-            ? {
-                mode,
-                label,
-                pendingLabel,
-                landsStack,
-                blocked,
-                disabled,
-                pending: merge.isPending,
-                armed,
-                onMerge: () => trigger(() => runMerge(activeMethod)),
-                others,
-                onPickMethod: pickMethod,
-                onClosePullRequest: () => setClosing(true),
-                reach: showReach
-                  ? { value: reach, onPick: pickReach }
-                  : undefined,
-                draftPending: setDraft.isPending,
-                onToggleDraft: toggleDraft,
-                disablePending: disableAutoMerge.isPending,
-                onDisableAutoMerge: runDisableAutoMerge,
-                error: merge.error?.message,
-                disableError: disableAutoMerge.error?.message,
-                draftError: setDraft.error?.message,
-              }
+          controls && canCommand
+            ? { ...controls, onClosePullRequest: () => setClosing(true) }
             : null
         }
       />
