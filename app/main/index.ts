@@ -47,7 +47,6 @@ import * as Paths from "@shigomori/engine/Paths";
 import * as Updater from "@shigomori/engine/Updater";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { writeTraceLine } from "./electron/logFile";
-import * as ClerkTokenStorage from "./electron/clerkTokenStorage";
 import * as NodeServices from "@shared/nodeServices";
 import { childDefaults } from "@shigomori/engine/processes";
 import * as ProcessTable from "@shigomori/engine/ProcessTable";
@@ -182,7 +181,6 @@ const runtime = ManagedRuntime.make(
     { failed: showHostFailure, hurried: isHurriedQuit },
     { loginItem: !headlessNuke },
   ).pipe(
-    Layer.provideMerge(ClerkTokenStorage.layer(app.getPath("userData"))),
     Layer.provideMerge(
       Updater.layer(flavor).pipe(
         Layer.provide(FetchHttpClient.layer),

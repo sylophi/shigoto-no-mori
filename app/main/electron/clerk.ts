@@ -6,8 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { net, protocol } from "electron";
 import { createClerkBridge } from "@clerk/electron";
-import type { TokenStorage } from "@clerk/electron";
-import { clerkTokenStorage } from "./clerkTokenStorage";
+import { clerkTokens } from "./clerkTokens";
 import { clerkFrontendHost } from "@shigomori/contracts/accountServiceConfig";
 import { rendererContentPolicy } from "./contentPolicy";
 import { registerScheme } from "./install";
@@ -26,37 +25,10 @@ export function rendererSchemeUrl(): string {
   return `${rendererSchemeOrigin(flavor)}/`;
 }
 
-// Cache in memory to avoid an OS keychain decrypt on every clerk-js session
-// refresh.
-function memoizedTokenStorage(): TokenStorage {
-  const cache = new Map<string, string | null>();
-  return {
-    getItem: async (key) => {
-      const cached = cache.get(key);
-      if (cached !== undefined) return cached;
-      const value = await clerkTokenStorage.getItem(key);
-      // Do not let an in-flight disk read overwrite a newer setItem.
-      const raced = cache.get(key);
-      if (raced !== undefined) return raced;
-      cache.set(key, value);
-      return value;
-    },
-    setItem: async (key, value) => {
-      await clerkTokenStorage.setItem(key, value);
-      cache.set(key, value);
-    },
-    removeItem: async (key) => {
-      await clerkTokenStorage.removeItem(key);
-      cache.set(key, null);
-    },
-  };
-}
-
-// Must run before app ready (scheme privilege registration) and after dev
-// userData setup.
+// Must run before app ready (scheme privilege registration) and after dev userData setup.
 export function createDesktopClerkBridge(): { cleanup: () => void } {
   const bridge = createClerkBridge({
-    storage: memoizedTokenStorage(),
+    storage: clerkTokens,
     renderer: { scheme: rendererScheme(), host: RENDERER_SCHEME_HOST },
   });
   byFamily({ posix: () => {}, windows: registerScheme })();
