@@ -507,6 +507,14 @@ export const makeRuns = ({
       forgetProjects: (gone: (projectId: string) => boolean) =>
         forget((run) => gone(run.projectId)),
       worktrees,
+      endedWorktrees: () => [
+        ...new Map(
+          [...ended.values()].map(({ projectId, worktreeId }) => [
+            worktreeId,
+            { projectId, worktreeId },
+          ]),
+        ).values(),
+      ],
       runningIn: (worktreeId: string) =>
         live().filter((record) => record.worktreeId === worktreeId).length,
       lifecycleRuns,

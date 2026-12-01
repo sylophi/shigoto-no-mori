@@ -1074,19 +1074,20 @@ function hostHandlersFor(
       ended: [...(fakeEndedScripts[forest.deviceId] ?? [])],
     }),
     "packageScripts:run": ({ projectId, worktreeId, scriptName }) => {
-      const runId = `run-${Date.now().toString(36)}`;
+      const run = {
+        runId: `run-${Date.now().toString(36)}`,
+        projectId,
+        worktreeId,
+        slot: { kind: "package" as const, name: scriptName },
+        startedAt: Date.now(),
+        interactive: true,
+      };
       fakeRunningScripts[forest.deviceId] = [
         ...(fakeRunningScripts[forest.deviceId] ?? []),
-        {
-          runId,
-          projectId,
-          worktreeId,
-          slot: { kind: "package" as const, name: scriptName },
-          startedAt: Date.now(),
-          interactive: true,
-        },
+        run,
       ];
-      return { runId };
+      fakeEndedScripts[forest.deviceId] = endedElsewhere(forest.deviceId, run);
+      return { runId: run.runId };
     },
     "scripts:cancel": ({ runId }) => {
       const runs = fakeRunningScripts[forest.deviceId] ?? [];
@@ -1096,7 +1097,7 @@ function hostHandlersFor(
         (entry) => entry !== run,
       );
       fakeEndedScripts[forest.deviceId] = [
-        ...(fakeEndedScripts[forest.deviceId] ?? []),
+        ...endedElsewhere(forest.deviceId, run),
         { ...run, code: null, endedAt: Date.now() },
       ];
       fakeScriptFeed(run).end();
@@ -1400,6 +1401,14 @@ function fakeScriptLog(run: RunningScript): string {
 }
 
 const fakeEndedScripts: Record<string, EndedScript[]> = {};
+
+// A slot keeps one ended run, its last, as on the real host.
+const endedElsewhere = (deviceId: string, run: RunningScript) =>
+  (fakeEndedScripts[deviceId] ?? []).filter(
+    (ended) =>
+      ended.worktreeId !== run.worktreeId ||
+      JSON.stringify(ended.slot) !== JSON.stringify(run.slot),
+  );
 
 type FakeScriptFeed = {
   readonly follow: Stream.Stream<ScriptFeedEvent>;

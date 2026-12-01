@@ -77,8 +77,10 @@ const NO_RUNS: RunsState = {
   seen: new Set(),
 };
 
-const inSlot = (key: ScriptKey) => (run: RunningScript) =>
-  scriptKey(run.projectId, run.worktreeId, run.slot) === key;
+const slotOf = (run: RunningScript) =>
+  scriptKey(run.projectId, run.worktreeId, run.slot);
+
+const inSlot = (key: ScriptKey) => (run: RunningScript) => slotOf(run) === key;
 
 export function runStateOf(
   list: RunningScripts | undefined,
@@ -329,21 +331,32 @@ export class ScriptRuns {
     const first = this.list === undefined;
     const endedBefore = new Set(this.list?.ended.map((run) => run.runId));
     this.list = list;
-    const { stopping, seen } = this.current;
+    const { local, stopping, seen } = this.current;
     const up = new Set(list.runs.map((run) => run.runId));
     const ended = new Set(list.ended.map((run) => run.runId));
     for (const run of [...list.runs, ...list.ended]) {
       this.watched.add(run.worktreeId);
     }
     const nowSeen = new Set([...seen].filter((runId) => ended.has(runId)));
+    // A slot that ran since, from any window, has newer news than a start
+    // this window was refused.
+    const ranSince = new Set(list.runs.map(slotOf));
     for (const run of list.ended) {
       if (endedBefore.has(run.runId)) continue;
       if (first) nowSeen.add(run.runId);
-      else if (run.code !== 0 && !stopping.has(run.runId)) {
-        toastLifecycleFailure(run.slot, run.code);
+      else {
+        ranSince.add(slotOf(run));
+        if (run.code !== 0 && !stopping.has(run.runId)) {
+          toastLifecycleFailure(run.slot, run.code);
+        }
       }
     }
     this.publish({
+      local: new Map(
+        [...local].filter(
+          ([key, mine]) => mine.status !== "errored" || !ranSince.has(key),
+        ),
+      ),
       stopping: new Set([...stopping].filter((runId) => up.has(runId))),
       seen: nowSeen,
     });

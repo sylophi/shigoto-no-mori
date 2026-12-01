@@ -74,7 +74,11 @@ export const makeMoving = <H>(host: Context.Context<H>) =>
           (moved) =>
             moved.id === worktree.id
               ? Effect.void
-              : ledger.moveMirrorsOfWorktree(worktree.id, moved),
+              : Effect.suspend(() => {
+                  // Its ended runs are kept by the id it no longer has.
+                  scripts.forgetWorktree(worktree.id);
+                  return ledger.moveMirrorsOfWorktree(worktree.id, moved);
+                }),
         );
       });
 
