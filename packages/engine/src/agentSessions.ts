@@ -7,6 +7,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { canonicalJson } from "./json.ts";
+import { truncate } from "./text.ts";
 
 export type AgentState = WireSession["state"];
 
@@ -125,11 +126,8 @@ function waitNeed(event: AgentEvent): string {
   return "";
 }
 
-function clipLine(line: string, max: number): string {
-  const folded = line.split(/\s+/).filter(Boolean).join(" ");
-  const chars = [...folded];
-  return chars.length <= max ? folded : `${chars.slice(0, max - 1).join("")}…`;
-}
+const clipLine = (line: string, max: number) =>
+  truncate(line.split(/\s+/).filter(Boolean).join(" "), max);
 
 export const anyWorking = (sessions: ReadonlyArray<AgentSession>) =>
   sessions.some(({ state }) => state === "working");

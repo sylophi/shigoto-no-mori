@@ -16,6 +16,7 @@ import * as CloneCheckout from "./CloneCheckout.ts";
 import * as Config from "./Config.ts";
 import * as Icons from "./Icons.ts";
 import * as Identity from "./Identity.ts";
+import { mergeArrangedOrder } from "./Scripts.ts";
 import * as Terrier from "./Terrier.ts";
 import { terrierProjects } from "./Terrier.ts";
 import { terrierProjectId } from "./terrierId.ts";
@@ -155,28 +156,6 @@ function orderProjects<P extends { readonly path: string }>(
   return projects.toSorted((a, b) => rankOf(a) - rankOf(b));
 }
 
-// Each put back behind the path it followed (first when it followed none).
-function keepUnlisted(
-  order: ReadonlyArray<string>,
-  stored: ReadonlyArray<string>,
-): ReadonlyArray<string> {
-  const next = [...order];
-  const placed = new Set(order);
-  let previous: string | undefined;
-  for (const path of stored) {
-    if (!placed.has(path)) {
-      next.splice(
-        previous === undefined ? 0 : next.indexOf(previous) + 1,
-        0,
-        path,
-      );
-      placed.add(path);
-    }
-    previous = path;
-  }
-  return next;
-}
-
 const idsIn = (found: ReadonlyArray<{ readonly worktree_id: string }>) =>
   new Set(found.map(({ worktree_id }) => worktree_id));
 
@@ -306,9 +285,9 @@ const make = Effect.gen(function* () {
     yield* sql.withTransaction(
       Effect.gen(function* () {
         const stored = yield* order;
-        const paths = keepUnlisted(
-          next.map((project) => project.path),
+        const paths = mergeArrangedOrder(
           stored,
+          next.map((project) => project.path),
         );
         yield* sql`DELETE FROM project_order`;
         if (Arr.isReadonlyArrayNonEmpty(paths)) {

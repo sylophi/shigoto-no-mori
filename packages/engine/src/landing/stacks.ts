@@ -1,8 +1,7 @@
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { elapsedMillis } from "../elapsed.ts";
+import * as Schedule from "effect/Schedule";
 import { messageOf } from "../errorDocument.ts";
 import * as GitHub from "../GitHub.ts";
 import type { MergeMethod } from "@shigomori/contracts/schemas/pullRequest";
@@ -13,10 +12,12 @@ import {
   LandingRefused,
   MAX_STACK_DEPTH,
   type Reporter,
-  SETTLE_TIMEOUT_MS,
   stackBelow,
 } from "./documents.ts";
 import type { PullRequestsArea } from "./pullRequests.ts";
+
+// Counted in polls, so a sleep or a clock step spends none of it.
+const settling = Schedule.spaced("1 second").pipe(Schedule.upTo({ times: 20 }));
 
 export const makeStacks = ({
   pullRequests,
@@ -204,38 +205,34 @@ export const makeStacks = ({
     // GitHub can report the PR as it was for a moment after `gh pr merge`
     // returns.
     const mergedOrQueued = (repo: string, number: number) =>
-      Effect.gen(function* () {
-        const deadline = (yield* elapsedMillis) + SETTLE_TIMEOUT_MS;
-        while (true) {
-          const read = yield* github
-            .mergeProgress(repo, number)
-            .pipe(Effect.option);
-          if (
+      github.mergeProgress(repo, number).pipe(
+        Effect.option,
+        Effect.repeat({
+          schedule: settling,
+          until: (read) =>
             Option.isSome(read) &&
-            (read.value.state === "MERGED" || read.value.isInMergeQueue)
-          ) {
-            return read;
-          }
-          if ((yield* elapsedMillis) >= deadline) return read;
-          yield* Effect.sleep(Duration.seconds(1));
-        }
-      });
+            (read.value.state === "MERGED" || read.value.isInMergeQueue),
+        }),
+      );
 
     // GitHub recomputes mergeability after a retarget, and merging in that
     // window fails with a bare "not mergeable". The merge itself is the real
     // check.
     const settleMergeability = (repo: string, number: number) =>
-      Effect.gen(function* () {
-        const deadline = (yield* elapsedMillis) + SETTLE_TIMEOUT_MS;
-        while ((yield* elapsedMillis) < deadline) {
-          const verdict = yield* github
-            .mergeStateStatus(repo, number)
-            .pipe(Effect.option);
-          if (Option.isNone(verdict)) return;
-          if (verdict.value !== "UNKNOWN" && verdict.value !== "") return;
-          yield* Effect.sleep(Duration.seconds(1));
-        }
-      });
+      github.findByNumber(repo, number, ["mergeStateStatus"]).pipe(
+        Effect.map(Option.map((pr) => pr.mergeStateStatus ?? "")),
+        Effect.catchTag("GitHubOutputError", () =>
+          Effect.succeed(Option.some("")),
+        ),
+        Effect.orElseSucceed(() => Option.none<string>()),
+        Effect.repeat({
+          schedule: settling,
+          until: (verdict) =>
+            Option.isNone(verdict) ||
+            (verdict.value !== "UNKNOWN" && verdict.value !== ""),
+        }),
+        Effect.asVoid,
+      );
 
     return { lookupStack, stackChain, stackMergeSet, mergeStackSet };
   });

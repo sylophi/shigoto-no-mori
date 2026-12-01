@@ -325,7 +325,7 @@ const unregister = Command.make("unregister", unregisterArgs, (input) =>
           ? `Its ${pluralize(left.worktrees, "worktree")} stay on disk.`
           : "No files are deleted from disk."),
     );
-    yield* (yield* Projects.Projects).remove(project);
+    yield* (yield* Registry.Registry).unregister(project);
     const { json } = yield* Effect.service(Output);
     yield* json
       ? emit({ ok: true, unregistered: project.name, path: project.path })

@@ -211,7 +211,9 @@ const publicScript = ({ name, command, file, label }: FoundScript): Script => ({
   label,
 });
 
-function mergeArrangedOrder(
+// Each stored one left out goes back behind the one it followed (first when it
+// followed none).
+export function mergeArrangedOrder(
   stored: ReadonlyArray<string>,
   arranged: ReadonlyArray<string>,
 ): ReadonlyArray<string> {

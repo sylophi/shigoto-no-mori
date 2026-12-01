@@ -1,4 +1,5 @@
 import { tildify } from "@shigomori/contracts/projectPaths";
+import { truncate } from "@shigomori/engine/text";
 import * as Paths from "@shigomori/engine/Paths";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import * as Clock from "effect/Clock";
@@ -16,7 +17,7 @@ import {
   styles,
   type Styles,
 } from "../output.ts";
-import { divergenceCell, flagNames, truncate } from "./cells.ts";
+import { divergenceCell, flagNames } from "./cells.ts";
 
 type Card = Worktrees.StatusCard;
 

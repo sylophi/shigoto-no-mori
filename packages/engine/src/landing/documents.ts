@@ -363,8 +363,6 @@ export type Landed = {
 
 export const MERGE_FIELDS = ["mergeStateStatus", "autoMergeRequest"];
 
-export const SETTLE_TIMEOUT_MS = 20 * 1000;
-
 // The rows are a snapshot, so a loop in stale ones must end.
 export const MAX_STACK_DEPTH = 64;
 

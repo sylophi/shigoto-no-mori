@@ -94,9 +94,6 @@ export class Projects extends Context.Service<
     readonly leftovers: (
       project: Registry.ListedProject,
     ) => Effect.Effect<Leftovers>;
-    readonly remove: (
-      project: Registry.ListedProject,
-    ) => Effect.Effect<void, Terrier.TerrierRefused | UnknownProjectError>;
     readonly checkDeletable: (
       project: Registry.ListedProject,
     ) => Effect.Effect<
@@ -323,12 +320,6 @@ const make = Effect.gen(function* () {
     };
   });
 
-  const remove = Effect.fn("Projects.remove")(function* (
-    project: Registry.ListedProject,
-  ) {
-    yield* registry.unregister(project);
-  });
-
   const deletable = Effect.fnUntraced(function* (
     project: Registry.ListedProject,
   ) {
@@ -389,7 +380,7 @@ const make = Effect.gen(function* () {
     }
     yield* releaseHolders({ projectId: project.id });
     yield* fs.remove(project.path, { recursive: true, force: true });
-    yield* remove(project);
+    yield* registry.unregister(project);
   });
 
   return Projects.of({
@@ -397,7 +388,6 @@ const make = Effect.gen(function* () {
     register,
     scan,
     leftovers,
-    remove,
     checkDeletable,
     removeWithFiles,
   });

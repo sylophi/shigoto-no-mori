@@ -48,6 +48,20 @@ const checkName = (name: string) =>
         )
       : Effect.void;
 
+export type CreateWorktreeInput = {
+  readonly name?: string | undefined;
+  readonly branch?: string | undefined;
+  readonly base?: string | undefined;
+  readonly checkout?: boolean | undefined;
+  readonly skipSetup?: boolean | undefined;
+  readonly agentSession?:
+    | Pick<AgentSession, "harness" | "session" | "state">
+    | undefined;
+  readonly clone?: boolean | undefined;
+  readonly ignoredFilesFollow?: ReadonlyArray<string> | undefined;
+  readonly checkoutConfig?: CheckoutConfig | undefined;
+};
+
 export const makeCreating = ({
   listing,
   statusCard,
@@ -450,19 +464,7 @@ export const makeCreating = ({
 
     const create = Effect.fn("Worktrees.create")(function* (
       project: RegisteredProject,
-      input: {
-        readonly name?: string | undefined;
-        readonly branch?: string | undefined;
-        readonly base?: string | undefined;
-        readonly checkout?: boolean | undefined;
-        readonly skipSetup?: boolean | undefined;
-        readonly agentSession?:
-          | Pick<AgentSession, "harness" | "session" | "state">
-          | undefined;
-        readonly clone?: boolean | undefined;
-        readonly ignoredFilesFollow?: ReadonlyArray<string> | undefined;
-        readonly checkoutConfig?: CheckoutConfig | undefined;
-      },
+      input: CreateWorktreeInput,
       reporter: Reporter,
     ) {
       const name = input.name ?? "";

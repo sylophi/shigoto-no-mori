@@ -117,23 +117,6 @@ export const decodedLaunchers = (
   };
 };
 
-const launchersOf = (
-  doc: Readonly<Record<string, unknown>> | null,
-): {
-  readonly custom: ReadonlyArray<RowEntry>;
-  readonly hidden: ReadonlyArray<string>;
-} => {
-  const { custom, hidden } = decodedLaunchers(doc);
-  return {
-    custom: custom.map(({ id, label }) => ({
-      kind: "custom" as const,
-      id: `custom:${id ?? ""}`,
-      label: label ?? "",
-    })),
-    hidden,
-  };
-};
-
 // Always there where the OS has one.
 export const FILE_MANAGER = "__file_manager__";
 
@@ -237,49 +220,6 @@ const make = Effect.gen(function* () {
     Effect.withSpan("Launchers.catalog"),
   );
 
-  const row = Effect.fn("Launchers.row")(function* (project: {
-    readonly id: string;
-    readonly path: string;
-  }) {
-    const [device, stored, installed, stats] = yield* Effect.all(
-      [
-        settings.read({ kind: "device" }),
-        settings.read(EngineConfig.projectScope(project)),
-        Effect.filter(apps, available, { concurrency: "unbounded" }),
-        usage.stats("launcher", ""),
-      ],
-      { concurrency: "unbounded" },
-    );
-    const deviceLaunchers = launchersOf(device);
-    // A project's own launchers count once it is configured.
-    const configured = EngineConfig.projectSettingsOf(stored).settings !== null;
-    const all: ReadonlyArray<RowEntry> = [
-      ...installed.map((app) => ({
-        kind: "detected" as const,
-        id: `app:${app.id}`,
-        label: app.label,
-        available: true as const,
-      })),
-      ...deviceLaunchers.custom,
-      ...(configured ? launchersOf(stored).custom : []),
-    ];
-    const hidden = new Set(deviceLaunchers.hidden);
-    const statOf = (id: string) =>
-      stats.get(id) ?? { lastUsed: 0, recentCount: 0 };
-    const shown = all
-      .filter(({ id }) => !hidden.has(id))
-      .toSorted(
-        (a, b) =>
-          statOf(b.id).recentCount - statOf(a.id).recentCount ||
-          compare(a.label.toLowerCase(), b.label.toLowerCase()),
-      );
-    return {
-      entries: shown,
-      hiddenCount: all.length - shown.length,
-      usage: Object.fromEntries(shown.map(({ id }) => [id, statOf(id)])),
-    };
-  });
-
   const launchable = Effect.fn("Launchers.launchable")(function* (project: {
     readonly id: string;
     readonly path: string;
@@ -317,6 +257,40 @@ const make = Effect.gen(function* () {
       command: command ?? "",
     }));
     return [...detected, ...custom] satisfies ReadonlyArray<Launchable>;
+  });
+
+  const row = Effect.fn("Launchers.row")(function* (project: {
+    readonly id: string;
+    readonly path: string;
+  }) {
+    const [device, launchers, stats] = yield* Effect.all(
+      [
+        settings.read({ kind: "device" }),
+        launchable(project),
+        usage.stats("launcher", ""),
+      ],
+      { concurrency: "unbounded" },
+    );
+    const all = launchers.map(({ kind, id, label }): RowEntry =>
+      kind === "detected"
+        ? { kind, id, label, available: true }
+        : { kind, id, label },
+    );
+    const hidden = new Set(decodedLaunchers(device).hidden);
+    const statOf = (id: string) =>
+      stats.get(id) ?? { lastUsed: 0, recentCount: 0 };
+    const shown = all
+      .filter(({ id }) => !hidden.has(id))
+      .toSorted(
+        (a, b) =>
+          statOf(b.id).recentCount - statOf(a.id).recentCount ||
+          compare(a.label.toLowerCase(), b.label.toLowerCase()),
+      );
+    return {
+      entries: shown,
+      hiddenCount: all.length - shown.length,
+      usage: Object.fromEntries(shown.map(({ id }) => [id, statOf(id)])),
+    };
   });
 
   const installed = Effect.fn("Launchers.installed")(function* (id: string) {
