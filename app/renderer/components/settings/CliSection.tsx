@@ -20,7 +20,7 @@ export function CliSection() {
   const { data: runtime } = useRuntimeInfo();
   const { data: status, error } = useQuery<CliStatus>({
     queryKey: keys.cli(),
-    queryFn: ({ signal }) => api.run(api.cli.status(), { signal }),
+    queryFn: api.query(api.cli.status()),
     staleTime: peerStaleTime(remote),
     meta: gatedHostReadMeta(remote, "Couldn't check the CLI install"),
   });
@@ -73,7 +73,7 @@ function ShellIntegrationBlock({ name }: { name: string }) {
   const home = runtime?.homedir ?? null;
   const { data: status, error } = useQuery<ShellIntegrationStatus>({
     queryKey: keys.cliShell(),
-    queryFn: ({ signal }) => api.run(api.cli.shellStatus(), { signal }),
+    queryFn: api.query(api.cli.shellStatus()),
     staleTime: peerStaleTime(remote),
     meta: gatedHostReadMeta(remote, "Couldn't check shell integration"),
   });

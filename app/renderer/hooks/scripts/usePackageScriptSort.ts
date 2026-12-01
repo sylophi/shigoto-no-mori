@@ -21,10 +21,9 @@ function usePackageScriptSort(projectId: string) {
   const { api, keys } = useHostScope();
   return useQuery<PackageScriptSortMode>({
     queryKey: keys.packageScriptSort(projectId),
-    queryFn: ({ signal }) =>
-      api.run(api.packageScripts.getSort({ projectId, knowsManual: true }), {
-        signal,
-      }),
+    queryFn: api.query(
+      api.packageScripts.getSort({ projectId, knowsManual: true }),
+    ),
     staleTime: Number.POSITIVE_INFINITY,
     meta: { errorTitle: "Couldn't read script sort preference" },
   });
@@ -52,8 +51,7 @@ function usePackageScriptOrder(
     queryKey: keys.packageScriptOrder(projectId),
     queryFn:
       sortMode === "manual"
-        ? ({ signal }) =>
-            api.run(api.packageScripts.getOrder({ projectId }), { signal })
+        ? api.query(api.packageScripts.getOrder({ projectId }))
         : skipToken,
     staleTime: Number.POSITIVE_INFINITY,
     meta: { errorTitle: "Couldn't read script order" },

@@ -140,16 +140,14 @@ export function useMergePreview(
       countsOnly,
     ),
     queryFn: ref
-      ? ({ signal }) =>
-          api.run(
-            api.worktrees.mergePreview({
-              projectId,
-              worktreeId,
-              ref,
-              countsOnly,
-            }),
-            { signal },
-          )
+      ? api.query(
+          api.worktrees.mergePreview({
+            projectId,
+            worktreeId,
+            ref,
+            countsOnly,
+          }),
+        )
       : skipToken,
     retry: false,
     meta: { silentError: true },

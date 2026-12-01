@@ -39,7 +39,7 @@ function usePortForwardList<T = PortForwardList>(
   const api = useApi();
   return useQuery({
     queryKey: queryKeys.portForwards(),
-    queryFn: ({ signal }) => api.run(api.portForward.list(), { signal }),
+    queryFn: api.query(api.portForward.list()),
     select,
     // Web clients have no local TCP listener host.
     enabled: api.isElectron,

@@ -5,8 +5,7 @@ export function useDefaultBranch(projectId: string) {
   const { api, keys } = useHostScope();
   return useQuery<string>({
     queryKey: keys.defaultBranch(projectId),
-    queryFn: ({ signal }) =>
-      api.run(api.projects.defaultBranch({ projectId }), { signal }),
+    queryFn: api.query(api.projects.defaultBranch({ projectId })),
     meta: { errorTitle: "Couldn't resolve the default branch" },
   });
 }

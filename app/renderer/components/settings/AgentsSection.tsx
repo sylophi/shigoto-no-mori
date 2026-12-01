@@ -11,7 +11,7 @@ export function AgentsSection() {
   const queryClient = useQueryClient();
   const { data: harnesses, error } = useQuery<readonly AgentHarnessStatus[]>({
     queryKey: keys.agents(),
-    queryFn: ({ signal }) => api.run(api.agents.status(), { signal }),
+    queryFn: api.query(api.agents.status()),
     staleTime: peerStaleTime(remote),
     meta: gatedHostReadMeta(remote, "Couldn't check the agent hooks"),
   });

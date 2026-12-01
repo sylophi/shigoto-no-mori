@@ -26,7 +26,7 @@ export function useVillagerDataStatus({ enabled = true } = {}) {
 export function villagerDataStatusQueryOptions(api: RendererApi) {
   return queryOptions<VillagerDataStatus>({
     queryKey: queryKeysFor(api.deviceId).villagerData(),
-    queryFn: ({ signal }) => api.run(api.villagers.status(), { signal }),
+    queryFn: api.query(api.villagers.status()),
     meta: { silentError: true },
   });
 }

@@ -15,8 +15,7 @@ export function useRemoteImage(
     if (last?.status === "error") return Promise.reject(last.error);
     return queryClient.fetchQuery({
       queryKey,
-      queryFn: ({ signal }) =>
-        api.run(api.projects.remoteImage({ projectId, url }), { signal }),
+      queryFn: api.query(api.projects.remoteImage({ projectId, url })),
       staleTime: Infinity,
       retry: false,
       // So one asked for offline isn't kept as unreadable.

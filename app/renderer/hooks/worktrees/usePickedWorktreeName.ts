@@ -5,8 +5,7 @@ export function usePickedWorktreeName(projectId: string) {
   const { api, keys } = useHostScope();
   return useQuery<string>({
     queryKey: keys.pickedWorktreeName(projectId),
-    queryFn: ({ signal }) =>
-      api.run(api.projects.pickWorktreeName({ projectId }), { signal }),
+    queryFn: api.query(api.projects.pickWorktreeName({ projectId })),
     // Re-rolled per visit (gcTime drops it on unmount), but a focus refetch
     // would swap the suggested name out from under the user.
     staleTime: Infinity,

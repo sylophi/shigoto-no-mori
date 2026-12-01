@@ -6,7 +6,7 @@ export function useTerrierReadiness({ enabled = true } = {}) {
   const { api, keys } = useHostScope();
   return useQuery<TerrierReadiness>({
     queryKey: keys.terrierReadiness(),
-    queryFn: ({ signal }) => api.run(api.terrier.readiness(), { signal }),
+    queryFn: api.query(api.terrier.readiness()),
     enabled,
     meta: { errorTitle: "Couldn't check the terrier integration" },
   });

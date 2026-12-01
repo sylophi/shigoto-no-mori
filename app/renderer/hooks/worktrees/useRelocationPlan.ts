@@ -23,11 +23,9 @@ export function useRelocationPlan(
       onProjectDrive,
     ),
     queryFn: ready
-      ? ({ signal }) =>
-          api.run(
-            api.worktrees.relocationPlan({ projectId, layout, customPath }),
-            { signal },
-          )
+      ? api.query(
+          api.worktrees.relocationPlan({ projectId, layout, customPath }),
+        )
       : skipToken,
     meta: { errorTitle: "Couldn't work out where the worktrees go" },
   });

@@ -12,7 +12,7 @@ export function runtimeInfoQueryOptions(
   const { deviceId, api } = scope;
   return queryOptions<RuntimeInfo>({
     queryKey: queryKeysFor(deviceId).runtimeInfo(),
-    queryFn: ({ signal }) => api.run(api.runtime.info(), { signal }),
+    queryFn: api.query(api.runtime.info()),
     staleTime: Number.POSITIVE_INFINITY,
     enabled,
     meta: { errorTitle: "Couldn't read runtime info" },

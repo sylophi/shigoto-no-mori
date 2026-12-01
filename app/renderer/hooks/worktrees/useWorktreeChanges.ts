@@ -233,10 +233,9 @@ export function commitMessageQueryOptions(
 ) {
   return queryOptions<CommitMessage>({
     queryKey: keys.commitMessage(projectId, worktreeId, hash),
-    queryFn: ({ signal }) =>
-      api.run(api.worktrees.commitMessage({ projectId, worktreeId, hash }), {
-        signal,
-      }),
+    queryFn: api.query(
+      api.worktrees.commitMessage({ projectId, worktreeId, hash }),
+    ),
     staleTime: Infinity,
     meta: { errorTitle: "Couldn't read the last commit's message" },
   });

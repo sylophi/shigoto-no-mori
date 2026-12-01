@@ -74,11 +74,9 @@ export function useCloneDestination(
       cloneInto.name,
       identity,
     ),
-    queryFn: ({ signal }) =>
-      destination.api.run(
-        destination.api.sync.cloneDestination({ cloneInto, identity }),
-        { signal },
-      ),
+    queryFn: destination.api.query(
+      destination.api.sync.cloneDestination({ cloneInto, identity }),
+    ),
     enabled: enabled && ready && submitted === undefined && destination.hasHost,
     meta: gatedHostReadMeta(
       destination.remote,

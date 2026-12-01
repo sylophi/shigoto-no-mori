@@ -32,10 +32,8 @@ export function useAllProjectHygiene(
   return useQueries({
     queries: projects.map((project) => ({
       queryKey: keys.worktreeHygiene(project.id),
-      queryFn: ({ signal }) =>
-        api.run(api.hygiene.list({ projectId: project.id }), { signal }),
-      // Matches the disk cache's TTL, so an alt-tab doesn't re-probe every
-      // repo. Removals invalidate explicitly.
+      queryFn: api.query(api.hygiene.list({ projectId: project.id })),
+      // Matches host cache TTL to avoid probing every repo on focus. Removals invalidate explicitly.
       staleTime: 60_000,
       // Avoids one toast per project if a directory moved.
       meta: { silentError: true },
@@ -57,10 +55,7 @@ export function useWorktreeDiskUsage(
   return useQueries({
     queries: worktrees.map(({ projectId, id }) => ({
       queryKey: keys.worktreeDiskUsage(projectId, id),
-      queryFn: ({ signal }) =>
-        api.run(api.hygiene.diskUsage({ projectId, worktreeId: id }), {
-          signal,
-        }),
+      queryFn: api.query(api.hygiene.diskUsage({ projectId, worktreeId: id })),
       // Matches host cache TTL.
       staleTime: 60_000,
       meta: { silentError: true },

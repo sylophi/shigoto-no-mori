@@ -13,8 +13,7 @@ export function useWorktreeIgnoredPaths(
   const { api, keys } = useHostScope();
   return useQuery<SyncIgnoredPathsResult>({
     queryKey: keys.worktreeIgnored(projectId, worktreeId),
-    queryFn: ({ signal }) =>
-      api.run(api.sync.ignoredPaths({ projectId, worktreeId }), { signal }),
+    queryFn: api.query(api.sync.ignoredPaths({ projectId, worktreeId })),
     enabled,
     staleTime: Infinity,
     meta: { silentError: true },

@@ -39,10 +39,7 @@ export function commitDiffQuery(
     queryKey: keys.commitDiff(projectId, worktreeId, hash),
     queryFn:
       worktreeId && hash.length > 0
-        ? ({ signal }) =>
-            api.run(api.worktrees.commitDiff({ projectId, worktreeId, hash }), {
-              signal,
-            })
+        ? api.query(api.worktrees.commitDiff({ projectId, worktreeId, hash }))
         : skipToken,
     staleTime: Infinity,
     meta: { errorTitle: "Couldn't compute diff" },
@@ -67,10 +64,7 @@ export function useBranchDiff(
   return useQuery<string>({
     queryKey: keys.branchDiff(projectId, worktreeId ?? "", base),
     queryFn: worktreeId
-      ? ({ signal }) =>
-          api.run(api.worktrees.branchDiff({ projectId, worktreeId, base }), {
-            signal,
-          })
+      ? api.query(api.worktrees.branchDiff({ projectId, worktreeId, base }))
       : skipToken,
     staleTime: 0,
     meta: { errorTitle: "Couldn't compute diff" },
@@ -87,10 +81,7 @@ export function stashDiffQuery(
     queryKey: keys.stashDiff(projectId, worktreeId ?? "", hash),
     queryFn:
       worktreeId && hash
-        ? ({ signal }) =>
-            api.run(api.worktrees.stashDiff({ projectId, worktreeId, hash }), {
-              signal,
-            })
+        ? api.query(api.worktrees.stashDiff({ projectId, worktreeId, hash }))
         : skipToken,
     staleTime: Infinity,
     meta: { errorTitle: "Couldn't read the stash" },

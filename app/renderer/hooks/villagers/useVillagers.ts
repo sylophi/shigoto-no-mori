@@ -26,7 +26,7 @@ export function useVillagerProfiles(): VillagerProfiles | undefined {
 export function villagerFaceQueryOptions(api: RendererApi, slug: string) {
   return queryOptions({
     queryKey: queryKeysFor(api.deviceId).villagerFace(slug),
-    queryFn: ({ signal }) => api.run(api.villagers.face({ slug }), { signal }),
+    queryFn: api.query(api.villagers.face({ slug })),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
     meta: { silentError: true },
@@ -36,7 +36,7 @@ export function villagerFaceQueryOptions(api: RendererApi, slug: string) {
 export function villagerProfilesQueryOptions(api: RendererApi) {
   return queryOptions({
     queryKey: queryKeysFor(api.deviceId).villagerProfiles(),
-    queryFn: ({ signal }) => api.run(api.villagers.profiles(), { signal }),
+    queryFn: api.query(api.villagers.profiles()),
     staleTime: Number.POSITIVE_INFINITY,
     meta: { silentError: true },
   });
