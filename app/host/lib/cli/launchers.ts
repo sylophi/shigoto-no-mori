@@ -1,8 +1,5 @@
-// The command on PATH on Windows: a launcher under each command name in
-// the install's bin folder (@shigomori/engine/windowsInstall), and that
-// folder on the user's PATH (nativefs user-path). A dev run, or a
-// packaged one that isn't installed, has no install to put the command
-// in.
+// A dev run, or a packaged one that isn't installed, has no install to put the
+// command in.
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -83,10 +80,8 @@ async function remove(facts: Facts): Promise<void> {
   if (isInstalled(facts)) removeCliLaunchers(facts);
 }
 
-// While PATH names the bin folder, its launchers are put back as
-// shipped: an update can ship a new one, and Setup.exe run over the
-// install empties the folder. One a terminal is running is replaced at
-// a later start.
+// An update can ship a new launcher, and Setup.exe run over the install empties
+// the folder. One a terminal is running is replaced at a later start.
 async function repair(facts: Facts): Promise<void> {
   try {
     if (!isInstalled(facts) || !(await onUserPath(facts))) return;

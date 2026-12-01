@@ -1,6 +1,3 @@
-// The folders the list of projects gathers projects into, inside their
-// owner. A shared setting by the project's group key (projectGroupKey),
-// like the pins, so a repo filed on one device is filed on all of them.
 // A folder is only its name: it lasts while a project is in it.
 import { useMutation } from "@tanstack/react-query";
 import {
@@ -16,8 +13,6 @@ export function useProjectFolders(): ReadonlyMap<string, string> {
   return new Map(useSharedSettingsView(projectFolders));
 }
 
-// Files the projects into `folder`, or takes them out of theirs (null).
-// Several at once for a folder's rename.
 export function useSetProjectFolder() {
   const api = useApi();
   const registry = useRegistry();

@@ -1,7 +1,4 @@
-// This device's id: a UUID naming this data dir, minted with its store
-// on first use and durable for its lifetime, never derived from the
-// machine. Read from the store once as the graph comes up, then
-// answered from memory.
+// Minted with the store on first use, never derived from the machine.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -19,5 +16,4 @@ export const layer = Layer.effect(
   ),
 );
 
-// The id, for an effect.
 export const current = Effect.map(DeviceId, (it) => it.id);

@@ -8,10 +8,7 @@ import { worktreeFileQuery } from "@/hooks/worktrees/useWorktreeFile";
 import { rememberedFile } from "@/store/lastFiles";
 import { prefetchAhead } from "@/lib/queryClientOptions";
 
-// Starts the reads the files page opens on: a folder's listing, a
-// file's contents, or the page as a whole, which is its top folder and
-// the file it last showed with the folders down to it. Every one rides
-// the command grant, so a peer that said no is left alone.
+// Every one rides the command grant, so a peer that said no is left alone.
 export function useWarmFilesPage(worktree: Worktree) {
   const scope = useHostScope();
   const { deviceId, hasHost } = scope;

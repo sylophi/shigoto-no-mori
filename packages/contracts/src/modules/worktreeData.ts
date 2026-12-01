@@ -14,13 +14,9 @@ import {
   WriteWorktreeDescriptionPayloadSchema,
 } from "../schemas/index.ts";
 
-// A worktree's own data, in the engine's store (WorktreeData): its
-// ports, and its title and description.
 export const worktreeDataContract = defineContract(
   "worktreeData",
   { scope: "host", version: 1 },
-  // A mirror into this device reads its copy's description here
-  // (host/lib/sync/worktreeDescription.ts).
   invoke(
     "read",
     ReadWorktreeDataPayloadSchema,
@@ -33,9 +29,7 @@ export const worktreeDataContract = defineContract(
     VoidSchema,
     trackedCodeChange,
   ),
-  // A worktree's title and description, carried onto its copy here by
-  // the device that sent it or runs its mirror
-  // (host/lib/sync/worktreeDescription.ts).
+  // Carried onto its copy by the device that sent it or runs its mirror.
   invoke(
     "describe",
     WriteWorktreeDescriptionPayloadSchema,

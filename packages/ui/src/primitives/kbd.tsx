@@ -17,9 +17,7 @@ export function Kbd({
   );
 }
 
-// A key hint in a footer row: the keys, then what they do. The label
-// sits beside the <kbd>, not in it: inside, it took the browser's
-// monospace for keyboard input.
+// The label sits beside the <kbd>: inside, it takes the browser's monospace.
 export function KbdHint({ keys, label }: { keys: ReactNode[]; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">

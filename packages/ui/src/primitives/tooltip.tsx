@@ -14,18 +14,14 @@ import { isTruncated } from "../hooks/useIsTruncated.ts";
 
 import { useThemeRoot } from "../root.tsx";
 
-// The browser's own tooltip is banned (no-native-tooltip in
-// lint/rules/no-native-tooltip.mts). A wrapper that passes its props to
-// the DOM drops `title` from them with this, so `<Button title>` fails
-// to type check where the lint rule, which can't see through a
-// component, would miss it. Wrap the element in SimpleTooltip instead.
+// Native tooltips are banned, and the lint rule can't see through a
+// wrapper component, so wrappers drop `title` from their props type.
 type WithoutTitle<Props> = Omit<Props, "title">;
 
 type TooltipChild = ReactElement<
   HTMLProps & { ref?: Ref<HTMLElement>; disabled?: boolean }
 >;
 
-// The tip's popup, placed against the trigger or `anchor`.
 function TooltipPopup({
   anchor,
   children,
@@ -52,26 +48,13 @@ function TooltipPopup({
   );
 }
 
-// Drop-in replacement for a native `title` hint: wraps one element
-// with a styled tooltip without adding DOM (the trigger merges onto
-// the child via the render prop, so the child needs to accept ref and
-// event props on its root, as plain DOM elements always do). A falsy tip
-// shows nothing, mirroring `title={undefined}`, and keeps the same
-// tree, so a tip that comes and goes doesn't remount the child (and
-// take its focus). A disabled child still shows its tip (often the
-// reason it's disabled), from a `display: contents` span around it:
-// React drops mouse handlers on a disabled element, and Base UI opens
-// on mousemove, but a wrapper's still run, and the span adds no box.
-// (So a child that turns disabled is remounted into the span.)
-// A string tip's newlines break its lines, as in a `title`.
-// `delay` overrides the 500ms opening delay for this trigger.
-// `whenTruncated` is for a tip that only repeats text on screen in
-// full: it opens only while that text is cut off. `lazy` is for such a
-// tip on every row of a long list (the file tree, the palette), where
-// most rows are never cut off: the tooltip isn't built until the
-// pointer first finds the text cut off, the child rendering bare till
-// then, and the next mousemove opens it. Building it remounts the
-// child, so keep it to plain text that nothing anchors to or focuses.
+// The child must accept ref and event props on its root. A falsy tip
+// keeps the same tree, so a tip that comes and goes doesn't remount the
+// child and take its focus. A disabled child gets a `display: contents`
+// span around it, since React drops mouse handlers on disabled elements.
+// `whenTruncated` opens only while the text is cut off. `lazy` defers
+// building the tooltip until then, which remounts the child once, so keep
+// it to plain text that nothing anchors to or focuses.
 function SimpleTooltip({
   tip,
   delay = 500,
@@ -88,8 +71,7 @@ function SimpleTooltip({
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const [armed, setArmed] = useState(false);
   const childDisabled = Boolean(children.props.disabled);
-  // Taken off the props, not read through them: a `.ref` member read in
-  // render is a ref read to the compiler.
+  // Destructured: a `.ref` member read in render is a ref read to the compiler.
   const { ref: childRef } = children.props;
   if (lazy && whenTruncated && !armed && !childDisabled) {
     return cloneElement(children, {
@@ -108,11 +90,9 @@ function SimpleTooltip({
         }
       }}
     >
-      {/* No data-slot on the trigger: it would replace the wrapped
-          element's own (see DropdownMenuTrigger). There is no
-          Tooltip.Provider: its grouping opens the next tooltip at once,
-          so sweeping the pointer past one hint pops up every hint it
-          crosses. */}
+      {/* No data-slot on the trigger: it would replace the child's own.
+          No Tooltip.Provider: its grouping pops up every hint the pointer
+          sweeps past. */}
       {childDisabled ? (
         <TooltipPrimitive.Trigger
           render={
@@ -129,8 +109,7 @@ function SimpleTooltip({
           delay={delay}
         />
       )}
-      {/* A contents span has no box to place the tip against, so it
-          points at the child. */}
+      {/* A contents span has no box to place the tip against. */}
       <TooltipPopup
         anchor={
           childDisabled
@@ -138,23 +117,15 @@ function SimpleTooltip({
             : undefined
         }
       >
-        {/* One wrapper span keeps a mixed text/element tip a single
-            flex item: the popup is inline-flex with a gap, which
-            would otherwise space out every text run. pre-line keeps
-            a tip's \n, as a native `title` does. */}
+        {/* One flex item, or the popup's gap spaces out every text run. */}
         <span className="whitespace-pre-line">{tip}</span>
       </TooltipPopup>
     </TooltipPrimitive.Root>
   );
 }
 
-// Renders the child as the trigger, less the trigger's
-// data-popup-open: an open menu, popover or context menu marks its
-// trigger with that same attribute, so a hint over one (or over a row
-// its context menu lights) would show it open. Otherwise Base UI's own
-// merge for an element render: the child's props win, handlers chain,
-// and the ref is the trigger's, which carries the child's (passed as
-// the trigger's ref above).
+// Drops the tooltip's data-popup-open, which menus and popovers also set
+// on their triggers, so a hint over one would show it open.
 function withoutOpenState(child: TooltipChild) {
   return ({
     "data-popup-open": _open,
@@ -163,9 +134,7 @@ function withoutOpenState(child: TooltipChild) {
     cloneElement(child, { ...mergeProps(props, child.props), ref: props.ref });
 }
 
-// Whether the trigger, or anything in it, is cut off. Only a box that
-// clips can cut anything off: content spilling out of one that doesn't
-// (a rotated icon's corners) is still on screen.
+// Overflow that isn't clipped (a rotated icon's corners) is still on screen.
 function overflows(trigger: Element | undefined): boolean {
   if (!trigger) return false;
   return [trigger, ...trigger.querySelectorAll("*")].some(

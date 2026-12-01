@@ -1,17 +1,12 @@
-// The pure pieces of the doctor's checks: the parsers for what git and
-// port-pool print, and the reading of a script's or a launcher's command
-// line.
 import { shellQuote } from "@shigomori/contracts/lifecycleScripts";
 
-// Go's strings.Fields: the words between runs of white space.
 export const fields = (text: string) =>
   text.split(/\s+/).filter((word) => word !== "");
 
-// Go's strconv.Atoi: an optional sign and digits, nothing else.
+// An optional sign and digits, nothing else.
 export const atoi = (text: string): number | undefined =>
   /^[+-]?\d+$/.test(text) ? Number(text) : undefined;
 
-// Go's strings.Trim with a set of characters, from both ends.
 const trimChars = (text: string, chars: string) => {
   let start = 0;
   let end = text.length;
@@ -28,9 +23,7 @@ export const belowGitFloor = (major: number, minor: number) =>
   major < GIT_FLOOR.major ||
   (major === GIT_FLOOR.major && minor < GIT_FLOOR.minor);
 
-// The leading major.minor of a git version ("2.39.5", "2.51.0.1",
-// "2.39.5 (Apple Git-154)"), none when nothing numeric leads. An
-// unparseable minor reads as 0, the conservative answer for a floor.
+// An unparseable minor reads as 0, the conservative answer for a floor.
 export const parseGitVersion = (raw: string) => {
   const [first] = fields(raw);
   if (first === undefined) return undefined;
@@ -53,9 +46,7 @@ export const parsePortPoolDirs = (stdout: string) =>
     return dir.startsWith("/") ? [dir] : [];
   });
 
-// The tokens of a lifecycle script that unambiguously name a file in
-// the repo: an explicit ./ or a relative path with a slash and no shell
-// syntax in it. Each comes with the path it names, relative to the repo.
+// An explicit ./ or a relative path with a slash and no shell syntax.
 export const scriptFileTokens = (command: string) =>
   fields(command).flatMap((word) => {
     const token = trimChars(word, `"'`);
@@ -66,7 +57,6 @@ export const scriptFileTokens = (command: string) =>
     return [{ token, relative }];
   });
 
-// Shell words that aren't programs on PATH.
 const SHELL_BUILTINS = new Set([
   "cd",
   "exec",
@@ -92,11 +82,8 @@ const SHELL_BUILTINS = new Set([
   "!",
 ]);
 
-// The program a launcher command starts, when that can be told without
-// a shell: its first word. Empty whenever the command opens with
-// anything a shell would interpret first (a variable, an assignment, a
-// quoted path with spaces, a builtin, a relative path), so a false alarm
-// is never raised.
+// Empty whenever a shell would interpret the first word first, so a false
+// alarm is never raised.
 export const launcherProgram = (
   command: string,
   expandHome: (path: string) => string,
@@ -105,7 +92,6 @@ export const launcherProgram = (
   if (first === undefined) return "";
   const unquoted = trimChars(first, `"'`);
   if (unquoted !== first) {
-    // Quoted and whole (no space inside), or give up.
     if (first.length < 2 || first.charAt(0) !== first.at(-1)) return "";
     first = unquoted;
   }
@@ -117,7 +103,6 @@ export const launcherProgram = (
   return first;
 };
 
-// A label as one shell word, for a fix line meant to be pasted.
 export const shellWord = (text: string) =>
   /[ \t'"$`\\]/.test(text) ? shellQuote(text) : text;
 

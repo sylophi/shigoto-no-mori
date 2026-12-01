@@ -7,10 +7,7 @@ import { useWorktreePullRequest } from "@/hooks/worktrees/useWorktreePullRequest
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { SyncActionButtonView } from "@shigomori/ui/views/worktreeDetail/SyncActionButtonView.tsx";
 
-// The Git heading's way to a first pull request, opening the dialog
-// that writes it: offered on a branch with commits of its own and no PR
-// yet, in a repo on GitHub (the merge config only reads there). None
-// on a peer that takes no commands from here.
+// Only in a repo on GitHub, since the merge config only reads there.
 export function CreatePullRequestPill({
   worktree,
   ownCommits,

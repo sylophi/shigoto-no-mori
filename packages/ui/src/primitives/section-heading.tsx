@@ -20,10 +20,6 @@ export function SectionHeading({
   );
 }
 
-// A settings-style section's heading with the paragraph that explains
-// the section right under it. `action` sits at the right, centered on
-// the heading and paragraph together, and wraps under them once the
-// paragraph would be squeezed narrower than 16rem.
 export function SectionIntro({
   title,
   action,

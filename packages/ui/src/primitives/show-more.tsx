@@ -1,11 +1,9 @@
 import { ChevronDown } from "lucide-react";
 import { cn } from "../lib/utils.ts";
 
-// A long text cut down to a few lines fades out at the cut.
 export const FOLD_FADE =
   "[mask-image:linear-gradient(to_bottom,black_60%,transparent)]";
 
-// The toggle under a long text cut down to a few lines.
 export function ShowMoreButton({
   expanded,
   onToggle,

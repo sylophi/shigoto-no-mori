@@ -27,7 +27,6 @@ export function ConfigureProject() {
       unsaved={unsaved}
     >
       {(scoped, _tab, locked) => (
-        // One form for every device, under the shared sections.
         <ConfigureBody
           project={scoped}
           leading={locked && <ConfigureShared project={scoped} />}
@@ -38,8 +37,6 @@ export function ConfigureProject() {
   );
 }
 
-// The form for whichever device the surrounding scope names, seeded
-// from that device's project file and default branch.
 function ConfigureBody({
   project,
   leading,

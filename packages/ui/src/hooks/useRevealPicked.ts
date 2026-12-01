@@ -1,12 +1,5 @@
-// Keeps a one-row pick's picked item in view (a page's device tabs, the
-// sidebar's device filter, the terminal tabs), within the row alone,
-// by the row's own inset (not scrollIntoView, which would also pull
-// every scrolling ancestor): on a pick (a route that opens on the last
-// of many devices, an arrow walking past the edge), when the row
-// reorders around it (a peer dropping offline moves to the end), and
-// when the row itself changes width (a window narrowed after the pick).
-// The ref goes on the row that scrolls. Base UI's Tabs and RadioGroup
-// mark the picked item, and move it with the arrows.
+// Scrolls within the row alone, by its own inset, since scrollIntoView would also pull every
+// scrolling ancestor. The ref goes on the row that scrolls.
 import { useEffect, useRef, type RefObject } from "react";
 
 const PICKED = '[aria-selected="true"], [aria-checked="true"]';

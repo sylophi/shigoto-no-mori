@@ -12,8 +12,6 @@ import { LAYOUT_OPTIONS } from "./layoutOptions.ts";
 import { WorktreeMoveDetailsView } from "../shared/WorktreeMoveDetailsView.tsx";
 import { shownFullPath, shownPath } from "../../lib/devicePaths.ts";
 
-// The project's worktree layout, picked, and the worktrees the pick
-// moves (LocationForm.tsx saves it and runs the moves).
 export function LocationFormView({
   layout,
   onLayout,
@@ -37,9 +35,7 @@ export function LocationFormView({
   device: DeviceLayout;
   customPath: string;
   onOpenPicker: () => void;
-  // The worktrees the layout moves, and where each goes.
   toMove: readonly { worktree: Worktree; destination: string }[];
-  // Each move's state in the run, by worktree id.
   status: ReadonlyMap<string, RowStatus>;
   saveError: string | null;
   canSubmit: boolean;
@@ -47,7 +43,6 @@ export function LocationFormView({
   submitLabel: string;
   onBack: () => void;
   onApply: () => void;
-  // The custom folder's picker, while it is open.
   picker: ReactNode;
 }) {
   const home = device.homedir;

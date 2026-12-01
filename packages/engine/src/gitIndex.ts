@@ -1,12 +1,6 @@
-// git's index, as the clone checkout reads and writes it: the records
-// `ls-tree` and `ls-files --debug` print, the stat data an entry pins a
-// file to, which attributes make a checkout convert, and the version 2
-// index file itself.
-
 import { S_IFLNK, S_IFMT, S_IFREG } from "./NativeFs.ts";
 
-// The stat data an index entry records, each field truncated to the 32
-// bits the index stores, as git does.
+// Each field truncated to the 32 bits the index stores, as git does.
 export type IndexStat = {
   readonly ctimeSec: number;
   readonly ctimeNsec: number;
@@ -35,7 +29,6 @@ const NO_STAT: IndexStat = {
 
 const u32 = (value: number) => Number(BigInt.asUintN(32, BigInt(value)));
 
-// What lstat says, as the index would record it.
 export const indexStatOf = (st: {
   readonly ctimeSec: number;
   readonly ctimeNsec: number;
@@ -60,8 +53,7 @@ export const indexStatOf = (st: {
   size: u32(st.size),
 });
 
-// The fields git compares to decide a file is unchanged (the default
-// core.checkStat), but the mode, which matchesMode covers.
+// The default core.checkStat's fields, but the mode (matchesMode).
 export const sameFile = (a: IndexStat, b: IndexStat) =>
   a.ctimeSec === b.ctimeSec &&
   a.ctimeNsec === b.ctimeNsec &&
@@ -73,9 +65,6 @@ export const sameFile = (a: IndexStat, b: IndexStat) =>
   a.gid === b.gid &&
   a.size === b.size;
 
-// Whether a file of this stat is what an entry of this mode describes: a
-// symlink for 120000, a regular file with the owner's exec bit to match
-// otherwise.
 export const matchesMode = (st: IndexStat, mode: number) => {
   switch (mode) {
     case 0o120000:
@@ -88,8 +77,7 @@ export const matchesMode = (st: IndexStat, mode: number) => {
   return false;
 };
 
-// The permissions git gives a file it writes, under this umask: what a
-// source file has to carry for its clone to pass as checked out.
+// What a source file has to carry for its clone to pass as checked out.
 export const checkedOutPerm = (st: IndexStat, mode: number, umask: number) => {
   switch (mode) {
     case 0o100644:
@@ -108,7 +96,6 @@ export const olderThan = (
   thanNsec: number,
 ) => sec < thanSec || (sec === thanSec && nsec < thanNsec);
 
-// A path's folders, nearest first, up to (not including) the root.
 export function* ancestors(path: string): Generator<string> {
   let dir = path.replace(/\/$/, "");
   for (;;) {
@@ -218,9 +205,8 @@ export function parseLsFilesDebug(out: string): SourceEntry[] {
   return entries;
 }
 
-// ls-files --debug prints an entry's in-memory flags in hex. A conflict
-// stage, assume-unchanged, intent-to-add or skip-worktree means the
-// entry isn't a plain record of a file on disk. The other bits
+// A conflict stage, assume-unchanged, intent-to-add or skip-worktree
+// means the entry isn't a plain record of a file on disk. The other bits
 // (fsmonitor's mark, name hashing) say nothing about the file.
 export const ordinaryIndexFlags = (flags: string) => {
   if (!/^[0-9a-fA-F]+$/.test(flags)) return false;
@@ -242,7 +228,6 @@ export const isAscii = (text: string) => {
   return true;
 };
 
-// The attributes that can make a checkout write anything but the blob.
 export const CONVERSION_ATTRS = [
   "filter",
   "ident",
@@ -252,7 +237,6 @@ export const CONVERSION_ATTRS = [
   "crlf",
 ] as const;
 
-// The config a checkout's conversions read, as git takes it there.
 export type CheckoutConfig = {
   readonly autocrlf: "true" | "input" | "false";
   // Native spelled out as the line ending git on this OS writes for it.
@@ -260,17 +244,14 @@ export type CheckoutConfig = {
   readonly symlinks: boolean;
 };
 
-// The same config as git's own settings.
 export const checkoutConfigEntries = (config: CheckoutConfig) => ({
   "core.autocrlf": config.autocrlf,
   "core.eol": config.eol,
   "core.symlinks": String(config.symlinks),
 });
 
-// Paths whose checkout runs through something other than copying the
-// blob out: a filter (LFS), ident, a working-tree encoding, or line
-// endings turned to CRLF (eol=crlf, or text with core.autocrlf=true or
-// core.eol=crlf). From `check-attr -z`: path, attribute, value triples.
+// Paths whose checkout isn't a plain copy of the blob. From
+// `check-attr -z`: path, attribute, value triples.
 export function checkoutConverts(
   attrOut: string,
   config: CheckoutConfig,
@@ -304,24 +285,20 @@ export function checkoutConverts(
   return converted;
 }
 
-// The record for an index entry a clone proved: its blob and the stat
-// that pins the file to it.
 export const verifiedRecord = (oid: string, st: IndexStat) =>
   `${oid} ${st.ctimeSec}.${st.ctimeNsec} ${st.mtimeSec}.${st.mtimeNsec} ${st.dev} ${st.ino} ${st.size}`;
 
 const encoder = new TextEncoder();
 
-// The bytes git hashes as a blob: its header, then the content.
 export const blobBytes = (content: Uint8Array): Uint8Array =>
   Buffer.concat([encoder.encode(`blob ${content.length}\0`), content]);
 
 const hexBytes = (hex: string): Uint8Array | undefined =>
   /^(?:[0-9a-f]{2})+$/.test(hex) ? Buffer.from(hex, "hex") : undefined;
 
-// A version 2 index without extensions (git adds what it wants on its
-// next write), each path with its stat (zeroes for none, which git reads
-// as changed until checkout-index fills them in), its trailing checksum
-// left to the caller. Object ids are SHA-1's.
+// No extensions: git adds what it wants on its next write. A zero stat
+// reads as changed until checkout-index fills it in. The trailing
+// checksum is the caller's.
 export function indexBody(
   entries: ReadonlyArray<TreeEntry>,
   stats: ReadonlyMap<string, IndexStat>,

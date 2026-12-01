@@ -1,4 +1,3 @@
-// The updater's errors, documents and the pure helpers its areas share (EFFECT.md, section 2). `Updater.ts` re-exports what consumers use.
 import type { UpdateStageResultSchema } from "@shigomori/contracts/schemas/runtime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -23,7 +22,6 @@ import { capitalized } from "@shigomori/contracts/words";
 import { formatKitchen, RELEASE_LIST_URL } from "../updateFeed.ts";
 import { errorMessageOf } from "@shigomori/contracts/errors";
 
-// What failed underneath, with what failed under an HTTP request too.
 export const causeText = (cause: unknown): string => {
   if (HttpClientError.isHttpClientError(cause)) {
     const under = Predicate.hasProperty(cause.reason, "cause")
@@ -36,8 +34,6 @@ export const causeText = (cause: unknown): string => {
   if (PlatformError.isPlatformError(cause)) return errnoText(cause);
   return errorMessageOf(cause);
 };
-
-// --- errors ------------------------------------------------------------------
 
 export class UpdatesUnavailable extends Schema.TaggedError<UpdatesUnavailable>()(
   "UpdatesUnavailable",
@@ -57,7 +53,6 @@ export class NotInBundle extends Schema.TaggedError<NotInBundle>()(
   }
 }
 
-// A URL no request can be made to: a stand-in's, or one a feed named.
 export class BadUpdateUrl extends Schema.TaggedError<BadUpdateUrl>()(
   "BadUpdateUrl",
   { cause: Schema.Defect() },
@@ -72,8 +67,6 @@ export class BadUpdateUrl extends Schema.TaggedError<BadUpdateUrl>()(
   }
 }
 
-// One of the two feeds failed: the update server, or the release list a
-// prerelease build reads.
 export class FeedFailed extends Schema.TaggedError<FeedFailed>()("FeedFailed", {
   source: Schema.Literals(["update-server", "release-list"]),
   reason: Schema.Literals([
@@ -110,8 +103,6 @@ export class FeedFailed extends Schema.TaggedError<FeedFailed>()("FeedFailed", {
   }
 }
 
-// GitHub spent the hourly budget of unauthenticated requests, and there
-// is no earlier list to answer from.
 export class RateLimited extends Schema.TaggedError<RateLimited>()(
   "RateLimited",
   { retryAt: Schema.Finite },
@@ -153,7 +144,6 @@ export class DownloadFailed extends Schema.TaggedError<DownloadFailed>()(
   }
 }
 
-// A step of staging that isn't the download or the signature.
 export class StagingFailed extends Schema.TaggedError<StagingFailed>()(
   "StagingFailed",
   {
@@ -189,7 +179,6 @@ export class StagingFailed extends Schema.TaggedError<StagingFailed>()(
   }
 }
 
-// The update's signature didn't hold up, so it won't be installed.
 export class SignatureRejected extends Schema.TaggedError<SignatureRejected>()(
   "SignatureRejected",
   {
@@ -238,8 +227,6 @@ export class SignatureRejected extends Schema.TaggedError<SignatureRejected>()(
   }
 }
 
-// A release's download (Linux's tarball, Windows' package) that isn't
-// the one the release names.
 export class DigestRejected extends Schema.TaggedError<DigestRejected>()(
   "DigestRejected",
   {
@@ -254,8 +241,6 @@ export class DigestRejected extends Schema.TaggedError<DigestRejected>()(
   }
 }
 
-// A removal of `path` a later step needs (a clear folder to stage or
-// swap into) that failed.
 export class RemoveFailed extends Schema.TaggedError<RemoveFailed>()(
   "RemoveFailed",
   { path: Schema.String, cause: Schema.Defect() },
@@ -274,8 +259,7 @@ export class NothingStaged extends Schema.TaggedError<NothingStaged>()(
   }
 }
 
-// The swap stopped. Only "rollback" leaves the target missing, and then
-// the old app is at `aside`.
+// Only "rollback" leaves the target missing, with the old app at `aside`.
 export class SwapFailed extends Schema.TaggedError<SwapFailed>()("SwapFailed", {
   reason: Schema.Literals([
     "move-next-to",
@@ -302,12 +286,11 @@ export class SwapFailed extends Schema.TaggedError<SwapFailed>()("SwapFailed", {
   }
 }
 
-// --finish-install was given no pid to wait for.
 export class InvalidAppPid extends Schema.TaggedError<InvalidAppPid>()(
   "InvalidAppPid",
   {},
 ) {
-  // A usage error, exit 2.
+  // Exits 2.
   get usage(): boolean {
     return true;
   }
@@ -337,7 +320,6 @@ export class RelaunchFailed extends Schema.TaggedError<RelaunchFailed>()(
   }
 }
 
-// Handing the install to the running app didn't work out.
 export class HandoffFailed extends Schema.TaggedError<HandoffFailed>()(
   "HandoffFailed",
   {
@@ -352,9 +334,7 @@ export class HandoffFailed extends Schema.TaggedError<HandoffFailed>()(
       "same-version",
       "timeout",
     ]),
-    // The terminal command's name, for "unpublished".
     binary: Schema.optional(Schema.String),
-    // The app's own words for its failed install.
     detail: Schema.optional(Schema.String),
     version: Schema.optional(Schema.String),
     log: Schema.optional(Schema.String),
@@ -396,22 +376,15 @@ export class HandoffFailed extends Schema.TaggedError<HandoffFailed>()(
   }
 }
 
-// --- the documents and the inputs ---------------------------------------------
-
-// The process asking: its build, its binary and its pid.
 export type Running = {
-  // The build's version, "dev" when it names none.
+  // "dev" for a build that names none.
   readonly version: string;
-  // Electron's spelling of the architecture, which names the release
-  // zips: arm64, x64.
+  // Electron's spelling (arm64, x64), which names the release zips.
   readonly arch: string;
-  // The running binary. The terminal's sits at
-  // <bundle>/Contents/Resources/<name>, and the bundle is what updates.
   readonly executable: string;
   readonly pid: number;
 };
 
-// Where a run has got to, for a spinner or the --json event stream.
 export type Progress =
   | { readonly phase: "checking" }
   | {
@@ -422,22 +395,16 @@ export type Progress =
 
 export type UpdateInput = {
   readonly running: Running;
-  // Stand-ins for the two endpoints (`--feed-url`, `--releases-url`),
-  // empty or absent for the real ones. Either one turns both real
-  // endpoints off, so one flag keeps a test build off them. An endpoint
-  // without a stand-in then isn't asked.
+  // Either stand-in turns both real endpoints off, so one flag keeps a test
+  // build off them.
   readonly feedUrl?: string | undefined;
   readonly releasesUrl?: string | undefined;
   readonly progress?: ((progress: Progress) => Effect.Effect<void>) | undefined;
-  // Asks GitHub for the release list even while the kept copy is fresh:
-  // a device told of a release its last check predates would otherwise
-  // answer from the copy that lacks it.
+  // Skips a fresh kept release list, which may predate a release the device
+  // was told of.
   readonly unkept?: boolean | undefined;
 };
 
-// The updater's documents, field for field: the stage results the app
-// reads (UpdateStageResultSchema), whose up-to-date `sm update --json`
-// prints too, and the two only the terminal prints.
 type StageResult = typeof UpdateStageResultSchema.Type;
 
 export type UpToDate = { readonly ok: true } & Extract<
@@ -484,37 +451,27 @@ export type InstallError =
   | SignatureRejected
   | RemoveFailed;
 
-// --- the pipeline -------------------------------------------------------------
-
 export const FEED_TIMEOUT = Duration.seconds(30);
-// A generous budget for the zip (about 200MB on a slow connection). There
-// is no byte progress, so this is what unsticks a blackholed connection.
+// The zip is about 200MB. There is no byte progress, so this is what
+// unsticks a blackholed connection.
 export const DOWNLOAD_TIMEOUT = Duration.minutes(20);
 export const FEED_BODY_LIMIT = 1 << 20;
 export const RELEASE_LIST_BODY_LIMIT = 4 << 20;
 
-// How long a fetched release list answers checks on its own. The app
-// asks every 10 minutes and the terminal can ask in between, while an
-// unauthenticated client gets 60 requests an hour per address, shared
+// Unauthenticated GitHub allows 60 requests an hour per address, shared
 // with every other tool on the network.
 export const RELEASE_LIST_MAX_AGE = 15 * 60_000;
 
 const POLL = Duration.millis(200);
-// How long the installer waits for a quitting app to exit, and for a
-// stager to let go of the lock.
 export const APP_QUIT_TIMEOUT = Duration.minutes(2);
 export const RESTART_TIMEOUT = Duration.minutes(2);
-// How long a running app that hasn't published updater.json gets to do
-// so. The swap never runs under a live instance.
 export const APP_PUBLISH_TIMEOUT = Duration.seconds(20);
 export const RESTART_HINT_AFTER = 15_000;
-// How long a running app gets to take an install request (it looks every
-// second) before the request is withdrawn.
+// The app looks for install requests every second.
 export const CLAIM_WITHIN = 10_000;
 
-// A wait of `limit` in polls, so it counts the time the machine is
-// awake and running them: a sleep or a clock step spends none of it, as
-// an elapsed limit on the wall clock (Schedule's `upTo` duration) would.
+// Counted in polls so a sleep or a clock step spends none of it, as
+// Schedule's wall-clock `upTo` duration would.
 export const polling = (limit: Duration.Duration) =>
   Schedule.spaced(POLL).pipe(
     Schedule.upTo({
@@ -531,10 +488,8 @@ export const upToDate = (running: Running): UpToDate => ({
   version: running.version,
 });
 
-// What the swap leaves beside an app bundle named `base`, by the pid of
-// the run that made it: the new bundle on its way in, hidden, and the
-// installed one set aside, which a crash between the swap's two renames
-// leaves as the only copy of the app.
+// A crash between the swap's two renames leaves the aside bundle as the
+// only copy of the app.
 export const incomingName = (base: string, pid: number) =>
   `.${base}.new-${pid}`;
 export const asideName = (base: string, pid: number) => `${base}.old-${pid}`;
@@ -543,8 +498,6 @@ export const isIncomingName = (base: string, name: string) =>
 export const isAsideName = (base: string, name: string) =>
   name.startsWith(`${base}.old-`);
 
-// The read of a bundle's version (CFBundleShortVersionString) from its
-// Info.plist, the swap's and the doctor's alike.
 export const bundleVersionArgs = (infoPlist: string) => [
   "-extract",
   "CFBundleShortVersionString",
@@ -554,10 +507,6 @@ export const bundleVersionArgs = (infoPlist: string) => [
   infoPlist,
 ];
 
-// The .app bundle a binary (its links resolved) runs from:
-// <bundle>/Contents/Resources/<binary>, where the command on PATH
-// links. None for a binary anywhere else. The swap's and the
-// doctor's alike.
 export const bundleOfBinary = (
   path: Path.Path,
   binary: string,
@@ -592,13 +541,10 @@ export const header = (
   name: string,
 ) => Option.getOrUndefined(Headers.get(response.headers, name));
 
-// One budget through every phase of a request (headers, body, drain):
-// a deadline in elapsed time (`../elapsed.ts`), which a sleep or a clock
-// step between phases doesn't move.
+// In elapsed time, so a sleep or a clock step between phases doesn't move it.
 export const deadlineIn = (budget: Duration.Duration) =>
   Effect.map(elapsedMillis, (now) => now + Duration.toMillis(budget));
 
-// `effect` within what is left of the time until `deadline`.
 export const within = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
   deadline: number,
@@ -610,8 +556,6 @@ export const within = <A, E, R>(
 export const isBadUrl = (error: HttpClientError.HttpClientError) =>
   Predicate.isTagged(error.reason, "InvalidUrlError");
 
-// An answer that won't be read, let go of: a first chunk at most, then
-// the stream is cancelled.
 export const discard = (
   response: HttpClientResponse.HttpClientResponse,
   deadline: number,
@@ -620,11 +564,9 @@ export const discard = (
     Effect.ignore,
   );
 
-// A version that doesn't parse ranks the release list as the lowest.
 export const ZERO_VERSION = new SemVer("0.0.0");
 
-// The two endpoints, either a stand-in's, or "" for one with none while
-// the other has one. The update server serves the Mac's zips alone.
+// The update server serves the Mac's zips alone.
 export const updateServerUrl = (input: UpdateInput) =>
   input.feedUrl || input.releasesUrl
     ? (input.feedUrl ?? "")
@@ -647,8 +589,6 @@ export const feedFailed =
   ) =>
     new FeedFailed({ source, reason, ...fields });
 
-// A body's text, cut off at `limit` bytes as Go's LimitReader cuts it:
-// nothing past the limit is read.
 export const bodyText = (
   response: HttpClientResponse.HttpClientResponse,
   limit: number,
@@ -670,18 +610,16 @@ export const bodyText = (
   );
 };
 
-// What a bundle's signature names: its Team ID ("" for an ad hoc
-// signature) and its identifier, which tells one flavor's app from
+// team is "" for an ad hoc signature. identifier tells one flavor's app from
 // another's under the same team.
 type Signer = { readonly team: string; readonly identifier: string };
 
-// The installed app, and its signer, read once for a stage.
 export type Anchor = {
   readonly bundle: string;
   readonly signer: Effect.Effect<Signer, SignatureRejected>;
 };
 
-// What the release list copy holds, its times in epoch ms (0 for none).
+// Times in epoch ms, 0 for none.
 export type Kept = {
   readonly url: string;
   readonly fetchedAt: number;
@@ -690,15 +628,12 @@ export type Kept = {
   readonly body: unknown;
 };
 
-// What a finished command said: whether it exited 0, and its output.
 export type Ran = {
   readonly ok: boolean;
   readonly output: string;
   readonly cause: unknown;
 };
 
-// Where the updater's files live in a data dir, for its areas, the
-// doctor and the app's shell alike.
 export const updaterFiles = (
   path: Pick<Path.Path, "join">,
   dataDir: string,
@@ -715,7 +650,6 @@ export const updaterFiles = (
     releaseList: path.join(updates, "release-list.json"),
     installLog: path.join(updates, "install.log"),
     installFailure: path.join(updates, "install-failure.json"),
-    // What the app publishes, and what the terminal asks of it.
     status: path.join(dataDir, "updater.json"),
     request: path.join(dataDir, "updater-request.json"),
   };

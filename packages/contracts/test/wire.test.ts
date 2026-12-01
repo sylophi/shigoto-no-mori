@@ -1,7 +1,3 @@
-// The wire samples (README.md, "Wire samples"): every call of every
-// contract module has an encoded sample of each part it sends, in the
-// file of its module's version, and each sample still decodes and goes
-// back to exactly itself.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,21 +38,16 @@ const fileOf = (call: ContractCall) => {
   return version === undefined ? LOCAL : `${moduleOf(call)}.v${version}.json`;
 };
 
-// A part with nothing to send has no sample.
 const isVoid = (schema: ContractSchema) =>
   schema === VoidSchema || schema === Schema.Void;
 
-// Every call of every module, as its channel and the parts it sends.
 const modulesDir = join(import.meta.dirname, "../src/modules");
 const modules = (await Promise.all(
   readdirSync(modulesDir).map((name) => import(join(modulesDir, name))),
 )) as Record<string, unknown>[];
 const calls = new Map<string, [Part, ContractSchema][]>();
-// The samples file each call's are in, and each file's channels.
 const fileOfChannel = new Map<string, string>();
 const files = new Map<string, string[]>();
-// The whole of each call as the device link carries it, for the binary
-// layout check below.
 const rpcs: ContractCall[] = [];
 for (const module of modules) {
   for (const [exported, value] of Object.entries(module)) {
@@ -104,10 +95,8 @@ let samples = new Map(
 const sampleOf = (channel: string) =>
   samples.get(fileOfChannel.get(channel) ?? "")?.[channel];
 
-// `pnpm -F @shigomori/contracts wire-fixtures`: a sample derived from
-// the schema for each part that has none, small when the schema's
-// checks allow it and never one that sends nothing, and the samples of
-// calls and parts that are gone dropped. A sample that is there stays.
+// `pnpm -F @shigomori/contracts wire-fixtures` derives the missing samples
+// and drops stale ones. A sample that is there stays.
 async function derive(schema: ContractSchema, seed: string): Promise<unknown> {
   const sample = (at: string, size: number | undefined) =>
     Effect.runPromise(
@@ -223,10 +212,8 @@ it("names each call once in its samples file", () => {
   }
 });
 
-// The device link writes every call in Effect's binary layout, which
-// refuses some schemas a JSON codec takes (a union of members it cannot
-// tell apart). Compiled here, every part and every outcome, so such a
-// schema fails this proof instead of its call.
+// The device link's binary layout refuses some schemas a JSON codec takes
+// (a union of members it cannot tell apart).
 it("every call's payload and outcome have a binary layout", () => {
   for (const call of rpcs) {
     assert.doesNotThrow(

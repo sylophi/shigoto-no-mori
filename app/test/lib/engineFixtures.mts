@@ -1,5 +1,3 @@
-// The proofs' reads and writes of what the engine keeps, straight on its
-// services: a project's settings, a worktree's data and rows.
 import type {
   ShigomoriConfig,
   ShigomoriWorktreeData,
@@ -15,7 +13,6 @@ import {
   worktreeRow,
 } from "../../host/lib/projects/index.ts";
 
-// The project's settings as stored, or null when it has none.
 export const readProjectConfig = (projectId: string) =>
   Effect.gen(function* () {
     const project = yield* findProject(projectId);
@@ -24,7 +21,6 @@ export const readProjectConfig = (projectId: string) =>
     );
   });
 
-// The project's settings as a whole document.
 export const writeProjectConfig = (
   projectId: string,
   config: ShigomoriConfig,
@@ -59,7 +55,6 @@ export const repoIdentity = (path: string) =>
     Effect.map(identity.of(path), (repo) => repo.identity),
   );
 
-// A project's identities, primary first.
 export const worktreeIdentities = (projectId: string) =>
   Effect.gen(function* () {
     const project = yield* findProject(projectId);
@@ -70,11 +65,9 @@ export const worktreeIdentities = (projectId: string) =>
     return listing.rows;
   });
 
-// One worktree's row, freshly probed.
 export const describeWorktree = (projectId: string, worktreeId: string) =>
   Effect.flatMap(findProjectAndWorktree(projectId, worktreeId), worktreeRow);
 
-// The worktree's title, as `sm describe` sets it.
 export const setTitle = (
   projectId: string,
   worktreeId: string,

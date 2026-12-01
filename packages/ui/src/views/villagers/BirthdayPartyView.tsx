@@ -5,15 +5,8 @@ import { BalloonsView, BuntingView } from "./CelebrationView.tsx";
 import { StationeryPrintView } from "./StationeryPrintView.tsx";
 import { villagerInk } from "./VillagerDialogueView.tsx";
 
-// The worktree page's header on its villager's birthday, behind the
-// breadcrumb and the title, whose face (ResidentFaceView) wears the
-// party hat. No words: the trimmings say it. The rarer the character,
-// the bigger the party (DESIGN.md, "Village life: rarity"): bunting for
-// a regular villager, bunting and a wash in their own color for a
-// special character, and for a household name their own stationery
-// drifting behind balloons. Fills its parent, under everything else in
-// it: the parent takes PARTY_HOST. The party clips itself, so the
-// face's confetti can still fall past the header.
+// The parent takes PARTY_HOST. The party clips itself, so the face's confetti
+// can still fall past the header.
 export const PARTY_HOST = "relative isolate";
 
 export function BirthdayPartyView({ villager }: { villager: Resident }) {
@@ -34,8 +27,6 @@ export function BirthdayPartyView({ villager }: { villager: Resident }) {
   );
 }
 
-// Their color read off their face (a face with no clear one takes
-// amber), washing in from the right under their own bunting.
 function RareTrimmings({ face }: { face: string | null }) {
   const color = useFaceColor(face);
   return (
@@ -49,8 +40,6 @@ function RareTrimmings({ face }: { face: string | null }) {
   );
 }
 
-// Their stationery on the right, fading out before the title, with
-// balloons drifting up through it.
 function LegendaryTrimmings({ slug }: { slug: string }) {
   const paper = stationeryFor(slug);
   return (

@@ -10,23 +10,16 @@ interface WorktreeMoveDetailsProps {
   branch: string;
   detached: boolean;
   rebasing?: string | undefined;
-  // Paths are pre-tildified for display, and the tip carries the full
-  // path for hover, which the two flows compute differently.
+  // Pre-tildified for display. The tip carries the full path.
   fromPath: string;
   fromTip: string;
   toPath: string;
   toTip: string;
   status: RowStatus;
   labels: { running: string; done: string; error: string };
-  // Rendered next to the branch label (e.g. the convert flow's
-  // "uncommitted changes" badge).
   branchAdornment?: React.ReactNode;
 }
 
-// Shared body for the convert-external and relocate rows: a branch label,
-// a from/to path grid, and an inline error line, trailed by the status
-// badge. The surrounding row (checkbox, wrapper element) stays with each
-// flow since those genuinely differ.
 export function WorktreeMoveDetailsView({
   branch,
   detached,

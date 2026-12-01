@@ -1,7 +1,4 @@
-// The settings kept as lists, each with its element verbs: launchers,
-// in the device's settings and a project's, and a project's carry-over
-// entries. An entry stays as stored, so fields this build doesn't model
-// survive an edit.
+// An entry stays as stored, so fields this build doesn't model survive an edit.
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
@@ -22,7 +19,6 @@ import { UsageError } from "../errors.ts";
 import { note, out, Output, renderTable, styles } from "../output.ts";
 import { document, type Settings, suffix, usage } from "./config.ts";
 
-// A refusal of an entry the list doesn't hold, or holds twice.
 class NoSuchEntry extends Schema.TaggedError<NoSuchEntry>()("NoSuchEntry", {
   problem: Schema.String,
 }) {
@@ -38,10 +34,7 @@ const entries = (doc: ConfigDoc | null, key: string) => {
   return Array.isArray(list) ? (list as ReadonlyArray<unknown>) : [];
 };
 
-// The list `key` changed by `change`, written back with the rest of the
-// settings as they were, in one transaction: a verb decides what to do
-// from the list `change` is handed, never from an earlier read. An
-// emptied list goes.
+// One transaction: a verb decides from the list `change` is handed, never from an earlier read.
 const rewrite = (
   settings: Settings,
   key: string,
@@ -51,24 +44,18 @@ const rewrite = (
     config.change(settings.scope, (doc) => {
       const list = entries(doc, key);
       const next = change(list);
-      // A verb that refused hands the list back as it was, and nothing
-      // is written: not even a project's default branch filled in.
+      // A refusing verb hands the list back unchanged, and nothing is written.
       if (next === list) return null;
       const { [key]: _, ...rest } = doc;
       return next.length === 0 ? rest : { ...rest, [key]: next };
     }),
   );
 
-// A verb's result: its document under --json, its line otherwise.
 const report = (settings: Settings, fields: object, line: string) =>
   Effect.flatMap(Effect.service(Output), ({ json, stdoutColor }) =>
     json ? document(settings, fields) : out(styles(stdoutColor).green(line)),
   );
 
-// --- launchers ---
-
-// The entries a reference names: its id (or custom:<id>) alone, else
-// every entry with that label, letter case aside.
 const launcherMatches = (list: ReadonlyArray<unknown>, ref: string) => {
   const wanted = ref.toLowerCase();
   const byLabel: number[] = [];
@@ -149,8 +136,7 @@ export const launcherVerb = <E, R>(resolve: Effect.Effect<Settings, E, R>) =>
             if (rest.length !== 1 || ref === undefined) {
               return yield* usage(settings, "launcher rm <label-or-id>");
             }
-            // Matched in the write's own read, so an edit landing
-            // between a read and the write can't shift what goes.
+            // Matched in the write's own read, so an edit landing in between can't shift what goes.
             let outcome:
               | { readonly removed: unknown }
               | { readonly problem: string } = {
@@ -200,18 +186,13 @@ export const launcherVerb = <E, R>(resolve: Effect.Effect<Settings, E, R>) =>
       }),
   ).pipe(Command.withAlias("launchers"));
 
-// --- carry-over ---
-
 const outsideRoot = () =>
   new UsageError({
     problem: "Carry-over paths must stay within the project root.",
   });
 
-// A path as stored, and as `list` prints it: from a checkout's root,
-// with forward slashes, its `.` segments, doubled and trailing slashes
-// gone, so one entry has one spelling. An absolute path is read from the
-// deepest of the project's checkouts that holds it, since one can sit
-// inside another.
+// One spelling per entry. An absolute path is read from the deepest checkout that holds it,
+// since one can sit inside another.
 const carryOverPath = (project: Registry.ListedProject, raw: string) =>
   Effect.gen(function* () {
     let path = canonicalPath(raw.trim());
@@ -235,7 +216,6 @@ const carryOverPath = (project: Registry.ListedProject, raw: string) =>
     return kept.join("/");
   });
 
-// Whether a carry-over entry is the one for `path`.
 const same =
   (path: string) =>
   (entry: unknown): entry is Readonly<Record<string, unknown>> =>
@@ -294,12 +274,9 @@ export const carryOverVerb = <E, R>(
                 problem: "Pick one of --copy and --symlink.",
               });
             }
-            // Linked by default: carry-over mostly shares gitignored
-            // state (env files, node_modules) across worktrees.
             const mode = input.copy ? "copy" : "symlink";
             const path = yield* carryOverPath(project, raw);
-            // Any checkout can be the source, so only none having it is
-            // worth a word. The entry acts only as a worktree is made.
+            // Any checkout can be the source, so only none having it is worth a word.
             const { rows } = yield* (yield* Worktrees.Worktrees).list([
               project,
             ]);

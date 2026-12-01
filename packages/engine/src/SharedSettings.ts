@@ -1,9 +1,5 @@
-// This device's copy of the shared settings
-// (@shigomori/contracts/schemas/sharedSettings), one row per entry. The
-// rule a copy keeps (a write or a merge that changes nothing stores
-// nothing) is the caller's: this is its storage, read whole and updated
-// whole inside one transaction, so two writers never overwrite each
-// other's entries.
+// Read whole and updated whole inside one transaction, so two writers never
+// overwrite each other's entries.
 import {
   type SharedSettingsDoc,
   SharedSettingsDocSchema,
@@ -20,14 +16,10 @@ import { parseJson } from "./json.ts";
 export class SharedSettings extends Context.Service<
   SharedSettings,
   {
-    // The entries this build can read. One it can't (a newer build's
-    // longer value, a mangled stamp) is left out and keeps its row.
+    // One this build can't read (a newer build's value) is left out and keeps its row.
     readonly read: Effect.Effect<SharedSettingsDoc>;
-    // Runs `next` on the stored copy and stores its answer: an entry it
-    // drops is deleted, a new or replaced one written. `next` handing
-    // back the copy it was given stores nothing, which is how a caller
-    // tells a no-op from a change. Answers what `next` did. `next` may
-    // run twice, so it stays pure.
+    // `next` handing back the copy it was given stores nothing. `next` may run
+    // twice, so it stays pure.
     readonly update: (
       next: (current: SharedSettingsDoc) => SharedSettingsDoc,
     ) => Effect.Effect<SharedSettingsDoc>;
@@ -39,8 +31,7 @@ const decodeDoc = Schema.decodeUnknownOption(SharedSettingsDocSchema);
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  // In the order the entries were first written, as registry.json held
-  // them.
+  // In the order the entries were first written.
   const stored = sql<{ key: string; entry: string }>`
     SELECT key, entry FROM shared_settings ORDER BY rowid`.pipe(
     Effect.map((rows) =>
@@ -68,8 +59,7 @@ const make = Effect.gen(function* () {
   const update = Effect.fn("SharedSettings.update")(function* (
     next: (current: SharedSettingsDoc) => SharedSettingsDoc,
   ) {
-    // Most merges are echoes, settled off a plain read without taking
-    // the write lock.
+    // Most merges are echoes, settled off a plain read without taking the write lock.
     const seen = yield* stored;
     if (next(seen) === seen) return seen;
     return yield* sql.withTransaction(

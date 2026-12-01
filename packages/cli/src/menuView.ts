@@ -1,5 +1,3 @@
-// The menu's screen, on ink: arrow keys or j/k, `/` to filter by name,
-// enter to select, esc or Ctrl-C to cancel, scrolling on long lists.
 // Loaded only when a menu shows, so other commands don't pay for React.
 import { Box, render, Text, useApp, useInput } from "ink";
 import { createElement as h, useEffect, useState } from "react";
@@ -10,12 +8,11 @@ export type MenuProps = {
   readonly title: string;
   readonly header: string;
   readonly rows: ReadonlyArray<string>;
-  // What `/` matches, lowercased: the names alone, since cells like
-  // "clean" or "local" repeat on every row.
+  // Names alone, since cells like "clean" or "local" repeat on every row.
   readonly names: ReadonlyArray<string>;
   readonly initial: number;
   readonly paint: Styles;
-  // The selected row's background, or "" to mark it by the arrow alone.
+  // "" marks the row by the arrow alone.
   readonly bar: string;
 };
 
@@ -28,8 +25,7 @@ type State = {
 
 const RESET = "\u001b[0m";
 
-// The selected row keeps its cells' colors on a background bar: each
-// reset in it puts the bar back, as fzf does.
+// Each reset in the line puts the bar back, as fzf does.
 const onBar = (line: string, bar: string) =>
   bar === ""
     ? line
@@ -42,12 +38,9 @@ const matching = (names: ReadonlyArray<string>, query: string) => {
   );
 };
 
-// The rows a terminal of `height` has room for, past the title, the
-// help, the filter line, the header and the two clip lines.
 const roomFor = (height: number, header: string) =>
   Math.max(height - (header === "" ? 5 : 6), 3);
 
-// The cursor kept on screen.
 const scrolled = (state: State, shown: number, room: number): State => {
   const rows = Math.min(room, shown);
   let offset = Math.min(state.offset, state.cursor);
@@ -69,9 +62,8 @@ function Menu(
     ),
   );
   const [ended, setEnded] = useState(false);
-  // The help line shows once the menu takes keys. The effect setting
-  // it runs after useInput's, which attach the menu to stdin, and a
-  // key typed before then would land nowhere.
+  // The help line shows once the menu takes keys. This effect runs after useInput's attaches
+  // stdin, and a key typed before then would land nowhere.
   const [listening, setListening] = useState(false);
   const visible = matching(props.names, state.query);
 
@@ -169,7 +161,6 @@ function Menu(
   );
 }
 
-// The index picked, or undefined for a cancel.
 export const showMenu = async (props: MenuProps) => {
   let choice: number | undefined;
   attachStdin();
@@ -184,9 +175,8 @@ export const showMenu = async (props: MenuProps) => {
       stdout: process.stderr,
       exitOnCtrlC: false,
       patchConsole: false,
-      // A menu shows only at a terminal, so ink's reading of CI in the
-      // environment (an agent's shell, a CI job's pty), which draws
-      // nothing until the end, would leave it waiting unseen.
+      // A menu shows only at a terminal. Ink reads CI in the environment (an agent's shell) as
+      // draw-nothing-until-the-end, which would leave it waiting unseen.
       interactive: true,
     },
   );

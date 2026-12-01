@@ -1,5 +1,4 @@
-// The post-checkout hook a --no-checkout add skipped, run as git
-// would have.
+// The post-checkout hook a --no-checkout add skipped, run as git would have.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -21,17 +20,14 @@ export const makeHook = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const shells = yield* Shells.Shells;
 
-  // Runs post-checkout as `git worktree add` does after its checkout:
-  // every hook `git hook list` names, in its order, in the new worktree,
-  // with GIT_DIR and GIT_WORK_TREE unset. `git hook run` would export
-  // GIT_DIR, which points a hook's git in other repositories at this one.
+  // With GIT_DIR and GIT_WORK_TREE unset. `git hook run` would export GIT_DIR,
+  // which points a hook's git in other repositories at this one.
   const runPostCheckoutHook = Effect.fnUntraced(function* (
     worktree: string,
     head: string,
   ) {
     const args = ["0".repeat(head.length), head, "1"];
-    // Most repos have no hooks: `hook list` says so before anything else
-    // is asked.
+    // Most repos have no hooks, and `hook list` says so before anything else is asked.
     const hooksDir = yield* Effect.cached(git.gitPath(worktree, "hooks"));
     const listed = yield* git
       .run(worktree, ["hook", "list", "-z", "post-checkout"])
@@ -44,8 +40,7 @@ export const makeHook = Effect.gen(function* () {
     ) {
       return;
     } else {
-      // A git without `hook list` has no config hooks either, only the
-      // hooks folder's, which runs when it's executable.
+      // A git without `hook list` has no config hooks either.
       const hookPath = path.join(yield* hooksDir, "post-checkout");
       const hook = yield* fs.stat(hookPath).pipe(Effect.option);
       list =
@@ -65,8 +60,7 @@ export const makeHook = Effect.gen(function* () {
     const { env: shellEnv } = yield* noShell(shells.script);
     const sh = yield* noShell(shells.sh);
     const searched = shellEnv["PATH"] ?? (yield* envVar("PATH"));
-    // The environment git gives its hooks: the script shell's, its exec
-    // path exported and first on PATH, no prefix.
+    // As git gives its hooks: its exec path exported and first on PATH, no prefix.
     const hookEnv = {
       ...shellEnv,
       GIT_EXEC_PATH: execPath,
@@ -100,16 +94,14 @@ export const makeHook = Effect.gen(function* () {
           Effect.succeedSome(new HookFailed({ cause: error })),
         ),
       );
-    // Like git, every hook runs even after one fails, and the first
-    // failure is the result.
+    // Like git, every hook runs even after one fails, and the first failure is the result.
     let first: HookFailed | undefined;
     for (const name of names) {
       let failed: Option.Option<HookFailed>;
       if (name === "hook from hookdir") {
         failed = yield* run(path.join(yield* hooksDir, "post-checkout"), args);
       } else {
-        // A config hook's command goes through the shell with the hook's
-        // arguments after it, as git runs it. The last value wins.
+        // As git runs it. The last value wins.
         const commands = yield* git
           .run(worktree, ["config", "-z", "--get-all", `hook.${name}.command`])
           .pipe(Effect.option);

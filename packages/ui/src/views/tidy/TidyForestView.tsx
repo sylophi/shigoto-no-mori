@@ -1,6 +1,3 @@
-// The Tidy page, drawn (TidyForest.tsx binds it): the figures of one
-// device's forest, the sort and the selection, the rows, and the
-// removal.
 import type { ReactNode } from "react";
 import { Button } from "../../primitives/button.tsx";
 import { SegmentedControl } from "../../primitives/segmented-control.tsx";
@@ -18,7 +15,6 @@ export function TidyPageView({
   tabs,
   children,
 }: {
-  // One tab per machine on the account, when there is more than one.
   tabs: ReactNode;
   children: ReactNode;
 }) {
@@ -55,16 +51,13 @@ export function TidyBodyView({
   lists,
   confirm,
 }: {
-  // The disk walks so far.
   disk: Pick<
     DiskUsageTotals,
     "measuredBytes" | "measuredCount" | "totalCount" | "measuring" | "partial"
   >;
-  // Projects with a row: a repo never branched from contributes none.
   projectCount: number;
   worktreeCount: number;
   dirtyCount: number;
-  // Merged worktrees with a clean tree, and what they free.
   safeCount: number;
   reclaimable: number;
   loading: boolean;
@@ -74,15 +67,11 @@ export function TidyBodyView({
   onSort: (sort: TidySort) => void;
   selectedCount: number;
   batchRunning: boolean;
-  // Clearing is available whenever something is ticked, even where
-  // nothing was safe enough to offer in the first place: with nothing
-  // ticked, it ticks the safe ones.
+  // With nothing ticked, it ticks the safe ones.
   onToggleSelection: () => void;
   onBack: () => void;
   onRemove: () => void;
-  // The rows: one card, or one per project group.
   lists: ReactNode;
-  // The confirm, while it is up.
   confirm: ReactNode;
 }) {
   const measuredLabel = disk.measuring
@@ -206,7 +195,6 @@ export function TidyBodyView({
   );
 }
 
-// One project's block of rows, under its heading.
 export function TidyGroupView({
   heading,
   children,

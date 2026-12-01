@@ -1,5 +1,3 @@
-// What clones proved about a source's files: the clone_verified
-// table, read, kept and forgotten.
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -19,9 +17,7 @@ export const makeVerified = Effect.gen(function* () {
       Effect.orElseSucceed(() => new Map<string, string>()),
     );
 
-  // Adds the newly proven records, dropping any whose path no longer has
-  // that blob and stat in the source's index (`current`). Best effort:
-  // without them the next clone reads those files again.
+  // Best effort: without them the next clone reads those files again.
   const keepRecords = (
     source: string,
     added: ReadonlyMap<string, string>,

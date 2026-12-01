@@ -1,9 +1,7 @@
 import * as Schema from "effect/Schema";
 
-// One published release of the app, as the changelog shows it. The
-// GitHub release list is the source (shared/releases.ts): `version`
-// is the tag without its leading "v", `notes` the release body as
-// written (markdown, with the odd raw <img>), `url` its page on GitHub.
+// `version` is the tag without its leading "v". `notes` is the release body
+// as written (markdown, with the odd raw <img>).
 export const ReleaseSchema = Schema.Struct({
   version: Schema.String,
   notes: Schema.String,

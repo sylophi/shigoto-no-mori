@@ -2,9 +2,8 @@ import { Button } from "../../primitives/button.tsx";
 import { PathSpan } from "../../primitives/path-span.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 
-// Which layout the project's worktrees use, as the saved config has it.
-// The pick itself lives on a subpage: changing it can move worktrees,
-// and the subpage lists each one with where it goes.
+// The pick lives on a subpage: changing it can move worktrees, and the
+// subpage lists each one with where it goes.
 export function WorktreeLocationFieldView({
   label,
   description,
@@ -13,11 +12,9 @@ export function WorktreeLocationFieldView({
   blocked,
   onChange,
 }: {
-  // The layout's name, and what it means.
   label: string | undefined;
   description: string | undefined;
-  // A custom layout's folder, or the one the managed layout keeps on
-  // the project's drive: they say more than a description.
+  // A folder says more than a description.
   shownPath: string | null | undefined;
   home: string | null;
   // The form around it has unsaved edits, which leaving for the

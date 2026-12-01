@@ -1,6 +1,3 @@
-// The sidebar's parts no settled sidebar shows at rest: its menus drawn
-// open, the New worktree list, a page's takeover, a drag, arranging,
-// and the marks a quiet fixture forest has no row for.
 import { ActivityIconView } from "../views/sidebar/ActivityIconView.tsx";
 import { TerminalMarkView } from "../views/sidebar/TerminalMarkView.tsx";
 import { AgentWaitingMarkView } from "../views/sidebar/AgentWaitingMarkView.tsx";

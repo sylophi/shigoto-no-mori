@@ -1,13 +1,6 @@
-// The villager data in the fake host: the villagers:* channels
-// (host/lib/VillagerData.ts), served from lab/fake-host/villager-data, a real
-// download made with the app's own downloader by `pnpm villagers:fetch`
-// (scripts/fetch-villager-data.mts). That folder is gitignored and
-// never committed. Without it the data reads as not downloaded, and a
-// posed download ends with no faces to show.
-//
-// ?villagers=absent|downloading|ready|failed poses the status (default:
-// ready with the folder, absent without). Download, cancel and remove
-// play out on it. ?visits=none empties the Visitors album (below).
+// Served from lab/fake-host/villager-data, a real download made by
+// `pnpm villagers:fetch`. Gitignored: without it the data reads as not
+// downloaded.
 import type {
   VillagerDataStatus,
   VillagerProfiles,
@@ -34,7 +27,6 @@ const [loadProfiles] = Object.values(
 
 const villagers = Object.keys(villagerManifest.villagers).length;
 
-// Whether this checkout holds the downloaded villager data.
 export const fakeHasVillagerData = meta !== undefined;
 
 const ABSENT: VillagerDataStatus = { kind: "absent", villagers };
@@ -43,7 +35,6 @@ const READY: Extract<VillagerDataStatus, { kind: "ready" }> = {
   downloadedAt: meta?.downloadedAt ?? new Date().toISOString(),
   villagers,
 };
-// Frozen partway, for a still shot.
 const POSES: Record<string, VillagerDataStatus> = {
   absent: ABSENT,
   ready: READY,
@@ -64,7 +55,6 @@ function posedStatus(): VillagerDataStatus {
   );
 }
 
-// One device's villager data channels, each device with its own status.
 export function villagerHandlersFor(): FixtureHandlers {
   let status = posedStatus();
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -80,7 +70,6 @@ export function villagerHandlersFor(): FixtureHandlers {
   const shown = () => status.kind === "ready" && fakeHasVillagerData;
   return {
     "villagers:status": () => status,
-    // A download that takes a few seconds, from wherever it stopped.
     "villagers:download": () => {
       if (status.kind === "ready" || timer !== undefined) return status;
       let done = status.kind === "failed" ? status.done : 0;
@@ -107,10 +96,7 @@ export function villagerHandlersFor(): FixtureHandlers {
   };
 }
 
-// The Visitors album's log (renderer/lib/villagers/visitLog.ts), kept
-// in localStorage, posed fresh on every load, before the renderer reads
-// it: the fixture visits (villagerFixtures.ts), or none with
-// ?visits=none.
+// Posed on every load, before the renderer reads it.
 function poseFakeVisits(): void {
   const none = new URLSearchParams(location.search).get("visits") === "none";
   const now = Date.now();

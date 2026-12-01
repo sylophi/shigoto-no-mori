@@ -1,20 +1,13 @@
-/* Zen Maru Gothic, the doubutsu overlay's face. Its own stylesheet,
-   loaded by the app's boot (app/renderer/boot.tsx) beside the
-   stylesheet rather than inside index.css: the four weights declare 488
-   @font-face blocks (one per unicode-range subset, so Japanese text
-   keeps the face), which is most of the bytes of the stylesheet the
-   first paint would otherwise wait on. Every block is font-display:
-   swap, so text paints in the fallback face and swaps once the face
-   loads. */
+/* Not inside index.css: the 488 @font-face blocks (one per unicode-range
+   subset) are most of the bytes the first paint would otherwise wait on. */
 @import "@fontsource/zen-maru-gothic/400.css";
 @import "@fontsource/zen-maru-gothic/500.css";
 @import "@fontsource/zen-maru-gothic/700.css";
 @import "@fontsource/zen-maru-gothic/900.css";
 
 /* Its backtick and six spacing accents are marked as combining marks,
-   which shaping draws with no width, so they come from Geist (the face
-   index.css loads): of faces alike but for unicode-range, the one
-   declared last is tried first. */
+   which shaping draws with no width, so they come from Geist. Of faces
+   alike but for unicode-range, the one declared last is tried first. */
 @font-face {
   font-family: "Zen Maru Gothic";
   font-style: normal;

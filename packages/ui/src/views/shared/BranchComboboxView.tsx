@@ -13,12 +13,9 @@ import {
   ComboboxPopup,
 } from "../../primitives/combobox.tsx";
 
-// A picker sized to sit in a line of text (a base named where it is
-// measured against).
 export const INLINE_BRANCH_PICKER =
   "w-auto max-w-56 shrink-0 gap-1 px-1.5 py-0.5 text-xs";
 
-// The branch picker (BranchCombobox reads the project's branches).
 export interface BranchComboboxProps {
   value: string;
   onChange: (next: string) => void;
@@ -26,26 +23,19 @@ export interface BranchComboboxProps {
   id?: string;
   disabled?: boolean;
   className?: string;
-  // Free-text "Use as ref" entries are NOT filtered.
+  // Free-text "Use as ref" entries are not filtered.
   excludeBranches?: readonly string[];
-  // Moved to the top of the unfiltered list, for pickers that ask "which
-  // branch do I start from". Git's alphabetical order buries the one
-  // answer almost everyone wants. Opt-in rather than resolved in here:
-  // the project-settings picker is choosing which branch the default
-  // *is*, so seeding its list with the current answer only begs the
-  // question. Manage Branches asks the same thing the new-worktree form
-  // does and could pass it. That just hasn't been wired up yet.
+  // Opt-in: the project-settings picker chooses which branch the default
+  // *is*, so pinning the current answer there would beg the question.
   pinnedBranch?: string;
   // Only the branches a remote has, by their name there ("main" for
-  // origin/main), and nothing typed: what a pull request can merge into.
+  // origin/main), and nothing typed.
   remoteNames?: boolean;
 }
 
 interface BranchComboboxViewProps extends BranchComboboxProps {
   branches: BranchList | undefined;
-  // A listing is on its way (the one opening asks for).
   fetching: boolean;
-  // The list opened: BranchCombobox fetches it afresh.
   onOpen?: () => void;
 }
 
@@ -76,10 +66,8 @@ function toBranchEntries(
   return out;
 }
 
-// Only reorders the browse list. Once there's a query, ranking is the
-// query's business alone. A pinned branch that doesn't match what was
-// typed sitting above the branch that does would just look broken.
-// Mutates: the caller hands over a list toBranchEntries just built.
+// Browse list only: with a query, a pinned branch that doesn't match sitting
+// above one that does would look broken. Mutates a list built for it.
 function pinFirst(entries: BranchEntry[], name: string | undefined) {
   if (!name) return entries;
   const at = entries.findIndex((b) => b.name === name);
@@ -117,8 +105,7 @@ export function BranchComboboxView({
 
   return (
     <Combobox.Root
-      // Base UI shows the placeholder for null only. An empty string
-      // (the new-worktree form's blank checkout seed) renders as nothing.
+      // Base UI shows the placeholder for null only, not for "".
       value={value || null}
       onValueChange={(v) => onChange((v as string) ?? "")}
       inputValue={query}

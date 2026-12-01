@@ -1,14 +1,11 @@
 import type { ReactNode } from "react";
 import { CenteredMessage } from "../../primitives/centered-message.tsx";
 
-// What a device's pages show while its sharing switch is off: there is
-// nothing of it to show.
 export function NotSharingView({
   label,
   action,
 }: {
   label: string;
-  // Where to go instead.
   action: ReactNode;
 }) {
   return (

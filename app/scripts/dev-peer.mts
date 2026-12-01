@@ -1,12 +1,6 @@
-// A second dev app on this machine, as its own device: what
-// `pnpm device <name> [--fresh] [--clone-login]` (dev-device.mts) runs
-// once a primary is up. Runs the dev build the primary `pnpm start` made (its main bundle
-// in .vite/build, which forge points at the primary's vite server) as
-// the dev profile <name> (scripts/lib/devProfile.mts). It has no
-// build of its own, so it needs the primary running, and it keeps the
-// main-process code it booted with across a primary restart (which
-// forge does only on `rs` typed in its terminal, never on its own).
-// lab/devices.md covers the workflow around it.
+// A second dev app on this machine as its own device. It has no build of
+// its own: it runs the primary's, so it needs the primary running, and
+// keeps the main-process code it booted with across a primary restart.
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,19 +26,14 @@ function die(message: string): never {
   process.exit(1);
 }
 
-// A stale override (a leftover export, a nested dev shell) would
-// resolve the stock Electron below to a foreign build, and must not
-// reach the app either.
+// A stale override would resolve the stock Electron to a foreign build.
 delete process.env.ELECTRON_OVERRIDE_DIST_PATH;
 
 try {
   const { profile, args } = parsePositionalDevProfile(process.argv.slice(2));
 
-  // The build must be the dev one forge made for the running vite
-  // server: forge bakes that server's URL into it, so the bundle's
-  // chunks are checked for the port port-pool gave this worktree
-  // (.env.ports, the one vite.renderer.config.ts pins), and the server
-  // is probed.
+  // Forge bakes the vite server's URL into the build, so its chunks are
+  // checked for this worktree's port.
   const buildDir = join(appRoot, ".vite", "build");
   const build = join(buildDir, "index.js");
   if (!existsSync(build)) {
@@ -79,7 +68,7 @@ try {
   const env = { ...process.env, ...devProfileEnv(profile) };
   // Would boot Electron as plain node.
   delete env.ELECTRON_RUN_AS_NODE;
-  // As dev-electron.mts says.
+  // Ubuntu 24.04+ refuses Chromium's sandbox to an Electron in node_modules.
   if (process.platform === "linux") env.ELECTRON_DISABLE_SANDBOX = "1";
 
   console.log(

@@ -2,8 +2,6 @@ import { listed } from "@shigomori/contracts/words";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { cn } from "../../lib/utils.ts";
 
-// Where one device holds an entry: in its main checkout, or only in
-// the worktrees named.
 export interface RepoEntryHolder {
   device: string;
   inPrimary: boolean;
@@ -16,8 +14,6 @@ interface OnlyInWorktreesProps {
   className?: string;
 }
 
-// Names the worktrees a path was found in when the main checkout
-// doesn't have it. Renders nothing otherwise.
 export function OnlyInWorktreesView({
   inPrimary,
   worktrees,
@@ -34,8 +30,6 @@ export function OnlyInWorktreesView({
   );
 }
 
-// Names where a path was found across the devices holding the repo,
-// each with its worktrees when its main checkout doesn't have it.
 export function FoundOnDevicesView({
   holders,
   className,

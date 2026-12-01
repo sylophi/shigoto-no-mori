@@ -2,12 +2,6 @@ import type { KeyboardEvent } from "react";
 import type { BrowseListing } from "../../lib/browseListing.ts";
 import { PathBrowserView } from "./PathBrowserView.tsx";
 
-// Folder picker built on the same path-as-input pattern as the Add
-// Project modal: typing a path lists the directory live, the
-// list filters by the trailing leaf segment, and ↩ confirms / enters
-// the highlighted entry. The dialog's content: FolderPickerModal
-// holds the query, the listing and the keys, and puts it in a
-// ModalShell.
 export function FolderPickerView({
   title,
   confirmLabel,
@@ -38,11 +32,7 @@ export function FolderPickerView({
   canBrowseUp: boolean;
   canConfirm: boolean;
   onConfirm: () => void;
-  // The native dialog, this machine's window manager's: absent on a
-  // peer's picker, which keeps the typed listing alone.
   onPickFolder?: () => void;
-  // The keys that pick what is typed past a highlighted row (the
-  // keymap's).
   confirmKeys: string;
 }) {
   return (

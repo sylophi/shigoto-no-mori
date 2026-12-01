@@ -1,7 +1,4 @@
-// The filesystem helper as nativefs/ is now, built once per state of its
-// sources into the temp dir, for the tests and proofs that run the
-// NativeFs service. No side effects on import, so the app's proofs can
-// take it without the sandbox's environment.
+// No side effects on import, so the app's proofs can take it without the sandbox's environment.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -54,9 +51,8 @@ export function nativefs(): string {
   return binary;
 }
 
-// The engine's run builds it before its files start, which would
-// otherwise each build it at once, past a hook's time from a cold Go
-// cache (vitest.config.ts globalSetup).
+// Built once before the files start, which would otherwise each build it at once,
+// past a hook's timeout from a cold Go cache.
 export function setup(): void {
   nativefs();
 }

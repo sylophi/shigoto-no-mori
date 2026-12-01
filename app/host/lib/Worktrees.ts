@@ -1,10 +1,3 @@
-// What the host does across a project's checkouts: the reads cached
-// where they are slow to repeat (carry-over's and the folder pickers'
-// listings, worktrees/carryOver.ts), and the creates, moves and removals
-// that hold host state around the engine's commit: the create mark and
-// the lifecycle scripts booked, the running work they refuse, the
-// tombstone, the removal announcements and the mirrors
-// (worktrees/creating.ts, moving.ts, removing.ts).
 import type {
   UnknownProjectError,
   UnknownWorktreeError,
@@ -53,8 +46,6 @@ import {
 import { makeMoving } from "./worktrees/moving";
 import { makeRemoving, type RemoveInput } from "./worktrees/removing";
 
-// What a move or a removal can fail with before or at the engine's
-// commit.
 type ChangeError =
   | UnknownProjectError
   | UnknownWorktreeError
@@ -65,12 +56,10 @@ type ChangeError =
 export class Worktrees extends Context.Service<
   Worktrees,
   {
-    // Every checkout of the project, the primary first.
     readonly carryOverCheckouts: (
       projectId: string,
       projectPath: string,
     ) => Effect.Effect<CarryOverCheckout[]>;
-    // The union of `relative` across the checkouts.
     readonly carryOverCandidates: (
       checkouts: readonly CarryOverCheckout[],
       relative: string,
@@ -80,7 +69,6 @@ export class Worktrees extends Context.Service<
       checkouts: readonly CarryOverCheckout[],
       paths: readonly string[],
     ) => Effect.Effect<Record<string, CarryOverStat>>;
-    // One folder of one checkout, with git's ignore verdict per entry.
     readonly worktreeFolder: (
       worktreePath: string,
       relative: string,
@@ -89,21 +77,15 @@ export class Worktrees extends Context.Service<
       SyncWorktreeFolderEntry[],
       FolderReadError | Git.GitError
     >;
-    // The untracked paths git ignores in a checkout.
     readonly ignoredPaths: (
       worktreePath: string,
     ) => Effect.Effect<string[], Git.GitError>;
-    // The creates, moves and removals run on the caller's engine, which
-    // a proof's sandbox stands in for.
-    //
-    // A new worktree, answered once the engine made it (or once its run
-    // ended, `resolveOn` "exit") while its carry-over and setup go on.
+    // Run on the caller's engine, which a proof's sandbox stands in for.
     readonly create: (
       input: CreateInput,
       notify: CreateNotifiers,
       options?: { readonly resolveOn?: "created" | "exit" },
     ) => Effect.Effect<CreateWorktreeResult, CreateFailure, Engine.Services>;
-    // An external checkout replaced by a managed one on its branch.
     readonly adopt: (
       input: {
         readonly projectId: string;
@@ -112,8 +94,6 @@ export class Worktrees extends Context.Service<
       },
       notify: CreateNotifiers,
     ) => Effect.Effect<CreateWorktreeResult, CreateFailure, Engine.Services>;
-    // A landing's create, undone with the scope it is made in unless
-    // `keep` committed it (worktrees/creating.ts says when).
     readonly createHeld: (
       input: CreateInput & { readonly branchName: string },
       notify: CreateNotifiers,
@@ -122,11 +102,8 @@ export class Worktrees extends Context.Service<
       CreateFailure,
       Engine.Services | Scope.Scope
     >;
-    // The moves and removals name the worktree by its id or one it had
-    // before a move.
-    //
-    // `sm worktrees move`: the checkout to `destinationPath`, under the
-    // id that path gives it.
+    // Moves and removals name the worktree by its id or one it had before a
+    // move.
     readonly relocate: (input: {
       readonly projectId: string;
       readonly worktreeId: string;
@@ -136,7 +113,6 @@ export class Worktrees extends Context.Service<
       ChangeError | RunningWorkError | MirroredCopyError,
       Engine.Services
     >;
-    // A move to the same parent under a new folder name.
     readonly rename: (input: {
       readonly projectId: string;
       readonly worktreeId: string;
@@ -146,14 +122,8 @@ export class Worktrees extends Context.Service<
       ChangeError | RunningWorkError | MirroredCopyError,
       Engine.Services
     >;
-    // A delete, its scripts stopped first, unless `refuseRunningScripts`.
-    // With `expect`, a transplant's teardown or a mirror's other side:
-    // refused unless the worktree still holds it, checked before its
-    // scripts stop and again right before the delete. With `expectHead`,
-    // a mirror's stop: the same of where HEAD is. With `mirrorCopy`, a
-    // forced one: refused unless a mirror landed it. With `oneSide`, a
-    // delete the other side of its mirror asked for, which doesn't take
-    // that side too.
+    // expect and expectHead are checked before the scripts stop and again right
+    // before the delete. oneSide doesn't take the mirror's other side too.
     readonly remove: (
       input: RemoveInput & {
         readonly refuseRunningScripts?: boolean | undefined;
@@ -168,15 +138,12 @@ export class Worktrees extends Context.Service<
       ChangeError | ScriptsRunningError | NotMirrorCopyError,
       Engine.Services
     >;
-    // The worktrees of the landed layers of the stack the worktree is
-    // the highest of, itself included, removed as one.
     readonly removeStack: (
       input: RemoveInput,
       notifyScript: Scripts.NotifyScriptEvent,
     ) => Effect.Effect<DeleteStackResult, ChangeError, Engine.Services>;
-    // A removal that must happen (a nuke's, a landing's undone create),
-    // its cleanup on a clock of a minute,
-    // and without it when it fails.
+    // Its cleanup gets a minute, and the removal goes on without it when it
+    // fails.
     readonly forceRemove: (input: {
       readonly projectId: string;
       readonly worktreeId: string;

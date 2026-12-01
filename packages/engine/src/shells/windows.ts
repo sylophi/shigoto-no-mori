@@ -1,7 +1,5 @@
-// Windows' shells. A project's command lines and the engine's sh run in
-// the Git Bash that comes with Git for Windows, found from the git on
-// PATH, never as a `bash` on PATH, which may be WSL's. A terminal runs
-// PowerShell: 7 when it is installed, else the one Windows comes with.
+// Git Bash is found from the git on PATH, never as a `bash` on PATH, which
+// may be WSL's.
 import { shellQuote } from "@shigomori/contracts/lifecycleScripts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -18,16 +16,13 @@ import {
 } from "../executables.ts";
 import { NoScriptShell } from "./documents.ts";
 
-// `nativefs` is the helper a contained sh runs under.
 export const makeWindows = Effect.fnUntraced(function* (nativefs: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  // git's exec path is <install>/<its MSYS2 environment>/libexec/git-core,
-  // and Git Bash's bash and sh are in <install>/usr/bin. Those, not the
-  // launchers in <install>/bin, which run them as a child of their own.
-  // Read once, as PATH is: a process doesn't see a later install's.
+  // <install>/usr/bin, not the launchers in <install>/bin, which run bash as
+  // a child of their own. Read once, as PATH is.
   const gitBash = yield* Effect.cached(
     Effect.gen(function* () {
       const execPath = yield* spawner
@@ -70,7 +65,6 @@ export const makeWindows = Effect.fnUntraced(function* (nativefs: string) {
     }),
   );
 
-  // One of Git Bash's, started with nothing before its script.
   const shShell = (program: string, env: Readonly<Record<string, string>>) => ({
     program,
     args: [],
@@ -85,10 +79,8 @@ export const makeWindows = Effect.fnUntraced(function* (nativefs: string) {
   );
 
   return {
-    // Not a login shell: a Mac's reads its profile for the PATH there,
-    // and on Windows a process already has the user's. What Git Bash's
-    // launcher would add, as git gives its hooks: the MSYS2 environment
-    // named, and its programs and the POSIX tools first on PATH.
+    // Not a login shell: on Windows a process already has the user's PATH.
+    // This adds what Git Bash's launcher would, as git gives its hooks.
     script: Effect.gen(function* () {
       const { environment, usrBin } = yield* gitBash;
       return shShell(path.join(usrBin, "bash.exe"), {
@@ -103,9 +95,8 @@ export const makeWindows = Effect.fnUntraced(function* (nativefs: string) {
     findForScript: (name: string) =>
       findForGitBash(name).pipe(Effect.provideContext(platform)),
     interactive: powerShell,
-    // PowerShell hands a batch file each argument for cmd to read,
-    // quoted only around a space, so one with a character cmd reads
-    // (cmdReadsIn) can't go to one.
+    // PowerShell quotes a batch file's arguments only around a space, so one
+    // with a character cmd reads can't go to one.
     untypable: Effect.fnUntraced(function* (
       program: string,
       args: ReadonlyArray<string>,
@@ -123,11 +114,9 @@ export const makeWindows = Effect.fnUntraced(function* (nativefs: string) {
         : Option.none<string>();
     }),
     sh,
-    // Git Bash's sh rewrites an argument that reads as a POSIX path (a
-    // commit message `/fix the docs`) for a program not its own, as git
-    // is. One named in MSYS2_ARG_CONV_EXCL, a list of prefixes, stays as
-    // it is. What the program runs inherits it, and still has its own
-    // rewritten unless one starts as one of these.
+    // Git Bash's sh rewrites an argument that reads as a POSIX path (a commit
+    // message `/fix the docs`) for a non-MSYS program like git.
+    // MSYS2_ARG_CONV_EXCL keeps them as they are.
     containedSh: (script: string, args: ReadonlyArray<string>) =>
       Effect.map(sh, ({ program }) => ({
         program: nativefs,
@@ -141,9 +130,8 @@ export const makeWindows = Effect.fnUntraced(function* (nativefs: string) {
   };
 });
 
-// A package manager's batch file has an sh script beside it, which Git
-// Bash runs for the bare name, and which a Ctrl+C ends without cmd's
-// "Terminate batch job" prompt.
+// The sh script beside a package manager's batch file ends on Ctrl+C without
+// cmd's "Terminate batch job" prompt.
 const findForGitBash = Effect.fnUntraced(function* (name: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -156,8 +144,8 @@ const findForGitBash = Effect.fnUntraced(function* (name: string) {
     : found;
 });
 
-// The file PowerShell runs for a bare name: PATH's directories in order,
-// and in each a script before PATHEXT's extensions in their order.
+// PowerShell's lookup: in each PATH directory, a script before PATHEXT's
+// extensions.
 const findForPowerShell = Effect.fnUntraced(function* (name: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -174,14 +162,11 @@ const findForPowerShell = Effect.fnUntraced(function* (name: string) {
   return Option.none<string>();
 });
 
-// Git Bash's sh reads its own command line from the one Windows hands
-// it: it globs what is unquoted there (`@{u}` becomes `@u`, `*` the
-// folder's files) and takes a ' as a quote, and Node quotes an argument
-// only around a space or a quote. So the script goes as one line, which
-// always has a space, behind its arguments set as sh's own ($0 is
-// bash's BASH_ARGV0), each quoted for sh. Inside quotes sh reads two
-// backslashes as one where Node writes them as they are, except before
-// a quote or at the end, so those runs go doubled.
+// Git Bash's sh re-parses the Windows command line: it globs what is
+// unquoted (`@{u}` becomes `@u`) and takes ' as a quote, while Node quotes
+// only around a space or a quote. So the script goes as one line (always
+// with a space) and each argument is quoted for sh. Inside quotes sh reads
+// two backslashes as one where Node doesn't, so those runs go doubled.
 const gitBashShArgs = (
   script: string,
   args: ReadonlyArray<string>,

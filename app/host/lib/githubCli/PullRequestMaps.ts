@@ -1,7 +1,3 @@
-// Each project's pull requests by head branch, the sidebar's dots: read
-// from gh, moved by what the host learns or does on GitHub, and its view
-// (githubCli:watchProjectPullRequests) told on every change as the
-// change lands, so no caller announces it.
 import { githubCliContract } from "@shigomori/contracts/modules/githubCli";
 import {
   isFromThisRepository,
@@ -29,7 +25,6 @@ import {
   withSignedImages,
 } from "./pullRequests";
 
-// The project a map is kept for, and the checkout gh is asked in.
 export type ProjectRef = Pick<Project, "id" | "path">;
 type PullRequestMap = ReadonlyMap<string, PullRequest>;
 type BranchReadError = Effect.Error<ReturnType<typeof readBranchPullRequest>>;
@@ -37,33 +32,24 @@ type BranchReadError = Effect.Error<ReturnType<typeof readBranchPullRequest>>;
 export class PullRequestMaps extends Context.Service<
   PullRequestMaps,
   {
-    // The last map read while it is fresh, else one read now. Empty
-    // while gh can't be asked about the project.
     readonly get: (project: ProjectRef) => Effect.Effect<PullRequestMap>;
-    // A map read now, for a project whose remote refs moved. A failed
-    // read answers the last map and leaves it to be read again.
+    // A failed read answers the last map and leaves it to be read again.
     readonly refresh: (project: ProjectRef) => Effect.Effect<PullRequestMap>;
-    // A page's read of its branch's PR, which moves the map where it is
-    // newer. Null when the branch has none or gh can't be asked.
     readonly branchPullRequest: (
       project: ProjectRef,
       branch: string,
     ) => Effect.Effect<PullRequestDetail | null, BranchReadError>;
-    // A title the worktree's page just set on the branch's PR.
     readonly retitled: (
       project: ProjectRef,
       branch: string,
       title: string,
     ) => Effect.Effect<void>;
-    // A change made on GitHub (a merge, a draft toggle, a new PR, a
-    // publish): the map is read again at its view's next read.
     readonly moved: (project: ProjectRef) => Effect.Effect<void>;
   }
 >()("sm/host/PullRequestMaps") {}
 
-// Aged by whichever clock reads older: a sleep (which a Mac's monotonic
-// clock skips) or a forward step of the wall clock reads the map again,
-// and a backward step keeps none past its monotonic age.
+// Aged by whichever clock reads older: a Mac's monotonic clock skips sleep, and
+// the wall clock can step backward.
 const MAP_TTL_MS = 5 * 60_000;
 
 const make = Effect.gen(function* () {
@@ -74,18 +60,14 @@ const make = Effect.gen(function* () {
   >();
   const git = yield* Git.Git;
   const worktrees = yield* EngineWorktrees.Worktrees;
-  // By project: the last good map and when it was read, null once a
-  // change on GitHub made it stale.
   const maps = new Map<
     string,
     { readonly value: PullRequestMap; readonly readAt: Stamp | null }
   >();
-  // By project, bumped by every change that isn't a whole read (a
-  // mutation, a page's note): a read that started before one is older
-  // than what it would overwrite, and is dropped.
+  // Bumped by every change that isn't a whole read: a read that started before
+  // one is older than what it would overwrite, and is dropped.
   const generations = new Map<string, number>();
-  // The projects whose view the not-ready gate last answered empty, so
-  // the next good read announces even when it equals the stored map.
+  // So the next good read announces even when it equals the stored map.
   const gated = new Set<string>();
   const signedUrls: SignedUrls = new Map();
   const none: PullRequestMap = new Map();
@@ -99,8 +81,6 @@ const make = Effect.gen(function* () {
       projectId: project.id,
     });
 
-  // An open PR says what its branch merges into, so the branch's base
-  // follows it however it was opened or retargeted.
   const followBases = (project: ProjectRef, value: PullRequestMap) =>
     Effect.gen(function* () {
       const registered = yield* worktrees.resolveProjectById(
@@ -187,7 +167,7 @@ const make = Effect.gen(function* () {
         ).pipe(Effect.provide(gh));
         const last = maps.get(project.id);
         const entry = last?.value.get(branch);
-        // The branch's read doesn't ask for its stack: the map's stands.
+        // The branch's read doesn't ask for its stack, so the map's stands.
         const pr =
           answer && entry?.number === answer.number && entry.stack !== undefined
             ? { ...answer, stack: entry.stack }

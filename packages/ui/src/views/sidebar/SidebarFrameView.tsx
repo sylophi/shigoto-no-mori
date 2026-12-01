@@ -1,13 +1,8 @@
-// The sidebar's frame (Sidebar binds it): the aside, the forest's slot
-// beside a page's takeover, and the parts of a view's pane, which a
-// scene composes into a sidebar of its own.
 import { useState, type ReactNode, type Ref } from "react";
 import { cn } from "../../lib/utils.ts";
 import { ARRIVE_FROM } from "./sidebarChrome.ts";
 import { ROW_LAYOUT, type SidebarRow } from "./sidebarRow.ts";
 
-// The plain sidebar wears the window's canvas. Doubutsu paints its own
-// rail (doubutsu.css).
 export function SidebarAsideView({ children }: { children: ReactNode }) {
   return (
     <aside data-doubutsu-zone="sidebar" className="flex h-full flex-col">
@@ -16,16 +11,14 @@ export function SidebarAsideView({ children }: { children: ReactNode }) {
   );
 }
 
-// The forest and the footer. Hidden rather than unmounted while a page
-// holds the sidebar, so the forest keeps its place (the open project,
-// the shelves) for the way back. Showing it again replays the arrival.
+// Hidden rather than unmounted while a page holds the sidebar, so the
+// forest keeps its place for the way back.
 export function ForestSlotView({
   takenOver,
   handedOver,
   children,
 }: {
   takenOver: boolean;
-  // A page has held the sidebar before, so the forest arrives back.
   handedOver: boolean;
   children: ReactNode;
 }) {
@@ -42,10 +35,8 @@ export function ForestSlotView({
   );
 }
 
-// The view's own part of the forest, below the filter both views
-// share. A flip plays across it, the tree being the inbox's right-hand
-// neighbour as on the toggle. Only once the view is settled, so the
-// saved one replacing the default after the first paint is no flip.
+// Flips only once the view is settled, so the saved view replacing the
+// default after the first paint is no flip.
 export function ViewPaneView({
   inbox,
   settled,
@@ -76,10 +67,7 @@ export function ViewPaneView({
   );
 }
 
-// The inbox has no project headers to hang a + off, so creating lives
-// here: New worktree, and add project beside it. px-2 like the rows
-// below it, which is where plain mode wants it. doubutsu pulls it in to its
-// banner card, hence the slot.
+// doubutsu pulls it into its banner card, hence the slot.
 export function InboxCreateRowView({
   button,
   addProject,
@@ -98,9 +86,7 @@ export function InboxCreateRowView({
   );
 }
 
-// The open project's title over the scroller, so it stays put as the
-// rows scroll. It has no hover to track: it wears its actions at rest.
-// The gap under it keeps the rows scrolling up from being cut off flush
+// The gap under it keeps rows scrolling up from being cut off flush
 // against the name.
 export function PinnedRowView({
   kind,
@@ -134,8 +120,6 @@ export function SidebarScrollerView({
   );
 }
 
-// What the forest says when it has nothing to list (emptyForestMessage),
-// and what to do about it.
 export function SidebarEmptyStateView({
   message,
   children,

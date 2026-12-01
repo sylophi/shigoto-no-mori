@@ -7,13 +7,10 @@ import {
   DropdownMenuTrigger,
 } from "./dropdown-menu.tsx";
 
-// The main half's class. It drops its right border, so the menu half's
-// left border is the seam: a hairline beside an outline, a sliver of
-// the surface beside a fill.
+// The menu half's left border is the seam.
 export const SPLIT_BUTTON_MAIN = "rounded-r-none border-r-0";
 
-// A button with a menu beside it of other ways to do what it does. The
-// caller draws the main half (SPLIT_BUTTON_MAIN on it) and the items.
+// The caller draws the main half, with SPLIT_BUTTON_MAIN on it.
 export function SplitButton({
   main,
   variant,

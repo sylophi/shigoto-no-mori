@@ -21,7 +21,6 @@ import { SHOWS_LATE } from "../../primitives/skeleton.tsx";
 // would hold the window for seconds, all at once on the main thread.
 const TOKENIZE_MAX_LINES = 10_000;
 
-// A file with a rendered form shows it, or its source.
 export type FileShown = "preview" | "source";
 
 const SHOWN_OPTIONS = [
@@ -29,9 +28,6 @@ const SHOWN_OPTIONS = [
   { value: "source", label: "Source" },
 ] as const;
 
-// The files page's pane: one file, read whole (FileViewer.tsx reads
-// it). Read-only by design (PRODUCT.md: the app doesn't own the
-// editor).
 export function FileViewerView({
   path,
   size,
@@ -47,21 +43,14 @@ export function FileViewerView({
   path: string;
   // Unknown until read, and for a file that is gone.
   size: number | null;
-  // The Preview / Source switch, for a file with a rendered form.
   shown: { value: FileShown; onChange: (next: FileShown) => void } | null;
-  // Reveal in the file manager, this machine's alone: null on a peer's
-  // page.
+  // This machine's alone: null on a peer's page.
   onReveal: (() => void) | null;
   reading: boolean;
-  // What stands in for a file with nothing to draw.
   message: string | null;
-  // The find bar's switch, for a file with text, the bar while it's
-  // open, and the scrolling body it searches.
   find: FindToggle | null;
   findBar: FindBar | null;
   bodyRef?: Ref<HTMLDivElement>;
-  // The file: highlighted (CodeFileView), rendered (MarkdownFileView)
-  // or drawn (MediaFileView).
   children: ReactNode;
 }) {
   const cut = path.lastIndexOf("/");
@@ -124,7 +113,6 @@ export function FileViewerView({
   );
 }
 
-// The file, highlighted by the same renderer the diffs use.
 export function CodeFileView({
   name,
   contents,
@@ -150,16 +138,15 @@ export function CodeFileView({
   );
 }
 
-// A Markdown file, rendered as GitHub shows it. Without a line break
-// for each one in the source, so prose wrapped there reflows.
+// Without a line break for each one in the source, so prose wrapped there
+// reflows.
 export function MarkdownFileView({
   source,
   remoteImage,
   localImage,
 }: {
   source: string;
-  // An image on the project's remotes' hosts, and one in the worktree
-  // (Markdown).
+  // An image on the project's remotes' hosts, or one in the worktree.
   remoteImage?: (url: string) => Promise<string>;
   localImage?: (src: string) => Promise<string>;
 }) {
@@ -174,9 +161,7 @@ export function MarkdownFileView({
   );
 }
 
-// An image, video or audio file, drawn by the browser itself. One it
-// can't decode (a codec it lacks, or bytes that aren't what the
-// extension says) gets a line instead of a broken frame.
+// A file the browser can't decode gets a line instead of a broken frame.
 export function MediaFileView({ mime, src }: { mime: string; src: string }) {
   // The source that failed, so another (another file, or this one
   // saved again) gets its own try.

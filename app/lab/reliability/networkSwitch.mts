@@ -1,20 +1,7 @@
-// The clients' network, as switches the harness throws. Each client
-// reaches what lies off this machine through a proxy the harness owns,
-// so going down stops every byte of every flow (the hub socket, the
-// device link, Clerk) the way a dropped network does, which Chrome's
-// own offline emulation does not do to a socket already open. Down,
-// new connections are refused and open ones stall. Back up, the
-// stalled flows either resume (a blip the network rode out) or are cut
-// (a network that changed under them, as after a sleep).
-//
-// - startNetworkSwitch: the browser's CONNECT proxy, for everything
-//   Chrome reaches but this machine's own servers.
-// - startHubFront: a desktop app's hub, the Colibrii instance behind a
-//   local http address the app is given as SM_DEVICE_HUB_URL.
-// - startListenerFront: the peer's direct listener, at the port it
-//   advertises (SHIGOMORI_DIRECT_FRONT_PORT) for its LAN candidates and
-//   its tunnel's ingress, so every client's device link to it rides
-//   through here.
+// Each client reaches what lies off this machine through a proxy the harness
+// owns, so going down stops every byte of every flow, which Chrome's offline
+// emulation does not do to an open socket. Down, new connections are refused
+// and open ones stall. Back up, stalled flows either resume or are cut.
 import {
   connect,
   createServer as createTcpServer,
@@ -32,12 +19,10 @@ import type { AddressInfo, Server as TcpServer } from "node:net";
 
 type Flow = { client: Socket; upstream: Socket };
 
-// The flows a switch carries, and the switch itself.
 class Flows {
   private readonly open = new Set<Flow>();
   up = true;
 
-  // Pipes the two ends both ways and tracks them until either closes.
   carry(client: Socket, upstream: Socket): void {
     const flow = { client, upstream };
     this.open.add(flow);
@@ -125,7 +110,6 @@ function switchControls(
 export async function startNetworkSwitch(): Promise<PortSwitch> {
   const flows = new Flows();
   const server = createServer((_request, response) => {
-    // Only https and wss reach the proxy, and both tunnel.
     response.writeHead(502).end();
   });
   server.on("connect", (request, client: Socket, head) => {
@@ -150,10 +134,8 @@ export async function startNetworkSwitch(): Promise<PortSwitch> {
   return { ...switchControls(server, flows), port };
 }
 
-// The Colibrii instance at http://127.0.0.1:<port>: requests are
-// forwarded over https with the hub's own Host, and a websocket upgrade
-// becomes a TLS connection to the hub carrying the same bytes, so the
-// hub sees what the app would have sent it.
+// Requests go out over https with the hub's own Host, and an upgrade becomes
+// a TLS connection carrying the same bytes, so the hub sees what the app sent.
 export async function startHubFront(
   hubUrl: string,
 ): Promise<PortSwitch & { url: string }> {
@@ -225,14 +207,9 @@ export async function startHubFront(
   };
 }
 
-// A TCP front on every interface at a fixed port, for the peer's direct
-// listener. A connection is carried on to the listener at the address
-// it arrived on, so a LAN candidate still reaches the listener from a
-// LAN address and the tunnel's connector from loopback, which is how
-// the listener tells the two apart.
-//
-// `listenerPort` answers where the listener is now, null while it is
-// not (a connection then is refused, as the listener would).
+// A connection is carried on to the listener at the address it arrived on,
+// which is how the listener tells LAN candidates from the tunnel's connector.
+// `listenerPort` null refuses connections, as the absent listener would.
 export async function startListenerFront(
   port: number,
   listenerPort: () => Promise<number | null>,
@@ -271,7 +248,6 @@ export async function startListenerFront(
   };
 }
 
-// Several switches thrown as one: the clients' whole network.
 export class Network implements Switch {
   private readonly switches: Switch[] = [];
 

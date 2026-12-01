@@ -15,10 +15,7 @@ import {
 import { prefetchAhead } from "@/lib/queryClientOptions";
 import { firstValueOf, useRegistry } from "@/lib/runtime/viewHooks";
 
-// Starts the reads a Git page opens on, for the ways into it from the
-// scoped device's pages: a changed file's diff (and its hunks, where it
-// ticks by hunk), a commit's diff and message, a stash's contents. A
-// file's views stream on for their idle seconds after the brief mount
+// A file's views stream on for their idle seconds after the brief mount
 // here, and the diffs are kept, which is what the page then finds.
 export function useWarmGitPages(worktree: Worktree) {
   const scope = useHostScope();
@@ -50,9 +47,7 @@ export function useWarmGitPages(worktree: Worktree) {
 
   return {
     file,
-    // The changes page, which opens on the first changed file: once
-    // the changes are read, at once where they are (the worktree's
-    // page).
+    // The changes page opens on the first changed file.
     changes: () => {
       if (!hasHost) return;
       const status = treeView<readonly ChangedFile[]>(

@@ -1,6 +1,3 @@
-// How the app puts its command on PATH and takes it off, one OS's
-// mechanism behind the Settings actions and the launch-time repair
-// (install.ts).
 import type { CliStatus } from "@shigomori/contracts/modules/cli";
 import type * as HostFacts from "@host/lib/HostFacts";
 

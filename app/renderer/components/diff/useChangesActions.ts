@@ -46,9 +46,6 @@ import {
 import type { CommitComposerView } from "@shigomori/ui/views/diff/CommitComposerView.tsx";
 import type { LastCommitStripView } from "@shigomori/ui/views/diff/LastCommitStripView.tsx";
 
-// What the uncommitted-changes page does: the picks and the file in
-// the pane, the commit (and the amend) of what is ticked, and the
-// discards, each with an Undo off the snapshot taken first.
 export function useChangesActions(
   worktree: Worktree,
   amendRequested: boolean,
@@ -71,13 +68,10 @@ export function useChangesActions(
   const picks = useChangesPicks(ref);
   const setPicks = (change: Parameters<typeof updatePicks>[1]) =>
     updatePicks(ref, change);
-  // The pick is held as the row's key and resolved against the live
-  // list, so a file that stops being changed (discarded, committed,
-  // reverted in an editor) falls back to the first row instead of
-  // leaving the pane pointing at nothing.
+  // Held as the row's key and resolved against the live list, so a file that
+  // stops being changed falls back to the first row.
   const [pickedKey, setPickedKey] = useState<string | null>(null);
-  // Off the list shown: a read that failed shows no file, so no diff
-  // and no hunk to act on stands from the last read.
+  // Off the list shown, so a failed read leaves no stale hunk to act on.
   const picked =
     list.find((file) => changeKey(file) === pickedKey) ?? list[0] ?? null;
   const hunkPath = picked && ticksByHunk(picked) ? picked.path : undefined;
@@ -87,8 +81,7 @@ export function useChangesActions(
     canCommand ? hunkPath : undefined,
   );
   const paneKey = picked ? changeKey(picked) : null;
-  // Each fresh read drops the picks about what is no longer there, so
-  // the boxes and the commit agree.
+  // Drops picks no longer there, so the boxes and the commit agree.
   useEffect(() => {
     if (!files) return;
     const pane =
@@ -108,9 +101,8 @@ export function useChangesActions(
   const resolve = useResolveConflict();
   const draft = useCommitDraft(ref);
 
-  // The last commit is only up for rewriting while no remote has it. A
-  // requested amend only takes effect while that holds (a push from
-  // another window ends it).
+  // Only rewritable while no remote has it, which a push from another
+  // window can end.
   const lastCommit = worktree.recentCommits[0];
   const rewrite = useCommitRewrites(worktree, worktree.recentCommits)(0);
   const amending = amendRequested && rewrite.canAmend;
@@ -150,8 +142,7 @@ export function useChangesActions(
     );
   };
 
-  // The ticked files into the last commit, its message kept. The draft
-  // is for the next commit, so it stays.
+  // The draft is for the next commit, so it stays.
   const onAddToLast = () =>
     commit.mutate(
       {
@@ -175,13 +166,8 @@ export function useChangesActions(
         },
       });
 
-  // The message box only has a job with something to commit, or a
-  // commit to amend. A clean tree keeps the branch bar and the last
-  // commit, which is where the next move (push, amend, undo) lives.
   const showComposer =
     canCommand && (loading || list.length > 0 || amending) && !failed;
-  // With nothing to commit, the commit keys send the commits instead:
-  // the push (or the publish) the branch bar offers.
   const commitKeys = useBinding("commit");
   const sendShortcut = usePushShortcut(
     worktree,
@@ -285,11 +271,7 @@ export function useChangesActions(
   };
 }
 
-// The commit keys (⌘↩) on a page with nothing to commit: run the
-// branch's send, a push or a publish, the move the commit box's keys
-// lead to anyway. Only those two: they send commits and touch nothing
-// here. Answers with the keys and what they run ("to push"), and its
-// words while it runs, or null while they run nothing.
+// Only push or publish: they send commits and touch nothing here.
 function usePushShortcut(
   worktree: Worktree,
   enabled: boolean,
@@ -298,7 +280,6 @@ function usePushShortcut(
   const { running } = useRunningSyncs(worktree);
   const keys = useBinding("commit");
   const move = worktreeSyncView(worktree).move;
-  // Another sync on the worktree holds the send until it's done.
   const send =
     enabled &&
     move &&

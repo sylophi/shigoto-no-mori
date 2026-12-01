@@ -1,8 +1,3 @@
-// Carry-over: the files a new worktree gets beyond its checkout. The
-// project's own entries (a symlink or a copy each) merged with what
-// every checkout's .worktreeinclude names among its gitignored files,
-// looked up across the project's checkouts and applied best effort into
-// the new worktree, with directory symlinks hidden from git.
 import {
   makeIgnoreMatcher,
   normalizeRelPath,
@@ -33,8 +28,6 @@ import type { CarryOverReport } from "@shigomori/contracts/schemas/worktree";
 
 type CarryOverFailure = CarryOverReport["failures"][number];
 
-// A checkout a new worktree's files may come from: carry-over's, and
-// the clone checkout's.
 export type Source = {
   readonly name: string;
   readonly path: string;
@@ -48,32 +41,21 @@ export const WORKTREE_INCLUDE = ".worktreeinclude";
 export class CarryOver extends Context.Service<
   CarryOver,
   {
-    // The repo's .worktreeinclude as the Configure view shows it, across
-    // `checkouts` (their paths).
     readonly includeStatus: (
       checkouts: ReadonlyArray<string>,
     ) => Effect.Effect<WorktreeIncludeStatus>;
-    // Applies the project's carry-over to the worktree at `destination`,
-    // looking in `checkouts` (the project's, the destination left out)
-    // in order: the one on the `base` branch, the primary, the rest by
-    // name. None when there is nothing to carry.
     readonly apply: (input: {
       readonly settings: Readonly<Record<string, unknown>> | null;
       readonly checkouts: ReadonlyArray<Source>;
       readonly destination: string;
-      // The local branch the new worktree's base lands on, "" for none,
-      // read only when carry-over has a source to rank.
       readonly baseBranch: Effect.Effect<string>;
-      // A move's files step follows, bringing the source's ignored files
-      // these patterns don't leave out: the worktree's own, which the
-      // entries it brings are not seeded over.
+      // Entries a move's files step brings are not seeded over.
       readonly ignoredFilesFollow?: ReadonlyArray<string> | undefined;
     }) => Effect.Effect<Option.Option<CarryOverReport>>;
   }
 >()("sm/engine/CarryOver") {}
 
-// The project's own entries, those the setting's schema takes: never
-// anywhere but inside the worktree, whatever was synced.
+// Whatever was synced, entries never land outside the worktree.
 const manualEntries = (
   settings: Readonly<Record<string, unknown>> | null,
 ): ReadonlyArray<CarryOverEntry> => {
@@ -97,8 +79,7 @@ export const includeEnabled = (
 const overlap = (a: string, b: string) =>
   a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
 
-// The project's entries win over included ones that collide or overlap
-// with them.
+// The project's entries win over included ones that collide or overlap.
 const mergeCarryOver = (
   manual: ReadonlyArray<CarryOverEntry>,
   include: ReadonlyArray<CarryOverEntry>,
@@ -112,9 +93,8 @@ const mergeCarryOver = (
   ];
 };
 
-// Where entries are looked up, in order: the checkout on the base
-// branch (its ignored files are the ones a branch from it expects), the
-// primary, then the rest by name. The destination is never a source.
+// The base branch's checkout comes first: its ignored files are the ones a
+// branch from it expects.
 export const orderSources = (
   checkouts: ReadonlyArray<Source>,
   destination: string,
@@ -143,9 +123,6 @@ const make = Effect.gen(function* () {
 
   const exists = (file: string) => entryExists(fs, file);
 
-  // What a checkout's .worktreeinclude names among its gitignored files,
-  // as git lists them (a folder with its trailing slash). None when the
-  // file isn't there.
   const matchedIn = (checkout: string) =>
     Effect.gen(function* () {
       const includePath = path.join(checkout, WORKTREE_INCLUDE);
@@ -165,7 +142,6 @@ const make = Effect.gen(function* () {
       );
     });
 
-  // The entries a checkout's matches make, always copied.
   const resolveInclude = (checkout: string) =>
     Effect.map(matchedIn(checkout), (matched) =>
       Option.getOrElse(matched, (): string[] => []).flatMap(
@@ -178,10 +154,8 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  // What the Configure view shows of the file, every checkout's unioned
-  // as a create resolves them: whether any has one, and what they match.
-  // A checkout whose file git can't read matches nothing here, and a
-  // create reports why.
+  // A checkout whose file git can't read matches nothing here. A create
+  // reports why.
   const includeStatus = Effect.fn("CarryOver.includeStatus")(function* (
     checkouts: ReadonlyArray<string>,
   ) {
@@ -203,9 +177,6 @@ const make = Effect.gen(function* () {
     } satisfies WorktreeIncludeStatus;
   });
 
-  // Every checkout's own .worktreeinclude, resolved against that
-  // checkout's gitignore and unioned in source order. A broken file in
-  // one checkout is reported and skipped.
   const resolveIncludes = (sources: ReadonlyArray<Source>) =>
     Effect.forEach(
       sources,
@@ -234,8 +205,7 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  // A copy-on-write clone of the tree where the volume can, else a copy
-  // (copyTree). The destination must not exist.
+  // The destination must not exist.
   const cloneOrCopy = (from: string, to: string, landsAt: string) =>
     Effect.gen(function* () {
       const cloned = yield* nativeFs.clone({ from, to }).pipe(
@@ -294,9 +264,8 @@ const make = Effect.gen(function* () {
           return yield* Effect.fail("Destination already exists");
         }
         if (entry.mode === "symlink" && source.isPrimary) {
-          // Absolute, so the link survives the worktree moving. A file's
-          // on Windows needs Developer Mode, and without it fails the
-          // entry in Windows' words.
+          // Absolute, so the link survives the worktree moving. A file symlink
+          // on Windows needs Developer Mode.
           yield* isDirectory
             ? linkFolder(from, to)
             : fs
@@ -304,8 +273,8 @@ const make = Effect.gen(function* () {
                 .pipe(Effect.mapError((error) => error.message));
           return isDirectory ? entry.path : undefined;
         }
-        // Copied whole beside the worktree, then renamed in, so an entry
-        // is there whole or not at all.
+        // Staged beside the worktree, then renamed in, so an entry lands whole
+        // or not at all.
         const staged = path.join(staging, entry.path);
         yield* fs
           .makeDirectory(path.dirname(staged), { recursive: true })
@@ -321,12 +290,10 @@ const make = Effect.gen(function* () {
         : { failure: outcome.failure, exclude: undefined, source };
     });
 
-  // The copy entries a files step will bring: those its ignore patterns,
-  // read by git's own rules, leave in. Its patterns alone, as the only
-  // excludes file (the user's own and a template's are what the step
-  // doesn't read), and each path asked as a file and as a folder, since
-  // a folder-only rule (`deps/`) only matches the second. A symlink entry is never brought: its target is
-  // this machine's.
+  // Its patterns are the only excludes file, as the files step reads no
+  // others. Each path is asked as a file and as a folder, since a
+  // folder-only rule (`deps/`) only matches the second. A symlink entry is
+  // never brought: its target is this machine's.
   const broughtBy = (
     ignores: ReadonlyArray<string>,
     entries: ReadonlyArray<CarryOverEntry>,
@@ -409,8 +376,8 @@ const make = Effect.gen(function* () {
       copiedInstead?: true;
     }> = [];
     const excludes: string[] = [];
-    // Beside the worktree, on its volume and out of git's sight. Any one a
-    // crash left there (its process gone) goes first.
+    // On the worktree's volume, out of git's sight. Leftovers from a crashed
+    // process go first.
     const parent = path.dirname(input.destination);
     const prefix = stagingName(path.basename(input.destination), "carry", "");
     for (const left of yield* fs

@@ -1,7 +1,3 @@
-// The sidebar's brand header (SidebarHeaderView). Dev builds mark the
-// title so a stray window is never mistaken for the packaged app, with
-// a one-way peek at prod styling, reset on unmount (window reload), and
-// experimental builds say so.
 import { useState } from "react";
 import { useHasLocalHost } from "@/lib/localHost";
 import { SidebarHeaderView } from "@shigomori/ui/views/sidebar/SidebarHeaderView.tsx";

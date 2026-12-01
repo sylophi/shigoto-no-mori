@@ -1,8 +1,4 @@
-// The doctor's fixes that delete: the v2-files check, which deletes the
-// files a 2.x data dir kept once the import is verified, and the prune
-// of git's worktree metadata, which never runs while a moved worktree is
-// unlinked or unseen. Against a hand-seeded data dir so the real ~/.sm
-// is never read.
+// Against a hand-seeded data dir so the real ~/.sm is never read.
 import assert from "node:assert/strict";
 import {
   chmodSync,
@@ -49,7 +45,6 @@ const run = (options: { readonly fix?: boolean } = {}) =>
 const findingsFor = (doc: Doctor.DoctorDocument, id: string) =>
   doc.checks.filter((finding) => finding.id === id);
 
-// The one finding with the id, which must have the status.
 const only = (
   doc: Doctor.DoctorDocument,
   id: string,
@@ -63,11 +58,8 @@ const only = (
   return finding;
 };
 
-// A project "alpha" (A1) registered at <home>/alpha, configured on the
-// in-project layout so its managed worktrees sit in the repo: one moved
-// there by hand, git still listing it at its old path, and one whose
-// folder is gone, whose record a prune would drop, severing the moved
-// one with it.
+// One worktree moved by hand (git still lists its old path) and one whose
+// folder is gone: a prune would drop both records, severing the moved one.
 const movedAndGone = () => {
   const repo = box.repo("alpha");
   box.write("registry.json", {
@@ -89,8 +81,7 @@ const movedAndGone = () => {
 };
 
 it("reports the v2 files an unverified import left, and its fix leaves them", async () => {
-  // A key the import skips: it can't verify the import, so the files
-  // hold what the store doesn't.
+  // A key the import skips, so the files hold what the store doesn't.
   box.write("registry.json", { projects: [], unshelvedAt: { a: "x" } });
   const found = only(await run({ fix: true }), "v2-files", "warn");
   assert.match(found.detail, /may not hold/);
@@ -103,8 +94,6 @@ it("offers to delete a v2 file left as the import verified it, and leaves one wr
   box.write("config.json", { portPool: true });
   assert.deepEqual(findingsFor(await run(), "v2-files"), []);
   const side = box.side("engine");
-  // A deletion that failed leaves the registry as it was verified, and a
-  // v2 build started since writes a config of its own.
   writeFileSync(join(side, "registry.json"), JSON.stringify({ projects: [] }));
   writeFileSync(join(side, "config.json"), JSON.stringify({ portPool: false }));
   const found = findingsFor(await run(), "v2-files");
@@ -131,8 +120,7 @@ it("won't prune while a moved worktree is still unlinked", async () => {
     release();
     chmodSync(join(admin, "gitdir"), 0o644);
   }
-  // The moved worktree's record can't be deleted here either, so only
-  // the gone one's shows whether a prune ran.
+  // Only the gone one's record shows whether a prune ran.
   assert.ok(existsSync(join(repo, ".git", "worktrees", "gone")), "pruned");
   box.git(moved, "status");
 });
@@ -149,7 +137,6 @@ it("prunes nothing while a managed folder can't be listed", async () => {
 });
 
 it("prunes nothing it couldn't see when the filesystem helper fails", async () => {
-  // A helper that can't lstat, as one that can't run would be.
   const bin = realpath(mkdtempSync(join(tmpdir(), "engine-nativefs-")));
   const broken = join(bin, "nativefs");
   writeFileSync(

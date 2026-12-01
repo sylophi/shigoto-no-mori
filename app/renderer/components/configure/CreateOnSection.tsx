@@ -1,6 +1,3 @@
-// The Configure page's "Create on" pick (CreateOnSectionView), a
-// shared setting across every device holding the repo. A project held
-// on one device alone has nothing to pick, so the section stays out.
 import {
   useQuickCreateDeviceId,
   useSetQuickCreateDevice,
@@ -21,9 +18,8 @@ export function CreateOnSection({ project }: { project: Project }) {
   const setDevice = useSetQuickCreateDevice(project.identity);
   if (holders.length < 2) return null;
 
-  // The `+` falls back to the first holder that can take a create now,
-  // both when nothing is picked and while the pick is blocked (asleep,
-  // no grant, its folder gone). The list ticks the pick and says so.
+  // The `+` falls back to the first holder that can take a create now, also
+  // while the pick is blocked (asleep, no grant, its folder gone).
   const lands = quickCreateTarget(holders, picked);
   const pickedHolder = holders.find((holder) => holder.deviceId === picked);
   const pickBlocked = pickedHolder?.block !== undefined;

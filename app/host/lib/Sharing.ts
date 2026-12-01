@@ -1,9 +1,3 @@
-// This device's sharing switch (packages/contracts/src/modules/sharing.ts),
-// kept in the store's device settings as shareWithDevices, and here as
-// the value the device link's SharingGate reads on every call. A change
-// from anywhere (the account page, `sm devices share` in a terminal)
-// reaches it within a store tick, and goes out as sharing:changed: to
-// this device's windows, and over the link to every peer.
 import { sharingContract } from "@shigomori/contracts/modules/sharing";
 import * as EngineConfig from "@shigomori/engine/Config";
 import * as StoreChanges from "@shigomori/engine/StoreChanges";
@@ -19,9 +13,7 @@ export class Sharing extends Context.Service<
   Sharing,
   {
     readonly current: Effect.Effect<boolean>;
-    // The same, for a callback that answers at once.
     readonly now: () => boolean;
-    // The switch, then each time it moves.
     readonly changes: Stream.Stream<boolean>;
     readonly set: (on: boolean) => Effect.Effect<void>;
   }
@@ -35,8 +27,8 @@ const make = Effect.gen(function* () {
     .read({ kind: "device" })
     .pipe(Effect.map((doc) => doc?.["shareWithDevices"] !== false));
   const ref = yield* SubscriptionRef.make(yield* read);
-  // A write and a re-read each settle under it, so a read that began
-  // before a write never lands after it.
+  // Writes and re-reads settle under it, so a read that began before a write
+  // never lands after it.
   const lock = yield* Semaphore.make(1);
 
   const settle = (on: boolean) =>

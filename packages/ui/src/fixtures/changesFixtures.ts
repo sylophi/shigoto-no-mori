@@ -1,8 +1,4 @@
-// The changes page's working tree, per worktree: which files are
-// changed, how much of each is staged, and a patch for whichever one is
-// picked. Seeded from the fixture's `changedCount` the first time a
-// worktree is read, then kept, so committing and discarding show their
-// outcome and the commit → push flow runs end to end.
+// Seeded from `changedCount` on first read, then kept, so commit and discard show their outcome.
 import type {
   ChangedFile,
   CommitPicks,
@@ -12,11 +8,7 @@ import { UnknownWorktreeError } from "@shigomori/contracts/errors";
 import type { FakeWorktree } from "./fixtures.ts";
 import { CHANGE_PATCHES } from "./patches.ts";
 
-// The files a worktree's changes are drawn from: the first
-// `changedCount` of them, then sorted by path like git status. One of
-// each kind, a deep path and a long name, and enough of them (8) for
-// the list's filter, so the marks, the truncation and the filter all
-// show. Each one's patch, counts and hunks are git's (patches.ts).
+// One of each kind, a deep path, a long name, and 8 for the list's filter.
 function changeOf(path: string) {
   const change = CHANGE_PATCHES[path];
   if (change === undefined) throw new Error(`no fixture patch for ${path}`);
@@ -33,8 +25,7 @@ const POOL: readonly ChangedFile[] = (
     {
       path: "renderer/components/sidebar/DeviceBadge.tsx",
       kind: "added",
-      // In the index the way an agent's `git add` leaves a file, which the
-      // page's ticks pay no mind to.
+      // As an agent's `git add` leaves it, which the page's ticks ignore.
       staged: "all",
     },
     {
@@ -71,8 +62,7 @@ const POOL: readonly ChangedFile[] = (
   ] satisfies Omit<ChangedFile, "counts">[]
 ).map((file) => Object.assign(file, { counts: changeOf(file.path).counts }));
 
-// Past the pool, an unignored build folder: new files, each its own
-// row, too many for the host to count.
+// Too many for the host to count.
 const buildFile = (i: number): ChangedFile => ({
   path: `dist/chunk-${String(i).padStart(5, "0")}.js`,
   kind: "added",
@@ -116,9 +106,7 @@ export function createFakeChanges(
   return {
     status: (worktreeId: string) => filesOf(worktreeId),
 
-    // What the host's commit does to the tree: the picked files go, and
-    // HEAD moves. A file ticked by any of its hunks goes whole: the
-    // fixture keeps no file half committed.
+    // A file ticked by any of its hunks goes whole.
     commit: (
       worktreeId: string,
       {
@@ -172,8 +160,6 @@ export function createFakeChanges(
       return { snapshot: "5eed5ab", worktree };
     },
 
-    // The picked file's changes, as git's -U0 diff gives the hunk
-    // ticks them.
     hunks: (worktreeId: string, path: string) => {
       const file = filesOf(worktreeId).find((f) => f.path === path);
       const head = findWorktree(worktreeId)?.recentCommits[0]?.hash ?? "0000";
@@ -181,7 +167,6 @@ export function createFakeChanges(
       return { head, changes: changeOf(path).hunks };
     },
 
-    // The patch for one picked file.
     fileDiff: (worktreeId: string, paths: readonly string[]) => {
       const path = paths.at(-1) ?? "";
       const file = filesOf(worktreeId).find((f) => f.path === path);

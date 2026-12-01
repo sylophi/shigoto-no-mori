@@ -18,11 +18,8 @@ export type IconManifest = {
   folderExpanded: string;
 };
 
-// The manifest is ~440 KB of JSON that only the file pickers read, so
-// it is its own chunk, fetched when the first icon mounts, instead of
-// part of what every window (and every web page load) downloads at
-// boot. A store rather than a promise so MaterialIcon paints the
-// moment it lands.
+// The ~440 KB manifest is its own chunk, fetched when the first icon mounts.
+// A store rather than a promise, so MaterialIcon paints the moment it lands.
 const loaded = createExternalStore<IconManifest | null>(null);
 let requested = false;
 let attempts = 0;
@@ -37,9 +34,8 @@ function requestManifest(): void {
       loaded.publish(module.default as IconManifest);
     })
     .catch(() => {
-      // A failed chunk fetch (offline, mostly). The icons already
-      // mounted subscribed once and will not ask again, so this does,
-      // a few times: a chunk a deploy removed never comes back.
+      // Mounted icons subscribed once and won't ask again, so this retries.
+      // A chunk a deploy removed never comes back.
       requested = false;
       attempts += 1;
       if (attempts < MANIFEST_ATTEMPTS) {
@@ -48,7 +44,7 @@ function requestManifest(): void {
     });
 }
 
-// Null until the manifest lands. Subscribing is what asks for it.
+// Subscribing is what asks for it.
 export const iconManifestStore: ExternalStore<IconManifest | null> = {
   ...loaded,
   subscribe(listener) {
@@ -57,11 +53,8 @@ export const iconManifestStore: ExternalStore<IconManifest | null> = {
   },
 };
 
-// VS Code resolves bare extensions through its language registry rather
-// than the icon theme's fileExtensions map. The manifest reflects that,
-// so .ts/.js/.md/... aren't direct keys. We bridge to the manifest's
-// languageIds table via this small subset of VS Code's built-in
-// associations (https://code.visualstudio.com/docs/languages/identifiers).
+// VS Code resolves bare extensions through its language registry, so .ts/.js/.md aren't manifest keys.
+// This subset of its associations bridges to languageIds (https://code.visualstudio.com/docs/languages/identifiers).
 const EXTENSION_TO_LANGUAGE: Record<string, string> = {
   ts: "typescript",
   mts: "typescript",
@@ -104,9 +97,7 @@ const EXTENSION_TO_LANGUAGE: Record<string, string> = {
   hpp: "cpp",
 };
 
-// Strip a single trailing 'separator-suffix' and keep walking down to find
-// the most specific extension the manifest knows. For 'foo.test.ts' we try
-// 'test.ts' first, then 'ts'. Matches VS Code's resolution order.
+// 'foo.test.ts' tries 'test.ts', then 'ts', as VS Code does.
 function* extensionsOf(lower: string): Generator<string> {
   for (let i = 0; i < lower.length; i++) {
     if (lower[i] === ".") {
@@ -154,12 +145,7 @@ export function resolveFolderIcon(
   return map[lower] ?? (expanded ? m.folderExpanded : m.folder);
 }
 
-// Each build serves the icons under material-icons/ (the app's
-// vite.materialIcons.ts). Anchoring at `import.meta.env.BASE_URL`
-// matters for packaged Electron: electron-forge's Vite plugin builds with
-// `base: './'` so the renderer works under file://, and a leading-slash
-// path would resolve to the filesystem root instead. In dev BASE_URL is
-// "/", the dev server's root.
+// Packaged Electron builds with `base: './'` for file://, where a leading slash would resolve to the filesystem root.
 export function iconUrl(name: string): string {
   return `${import.meta.env.BASE_URL}material-icons/${name}.svg`;
 }

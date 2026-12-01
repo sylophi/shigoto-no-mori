@@ -1,7 +1,3 @@
-// The Settings page over the fixtures: Studio Mac's General section
-// with an update staged, the Appearance section with Village life on,
-// the other sections and states, and the health check and changelog
-// dialogs.
 import type { ReactNode } from "react";
 import { isMac } from "../lib/platform.ts";
 import { DeviceTabBarView } from "../views/shared/DeviceTabBarView.tsx";
@@ -113,7 +109,6 @@ const STAGED = {
   releaseDate: null,
 } as const;
 
-// The sidebar with the Settings list in place of the forest.
 export function settingsSidebar(activeId: string) {
   return (
     <SceneSidebar
@@ -194,8 +189,6 @@ function versionSection() {
   );
 }
 
-// Studio Mac's General section, an update staged and Update all
-// offered across the devices behind.
 export function SettingsGeneralScene() {
   return (
     <SceneWindowFrame
@@ -280,7 +273,6 @@ const villagerData = villagerDataView({
   villagers: 488,
 });
 
-// The Appearance section, doubutsu and Village life on.
 export function SettingsAppearanceScene() {
   return (
     <SceneWindowFrame
@@ -381,9 +373,6 @@ export function SettingsAppearanceScene() {
   );
 }
 
-// The other sections, and a peer's in its states: not reached yet,
-// read-only, loading, and its CLI read refused. The phone layout's
-// section chips, and the page while its configs load.
 export function SettingsPartsScene() {
   const macbook = deviceById(MACBOOK_ID);
   return (
@@ -473,8 +462,6 @@ export function SettingsPartsScene() {
   );
 }
 
-// The health check with two problems, one repairable, and the update's
-// news.
 export function SettingsDialogsScene() {
   return (
     <div className="grid h-full grid-cols-2 items-start gap-6 overflow-hidden bg-background p-6 text-foreground">
@@ -521,8 +508,6 @@ export function SettingsDialogsScene() {
   );
 }
 
-// This machine's keymap with `stored` over the defaults, as the section
-// lists it.
 const keymapRows = (stored?: Record<string, string>) =>
   keymapGroups(resolveKeymap(stored, { mac: isMac, desktop: true }));
 
@@ -543,7 +528,6 @@ function keyboard(
   );
 }
 
-// The Keyboard section on its defaults.
 export function SettingsKeyboardScene() {
   return (
     <SceneWindowFrame
@@ -560,8 +544,6 @@ export function SettingsKeyboardScene() {
   );
 }
 
-// The section with the palette on ⌘P, the terminal's keys refused for
-// keys the palette holds, and the terminal's toggle recording.
 export function SettingsKeyboardStatesScene() {
   return (
     <div className="grid h-full grid-cols-3 gap-8 overflow-hidden bg-background p-6 text-foreground">

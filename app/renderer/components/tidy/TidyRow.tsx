@@ -3,8 +3,6 @@ import type { RowStatus } from "@shigomori/ui/primitives/row-status.tsx";
 import type { TidyEntry } from "@shigomori/ui/views/tidy/tidyModel.ts";
 import { TidyRowView } from "@shigomori/ui/views/tidy/TidyRowView.tsx";
 
-// One worktree in the tidy list (TidyRowView), its project's icon read
-// through the scope's api.
 export function TidyRow(props: {
   entry: TidyEntry;
   checked: boolean;

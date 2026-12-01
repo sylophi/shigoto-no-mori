@@ -15,14 +15,7 @@ import {
   WORKTREE_ROUTE_PATHS,
 } from "@/lib/routePaths";
 
-// What the two sidebar rows share in behaviour (their shared look is
-// WorktreeEntryView): "am I the open one", "what's running here",
-// "where does a click go" and which marks it wears have the same
-// answers in the tree and the inbox, and answering them twice is how
-// the two silently drift.
-// `device` is a peer's row's badge, absent on this machine's. `mirror`
-// names the copy the row stands for too: its page (reached by the
-// copies' tabs on the worktree page) selects the row as well.
+// Shared so the tree's and the inbox's rows can't drift apart on these answers.
 export function useWorktreeEntry({
   worktree,
   deviceId,
@@ -46,8 +39,8 @@ export function useWorktreeEntry({
     projectId: worktree.projectId,
     worktreeId: worktree.id,
   };
-  // The peer's copy sits in a project of its own id, so its page is
-  // matched on device and worktree alone, and only for a mirrored row.
+  // The peer's copy sits in a project of its own id, so its page is matched on
+  // device and worktree alone.
   const isSelected =
     useMatch({
       from: WORKTREE_DETAIL_ROUTE_ID,
@@ -60,9 +53,7 @@ export function useWorktreeEntry({
           open.deviceId === mirror.deviceId &&
           open.worktreeId === mirrorWorktreeId),
     }) === true;
-  // A failure is only news off the worktree's pages (its console, diff
-  // and commits all sit under the detail path): on them it is on screen.
-  // This device's pages alone: the peer copy's page shows its own runs.
+  // A failure is only news off the worktree's pages, where it's already on screen.
   const onScreen = useParams({
     strict: false,
     select: (open) =>
@@ -80,7 +71,6 @@ export function useWorktreeEntry({
     open: () => void navigate({ to: WORKTREE_ROUTE_PATHS.detail, params }),
     warm: () => warm(deviceId, worktree),
     resident,
-    // Only a peer's worktree is forwarded from here.
     forwardTip: device ? forwardTip : undefined,
     marks: useSidebarMarks(),
   };

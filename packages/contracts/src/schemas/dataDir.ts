@@ -1,11 +1,9 @@
 import * as Schema from "effect/Schema";
 
-// The JSON documents a 2.x data dir keeps at its top level, which the
-// engine's store imports once (packages/engine/src/migrations). Each
-// key is decoded on its own, since a key one build can't read must not
-// cost the others. Each is as lenient as 2.x's own read of it.
+// Each key is decoded on its own, since a key one build can't read must not
+// cost the others.
 
-// registry.json: the projects, the manual order and the worktree marks.
+// registry.json
 export const RegistryFileSchema = Schema.Struct({
   // In registration order. A missing field reads as empty.
   projects: Schema.NullOr(
@@ -17,7 +15,6 @@ export const RegistryFileSchema = Schema.Struct({
       }),
     ),
   ),
-  // The sidebar's manual order, as project paths.
   projectOrder: Schema.Array(Schema.String),
   // Worktree ids marked on: only `true` counts.
   shelvedWorktrees: Schema.Record(Schema.String, Schema.Boolean),
@@ -36,7 +33,6 @@ export const RegistryFileSchema = Schema.Struct({
   }),
 });
 
-// What a shelved worktree looked like when it went on the shelf.
 export const ShelfSnapshotSchema = Schema.Struct({
   at: Schema.Int,
   head: Schema.NullOr(Schema.String),
@@ -47,8 +43,7 @@ export const ShelfSnapshotSchema = Schema.Struct({
 // when the same name is used again.
 const UseLogSchema = Schema.Array(Schema.Int);
 
-// state.json: use logs and the package scripts' arrangement, by project
-// id.
+// state.json, by project id.
 export const StateFileSchema = Schema.Struct({
   projectUseLog: Schema.Record(Schema.String, UseLogSchema),
   launcherUseLog: Schema.Record(Schema.String, UseLogSchema),

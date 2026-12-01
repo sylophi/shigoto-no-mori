@@ -14,13 +14,10 @@ import { ToneTag } from "../../primitives/row-tag.tsx";
 
 interface CarryOverRowProps {
   entry: CarryOverEntry;
-  // Where the path currently exists. Undefined while still loading.
   stat: CarryOverStat | undefined;
-  // .worktreeinclude already covers this path, so the entry will
-  // be removed the next time a worktree is created.
+  // The entry will be removed the next time a worktree is created.
   covered?: boolean;
-  // "worktreeinclude" rows come from the repo's .worktreeinclude file:
-  // always copy mode, edited in the file rather than removed here.
+  // Rows from .worktreeinclude are always copied, and edited in the file.
   origin?: "manual" | "worktreeinclude";
   onChangeMode?: (mode: CarryOverEntry["mode"]) => void;
   onRemove?: () => void;

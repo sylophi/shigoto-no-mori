@@ -18,8 +18,6 @@ import { cn } from "../../lib/utils.ts";
 
 export type NewWorktreeMode = "branch-from" | "checkout" | "pull-request";
 
-// Where a PR checkout's folder name comes from. "pr" is the numbered
-// name, "branch" is the PR's head ref, "custom" hands the field over.
 export type PrFolderSource = "pr" | "branch" | "custom";
 
 // Branch leads: it's what the folder starts on, and a control whose
@@ -30,9 +28,7 @@ const PR_FOLDER_OPTIONS = [
   { value: "custom", label: "Custom" },
 ] as const satisfies readonly SegmentedOption<PrFolderSource>[];
 
-// What the destination line leads with, per mode. The device, when there
-// is a choice of one, is spliced in after this: "... checked out on
-// MacBook into /Users/...".
+// The device, when there is a choice of one, is spliced in after this.
 const MODE_DEST_LEAD: Record<NewWorktreeMode, string> = {
   "branch-from": "A new branch created off the source. Checked out",
   checkout: "Check out the source branch",
@@ -41,7 +37,6 @@ const MODE_DEST_LEAD: Record<NewWorktreeMode, string> = {
 
 const TEXT_INPUT_CLASS = "w-full px-3 py-2 font-mono text-sm";
 
-// The page body the form sits in.
 export function NewWorktreeBodyView({ children }: { children: ReactNode }) {
   return (
     <div className={PAGE_BODY}>
@@ -50,8 +45,6 @@ export function NewWorktreeBodyView({ children }: { children: ReactNode }) {
   );
 }
 
-// The new-worktree form, drawn (NewWorktree.tsx binds it to the scoped
-// device's branches, pull requests and worktrees, and runs the create).
 export function NewWorktreeFormView({
   mode,
   onMode,
@@ -87,20 +80,15 @@ export function NewWorktreeFormView({
 }: {
   mode: NewWorktreeMode;
   onMode: (mode: NewWorktreeMode) => void;
-  // Why the pull request source can't be offered here, while it isn't
-  // the one picked.
+  // Only while the pull request source isn't the one picked.
   prOptionOff: string | undefined;
   busy: boolean;
-  // The source branch's picker (BranchCombobox).
   sourcePicker: ReactNode;
-  // The device to name in the copy, when the page offers a choice.
   deviceLabel: string | undefined;
   base: string;
-  // The branch a checkout lands on: a remote ref's local branch.
+  // A remote ref's local branch.
   checkoutBranch: string;
-  // The worktree already holding the source a checkout would land on.
   baseHolder: string | undefined;
-  // The pull request picker (PullRequestSourceView).
   prSource: ReactNode;
   branchName: string;
   onBranchName: (name: string) => void;
@@ -116,9 +104,7 @@ export function NewWorktreeFormView({
   folderTaken: boolean;
   // What the folder name was made from, when it sanitizes to nothing.
   folderSourceRaw: string;
-  // Where it lands, the folder included.
   destPath: string;
-  // A villager moving in, for a folder named after one.
   villager: ReactNode;
   cloneFiles: boolean;
   onCloneFiles: (clone: boolean) => void;
@@ -143,21 +129,16 @@ export function NewWorktreeFormView({
         onSubmit();
       }}
     >
-      {/* First, and outside the sections it governs: the pull request
-        mode hides the source field, and a toggle that moves out from
-        under the cursor as it's clicked is worse than the gap. The
-        wrapper keeps the track hugging its options, since a bare flex
-        child would stretch to the form's width. */}
+      {/* Outside the sections it governs: the pull request mode hides the
+        source field, and the toggle must not move under the cursor. */}
       <div className="space-y-2">
         <SegmentedControl
           aria-label="Worktree source mode"
           value={mode}
           onChange={onMode}
-          // Pull request leads: it's the source the form opens on, and the
-          // selected segment should be the one your eye lands on first.
-          // It stays in place when unavailable rather than dropping out,
-          // since segments that reshuffle once the availability check
-          // lands would move out from under the cursor.
+          // Pull request leads because the form opens on it. It stays in
+          // place when unavailable so segments don't reshuffle under the
+          // cursor once the availability check lands.
           options={[
             {
               value: "pull-request",

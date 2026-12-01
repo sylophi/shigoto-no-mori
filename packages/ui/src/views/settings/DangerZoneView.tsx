@@ -6,8 +6,6 @@ import { ConfirmDestructiveButton } from "../../primitives/confirm-destructive-b
 import { ModalShell } from "../../primitives/modal-shell.tsx";
 import { SectionHeading } from "../../primitives/section-heading.tsx";
 
-// This machine's nuke: everything shigomori made, gone, and the next
-// start a fresh install. DangerZone runs it.
 export function DangerZoneView({
   root,
   nuking,
@@ -17,14 +15,10 @@ export function DangerZoneView({
   onNuke,
   onRelaunch,
 }: {
-  // The data folder it deletes, tildified.
-  // Tildified, null until it is known.
   root: string | null;
   nuking: boolean;
   progress: NukeProgress | null;
-  // What a finished nuke could not do, which waits on a relaunch.
   left: NukeReport["left"] | null;
-  // Asked once: the next click nukes.
   armed: boolean;
   onNuke: () => void;
   onRelaunch: () => void;
@@ -35,7 +29,6 @@ export function DangerZoneView({
         <BlockingOverlay>{describeNukeProgress(progress)}</BlockingOverlay>
       )}
       {left !== null && (
-        // Restart is the only way on: what's left goes as the app does.
         <ModalShell
           label="Nuked"
           onClose={onRelaunch}
@@ -95,11 +88,6 @@ export function DangerZoneView({
   );
 }
 
-// Shown under the BlockingOverlay while the nuke IPC runs:
-// force-removing worktrees and reaping scripts takes seconds, and
-// letting the user keep clicking around (starting scripts, deleting
-// worktrees) mid-wipe invites the races the delete-inflight guards
-// exist to catch.
 function describeNukeProgress(progress: NukeProgress | null): string {
   if (!progress) return "Preparing…";
   switch (progress.phase) {

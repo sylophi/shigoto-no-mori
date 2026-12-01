@@ -1,7 +1,3 @@
-// The update of whichever of two devices runs the older build of the
-// app, beside the note that says so (outdatedCopy.ts), where this
-// window can ask for it. Nothing otherwise: the note says where to
-// update.
 import { useUpdateDevice } from "@/hooks/system/useUpdater";
 import { CONFIRM_QUICK_MS, useConfirmTwice } from "@/hooks/ui/useConfirmTwice";
 import { useHasLocalHost } from "@/lib/localHost";

@@ -1,7 +1,5 @@
-// Whether this machine's host answers this window: false from its link
-// dropping (the host stopped, or the shell's watchdog stopped a host
-// that went silent) until a dial lands on the host that replaces it.
-// Desktop only, since a hostless client has no host of its own.
+// False from the host link dropping until a dial lands on the host that
+// replaces it. Desktop only.
 import type { HostRestartReason } from "@shigomori/ui/views/hostBand/HostBandView.tsx";
 import type { QueryClient } from "@tanstack/react-query";
 import * as Effect from "effect/Effect";
@@ -11,16 +9,13 @@ import { createExternalStore } from "@shigomori/ui/lib/externalStore.ts";
 
 export const hostAnswering = createExternalStore(true);
 
-// Why the shell last started the host again, for the band to say.
 export const hostRestarted = createExternalStore<{
   readonly reason: HostRestartReason;
 } | null>(null);
 
-// The shell's word that it started the host again
-// (window:hostRestarted, as the new host is up), said once this
-// window's link lands there, or at once when it still reads answering
-// (its link's drop not seen yet). A window whose link never landed lived
-// through no restart: it opened in the gap.
+// Said once this window's link lands on the new host, or at once when it
+// still reads answering. A window whose link never landed lived through
+// no restart: it opened in the gap.
 export function followHostRestarts(
   restarted: Stream.Stream<HostRestartReason>,
 ): { readonly heard: Effect.Effect<void>; readonly landed: () => void } {
@@ -43,9 +38,8 @@ export function followHostRestarts(
   };
 }
 
-// The reads the host's going cut, asked again as it answers once more:
-// a read in its retries waits out React Query's backoff otherwise, and
-// one that gave up (no retry) would stay failed until a focus.
+// A read in its retries waits out React Query's backoff otherwise, and
+// one that gave up would stay failed until a focus.
 export function askAgainOnHostReturn(
   queryClient: QueryClient,
   signal: AbortSignal,
@@ -56,8 +50,7 @@ export function askAgainOnHostReturn(
         isOwnAppDrop(query.state.error) ||
         isOwnAppDrop(query.state.fetchFailureReason),
     });
-    // A read waiting out its retry's delay is cancelled first: React
-    // Query lets a fetch still out run on rather than start another.
+    // React Query lets a fetch still out run on rather than start another.
     for (const { queryKey } of cut) {
       const exact = { queryKey, exact: true };
       void queryClient
@@ -67,8 +60,6 @@ export function askAgainOnHostReturn(
   }, signal);
 }
 
-// Each time this machine's host answers again after it stopped: a
-// restart, or this window's link dialing it again.
 export function onHostReturn(listener: () => void, signal: AbortSignal): void {
   let answering = hostAnswering.get();
   const stop = hostAnswering.subscribe(() => {

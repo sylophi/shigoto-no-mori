@@ -9,13 +9,10 @@ import { useHasLocalHost } from "@/lib/localHost";
 import { queryKeysFor } from "@/lib/queryKeys";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 
-// How often the status is read again while a download runs, for its
-// progress. Nothing else moves it on its own.
+// Nothing else moves the status while a download runs.
 const DOWNLOADING_POLL_MS = 500;
 
-// This device's villager data (host/lib/VillagerData.ts): absent,
-// downloading, ready or failed. Never asked on a web client, which has
-// no device of its own and offers no Village life.
+// Never asked on a web client, which has no device of its own.
 export function useVillagerDataStatus({ enabled = true } = {}) {
   const hasLocalHost = useHasLocalHost();
   return useQuery({
@@ -26,7 +23,6 @@ export function useVillagerDataStatus({ enabled = true } = {}) {
   });
 }
 
-// The read itself, shared with callers outside React.
 export function villagerDataStatusQueryOptions(api: RendererApi) {
   return queryOptions<VillagerDataStatus>({
     queryKey: queryKeysFor(api.deviceId).villagerData(),
@@ -35,8 +31,6 @@ export function villagerDataStatusQueryOptions(api: RendererApi) {
   });
 }
 
-// The status and the three commands, for the Settings control. Each
-// command answers with the new status, which lands in the cache as is.
 export function useVillagerData() {
   const api = useApi();
   const queryClient = useQueryClient();

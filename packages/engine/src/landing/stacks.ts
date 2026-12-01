@@ -1,4 +1,3 @@
-// Landing's stacks: the stacked pull requests a merge lands together, in order.
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -27,9 +26,7 @@ export const makeStacks = ({
   Effect.gen(function* () {
     const github = yield* GitHub.GitHub;
     const { refuse } = pullRequests;
-    // What a stack's merge or cleanup reads first, at once: the trunk, the
-    // page of PRs and, for a merge, GitHub's stack object. A failure is
-    // reported in that order, whichever came back first.
+    // A failure is reported in that order, whichever came back first.
     const lookupStack = (
       target: Effect.Effect<Worktrees.PrimaryTarget, LandingRefused>,
       project: RegisteredProject,
@@ -55,9 +52,6 @@ export const makeStacks = ({
       });
     type StackLookups = Effect.Success<ReturnType<typeof lookupStack>>;
 
-    // The full chain under `number`, bottom first, ending in it: the page's
-    // rows, then the layers that fell off it, one lookup each, until the
-    // base is the trunk or has no PR.
     const stackChain = (
       project: RegisteredProject,
       number: number,
@@ -97,8 +91,6 @@ export const makeStacks = ({
         return chain;
       });
 
-    // The PRs a stack merge lands, bottom first: the open ones. A closed PR
-    // under an open one breaks the stack, and a draft isn't mergeable.
     const stackMergeSet = (
       chain: ReadonlyArray<PullRequestSummary>,
       verb: LandingRefused["verb"],
@@ -130,10 +122,6 @@ export const makeStacks = ({
         return set;
       });
 
-    // A resolved set landed the way the stack allows: GitHub's own merge
-    // when it knows the stack, one PR at a time otherwise, each above the
-    // bottom retargeted at the trunk first. Answers whether a merge queue
-    // took the stack instead of landing it.
     const mergeStackSet = (
       project: RegisteredProject,
       number: number,
@@ -212,10 +200,8 @@ export const makeStacks = ({
         return false;
       });
 
-    // A merge just asked for, as GitHub reports it once it has taken it:
-    // merged, or in the merge queue. GitHub can report the PR as it was
-    // for a moment after `gh pr merge` returns, so it is read a second
-    // apart for twenty seconds at most. Past that, the last answer.
+    // GitHub can report the PR as it was for a moment after `gh pr merge`
+    // returns.
     const mergedOrQueued = (repo: string, number: number) =>
       Effect.gen(function* () {
         const deadline = (yield* elapsedMillis) + SETTLE_TIMEOUT_MS;
@@ -234,10 +220,8 @@ export const makeStacks = ({
         }
       });
 
-    // GitHub recomputes a PR's mergeability after a retarget, and merging
-    // in that window fails with a bare "not mergeable". Waits for the
-    // verdict, a second apart for twenty seconds at most: the merge itself
-    // is the real check.
+    // GitHub recomputes mergeability after a retarget, and merging in that
+    // window fails with a bare "not mergeable". The merge itself is the real check.
     const settleMergeability = (repo: string, number: number) =>
       Effect.gen(function* () {
         const deadline = (yield* elapsedMillis) + SETTLE_TIMEOUT_MS;

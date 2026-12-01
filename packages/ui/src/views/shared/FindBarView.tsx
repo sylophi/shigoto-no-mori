@@ -4,28 +4,23 @@ import { IconButton } from "../../primitives/icon-button.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { cn } from "../../lib/utils.ts";
 
-// The find bar's switch, as a view that shows text takes it.
 export interface FindToggle {
   readonly open: boolean;
   readonly keys: string;
   readonly onToggle: () => void;
 }
 
-// The open find bar, as a view that shows text takes it.
 export interface FindBar {
   readonly inputRef: Ref<HTMLInputElement>;
   readonly query: string;
   readonly onQuery: (query: string) => void;
   readonly count: number;
-  // The match shown, from 0.
+  // From 0.
   readonly current: number;
   readonly onStep: (by: 1 | -1) => void;
   readonly onClose: () => void;
 }
 
-// What opens the find bar, or closes it, beside a view's other
-// controls: the find keys' other way in, and a phone's only one.
-// Compact in the file viewer's slimmer bar.
 export function FindButtonView({
   open,
   keys,
@@ -46,9 +41,6 @@ export function FindButtonView({
   );
 }
 
-// The find strip over a diff or a file: what to find, which match of
-// how many is shown, and the way to the others. Enter steps forward,
-// Shift+Enter back, and Escape closes it.
 export function FindBarView({
   inputRef,
   query,

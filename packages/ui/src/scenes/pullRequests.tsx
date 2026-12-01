@@ -1,7 +1,3 @@
-// A worktree's pull request over the fixtures: the dialog that creates
-// one, the merge box in the states its PR goes through, the section a PR
-// gets on a page not named by it, with the stack it sits in, and the
-// boxes that clean up after a PR closed or merged.
 import { ModalBox } from "../primitives/modal-shell.tsx";
 import { StaticPopover } from "../primitives/popover.tsx";
 import { CreatePullRequestDialogView } from "../views/newPullRequest/CreatePullRequestDialogView.tsx";
@@ -48,15 +44,12 @@ const GECKO = worktreeNamed(
 const PRS: Record<string, PullRequest> = unposedPullRequests(SM.id);
 const OWN_BRANCH = "v2-exp/remote-ui-flows";
 
-// A branch's PR as the fake host poses it by the same query.
 function detail(branch: string, query = ""): PullRequestDetail {
   const pr = posedPullRequestDetail(branch, query);
   if (!pr) throw new Error(`no fixture pull request for ${branch}`);
   return pr;
 }
 
-// The merge box as the MergeBox container draws it for `pr`, squash
-// being the repo's method, with `controls` over what it would work out.
 function mergeBox(
   pr: PullRequestDetail,
   controls: Partial<MergeControls> | null = {},
@@ -108,7 +101,6 @@ function mergeBox(
   );
 }
 
-// happy-hummingbird's page leads with its PR's merge box.
 export function pullRequestLead() {
   return <PullRequestBodyView mergeBox={mergeBox(detail(OWN_BRANCH))} />;
 }
@@ -236,9 +228,6 @@ export function PullRequestPartsScene() {
   );
 }
 
-// The create pull request dialog on a stacked branch, its base the
-// branch below it, written with a screenshot attached and a recording
-// still uploading, a reviewer and a label picked.
 export function CreatePullRequestScene() {
   return (
     <div className="flex h-full items-center justify-center bg-background p-6 text-foreground">

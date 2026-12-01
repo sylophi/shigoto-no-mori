@@ -13,8 +13,8 @@ export function packageScriptsQuery(
       api.run(api.packageScripts.list({ projectId, worktreeId }), {
         signal,
       }),
-    // Lock the sorted order while cached so a script bumping its use
-    // count doesn't reshuffle the list mid-interaction.
+    // A script bumping its use count must not reshuffle the list
+    // mid-interaction.
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

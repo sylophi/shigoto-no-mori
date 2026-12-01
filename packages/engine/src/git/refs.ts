@@ -1,4 +1,3 @@
-// Git's refs and objects: resolving a name, reading an object, writing a ref.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -39,11 +38,9 @@ export const makeRefs = ({ running }: { readonly running: RunningArea }) =>
       return yield* Effect.option(verifyRev(cwd, ref));
     });
 
-    // A ref's commit, none when it isn't there, and a failure when git
-    // can't tell: only `--verify --quiet`'s exit 1 means missing (a
-    // packed-refs git can't parse exits otherwise), and even then git
-    // answers a ref it can't open as missing, so its loose file still
-    // there, or a packed-refs it can't read, says it is not.
+    // Only `--verify --quiet`'s exit 1 means missing, and even then git
+    // answers a ref it can't open as missing, so a loose file still there or
+    // an unreadable packed-refs fails instead.
     const readRef = Effect.fn("Git.readRef")(function* (
       cwd: string,
       ref: string,
@@ -94,8 +91,6 @@ export const makeRefs = ({ running }: { readonly running: RunningArea }) =>
       ]);
     });
 
-    // merge-base --is-ancestor answers with its exit code: 0 yes, 1 no,
-    // anything else a real failure.
     const isAncestor = Effect.fn("Git.isAncestor")(function* (
       cwd: string,
       ancestor: string,
@@ -116,7 +111,6 @@ export const makeRefs = ({ running }: { readonly running: RunningArea }) =>
       );
     });
 
-    // The commit `ref` names, or a refusal that says there is none.
     const resolveCommit = Effect.fn("Git.resolveCommit")(function* (
       cwd: string,
       ref: string,
@@ -126,7 +120,6 @@ export const makeRefs = ({ running }: { readonly running: RunningArea }) =>
       return tip.value;
     });
 
-    // HEAD, refused where it has moved on from `expectHead`.
     const headAt = Effect.fn("Git.headAt")(function* (
       cwd: string,
       expectHead: string | undefined,
@@ -144,7 +137,6 @@ export const makeRefs = ({ running }: { readonly running: RunningArea }) =>
       return head;
     });
 
-    // The upstream by its name ("origin/feature"), none without one.
     const upstreamName = Effect.fn("Git.upstreamName")(function* (cwd: string) {
       return yield* run(cwd, [
         "rev-parse",
@@ -173,11 +165,8 @@ export const makeRefs = ({ running }: { readonly running: RunningArea }) =>
       );
     });
 
-    // Leaves out what any remote has, as unpushedCount does.
     const NOT_ON_A_REMOTE = ["--not", "--remotes", "--not"];
 
-    // HEAD's own commits past `ref`: how many, how many of them are
-    // merges, and how many no remote has.
     const ownCommitCounts = Effect.fn("Git.ownCommitCounts")(function* (
       cwd: string,
       ref: string,

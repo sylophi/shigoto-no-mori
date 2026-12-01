@@ -1,13 +1,3 @@
-// The live things a card lists, bound to what they run on. An agent
-// waiting on you is drawn as it is (AgentItemView). A script: its
-// output (the console takes up the run's output whichever window or
-// device started it, hooks/scripts/useScriptRunner.ts), a restart and a
-// stop. A terminal: its worktree's page with the drawer on its tab, and
-// its close. A mirror: how it is doing, and its manage dialog (status,
-// history, pause, the ignore rule, stop) under the device running it,
-// as the worktree's Mirror button opens it. A forward: the local
-// address it answers on, the worktree's Ports dialog to move it to
-// another local port, and its stop, which never needs the peer.
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { PortForwardSummary } from "@shigomori/contracts/modules/portForward";
@@ -37,15 +27,13 @@ import {
   TerminalItemView,
 } from "@shigomori/ui/views/live/LiveItemsView.tsx";
 
-// A device inline, by its id.
 function DeviceName({ deviceId }: { deviceId: string }) {
   const icon = useDeviceIcon(deviceId);
   const name = useDeviceProperName(deviceId);
   return <DeviceNameView icon={icon} name={name} />;
 }
 
-// Under the card's scope (LiveCard), so the runner reads and drives
-// the run on the device it runs on, as a worktree's script row does.
+// Under the card's scope, so the runner drives the run on its own device.
 export function ScriptItem({
   deviceId,
   run,
@@ -59,8 +47,7 @@ export function ScriptItem({
     run.slot,
   );
   const deviceName = useDeviceProperName(deviceId);
-  // Starts again only once the run is stopped: a start beside a run
-  // that would not stop is a second dev server on the same port.
+  // Only once the run is stopped, or it starts a second dev server on the same port.
   const restart = useMutation({
     mutationFn: async () => {
       if (!(await stop())) throw new Error("The running script didn't stop.");
@@ -88,8 +75,6 @@ export function ScriptItem({
   );
 }
 
-// Under the card's scope, as ScriptItem is, so its close reaches the
-// device the terminal runs on.
 export function TerminalItem({
   deviceId,
   terminal,
@@ -99,7 +84,6 @@ export function TerminalItem({
   deviceId: string;
   terminal: Terminal;
   index: number;
-  // Its worktree's only terminal.
   last: boolean;
 }) {
   const { toTerminalOn } = useWorktreeNav();
@@ -153,7 +137,6 @@ function SessionItem({
 }) {
   const { session, runnerDeviceId, runnerApi, engine, engineFailure } = mirror;
   const [open, setOpen] = useState(false);
-  // The runner going away takes the dialog with it.
   if (open && runnerApi === undefined) setOpen(false);
   const managed = useMirrorView(
     {
@@ -201,7 +184,6 @@ export function ForwardItem({
   worktree,
 }: {
   forward: PortForwardSummary;
-  // The worktree it was switched on from, whose Ports dialog moves it.
   worktree: Worktree | undefined;
 }) {
   const [open, setOpen] = useState(false);

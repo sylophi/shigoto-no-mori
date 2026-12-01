@@ -1,14 +1,5 @@
-// The phone layout's primary navigation: the sidebar's two views and
-// Devices and Settings, as thumb-sized tabs along the bottom edge. The
-// footer's Live button has no tab, so a phone reaches Live only by its
-// URL. A tab lights on its page exactly (the rule the sidebar's nav
-// buttons follow, SidebarNavActionsView), and for everything else the
-// forest tab the layout preference names lights, since every other page
-// (Live aside) is reached from one of them (the forest page keeps that
-// preference in step with its route). Plain mode draws a card band with an
-// accent pill on the current tab. The data-slot hooks let doubutsu
-// restyle the bar as a cream tray with a leaf-green sticker on the
-// current tab (doubutsu.css).
+// Live has no tab, so a phone reaches it only by its URL. A page that
+// isn't a tab's lights the forest tab the layout preference names.
 import {
   Inbox,
   MonitorSmartphone,
@@ -57,15 +48,10 @@ const TABS: readonly [Tab, ...Tab[]] = [
   },
 ];
 
-// The forest tab a view lives on: where a page stacked over the forest
-// returns to, and what lights while it is open.
 export function forestTabFor(view: SidebarView): Tab {
   return TABS.find((tab) => tab.pathname === `/forest/${view}`) ?? TABS[0];
 }
 
-// Whether a path is one of the tab pages themselves (or the dispatcher
-// that lands on one), as opposed to a page stacked over the forest,
-// which the shell puts a back bar over.
 export function isTabRoute(pathname: string): boolean {
   return pathname === "/" || TABS.some((tab) => tab.pathname === pathname);
 }
@@ -76,12 +62,10 @@ export function PhoneTabBarView({
   updateReady,
   onNavigate,
 }: {
-  // The page on screen, and the forest view the layout preference
-  // names, which lights for every page that isn't a tab's.
   pathname: string;
   view: SidebarView;
-  // The Settings tab is the phone's Settings icon, so it wears the
-  // sidebar's update dot (SidebarNavActionsView).
+  // The Settings tab stands for the sidebar's Settings icon and its update
+  // dot.
   updateReady: boolean;
   onNavigate: (to: Tab["to"]) => void;
 }) {

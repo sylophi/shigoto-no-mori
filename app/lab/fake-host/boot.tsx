@@ -1,6 +1,3 @@
-// Fake host boot: the shared renderer boot on the fixture bridge, plus the
-// memory-router handle on window.fakeHost so a weblab session can
-// navigate without a reload.
 import { ClerkProvider } from "@clerk/electron/react";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { mountWindow, startApp } from "@/boot";
@@ -8,8 +5,6 @@ import { pageRoot } from "@/lib/themeRoot";
 import type { RendererApi } from "@/lib/runtime/pageApi";
 import { poseToday } from "@shigomori/ui/hooks/useToday.ts";
 
-// ?today=MM-DD (or YYYY-MM-DD): the calendar day the fake host poses, for a
-// villager's birthday without touching the clock.
 const today = new URLSearchParams(location.search)
   .get("today")
   ?.match(/^(?:(\d{4})-)?(\d{2})-(\d{2})$/);
@@ -30,8 +25,7 @@ export function bootFakeHost({ api }: { api: RendererApi }): void {
   }
   window.fakeHost.navigate = (to: string) => router.navigate({ to });
 
-  // URL-posed initial route (see main.tsx). Deferred a tick so the
-  // router mounts on "/" first, matching a real navigation.
+  // Deferred a tick so the router mounts on "/" first, as a real navigation.
   const posedRoute = new URLSearchParams(location.search).get("to");
   if (posedRoute !== null) {
     setTimeout(() => void router.navigate({ to: posedRoute }), 50);

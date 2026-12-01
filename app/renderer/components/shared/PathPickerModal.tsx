@@ -1,7 +1,3 @@
-// The folder browser (PathPickerView) in a modal. The caller lists the
-// browsed folder through its own hook (carry-over unions every
-// checkout, a pull reads its source worktree, the leave-out preset
-// unions every device), for the folder `usePathSteps` spells.
 import { useState } from "react";
 import {
   PathPickerView,
@@ -12,11 +8,7 @@ import {
 import { ModalShell } from "@shigomori/ui/primitives/modal-shell.tsx";
 import { useRuntimeInfo } from "@/hooks/system/useRuntimeInfo";
 
-// The folders stepped into, outermost first, and the browsed folder
-// they spell, root-relative ("" at the root). Relative rather than
-// absolute because the listing may be a union across checkouts or
-// devices: a folder may exist in a worktree and not in the primary, or
-// on a peer and not here.
+// Root-relative because the listing may be a union across checkouts or devices.
 export function usePathSteps<E extends PickerEntry>() {
   const [parents, setParents] = useState<readonly E[]>([]);
   return {
@@ -32,7 +24,6 @@ export function PathPickerModal<E extends PickerEntry>({
   ...props
 }: PathPickerProps<E> & {
   steps: ReturnType<typeof usePathSteps<E>>;
-  // The listing of the folder `steps` spells.
   listing: PathListing<E>;
 }) {
   const { data: runtime } = useRuntimeInfo();

@@ -1,8 +1,3 @@
-// The doubutsu palette catalog behind Settings > Appearance: what each
-// pick is called, and how a stored client config decodes into the
-// doubutsu flag and the two picks. The ids are the schema's
-// (packages/contracts/src/schemas/config.ts), and the colors the stylesheets' (DESIGN.md,
-// "Theming").
 import {
   type ClientConfig,
   clientSetting,
@@ -22,17 +17,11 @@ export const DEFAULT_DARK_THEME: DarkTheme = "charcoal";
 export interface ThemeOption<Id extends string> {
   id: Id;
   label: string;
-  // The swatch's tooltip in the picker.
   blurb: string;
-  // Alternates to this palette that differ in a detail (latte's
-  // greens), off the picker. Only the hidden hotkey reaches them
-  // (hooks/ui/usePaletteVariantHotkey.ts), and it steps light picks
-  // alone. The swatch stands for them all: it shows chosen, in the
-  // variant's colors, while one is the pick.
+  // Off the picker, reached only by the hidden hotkey, which steps light picks alone.
   variants?: readonly Id[];
 }
 
-// Whether a pick is this swatch's palette or one of its variants.
 export function optionHolds<Id extends string>(
   option: ThemeOption<Id>,
   id: Id,
@@ -40,9 +29,6 @@ export function optionHolds<Id extends string>(
   return option.id === id || (option.variants?.includes(id) ?? false);
 }
 
-// The pick after this one in its swatch's cycle (the palette, then
-// each variant, then round again), or null for a swatch without
-// variants.
 export function nextVariant<Id extends string>(
   options: readonly ThemeOption<Id>[],
   id: Id,
@@ -88,8 +74,6 @@ export const DARK_THEMES: readonly ThemeOption<DarkTheme>[] = [
   { id: "twilight", label: "Twilight", blurb: "Dusk plum, a wisteria glow" },
 ];
 
-// The appearance settings the overlay reads: the doubutsu flag, and the pick
-// each appearance wears while it is on.
 export interface DoubutsuPicks {
   doubutsu: boolean;
   light: LightTheme;
@@ -106,8 +90,6 @@ export function resolveDoubutsuPicks(
   };
 }
 
-// The picks as the client config stores them: each omitted at its
-// list's default.
 export function storedPicks(
   light: LightTheme,
   dark: DarkTheme,
@@ -118,7 +100,6 @@ export function storedPicks(
   };
 }
 
-// The palette the current appearance wears, or null with doubutsu off.
 export function activeTheme(
   picks: DoubutsuPicks,
   resolved: "light" | "dark",
@@ -127,9 +108,7 @@ export function activeTheme(
   return resolved === "dark" ? picks.dark : picks.light;
 }
 
-// The pair a pick sits in: its swatch's column, where the light list
-// stacks over the dark one. An unknown pick (a newer build's) is the
-// first pair.
+// An unknown pick (a newer build's) is the first pair.
 function pairOf<Id extends string>(
   options: readonly ThemeOption<Id>[],
   id: Id,
@@ -140,8 +119,6 @@ function pairOf<Id extends string>(
   );
 }
 
-// The other half of a pick's pair, for the pickers while rotation
-// holds the two together.
 export function darkTwin(light: LightTheme): DarkTheme {
   return DARK_THEMES[pairOf(LIGHT_THEMES, light)]?.id ?? DEFAULT_DARK_THEME;
 }
@@ -156,11 +133,7 @@ const ROTATION_MS: Record<Exclude<ThemeRotation, "launch">, number> = {
   weekly: 7 * 24 * HOUR_MS,
 };
 
-// The rotation's next turn, if one is due: the pair after the light
-// pick's, round to the first after the last, stamped `now`. Null with
-// rotation or doubutsu off. A launch is a moment like any other to
-// the timed rotations. A stamp ahead of `now` is a clock set back since
-// the last turn, which turns again rather than waiting the clock out.
+// A stamp ahead of `now` is a clock set back, which turns again rather than waiting the clock out.
 export function rotationTurn(
   config: ClientConfig,
   now: number,
@@ -180,10 +153,7 @@ export function rotationTurn(
   return { ...storedPicks(light, darkTwin(light)), themeRotatedAt: now };
 }
 
-// The rotation as the client config's owner turns it (the desktop's
-// main process, a web tab's shell): the launch's turn once in the
-// owner's life, however many windows open or reload in it, and a timed
-// one whenever a check finds it due.
+// The launch's turn comes once in the owner's life, however many windows open or reload in it.
 export function rotationOwner(): (
   config: ClientConfig,
   now: number,

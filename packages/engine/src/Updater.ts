@@ -1,18 +1,5 @@
-// The update pipeline behind `sm update`. It works on the same files
-// under the data dir as the app and a v2 Go sm, so any of them picks up
-// where another left off:
-//   check  find the release to move to: read the repo's release list
-//          and pick for itself (updateFeed.ts pickRelease). When GitHub
-//          can't answer, ask the update.electronjs.org feed, which
-//          compares versions itself (204 up to date, 200 the release's
-//          zip) but hides prereleases.
-//   stage  download the release into updates/, verify and unpack it,
-//          and park it in updates/staged with a manifest the app reads
-//          too.
-//   swap   put the staged copy in place of the installed app.
-// How an OS verifies and swaps is its install's (updater/installation.ts):
-// a Mac's trust is Apple's code signature, Linux's and Windows' the
-// digest GitHub names for the download. Every verification failure
+// Works on the same files under the data dir as the app and a v2 Go sm, so
+// any of them picks up where another left off. Every verification failure
 // refuses the update.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -55,50 +42,37 @@ export type { Progress, Running, UpdateInput } from "./updater/documents.ts";
 export class Updater extends Context.Service<
   Updater,
   {
-    // --check: one feed request and no download. The only file it may
-    // touch is the release list copy a prerelease build keeps.
+    // The only file it may touch is the release list copy a prerelease build keeps.
     readonly check: (
       input: UpdateInput,
     ) => Effect.Effect<
       UpToDate | UpdateAvailable,
       UpdatesUnavailable | QueryError
     >;
-    // Check, download and verify into updates/staged, short of
-    // installing. The app's periodic check runs this, and `update` stages
-    // the same way first, so the app and the terminal share one pipeline.
     readonly stage: (
       input: UpdateInput,
     ) => Effect.Effect<UpToDate | Staged, UpdatesUnavailable | StageError>;
-    // The full update: stage, then install. With no app running the
-    // bundle is swapped here and nothing is launched. A running app is
-    // asked to restart into it instead (the request file), so its
-    // confirmation shows where the user can see it.
+    // With no app running the bundle is swapped here and nothing is launched.
+    // A running app is asked to restart into it, so its confirmation shows.
     readonly update: (
       input: UpdateInput,
     ) => Effect.Effect<
       UpToDate | Updated,
       UpdatesUnavailable | StageError | InstallError | HandoffFailed
     >;
-    // The staged update a build at `version` can restart into: newer
-    // than it, its bundle there. The app offers it before any check.
+    // Newer than `version`, its bundle there.
     readonly staged: (
       version: string,
     ) => Effect.Effect<Option.Option<StagedManifest>>;
-    // The staged update put in place now by the app it replaces, which
-    // restarts into it on its own (a Linux host, whose unit starts it
-    // again once it exits).
+    // The replaced app restarts into it on its own (a Linux host's unit starts it again).
     readonly install: (
       running: Running,
     ) => Effect.Effect<StagedManifest, NotInBundle | InstallError>;
-    // --finish-install: the detached installer the app spawns as it quits
-    // to restart. Waits for the app's pid to exit, swaps the staged
-    // bundle in and relaunches the app. Headless, so every outcome goes
-    // to updates/install.log as well.
+    // Headless, so every outcome goes to updates/install.log as well.
     readonly finishInstall: (input: {
       readonly running: Running;
       readonly appPid: number;
-      // A test build's update stand-ins, which the relaunched app gets,
-      // and its debugging port, so the lab drives the app it brings back.
+      // Passed to the relaunched app so the lab drives the app it brings back.
       readonly feedUrl?: string;
       readonly releasesUrl?: string;
       readonly debugPort?: string;

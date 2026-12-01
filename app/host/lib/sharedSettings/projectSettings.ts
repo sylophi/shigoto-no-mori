@@ -1,11 +1,5 @@
-// A project's synced settings (contracts' SYNCED_PROJECT_SETTINGS)
-// follow its repo to every device holding it while the repo's sync is
-// on (Configure's "All devices" tab), through the shared settings:
-// turning it on carries the settings of the project it was turned on
-// for, an edit made anywhere after is stamped there (engine Config.ts),
-// and each device takes the entries of its projects' repos into their
-// settings. Matched by repo identity, so two checkouts of one repo here
-// take the same settings too.
+// Matched by repo identity, so two checkouts of one repo here take the same
+// settings too.
 import type {
   ProjectRow,
   SharedSettingsDoc,
@@ -29,7 +23,6 @@ import * as Registry from "@shigomori/engine/Registry";
 import { findProject } from "../projects";
 import * as SharedSettingsStore from "./store";
 
-// What the entries of a project's synced settings would hold.
 const syncedValues = (project: Registry.RegisteredProject) =>
   Effect.flatMap(EngineConfig.Config, (config) =>
     Effect.map(
@@ -69,8 +62,7 @@ const level = Effect.fnUntraced(function* (
     row.identity,
     local,
   );
-  // Only a branch this checkout has: one on a remote it lacks keeps the
-  // one it has.
+  // One on a remote this checkout lacks keeps the one it has.
   const branchHere =
     defaultBranch !== undefined &&
     (yield* (yield* Git.Git).hasCommit(row.path, defaultBranch));
@@ -83,14 +75,12 @@ const level = Effect.fnUntraced(function* (
   );
 });
 
-// Every project leveled at launch, then again whenever the shared
-// settings move or a project comes or goes, while any repo's sync is on.
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const changes = yield* (yield* StoreChanges.StoreChanges).subscribe;
     const wake = yield* Latch.make(true);
-    // The projects' identities cost git a few runs each, so they are
-    // read again only when the projects change.
+    // Identities cost git a few runs each, so they are read again only when the
+    // projects change.
     let relist = true;
     let rows: readonly ProjectRow[] = [];
     yield* changes.pipe(

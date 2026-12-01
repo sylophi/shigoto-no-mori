@@ -1,9 +1,5 @@
-// Git's commit from the changes page. The page keeps its own ticks
-// rather than reading them off the index, so this is where they become
-// one: the index goes back to HEAD, the ticked files go in whole, the
-// files ticked by hunk go in as HEAD plus their picked changes, and git
-// commits that. Whatever was staged before (an agent's `git mv`, a
-// terminal's `git add`) goes in only if it is ticked.
+// The changes page keeps its own ticks rather than reading them off the
+// index. Whatever was staged before goes in only if it is ticked.
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -77,12 +73,8 @@ export const makeCommit = ({
         ]);
       });
 
-    // Hooks run as they would in a terminal, and their output rides
-    // along in the failure. A commit git refuses (a hook, no identity),
-    // or one cut short (the app quitting during a long hook, a caller
-    // gone) before it made its commit, puts the index back the way it
+    // A commit git refuses or one cut short puts the index back the way it
     // was, so what a terminal or an agent had staged survives it.
-    // Answers with the new commit, short.
     const commitPicks = Effect.fn("Git.commitPicks")(function* (
       worktree: string,
       message: CommitRequest,
@@ -103,10 +95,9 @@ export const makeCommit = ({
             Effect.orElseSucceed(() => ""),
           );
           const before = yield* headOf;
-          // Put back under git's own lock, so no other git (a terminal's
-          // commit) writes the index meanwhile, and only while HEAD is
-          // where it was: an index no commit was made from. A lock some
-          // git holds leaves the index to it.
+          // Under git's own lock, so no other git writes the index meanwhile,
+          // and only while HEAD is where it was. A lock some git holds leaves
+          // the index to it.
           const restore = Effect.gen(function* () {
             const lock = `${indexFile}.lock`;
             // Taken empty, so a lock this made is never one a failed write

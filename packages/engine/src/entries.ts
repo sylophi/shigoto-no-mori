@@ -1,7 +1,3 @@
-// Whole folder entries: whether one is there, whether it is a folder,
-// copying a tree as `cp` does, linking a folder and removing an empty
-// one. The calls Effect's FileSystem lacks (rmdir, a link's type) are
-// Node's, as in executables.ts.
 import { rmdir, symlink } from "node:fs/promises";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -16,8 +12,7 @@ import { errorMessageOf } from "@shigomori/contracts/errors";
 
 export { copyEntries } from "./entries/windows.ts";
 
-// Whether anything is at a path: a file, a folder, or a symlink, a
-// dangling one included.
+// A dangling symlink included.
 export const entryExists = (fs: FileSystem.FileSystem, file: string) =>
   fs.readLink(file).pipe(
     Effect.as(true),
@@ -25,27 +20,23 @@ export const entryExists = (fs: FileSystem.FileSystem, file: string) =>
     Effect.orElseSucceed(() => false),
   );
 
-// Whether a folder is at a path, through a symlink to one too.
 export const isDirectory = (fs: FileSystem.FileSystem, file: string) =>
   fs.stat(file).pipe(
     Effect.map((info) => info.type === "Directory"),
     Effect.orElseSucceed(() => false),
   );
 
-// A stat's mtime, epoch ms, 0 when it has none.
 export const mtimeOf = (info: FileSystem.File.Info) =>
   Option.match(info.mtime, {
     onNone: () => 0,
     onSome: (date) => date.getTime(),
   });
 
-// What the copy said, for a report that carries it.
 export const copyFailure = (error: CopyFailed): string =>
   errorMessageOf(error.cause);
 
-// A tree copied to a destination that isn't there, to be renamed to
-// `landsAt`, a link as a link. `keepTimes` keeps the times and modes
-// too, which a volume that can't hold them fails.
+// `keepTimes` keeps the times and modes too, which a volume that can't hold
+// them fails.
 export const copyTree = (
   spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
   from: string,
@@ -61,7 +52,6 @@ export const copyTree = (
   })();
 };
 
-// `cp -R -P`, `-p` to keep the times and modes.
 const cpTree = (
   spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
   from: string,
@@ -82,22 +72,20 @@ const cpTree = (
     }
   }).pipe(
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-    // A cp that never started, in the platform's words.
     Effect.catchTag("CommandError", ({ cause }) =>
       Effect.fail(new CopyFailed({ to, cause })),
     ),
   );
 
-// A link at `at` to the folder `target`: on Windows a junction, which
-// needs none of the privilege a symbolic link does there.
+// On Windows a junction, which needs none of the privilege a symbolic link
+// does there.
 export const linkFolder = (target: string, at: string) =>
   Effect.tryPromise({
     try: () => symlink(target, at, "junction"),
     catch: errorMessageOf,
   });
 
-// rmdir, which takes only an empty folder: something written there
-// since keeps it. Answers whether it went. Windows has no rmdir program.
+// Something written there since keeps it. Windows has no rmdir program.
 export const removeEmptyFolder = (
   spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
   dir: string,

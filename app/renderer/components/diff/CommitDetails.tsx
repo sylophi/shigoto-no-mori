@@ -12,11 +12,6 @@ import {
   CommitDetailsView,
 } from "@shigomori/ui/views/diff/CommitDetailsView.tsx";
 
-// Under a commit's title on its page: the rest of its message, and what
-// can be done with it, as buttons rather than a menu to find. The moves
-// that rewrite it only show while no remote has it. A commit only the
-// remote has (its side of a split) says so, and only copies, as does
-// every commit on a peer that takes no commands from here.
 export function CommitDetails({
   worktree,
   commit,
@@ -29,7 +24,6 @@ export function CommitDetails({
   // Where it sits on HEAD's line, newest first.
   index: number;
   rewrite: CommitRewrite;
-  // The upstream, for a commit only it has.
   onlyOn?: string;
 }) {
   const nav = useWorktreeNav();
@@ -42,8 +36,7 @@ export function CommitDetails({
       commit.hash,
     ),
   );
-  // A rewrite gives this commit a new hash at the same place on the
-  // line (a squash folds it into the one below, which takes its place),
+  // A rewrite gives this commit a new hash at the same place on the line,
   // so the page follows it there, or to the head past the row's reach.
   const actions = useCommitActions(worktree, (rewritten) => {
     const next =
@@ -58,7 +51,6 @@ export function CommitDetails({
       hash={commit.hash}
       description={
         message?.description && (
-          // Folded again for another commit.
           <CommitDescription
             key={commit.hash}
             description={message.description}
@@ -92,7 +84,6 @@ export function CommitDetails({
   );
 }
 
-// The message, measured whether it is cut down.
 function CommitDescription({ description }: { description: string }) {
   const [expanded, setExpanded] = useState(false);
   const [ref, truncated] = useIsTruncated<HTMLParagraphElement>(description);
@@ -101,7 +92,6 @@ function CommitDescription({ description }: { description: string }) {
       description={description}
       expanded={expanded}
       onToggle={() => {
-        // Folded, it shows its start, wherever it was scrolled to.
         if (expanded && ref.current) ref.current.scrollTop = 0;
         setExpanded(!expanded);
       }}

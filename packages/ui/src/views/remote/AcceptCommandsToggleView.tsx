@@ -1,20 +1,5 @@
-// "Allow control from other devices": whether THIS machine runs the
-// commands the account's other devices send it. The decision sits on the
-// machine being driven, in its own registry row, because that is the
-// machine whose owner is exposing something. There is nothing to
-// configure per peer: every device on the account is the same
-// person's, so the only question is whether this one takes orders at
-// all. Off, its projects, worktrees, changes and pull requests still
-// show everywhere. Only the reads a grant line covers (GRANTS) wait
-// for it.
-//
-// It is the loudest switch in the app (a peer holding it can edit the
-// setup script and then run it, which is any command as the user, over
-// the tunnel from anywhere), so its row sits in a panel of its own that
-// spells out what the grant covers and tints while it is on.
-//
-// Written immediately through the host store, never staged in a form:
-// flipping it is the whole action.
+// The loudest switch in the app: a peer holding it can edit the setup
+// script and then run it, which is any command as the user.
 import {
   Cable,
   Eye,
@@ -31,8 +16,6 @@ import { cn } from "../../lib/utils.ts";
 import { GRANTS, type GrantId } from "@shigomori/contracts/grants";
 import { ToneTag } from "../../primitives/row-tag.tsx";
 
-// The consent lines are the contract's (packages/contracts/src/grants.ts),
-// each the line a remote gated call names. The icons are this panel's.
 const GRANT_ICONS: Record<GrantId, LucideIcon> = {
   runCommands: SquareTerminal,
   changeCode: GitBranch,
@@ -47,9 +30,8 @@ const GRANT_LINES = Object.entries(GRANTS).map(([id, { title, detail }]) => ({
   detail,
 }));
 
-// What the panel says about the switch's current state. Unknown (the
-// read is in flight or failed) claims nothing: the switch reads off
-// then, and calling the machine read-only on that basis could be false.
+// Unknown (the read is in flight or failed) claims nothing: calling the
+// machine read-only on that basis could be false.
 const STATE_COPY = {
   on: {
     description:
@@ -74,7 +56,6 @@ export function AcceptCommandsToggleView({
   pending,
   onChange,
 }: {
-  // Undefined until the first read lands.
   enabled: boolean | undefined;
   isError: boolean;
   pending: boolean;
@@ -87,8 +68,7 @@ export function AcceptCommandsToggleView({
     <section
       data-slot="accept-commands-panel"
       className={cn(
-        // Filled as well as outlined: doubutsu strips borders and lets
-        // the fill carry the panel.
+        // Filled as well as outlined: doubutsu strips borders.
         "flex flex-col gap-3 rounded-md border p-3 transition-colors",
         on
           ? "border-amber-500/40 bg-amber-500/10"
@@ -98,11 +78,8 @@ export function AcceptCommandsToggleView({
       <ToggleRowView
         checked={on}
         onCheckedChange={onChange}
-        // Inert until the first read lands, so the switch never shows a
-        // false "off" that a click would then turn into a real write. A
-        // read that FAILED is a different case: the switch stays live,
-        // reading off, so a click is the retry (the write asks the read
-        // again).
+        // Inert until the first read lands, so a click never turns a false
+        // "off" into a real write. After a failed read a click is the retry.
         disabled={(enabled === undefined && !isError) || pending}
         switchClassName="data-[checked]:bg-amber-500"
         alone="access"

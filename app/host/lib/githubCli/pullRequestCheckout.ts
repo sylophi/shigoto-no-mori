@@ -1,9 +1,5 @@
-// Checking out a pull request into a fresh worktree. Two halves: the
-// picker's list of open PRs, and the resolver that turns the PR the user
-// picked into a local branch. The resolver stops there on purpose. From
-// the local branch, worktrees.create takes over through the ordinary
-// `checkout` path, so the engine's create stays the one create and
-// knows nothing about PRs.
+// The resolver stops at a local branch on purpose: worktrees.create takes over
+// through the ordinary checkout path, so the engine knows nothing about PRs.
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import {
@@ -20,7 +16,6 @@ import { trimGhError } from "./actions";
 import { gh, GithubCli } from "./GithubCli";
 import { remoteNameForUrl } from "./remote";
 
-// Why a pull request can't be checked out, in words for the form.
 class PullRequestCheckoutError extends Schema.TaggedError<PullRequestCheckoutError>()(
   "PullRequestCheckoutError",
   { reason: Schema.String, cause: Schema.optional(Schema.Defect()) },
@@ -36,12 +31,9 @@ const refused = (reason: string, cause?: unknown) =>
 const git = (cwd: string, args: string[]) =>
   Effect.flatMap(Git.Git, (service) => service.run(cwd, args));
 
-// Enough to fill a picker without paging. Deliberately below the
-// sidebar sweep's limits: that one indexes every branch in the project,
-// this one is a list a human scrolls.
+// Below the sidebar sweep's limits: this is a list a human scrolls.
 const PR_CANDIDATE_LIMIT = 50;
 
-// A gh user or owner, of which only the login is read.
 const GhLoginSchema = Schema.optional(
   Schema.NullOr(Schema.Struct({ login: Schema.optional(Schema.String) })),
 );
@@ -70,12 +62,9 @@ const decodeGhPrCandidates = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Array(GhPrCandidateSchema)),
 );
 
-// Derived from the schema that parses the response, so the two can't
-// drift into "asked for a field we don't read" or the reverse.
 const CANDIDATE_JSON_FIELDS = Object.keys(GhPrCandidateSchema.fields).join(",");
 
-// Open PRs only: the mode exists to start a review, and checking out a
-// merged or closed head is the "check out source" mode's job.
+// Open PRs only: a merged or closed head is the check out source mode's job.
 export const listPullRequestCandidates = Effect.fn("PullRequests.candidates")(
   function* (cwd: string) {
     const unavailable = yield* (yield* GithubCli).unavailableFor(cwd);
@@ -93,15 +82,11 @@ export const listPullRequestCandidates = Effect.fn("PullRequests.candidates")(
       CANDIDATE_JSON_FIELDS,
     ]).pipe(
       Effect.flatMap(decodeGhPrCandidates),
-      // gh already returns newest-first, which is the order a reviewer
-      // wants.
       Effect.map((rows): PullRequestCandidateList => ({
         status: "ok",
         pullRequests: rows.map(toCandidate),
       })),
-      // gh exited non-zero (network, SSO prompt, rate limit) or answered
-      // with something we can't read. The form says so rather than
-      // showing an empty list that reads as "no PRs".
+      // The form says so rather than show an empty list that reads as no PRs.
       Effect.orElseSucceed((): PullRequestCandidateList => ({
         status: "unavailable",
         reason: "gh-failed",
@@ -113,8 +98,7 @@ export const listPullRequestCandidates = Effect.fn("PullRequests.candidates")(
 function toCandidate(row: GhPrCandidate): PullRequestCandidate {
   const owner = row.headRepositoryOwner?.login;
   const repo = row.headRepository?.name;
-  // gh reports "owner/repo" directly on newer versions. When it's
-  // missing, compose it from the two sibling fields.
+  // Older gh versions don't report nameWithOwner.
   const nameWithOwner =
     row.headRepository?.nameWithOwner ??
     (owner && repo ? `${owner}/${repo}` : undefined);
@@ -132,8 +116,7 @@ function toCandidate(row: GhPrCandidate): PullRequestCandidate {
 }
 
 const GhPrHeadSchema = Schema.Struct({
-  // The repo half of this URL is the repo gh resolved the number
-  // against, which is the one we have to fetch from.
+  // The repo gh resolved the number against, which is the one to fetch from.
   url: PullRequestSchema.fields.url,
   headRefName: Schema.NonEmptyString,
   isCrossRepository: Schema.Boolean,
@@ -144,10 +127,8 @@ const decodeGhPrHead = Schema.decodeUnknownOption(
   Schema.fromJsonString(GhPrHeadSchema),
 );
 
-// Re-read the head from gh instead of trusting a number the renderer
-// carried across the wire: the picker's list can be minutes stale, and
-// fetching the wrong ref into a branch is not a mistake worth being
-// relaxed about.
+// Re-read rather than trust the renderer's number: the picker's list can be
+// minutes stale.
 const readPullRequestHead = (cwd: string, number: number) =>
   gh(cwd, [
     "pr",
@@ -185,9 +166,8 @@ export const resolvePullRequestCheckout = Effect.fn(
     return yield* refused("The GitHub CLI isn't available for this project.");
   }
   const head = yield* readPullRequestHead(cwd, number);
-  // Resolved from the PR's URL rather than from "the first GitHub
-  // remote": in a fork checkout both the fork and the parent are
-  // remotes, and gh answered from the parent.
+  // Not the first GitHub remote: in a fork checkout gh answered from the
+  // parent.
   const remote = yield* remoteNameForUrl(cwd, head.url);
   if (!remote) {
     return yield* refused(
@@ -200,24 +180,16 @@ export const resolvePullRequestCheckout = Effect.fn(
     : yield* resolveSameRepoHead(cwd, remote, head.headRefName);
 });
 
-// Same-repo head: an ordinary remote branch. Land it on a local branch
-// tracking the remote, which is what the user would have gotten by
-// checking the branch out by hand. Push, pull, and the worktree page's
-// ahead/behind all behave normally from there.
 const resolveSameRepoHead = Effect.fnUntraced(function* (
   cwd: string,
   remote: string,
   branch: string,
 ) {
-  // Both fetch forms below opportunistically refresh
-  // refs/remotes/<remote>/<branch> as a side effect, so neither path
-  // needs a second round trip to leave the tracking ref current.
+  // Both fetch forms refresh the tracking ref as a side effect.
   const repo = yield* Git.Git;
   if (yield* repo.localBranchExists(cwd, branch)) {
-    // The <src>:<dst> refspec is fast-forward-only, so a local branch
-    // that has drifted from the PR head errors out instead of quietly
-    // checking out stale code. (git also refuses when the branch is
-    // checked out elsewhere, which the form greys those PRs out for.)
+    // The src:dst refspec is fast-forward-only, so a drifted local branch
+    // errors instead of checking out stale code.
     yield* git(cwd, ["fetch", "--quiet", remote, `${branch}:${branch}`]).pipe(
       Effect.mapError((err) =>
         refused(
@@ -229,9 +201,8 @@ const resolveSameRepoHead = Effect.fnUntraced(function* (
     );
   } else {
     yield* git(cwd, ["fetch", "--quiet", remote, branch]);
-    // Explicit rather than leaning on `git worktree add`'s DWIM, which
-    // only fires when exactly one remote has the branch. createBranch
-    // tracks the remote branch of its own name, which is what this is.
+    // Explicit rather than git worktree add's DWIM, which only fires when
+    // exactly one remote has the branch.
     yield* repo.createBranch({
       repo: cwd,
       name: branch,
@@ -241,8 +212,8 @@ const resolveSameRepoHead = Effect.fnUntraced(function* (
   return { branch } satisfies PullRequestCheckoutRef;
 });
 
-// Fork head: not on any remote we track, but GitHub publishes it on the
-// base repo as refs/pull/<n>/head. Same ref `gh pr checkout` uses.
+// GitHub publishes a fork head on the base repo as refs/pull/N/head, as gh pr
+// checkout uses.
 const resolveForkHead = Effect.fnUntraced(function* (
   cwd: string,
   remote: string,
@@ -251,12 +222,8 @@ const resolveForkHead = Effect.fnUntraced(function* (
 ) {
   const pullRef = `refs/pull/${number}/head`;
   const branch = yield* pickForkBranchName(cwd, number, head);
-  // Unforced refspec: an existing branch that has diverged from the PR
-  // head fails rather than discarding whatever was on it. Non-fast-
-  // forward (the author force-pushed since this branch was last checked
-  // out) and "checked out at <path>" (the PR is already open in another
-  // worktree) both land here, and git's own stderr says which, and the
-  // remedy is the same either way.
+  // Unforced, so a diverged branch fails rather than lose what was on it. git's
+  // stderr says why (a force-push, or checked out elsewhere).
   yield* git(cwd, [
     "fetch",
     "--quiet",
@@ -271,20 +238,15 @@ const resolveForkHead = Effect.fnUntraced(function* (
       ),
     ),
   );
-  // What `gh pr checkout` writes for a fork the user can't push to:
-  // `git pull` re-fetches the PR head, and nothing is configured to push
-  // at a branch that isn't theirs. It also leaves @{upstream}
-  // unresolvable, so the worktree page shows the branch as unpublished,
-  // which is true.
+  // As gh pr checkout writes for a fork the user can't push to: git pull re-
+  // fetches the PR head, and nothing pushes at a branch that isn't theirs.
   yield* git(cwd, ["config", `branch.${branch}.remote`, remote]);
   yield* git(cwd, ["config", `branch.${branch}.merge`, pullRef]);
   return { branch } satisfies PullRequestCheckoutRef;
 });
 
-// Reuse a branch when it's one we created for this same PR, otherwise
-// take the next candidate name rather than fetching over whatever the
-// user had there. The candidate list is shared with the form so the two
-// agree on which PRs are already checked out.
+// Never fetch over a branch the user had. The candidate list is shared with the
+// form so both agree on which PRs are checked out.
 const pickForkBranchName = Effect.fnUntraced(function* (
   cwd: string,
   number: number,
@@ -296,7 +258,6 @@ const pickForkBranchName = Effect.fnUntraced(function* (
     head.headRepositoryOwner?.login,
   );
   const github = yield* GitHub.GitHub;
-  // The first usable name wins, so the rest aren't probed up front.
   for (const name of candidates) {
     if (!(yield* (yield* Git.Git).localBranchExists(cwd, name))) return name;
     if ((yield* github.checkedOutPullRequest(cwd, name)) === number) {
@@ -309,8 +270,6 @@ const pickForkBranchName = Effect.fnUntraced(function* (
   );
 });
 
-// A git failure's words are its stderr, of which the last line is the
-// useful part.
 function message(err: unknown): string {
   return trimGhError(clauseOf(err));
 }

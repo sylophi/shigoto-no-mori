@@ -7,8 +7,6 @@ import { useProjectPullRequests } from "@/hooks/projects/useProjectPullRequests"
 import { useWorktrees } from "@/hooks/worktrees/useWorktrees";
 import { notifyError } from "@/lib/toast";
 
-// The picked terminal's move to another of its project's worktrees, in
-// the tab row while there is another.
 export function TerminalMove({
   worktree,
   terminalId,

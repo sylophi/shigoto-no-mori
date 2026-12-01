@@ -1,12 +1,5 @@
-// Configure-view reads spanning every checkout of the project, for
-// carry-over and for the leave-out preset's picker, which unions this
-// listing across devices (renderer/hooks/remote/useRepoListing.ts).
-// Entries are root-relative, so the primary and each worktree
-// are all candidates. The engine applies the same idea at creation
-// (CarryOver.ts looks in the base ref's
-// worktree, then the primary, then the rest). Checkouts are listed
-// primary first: when checkouts disagree on whether a name is a file
-// or a folder, the first one holding it decides.
+// Checkouts are listed primary first: when they disagree on whether a name
+// is a file or a folder, the first one holding it decides.
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -51,17 +44,14 @@ function primaryFirst(
   return [{ ...first, isPrimary: true }, ...rest];
 }
 
-// The picker re-lists on every folder step while the ignored set of a
-// checkout barely changes. One walk per checkout every few seconds is
-// plenty.
+// The picker re-lists on every folder step, while a checkout's ignored set
+// barely changes.
 const IGNORED_PATHS_TTL = Duration.seconds(10);
 
-// A checkout's ignored walk, cached (makeCarryOver below).
 type IgnoredPaths = (
   checkoutPath: string,
 ) => Effect.Effect<string[], Git.GitError>;
 
-// An entry of `relative` as a root-relative path.
 function pathOf(relative: string, name: string): string {
   return relative ? `${relative}/${name}` : name;
 }
@@ -75,10 +65,6 @@ export class FolderReadError extends Schema.TaggedError<FolderReadError>()(
   }
 }
 
-// One checkout's entries in `relative`, with git's ignore verdict per
-// root-relative path: the ignored walk, plus (with `ruleIgnored`) the
-// folders a rule names that the walk passes over (ruleIgnoredFolders
-// below). Fails when the folder can't be read.
 const readFolderVerdicts = Effect.fnUntraced(function* (
   ignoredPaths: IgnoredPaths,
   checkoutPath: string,
@@ -111,7 +97,6 @@ const readFolderVerdicts = Effect.fnUntraced(function* (
   };
 });
 
-// Folders before files, then alphabetical within each group.
 function foldersFirst(
   a: { name: string; isDirectory: boolean },
   b: { name: string; isDirectory: boolean },
@@ -120,14 +105,8 @@ function foldersFirst(
   return a.name.localeCompare(b.name);
 }
 
-// Union of `relative` across checkouts. A checkout without the folder
-// (or one git can't read) contributes nothing. Only when none can list
-// it does this fail. A name is offered as ignored only when every
-// checkout holding it ignores it: a file tracked in one checkout would
-// collide with git's own copy at creation, and a pull from a checkout
-// tracking it always copies it. `ruleIgnored` adds the verdict of
-// ruleIgnoredFolders below, for the leave-out picker: carry-over must
-// not take it, since such a folder holds a file git tracks.
+// A name is offered as ignored only when every checkout holding it ignores
+// it: a file tracked in one would collide with git's own copy at creation.
 const listCarryOverCandidates = Effect.fnUntraced(function* (
   ignoredPaths: IgnoredPaths,
   checkouts: readonly CarryOverCheckout[],
@@ -157,7 +136,6 @@ const listCarryOverCandidates = Effect.fnUntraced(function* (
       reason: `Couldn't read ${relative || "the project root"}`,
     });
   }
-  // Built up checkout by checkout, so mutable until it is returned.
   const byName = new Map<
     string,
     {
@@ -171,7 +149,6 @@ const listCarryOverCandidates = Effect.fnUntraced(function* (
   for (const result of listed) {
     if (!result) continue;
     for (const entry of result.entries) {
-      // .git is worktree metadata, never useful as carry-over.
       if (entry.name === ".git") continue;
       const path = pathOf(relative, entry.name);
       let candidate = byName.get(entry.name);
@@ -193,15 +170,10 @@ const listCarryOverCandidates = Effect.fnUntraced(function* (
   return [...byName.values()].toSorted(foldersFirst) as CarryOverCandidate[];
 });
 
-// The folders among `folders` (root-relative) that a rule names even
-// though git's ignored walk passes over them: the walk lists untracked
-// paths only, so a folder holding one force-added file never collapses
-// to a single ignored entry. The mirror engine reads the rules alone
-// and stays out of such a folder whole, so the picker has to call it
-// ignored too, or it would offer a file inside that can never cross.
-// `--no-index` asks the rules without the index's say. Exit 1 (none
-// match) reads as none, and an oddly named folder git quotes drops out
-// the same way.
+// The ignored walk lists untracked paths only, so a folder holding one
+// force-added file never collapses to an ignored entry. The mirror engine
+// reads the rules alone and skips such a folder whole, so the picker must
+// call it ignored too. Exit 1 (none match) reads as none.
 const ruleIgnoredFolders = (worktreePath: string, folders: readonly string[]) =>
   Effect.map(
     Effect.flatMap(Git.Git, (git) =>
@@ -228,11 +200,6 @@ const ruleIgnoredFolders = (worktreePath: string, folders: readonly string[]) =>
       ),
   );
 
-// One folder of one checkout, with git's ignore verdict per entry: the
-// mirror dialog's picker of what stays behind and the files page's tree
-// (packages/contracts/src/modules/sync.ts worktreeFolder). Folders
-// first, then alphabetical, like the carry-over listing, and .git left
-// out for the same reason.
 const listWorktreeFolder = Effect.fnUntraced(function* (
   ignoredPaths: IgnoredPaths,
   worktreePath: string,
@@ -245,11 +212,9 @@ const listWorktreeFolder = Effect.fnUntraced(function* (
     relative,
     ruleIgnored,
   );
-  // A link to a folder is a folder to browse: pnpm's node_modules is
-  // nothing else. A dangling link stays a (dead) file. The rule
-  // verdicts above are asked of real folders only: git refuses a
-  // pathspec at or past a symlink, and a link's own verdict is in the
-  // ignored walk already, which names it like a file.
+  // A link to a folder is a folder to browse (pnpm's node_modules). Rule
+  // verdicts are asked of real folders only: git refuses a pathspec at or past
+  // a symlink.
   const listed = yield* Effect.promise(() =>
     Promise.all(
       entries
@@ -307,22 +272,17 @@ async function statPaths(
   return stats;
 }
 
-// The Worktrees service's carry-over reads (host/lib/Worktrees.ts).
 export const makeCarryOver = Effect.gen(function* () {
   const context = yield* Effect.context<
     Engine.Services | ChildProcessSpawner.ChildProcessSpawner
   >();
 
-  // The same walk serves the sync handler's ignored-paths read, so a
-  // dialog listing a worktree and its picker browsing it share one.
   const git = yield* Git.Git;
   const ignored = yield* keptAnswers(git.listIgnoredPaths, IGNORED_PATHS_TTL);
   const ignoredPaths: IgnoredPaths = ignored.get;
 
   return {
-    // Falls back to the primary alone when the worktree list can't be
-    // read. A bare repo flags no identity as primary, so the first
-    // checkout stands in.
+    // A bare repo flags no identity as primary, so the first checkout stands in.
     carryOverCheckouts: Effect.fn("Worktrees.carryOverCheckouts")(function* (
       projectId: string,
       projectPath: string,
@@ -352,7 +312,6 @@ export const makeCarryOver = Effect.gen(function* () {
         options,
       ).pipe(Effect.provide(context));
     }),
-    // Where each configured path currently exists.
     carryOverStats: Effect.fn("Worktrees.carryOverStats")(function* (
       checkouts: readonly CarryOverCheckout[],
       paths: readonly string[],

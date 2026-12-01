@@ -24,10 +24,8 @@ export function PullRequestDiff() {
     return <WorktreeMissingView {...missing} />;
   }
   if (!pr) {
-    // A pending or failed lookup leaves `pr` undefined too, and neither
-    // means the branch has no pull request. The
-    // lookup shells out to `gh`, which can hang on a slow network, so
-    // the pending state keeps the back button instead of a blank pane.
+    // A pending or failed lookup leaves `pr` undefined too. `gh` can hang on a
+    // slow network, so pending keeps the back button instead of a blank pane.
     return (
       <SubPageNotFoundView
         onBack={goBack}

@@ -1,8 +1,3 @@
-// The sidebar over the fixtures, as Sidebar draws it once settled at
-// the fake host's default pose (nothing running, no update waiting):
-// the brand header, the device filter, the view's own controls and
-// rows, and the footer. The rows are the app's own (buildSidebarRows,
-// buildInboxRows) over the fixture forests.
 import { defaultBinding } from "../lib/keymap.ts";
 import { buildGrid } from "../views/home/gridModel.ts";
 import type { ReactNode } from "react";
@@ -74,12 +69,9 @@ import {
 import { unposedPullRequests } from "../fixtures/pullRequestFixtures.ts";
 import { noop, projectNamed } from "./world.ts";
 
-// Which app draws the forest: the desktop window on Studio Mac, whose
-// own projects are local there, or the web shell, a browser to which
-// every machine is a peer.
+// In the web shell every machine is a peer.
 type SceneShell = "desktop" | "web";
 
-// What a settled sidebar marks with the default settings.
 const MARKS: SidebarMarks = {
   terrier: true,
   worktreeDevices: true,
@@ -87,9 +79,6 @@ const MARKS: SidebarMarks = {
   agentsWaiting: true,
 };
 
-// Every device on the account as the shell lists it: Studio Mac as
-// this device on the desktop, then its peers, of which the MacBook
-// answers from the desktop and every online machine from a browser.
 function roster(shell: SceneShell): DeviceRosterEntry[] {
   return accountDevices.map((device) => {
     const isThisDevice =
@@ -127,7 +116,6 @@ function deviceBadges(shell: SceneShell): Map<string, SidebarDeviceBadge> {
   );
 }
 
-// This device first, then the peers that answer, then the rest.
 function filterChoices(shell: SceneShell): DeviceRosterEntry[] {
   const entries = roster(shell);
   return [
@@ -137,8 +125,6 @@ function filterChoices(shell: SceneShell): DeviceRosterEntry[] {
   ];
 }
 
-// Every device's projects as the forest's items, this machine's first:
-// Studio Mac's own on the desktop, then every peer that answers.
 function forestItems(shell: SceneShell): ForestItem[] {
   return roster(shell)
     .map(forestDevice)
@@ -171,7 +157,6 @@ function inboxModel(shell: SceneShell) {
   });
 }
 
-// The projects as stored, none pinned or in a folder.
 function manualOrder(items: readonly ForestItem[]) {
   return projectGroupOrder({
     items,
@@ -206,16 +191,12 @@ function treeModel(shell: SceneShell, openKey: string | null) {
   });
 }
 
-// The projects on the desktop's list, as their rows (the New worktree
-// list's targets).
 export function projectRows() {
   return treeModel("desktop", null).rows.filter(
     (row) => row.kind === "project",
   );
 }
 
-// The home page's tiles over the desktop's forest (home/gridModel.ts),
-// none visited yet.
 export function sceneGrid() {
   const items = forestItems("desktop");
   return buildGrid({
@@ -231,8 +212,6 @@ export function sceneGrid() {
   });
 }
 
-// The group key the open project goes by: shigoto-no-mori, this
-// machine's on the desktop, the Studio Mac's from a browser.
 function smGroupKey(shell: SceneShell): string {
   const project = projectNamed(LOCAL_DEVICE_ID, "shigoto-no-mori");
   return projectGroupKey(project, {
@@ -261,7 +240,6 @@ function entryOf(
   };
 }
 
-// A row as RowContent draws it, from the views alone.
 function SceneRow({
   row,
   selected,
@@ -416,13 +394,9 @@ export function SceneSidebar({
   view: SidebarView;
   // The tree inside shigoto-no-mori, rather than its list of projects.
   open?: boolean;
-  // The worktree whose page is open, by id.
   selected?: string | null;
-  // The footer, which the phone layout's forest page goes without.
   footer?: boolean;
-  // The page on screen, whose footer button lights.
   pathname?: string;
-  // A page's own list, in place of the forest (SidebarTakeoverView).
   takeover?: ReactNode;
 }) {
   const hasLocalHost = shell === "desktop";

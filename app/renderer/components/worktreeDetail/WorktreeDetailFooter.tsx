@@ -1,5 +1,3 @@
-// The worktree page's footer (WorktreeDetailFooterView), measured so
-// its verbs give up their labels on a narrow pane (footerFit.ts).
 import { useRef } from "react";
 import { AgentSessionsMenu } from "./AgentSessionsMenu";
 import { useFittedLabels } from "./footerFit";

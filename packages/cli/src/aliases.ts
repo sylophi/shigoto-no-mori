@@ -1,9 +1,7 @@
 import type * as Command from "effect/cli/Command";
 
-// The aliases, folded before parsing, since effect/cli takes one per
-// command: a namespace's, a worktree verb's (at the top level and after
-// `worktrees`), and a project verb's, apart from the worktree verbs'
-// (`remove` is a worktree's `rm`, never a project's).
+// Folded before parsing, since effect/cli takes one alias per command.
+// `remove` is a worktree's `rm`, never a project's.
 const VERBS: Readonly<Record<string, string>> = {
   ls: "list",
   l: "list",
@@ -34,8 +32,7 @@ export const commandName = (name: string) =>
 
 export const projectVerb = (name: string) => PROJECT_VERBS[name] ?? name;
 
-// `args` with the aliases folded. After the worktrees namespace
-// (`worktrees`), a word that names none of its verbs, a flag included,
+// After `worktrees`, a word that names none of its verbs, a flag included,
 // is `switch`'s.
 export function canonical(
   args: ReadonlyArray<string>,

@@ -18,15 +18,8 @@ const TERRIER = {
   errorTitle: "Couldn't open terrier",
 };
 
-// The device-managed toggles, a view per host section (Worktrees,
-// Integrations), shared verbatim between this device's form and every
-// peer's on the Settings page. Every query it runs (port-pool install
-// check, gh and terrier readiness, runtime info) goes through
-// host-scoped hooks, so the same JSX answers for whichever device the
-// surrounding HostScope names. Client-scoped
-// concerns (appearance) and local-by-nature ones (the launch tools)
-// live on their own sections and must not move here. The page header
-// names the section, so neither repeats it as a heading.
+// Shared by this device's form and every peer's, so client-scoped settings
+// (appearance, launch tools) must not move here.
 export type ToggleProps = {
   form: DeviceFormState;
   setForm: Dispatch<SetStateAction<DeviceFormState>>;
@@ -37,8 +30,6 @@ export function WorktreeTogglesView({
   setForm,
   driveBase,
 }: ToggleProps & {
-  // Where a project on a drive keeps its worktrees, undefined until
-  // the device's runtime info is read.
   driveBase: string | null | undefined;
 }) {
   const setField = fieldSetter(setForm);
@@ -57,9 +48,7 @@ export function WorktreeTogglesView({
         label="Start new worktrees with auto-pull on"
         description="For worktrees you create from now on and the primary checkout of projects you add. A worktree's own toggle still wins."
       />
-      {/* A sub-option of the row above: indented past its switch so
-            the nesting reads without the disabled state doing the
-            talking. pl-11 is the switch width plus the row gap. */}
+      {/* pl-11 is the switch width plus the row gap. */}
       <div className="pl-11">
         <ToggleRowView
           checked={form.autoPullNew && form.autoPullPrimaryOnly}
@@ -104,8 +93,6 @@ export function WorktreeTogglesView({
             Projects on an external drive keep their Managed worktrees on that
             drive instead of the data folder. Move existing ones from the
             project's Worktree location page.
-            {/* The path is spelled like the Worktree location page's
-                  previews. */}
             {driveBase && (
               <span className="mt-1 block">
                 Location:{" "}
@@ -121,8 +108,6 @@ export function WorktreeTogglesView({
   );
 }
 
-// The stand-in project the drive folder is spelled for, the way the
-// Worktree location page spells its previews.
 export const DRIVE_PROJECT_STANDIN = "/Volumes/<drive>/<project>";
 
 const DEFAULT_AUTO_SHELVE_DAYS = 14;
@@ -134,12 +119,6 @@ const AUTO_SHELVE_PRESETS = [
   { value: "14", label: "2 weeks" },
 ] as const;
 
-// The idle shelf's day count, a sub-option indented like the one under
-// auto-pull: a preset, or Custom with a field of its own. A count no
-// preset names reads as Custom, and typing in its field picks Custom,
-// even past a count a preset names on the way to another. The field's
-// draft holds what is typed until it is a count, and the saved count
-// shows again once the field is left.
 function AutoShelveDaysField({
   days,
   onChange,
@@ -189,8 +168,7 @@ function AutoShelveDaysField({
   );
 }
 
-// What the integrations need on the device, each true until known
-// otherwise.
+// Each true until known otherwise.
 export type IntegrationReadiness = {
   portPoolInstalled: boolean;
   terrierInstalled: boolean;
@@ -248,11 +226,8 @@ export function IntegrationTogglesView({
         }
       />
       <ToggleRowView
-        // Shows the persisted truth and stays operable while on:
-        // when terrier vanishes or its output stops parsing, the
-        // CLI warns "turn the toggle off in the
-        // app's Settings", so the off switch must keep working.
-        // Only turning it ON requires a ready binary.
+        // Stays operable while on: when terrier breaks, the CLI tells the
+        // user to turn this off. Only turning it on needs a ready binary.
         checked={form.terrier}
         onCheckedChange={setField("terrier")}
         disabled={!terrierReady && !form.terrier}

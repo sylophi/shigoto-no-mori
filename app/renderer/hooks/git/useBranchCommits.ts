@@ -9,9 +9,6 @@ import { useTreeView } from "@/hooks/worktrees/useWorktreeChanges";
 
 const BRANCH_COMMITS_PAGE_SIZE = 30;
 
-// What the Git timeline draws: the branch's own commits back to where
-// it left the primary branch, and its upstream. The host's view, read
-// again as the project's git moves.
 export function useBranchHistory(projectId: string, worktreeId?: string) {
   return useTreeView<BranchHistory>(
     "watchBranchHistory",
@@ -20,12 +17,7 @@ export function useBranchHistory(projectId: string, worktreeId?: string) {
   );
 }
 
-// Pages through `git log` in PAGE_SIZE chunks, from `from` (a commit,
-// for the history before the branch) or HEAD, past its first `after`
-// commits (the ones a list above already shows), or through a search
-// of the messages. The cursor is `skip`, the commits passed so far,
-// and a short page ends it. HEAD's hash is in the key, so any HEAD
-// movement drops the stale pages.
+// HEAD's hash is in the key, so any HEAD movement drops the stale pages.
 export function useBranchCommits(
   projectId: string,
   worktreeId: string,
@@ -62,9 +54,7 @@ export function useBranchCommits(
   });
 }
 
-// One commit's row, read by its hash: the first of `git log` from it.
-// For a commit none of the page's lists holds (a search's, one HEAD
-// moved away from, a deep link's).
+// For a commit none of the page's lists holds (a search's, a deep link's).
 export function useCommitSummary(
   projectId: string,
   worktreeId: string | undefined,
@@ -93,9 +83,8 @@ export function useCommitSummary(
   });
 }
 
-// A commit's author's email and GitHub login, which its row leaves out.
-// A login GitHub didn't have (an unpushed commit) is asked again
-// after a minute.
+// A login GitHub didn't have (an unpushed commit) is asked again after a
+// minute.
 export function useCommitAuthor(
   projectId: string,
   worktreeId: string | undefined,

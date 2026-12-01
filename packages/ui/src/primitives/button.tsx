@@ -20,8 +20,7 @@ const buttonVariants = cva(
           "hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        // Destructive tints of ghost and outline as real variants, so they emit
-        // a data-variant doubutsu can tell apart from a plain ghost.
+        // Real variants, so doubutsu can tell them apart from a plain ghost.
         // aria-pressed carries the two-step confirm's armed state.
         "ghost-destructive":
           "text-destructive hover:bg-destructive/10 hover:text-destructive aria-pressed:bg-destructive/10",
@@ -29,11 +28,9 @@ const buttonVariants = cva(
           "border-border bg-background text-destructive hover:bg-destructive/10 hover:text-destructive aria-pressed:bg-destructive/10 dark:border-input dark:bg-input/30",
         link: "text-primary underline-offset-4 hover:underline",
       },
-      // sm's text sits between text-xs and text-sm. It reads a variable
-      // (unset on the desktop, hence the fallback) so the phone layout
-      // can move it with the rest of the type scale (phone.css). Not a
-      // text-* theme key: tailwind-merge would not know a new `text-…`
-      // name for a font size, and a caller's text-sm must still replace it.
+      // sm's text is a variable so phone.css can scale it. Not a text-*
+      // theme key: tailwind-merge wouldn't know it, and a caller's text-sm
+      // must still replace it.
       size: {
         default:
           "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
@@ -64,16 +61,13 @@ function Button({
   ...props
 }: WithoutTitle<ButtonPrimitive.Props> &
   VariantProps<typeof buttonVariants> & {
-    // The key that presses it, drawn at its end: ↩ on a form's submit.
     keys?: string;
   }) {
   return (
     <ButtonPrimitive
       data-slot="button"
-      // Variant exposed as a data attribute so theme overlays (doubutsu)
-      // can restyle a variant without depending on its utility classes.
+      // For theme overlays (doubutsu) and phone.css's control minimums.
       data-variant={variant}
-      // Size likewise, for the phone layout's control minimums (phone.css).
       data-size={size}
       {...destructiveMark(variant)}
       className={cn(buttonVariants({ variant, size, className }))}

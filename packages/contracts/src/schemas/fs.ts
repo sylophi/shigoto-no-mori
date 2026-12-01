@@ -1,10 +1,6 @@
 import * as Schema from "effect/Schema";
 
-// Filesystem browser used by the Add Project modal. Every call here
-// takes the shared PathPayloadSchema.
-
-// Optional copy for the native folder picker. Defaults to the
-// "Add a project" wording.
+// Defaults to the "Add a project" wording.
 export const PickFolderPayloadSchema = Schema.UndefinedOr(
   Schema.Struct({
     title: Schema.optional(Schema.NonEmptyString),
@@ -29,8 +25,6 @@ export const DirectoryListingSchema = Schema.Struct({
 
 export type DirectoryListing = typeof DirectoryListingSchema.Type;
 
-// A mounted volume a browse can jump to: an external drive, a share, a
-// disk image, or on Windows a drive.
 export const VolumeSchema = Schema.Struct({
   name: Schema.String,
   path: Schema.String,

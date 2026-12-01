@@ -15,18 +15,11 @@ import {
 } from "@/hooks/config/useDeviceSettingsSave";
 import { useRegisterSettingsEditor } from "./useSettingsEditors";
 
-// One device's form on the Settings page, this machine's or a peer's,
-// seeded from that device's config read and saved to the device the
-// surrounding HostScope names. It spans the device's host sections
-// (and, for this machine, Launch tools), and the page's one footer
-// saves and discards it with the rest.
 export function useDeviceSettingsForm(deviceId: string, config: GlobalConfig) {
   const save = useDeviceSettingsSave();
   const { form, setForm, savedSnapshot, setSavedSnapshot, isDirty, reseed } =
     useDirtyForm<DeviceFormState>(fromDeviceConfig(config));
-  // The device's config moved (its own user or another window changed
-  // a toggle): the form follows it, keeping the fields changed here
-  // unsaved over it.
+  // Follows a config change from elsewhere, keeping the fields changed here unsaved.
   useEffect(() => {
     reseed(fromDeviceConfig(config), keepTouched);
   }, [config, reseed]);
@@ -36,9 +29,8 @@ export function useDeviceSettingsForm(deviceId: string, config: GlobalConfig) {
     const saved = savedSnapshot;
     try {
       await save.mutateAsync({ state: form, saved });
-      // Only the fields this Save carried advance, as stored: a
-      // half-typed launcher row stays unsaved, and a change the device
-      // made to another field while it was out stays the device's.
+      // Only the fields this Save carried advance: a change the device made to
+      // another field meanwhile stays the device's.
       setSavedSnapshot((prev) =>
         keepTouched(
           storedDeviceSettings(form),
@@ -47,8 +39,7 @@ export function useDeviceSettingsForm(deviceId: string, config: GlobalConfig) {
         ),
       );
     } catch {
-      // Surfaced by the mutation cache toast and the form's banner.
-      // The form stays dirty so the user can retry or discard.
+      // Surfaced by the mutation toast and the banner. The form stays dirty for a retry.
     }
   };
 

@@ -1,5 +1,3 @@
-// Shared plumbing for the proofs: fixtures, teardown, sandboxes and the
-// sm runner. The harness itself is vitest's.
 import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
@@ -23,11 +21,8 @@ import {
 import { own, SYNC_SPAWN } from "../../../test/testProcesses.mts";
 import { writeStub } from "../../../packages/engine/test/lib/stubs.ts";
 
-// The app root (app/ in the repo), resolved from this file's location
-// under test/lib/.
 const appRoot = join(import.meta.dirname, "..", "..");
 
-// The repo root, one level up: where packages/ and file-sync/ live.
 export const repoRoot = dirname(appRoot);
 
 type Teardown = () => unknown;
@@ -39,12 +34,8 @@ export type Tracker = {
   teardown(): Promise<void>;
 };
 
-// Teardown bookkeeping for the proofs whose scenarios share long-lived
-// fixtures (their afterAll runs `teardown`): register teardowns in
-// creation order, run them in reverse, and keep going past a failing
-// one so an assertion failure mid-scenario still releases every
-// listener and socket instead of hanging the process (a cleanup
-// failure never masks the test outcome).
+// Runs teardowns in reverse and keeps going past a failing one, so a failure
+// mid-scenario still releases every listener and socket.
 export function makeTracker(): Tracker {
   const teardowns: Teardown[] = [];
   return {
@@ -64,7 +55,6 @@ export function makeTracker(): Tracker {
   };
 }
 
-// Whether a process is still there (signal 0 delivers nothing).
 export function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -74,9 +64,8 @@ export function processAlive(pid: number): boolean {
   }
 }
 
-// Polls a predicate, sync or async, until it holds. The timeout names
-// what it waited for. Loads vitest only once called, which keeps this
-// module free of it for the scripts.
+// Loads vitest only once called, which keeps this module free of it for the
+// scripts.
 export async function waitFor(
   predicate: () => unknown,
   what: string,
@@ -97,22 +86,17 @@ export async function waitFor(
       { timeout: timeoutMs, interval: 25 },
     );
   } catch (error) {
-    // vi.waitUntil's own timeout names nothing.
     if (threw) throw error;
     throw new Error(`timed out waiting for ${what}`, { cause: error });
   }
 }
 
-// process.env isolated (../../../test/gitIsolation.ts) with the locale pinned,
-// for a check that runs git against a sandbox repository.
 export function scrubbedGitEnv(): NodeJS.ProcessEnv {
   return { ...isolatedGitEnv(), LC_ALL: "C" };
 }
 
-// The same isolation applied to process.env itself, for a check whose
-// code under test runs git in THIS process with process.env, then
-// `extra` on top (a locale pin, a fixture identity). Unlike
-// scrubbedGitEnv it leaves the locale alone unless `extra` pins it.
+// Applied to process.env itself, for code under test that runs git in THIS
+// process. Unlike scrubbedGitEnv it leaves the locale alone.
 export function scrubProcessGitEnv(extra: NodeJS.ProcessEnv = {}): void {
   isolateGit();
   Object.assign(process.env, extra);
@@ -120,9 +104,6 @@ export function scrubProcessGitEnv(extra: NodeJS.ProcessEnv = {}): void {
 
 export type SandboxGit = (cwd: string, ...args: string[]) => string;
 
-// git in a sandbox repository, under the scrubbed environment and a
-// pinned identity, for the checks that build real repos. One copy, so a
-// fix to how a sandbox is kept off the real repository reaches them all.
 export function sandboxGit(
   gitEnv: NodeJS.ProcessEnv = scrubbedGitEnv(),
 ): SandboxGit {
@@ -131,18 +112,13 @@ export function sandboxGit(
     execFileSync("git", args, { ...SYNC_SPAWN, cwd, env, encoding: "utf8" });
 }
 
-// A few turns of the event loop, for a reader to take a line and a
-// writer to answer it.
 export async function settleTurns(): Promise<void> {
   for (let turn = 0; turn < 5; turn += 1) {
     await new Promise((resolve) => setImmediate(resolve));
   }
 }
 
-// A TestClock for a check that drives a supervised loop headlessly:
-// hand `context` to the loop, and `advance` moves the clock, runs
-// whatever was due, then lets promise chains complete before
-// assertions.
+// `advance` runs whatever was due, then lets promise chains complete.
 export function testClock() {
   const runtime = ManagedRuntime.make(TestClock.layer());
   return {
@@ -154,9 +130,6 @@ export function testClock() {
   };
 }
 
-// What a handler gets from the wire when a check calls it directly: a
-// connection nobody ends and a notifier that drops every frame.
-// `overrides` supplies the caller, a frame sink, channels.
 export function handlerCtx(
   overrides: Partial<HandlerContext> = {},
 ): HandlerContext {
@@ -167,7 +140,6 @@ export function handlerCtx(
   };
 }
 
-// The SHIGOMORI_* values a check's script run is given.
 export const scriptEnv = {
   projectBranch: "main",
   defaultBranch: "main",
@@ -175,17 +147,14 @@ export const scriptEnv = {
   description: "",
 };
 
-// A fresh temp dir named after `prefix`, resolved through realpath
-// (macOS puts tmpdir behind a symlink, and git records the real path),
-// that the check's tracker removes.
+// Resolved through realpath: macOS puts tmpdir behind a symlink, and git
+// records the real path.
 export function tempDir(prefix: string, track: Track): string {
   const dir = realpath(mkdtempSync(join(tmpdir(), prefix)));
   track(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 
-// A fake `gh` (`script`) first on PATH, with gh's config read from
-// `config`, both put back as the test ends.
 export function installFakeGh(
   root: string,
   script: string,
@@ -206,8 +175,6 @@ export function installFakeGh(
   });
 }
 
-// A file's text, or null when it is not there, so an assert on it
-// reports what was found instead of a bare false.
 function readOrNull(path: string): string | null {
   return existsSync(path) ? readFileSync(path, "utf8") : null;
 }
@@ -216,8 +183,6 @@ export function fileEquals(path: string, want: string | null): boolean {
   return readOrNull(path) === want;
 }
 
-// One NDJSON document the terminal sm printed with --json, and a run's
-// documents, exit code and stderr tail.
 interface CliDoc {
   event?: string;
   [key: string]: unknown;
@@ -229,9 +194,6 @@ export interface CliResult {
   stderrTail: string;
 }
 
-// How the checks drive the terminal sm: its --json documents, the exit
-// code and a stderr tail. `sm` throws on a non-zero exit with the
-// binary's own error doc as the message.
 function cliFailureMessage(result: CliResult, fallback: string): string {
   const error = result.docs.find(
     (doc) => doc.ok === false && typeof doc.error === "string",
@@ -243,7 +205,6 @@ function cliFailureMessage(result: CliResult, fallback: string): string {
 
 type RunCli = (
   args: string[],
-  // Hears the binary's pid as it starts, for a check that signals it.
   onSpawn?: (pid: number) => void,
 ) => Promise<CliResult>;
 
@@ -252,7 +213,6 @@ export type CliRunner = {
   sm(...args: string[]): Promise<CliResult>;
 };
 
-// The binary, in this process's group, ending with the case it ran in.
 export function createCliRunner(
   binary: string,
   env: NodeJS.ProcessEnv,
@@ -272,7 +232,6 @@ export function createCliRunner(
       child.on("error", reject);
       child.on("close", (code) => {
         const docs: CliDoc[] = [];
-        // An unterminated last line is no line.
         const lines = stdout.split("\n");
         lines.pop();
         for (const line of lines) {

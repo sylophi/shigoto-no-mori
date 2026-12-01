@@ -1,16 +1,5 @@
-// This device on Colibrii (@colibrii/sdk): its enrollment, its hub
-// socket and roster, the links it dials and the ones its listener takes
-// (DeviceLink.ts), and the tunnel fronting that listener. The host's
-// alone: the shells reach it through the session calls
-// (process/device.ts).
-//
-// Its enrollment is a file in userData, sealed with the key the shell
-// keeps in the OS keychain where there is one (Shell.deviceStoreKey),
-// else readable by its owner alone. Listening follows the
-// directConnections setting, and the tunnel runs the configured
-// cloudflared, else the one the app carries: the device is made again
-// when either changes. The service stays the same across that, and so
-// does every stream it gives.
+// The device is made again when directConnections or the cloudflared path
+// changes. The service and its streams stay the same across that.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import * as Colibrii from "@colibrii/sdk";
 import * as ColibriiNode from "@colibrii/sdk/node";
@@ -49,8 +38,8 @@ export class PeerDevice extends Context.Service<PeerDevice, Colibrii.Device>()(
 
 const STORE_FILE = "colibrii.json";
 
-// AES-GCM under the shell's key. A document it can't open (the key was
-// lost with the keychain) reads as none, so the device enrolls again.
+// A document it can't open (the key was lost with the keychain) reads as none,
+// so the device enrolls again.
 const cipherOf = (key: string): ColibriiNode.Cipher => {
   const secret = Buffer.from(key, "base64");
   return {
@@ -79,12 +68,10 @@ const cipherOf = (key: string): ColibriiNode.Cipher => {
   };
 };
 
-// Dev builds only, for the reliability lab (app/lab/reliability):
-// SHIGOMORI_DIAL_KINDS, a comma list such as `tunnel`, narrows the kinds
-// of a peer's candidates this device dials, so two devices on one
-// machine meet over a tunnel as devices on two networks do.
-// SHIGOMORI_DIRECT_FRONT_PORT is a port in front of the listener that
-// peers are to reach it at, where the lab cuts their links.
+// Dev builds only, for the reliability lab. SHIGOMORI_DIAL_KINDS narrows the
+// candidate kinds dialed, so two devices on one machine meet over a tunnel.
+// SHIGOMORI_DIRECT_FRONT_PORT is a port in front of the listener where the lab
+// cuts links.
 const devReach = Config.all({
   dialKinds: Config.option(Config.String("SHIGOMORI_DIAL_KINDS")),
   frontPort: Config.option(Config.Port("SHIGOMORI_DIRECT_FRONT_PORT")),
@@ -126,8 +113,8 @@ export const layer = (config: AccountServiceConfig) =>
           : dialingOnly(dialKinds.split(",").map((kind) => kind.trim())).pipe(
               Layer.provide(ColibriiNode.layer),
             );
-      // The key asked for at each make: one that can't be had leaves
-      // that device unmade, never on a plain store.
+      // A key that can't be had leaves the device unmade, never on a plain
+      // store.
       const services = Layer.mergeAll(
         ColibriiNode.layer,
         // After the node's own, whose websockets it narrows.
@@ -158,7 +145,6 @@ export const layer = (config: AccountServiceConfig) =>
         } satisfies Settings;
       });
 
-      // One device, until its scope closes.
       const makeDevice = (settings: Settings, scope: Scope.Scope) =>
         Colibrii.make({
           hub: config.hubUrl,
@@ -195,8 +181,8 @@ export const layer = (config: AccountServiceConfig) =>
 
       const current = yield* SubscriptionRef.make<Colibrii.Device | null>(null);
       let made: { settings: Settings; scope: Scope.Closeable } | null = null;
-      // A remake and an account change one at a time: a call on the old
-      // device would otherwise write the store around the new one's read.
+      // A call on the old device would otherwise write the store around the new
+      // one's read.
       const lock = yield* Semaphore.make(1);
       const remake = (settings: Settings) =>
         Effect.gen(function* () {
@@ -237,7 +223,6 @@ export const layer = (config: AccountServiceConfig) =>
         );
       }
 
-      // The device now, once there is one.
       const now = SubscriptionRef.changes(current).pipe(
         Stream.filter((device) => device !== null),
         Stream.runHead,

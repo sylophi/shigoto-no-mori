@@ -20,18 +20,12 @@ import {
 } from "../../lib/villagers/visitors.ts";
 import { AlbumProgressView } from "./AlbumProgressView.tsx";
 
-// The Visitors section's front page, drawn as a ring-bound guest book
-// lying open. The left page holds the best friend, on their own
-// stationery with their face on a stamp. The right page shows how much
-// of the album is filled, postmarked with the totals, and the newest
-// face.
 export function GuestBookView({
   album,
   bestFriendFace,
   newestFace,
 }: {
   album: Album;
-  // The best friend's face and the newest one's, once loaded.
   bestFriendFace: string | null;
   newestFace: string | null;
 }) {
@@ -53,7 +47,6 @@ export function GuestBookView({
   );
 }
 
-// The rings down the spine, between the two pages.
 function Binding() {
   return (
     <div
@@ -186,8 +179,6 @@ function Collection({
   );
 }
 
-// A total pressed on like a postmark: two rings, the figure inside and
-// its name around the foot.
 function Postmark({
   label,
   value,

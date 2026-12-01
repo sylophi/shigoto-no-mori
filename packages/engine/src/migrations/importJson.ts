@@ -25,39 +25,28 @@ export class StoreImportError extends Schema.TaggedError<StoreImportError>()(
 
 type JsonObject = { readonly [key: string]: unknown };
 
-// A JSON file the store imports, read as an object.
 export const JsonObjectText = Schema.fromJsonString(
   Schema.Record(Schema.String, Schema.Unknown),
 );
 
-// What the import logs for each file or key it does without, which an
-// import's verification counts (Store.ts).
+// An import's verification counts these lines (Store.ts).
 export const SKIPPED = "Skipped what the store could not import";
 
-// What the import does without, logged and counted as a doubt by its
-// verification (Store.ts): a file, a key, or some entries of one.
 export const skip = (file: string, what: string) =>
   Effect.logWarning(SKIPPED).pipe(Effect.annotateLogs({ path: file, what }));
 
-// The keys a 2.x registry.json and state.json may hold that the import
-// leaves out on purpose: the files' version, the agent-working marks
-// (the store tells agent work by its sessions), and the sidebar view an
-// older 2.x kept here before the client config. Any other key the
-// schemas don't name is a doubt.
+// Left out on purpose. Any other key the schemas don't name is a doubt.
 const LEFT_OUT = new Set([
   "schemaVersion",
   "agentWorkingWorktrees",
   "sidebarView",
 ]);
-// state.json's copy of the project list and the shelf, from before the
-// registry held them, which the import doesn't read.
+// state.json's copies from before the registry held them.
 const STATE_BEFORE_REGISTRY = new Set(["projects", "shelvedWorktrees"]);
 
-// A file or key the import does without, logged.
 const skipped = <A>(file: string, what: string, fallback: A) =>
   Effect.as(skip(file, what), fallback);
 
-// The document at `file` as an object, none when the file is absent.
 const readDocument = (
   file: string,
 ): Effect.Effect<
@@ -79,8 +68,6 @@ const readDocument = (
     Effect.mapError((cause) => new StoreImportError({ path: file, cause })),
   );
 
-// The document at `file` as a hint: absent is none, and so is one that
-// can't be read or parsed, which is skipped.
 export const hintDocument = (file: string) =>
   readDocument(file).pipe(
     Effect.catchTags({
@@ -89,9 +76,8 @@ export const hintDocument = (file: string) =>
     }),
   );
 
-// One key's value, `fallback` when absent or when it doesn't parse.
-// Whether `schema` decodes `value` only by leaving out a key it holds,
-// at any depth: what an import would drop without a word.
+// Whether `schema` decodes `value` only by leaving out a key at any depth,
+// which an import would drop without a word.
 export const dropsKeys = (
   schema: Schema.Decoder<unknown>,
   value: unknown,
@@ -100,7 +86,6 @@ export const dropsKeys = (
     Schema.decodeUnknownOption(schema, { onExcessProperty: "error" })(value),
   );
 
-// The keys of `doc` that `known` doesn't name, by its own keys only.
 export const unknownKeys = (doc: object, known: object) =>
   Object.keys(doc).filter((key) => !Object.hasOwn(known, key));
 
@@ -127,8 +112,7 @@ const uses = (
   times: ReadonlyArray<number>,
 ) => times.map((at) => ({ log, scope, name, at }));
 
-// A settings document keeps every key as it was stored, each value
-// checked when it is read.
+// Each value is checked when it is read, not here.
 const configRows = (doc: Record<string, unknown>) =>
   Object.entries(doc)
     .filter(([key]) => key !== "schemaVersion")
@@ -136,13 +120,9 @@ const configRows = (doc: Record<string, unknown>) =>
 
 const FRESH_INSTALL = { doubutsuNames: true };
 
-// The 2.x data dir's JSON files, copied into the store's tables. The
-// files stay where they are. What sm can't run without fails the
-// import: a registry, config or project file that can't be read, and a
-// project list that doesn't parse. What it reads as a hint (use logs,
-// marks, a worktree's title) is skipped with a warning when it doesn't
-// parse. `lenient` refuses nothing: what can't be read strictly is
-// skipped, which is how the doctor reads a data dir the store refused.
+// What sm can't run without fails the import. A hint (use logs, marks, a
+// title) is skipped with a warning. `lenient` skips everything it can't
+// read, for the doctor reading a data dir the store refused.
 export const importFiles = (lenient: boolean) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -153,8 +133,8 @@ export const importFiles = (lenient: boolean) =>
     const strictDocument = (file: string) =>
       lenient ? hintDocument(file) : readDocument(file);
 
-    // In statements of a few thousand values, under SQLite's limit on
-    // bound parameters (a long use log has tens of thousands of rows).
+    // Chunked under SQLite's limit on bound parameters (a long use log has
+    // tens of thousands of rows).
     const insertAll = <Row extends Record<string, unknown>>(
       table: string,
       rows: ReadonlyArray<Row>,
@@ -220,8 +200,6 @@ export const importFiles = (lenient: boolean) =>
         }),
       )) ?? [];
     const projects = Arr.dedupeWith(listed, (a, b) => a.id === b.id);
-    // A project's key the list doesn't model, or a second entry under
-    // one id, is left out.
     if (
       projects.length < listed.length ||
       dropsKeys(projectList, registryDoc.projects)
@@ -328,8 +306,7 @@ export const importFiles = (lenient: boolean) =>
     }
 
     const config = yield* strictDocument(path.join(dataDir, "config.json"));
-    // A data dir nothing has used yet starts with the settings of a fresh
-    // install. One from before doubutsuNames defaulted on keeps it off.
+    // One from before doubutsuNames defaulted on keeps it off.
     const fresh =
       Option.isNone(registry) && Option.isNone(state) && Option.isNone(config);
     yield* insertAll(
@@ -346,9 +323,8 @@ export const importFiles = (lenient: boolean) =>
         Effect.mapError((cause) => new StoreImportError({ path: dir, cause })),
       );
 
-    // A registered project's settings are read as strictly as the
-    // registry. Another folder (a terrier project's, or one a removal left
-    // behind) is read as a hint.
+    // Another folder (a terrier project's, or one a removal left behind) is
+    // only a hint.
     const registered = new Set(projects.map((project) => project.id ?? ""));
     const projectsDir = path.join(dataDir, "projects");
     for (const projectId of yield* listDirectory(projectsDir)) {
@@ -389,10 +365,7 @@ export const importFiles = (lenient: boolean) =>
     }
   });
 
-// One key of registry.json read as a hint, for a migration that comes
-// after the import: the file stays where it is, so a table added later
-// takes its key from it the way the import took the others. Absent,
-// unreadable or unparsable reads as `fallback`.
+// For a table added after the import: registry.json stays where it is.
 export const registryHint = <K extends keyof typeof RegistryFileSchema.fields>(
   key: K,
   fallback: (typeof RegistryFileSchema.fields)[K]["Type"],

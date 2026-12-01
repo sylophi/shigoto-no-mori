@@ -1,24 +1,10 @@
 #!/usr/bin/env node
-// node-pty's install scripts, which this repo disables
-// (pnpm-workspace.yaml: allowBuilds), as a postinstall step instead.
-//
-// On a Mac node-pty ships prebuilt addons, and starts every PTY child
-// through a small `spawn-helper` binary beside each, which the tarball
-// carries without the executable bit. Without the bit every script run
-// fails with "posix_spawnp failed", so it is restored for every prebuild
-// present, since a package built for the other Mac architecture ships
-// that one's helper. A missing prebuild for this machine is an error,
-// not a skip: the script console can't spawn anything without it, and
-// that is far easier to read here than at the first run.
-//
-// On Linux node-pty ships no prebuild (and needs no helper), so the
-// addon is compiled into its build/ folder, against the headers of the
-// node running this when it has them (an official build does). It is a
-// Node-API addon, so the one build loads under node and Electron alike.
-// That takes python3, make and a C++ compiler.
-//
-// On Windows node-pty ships prebuilt ConPTY addons with nothing to
-// restore, so only the one for this machine is checked for.
+// node-pty's install scripts, which this repo disables, as a postinstall.
+// Mac tarballs carry spawn-helper without the executable bit, and every
+// PTY spawn then fails with "posix_spawnp failed". It is restored for
+// every prebuild, since a package built for the other Mac architecture
+// ships that one's helper. Linux has no prebuild, so the Node-API addon
+// is compiled.
 
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -35,7 +21,6 @@ import {
 
 const ROOT = resolve(import.meta.dirname, "..");
 
-// True when a helper was found (and is now executable).
 async function makeExecutable(dir: string): Promise<boolean> {
   const helper = join(ROOT, dir, NODE_PTY_SPAWN_HELPER);
   const info = await stat(helper).catch(() => null);
@@ -68,8 +53,7 @@ if (process.platform === "darwin") {
     const headers = existsSync(join(nodeDir, "include", "node", "node_api.h"))
       ? [`--nodedir=${nodeDir}`]
       : [];
-    // node-gyp talks at length whatever its log level, so what it said
-    // is shown only when the build fails.
+    // node-gyp talks at length whatever its log level.
     try {
       execFileSync(
         join(ROOT, "node_modules", ".bin", "node-gyp"),

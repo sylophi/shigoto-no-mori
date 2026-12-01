@@ -15,9 +15,6 @@ import {
   watchRenders,
 } from "@/lib/find";
 
-// A match in a patch: its file, its row as pierre numbers it in each
-// layout (a row's `data-line-index`), and which of the row's matches
-// it is.
 interface DiffMatch {
   readonly key: string;
   readonly unified: number;
@@ -25,9 +22,8 @@ interface DiffMatch {
   readonly nth: number;
 }
 
-// Every match in the patch's text, in the order a unified diff reads.
-// Read off the patch rather than the page: the page draws only the
-// rows near the view.
+// Read off the patch rather than the page: the page draws only the rows
+// near the view.
 function diffMatches(
   files: readonly FileDiffMetadata[],
   query: string,
@@ -36,8 +32,6 @@ function diffMatches(
   if (query === "") return matches;
   for (const file of files) {
     const key = fileKey(file);
-    // `count` lines of one side from `at`, on the rows from `unified`
-    // and `split`.
     const rows = (
       lines: readonly string[],
       at: number,
@@ -66,8 +60,8 @@ function diffMatches(
           unified += content.lines;
           split += content.lines;
         } else {
-          // Unified, a change reads its deletions, then its additions.
-          // Split, the two sides share rows.
+          // Unified, a change reads deletions then additions. Split, the
+          // two sides share rows.
           rows(
             file.deletionLines,
             content.deletionLineIndex,
@@ -103,15 +97,14 @@ const rowIndex = (line: Element, diffStyle: DiffStyle) =>
     ],
   );
 
-// The row a match is on, among a file's drawn rows. A context row
-// shows on both sides of a split diff: the first is the one.
+// A context row shows on both sides of a split diff: the first is the one.
 const rowOf = (lines: Element[], match: DiffMatch) =>
   lines.find((line) => rowIndex(line, "unified") === match.unified);
 
 const REVEAL_FRAMES = 60;
 
-// Takes the view to a match, frame by frame until its row is drawn.
-// Returns the stop.
+// Frame by frame until its row is drawn, since pierre draws only a window
+// of a long file. Returns the stop.
 function revealMatch(
   view: Element,
   match: DiffMatch,
@@ -139,7 +132,6 @@ function revealMatch(
       revealRange(view, range);
       return;
     }
-    // Toward it from the drawn row nearest it, by the rows between.
     const target = diffStyle === "split" ? match.split : match.unified;
     const nearest = lines.reduce((best, line) =>
       Math.abs(rowIndex(line, diffStyle) - target) <
@@ -158,12 +150,6 @@ function revealMatch(
   return () => cancelAnimationFrame(frame);
 }
 
-// The diff page's find: its bar, every match in the patch counted and
-// those drawn painted, and the view taken to the one shown. That row
-// may not be drawn: its file not the one shown, or the row outside the
-// window pierre draws of a long file. So the pane goes to the file
-// (`toFile`), then the view on by the rows between the nearest one
-// drawn and it, until it is drawn.
 export function useDiffFind({
   scrollRef,
   files,
@@ -173,7 +159,6 @@ export function useDiffFind({
   scrollRef: RefObject<HTMLDivElement | null>;
   files: readonly FileDiffMetadata[];
   diffStyle: DiffStyle;
-  // Shows a file in the pane.
   toFile: (key: string) => void;
 }) {
   const find = useFindBar();
@@ -209,14 +194,11 @@ export function useDiffFind({
       clearFind();
     };
   }, [scrollRef, query]);
-  // A new patch or layout, or another match shown, repaints what's
-  // drawn.
   useEffect(() => {
     paint();
   }, [current, matches.length, diffStyle]);
 
-  // Only an ask to be shown a match moves the view: not the patch
-  // changing under it.
+  // Only an ask to be shown a match moves the view, not the patch changing.
   const reveal = useEffectEvent(() => {
     const view = scrollRef.current;
     if (!view || !current) return;

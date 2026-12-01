@@ -1,7 +1,3 @@
-// Opening a worktree in one of its launchers: an installed app (a
-// terminal tool through the chosen terminal) or a custom command line.
-// Each open counts toward the row's order. And opening one of its files
-// in the editor the device settings name.
 import { scriptEnvOf } from "@shigomori/contracts/scriptEnv";
 import type { ShellSyntax } from "@shigomori/contracts/schemas";
 import type { TerminalId } from "@shigomori/contracts/schemas/launchers";
@@ -33,7 +29,6 @@ import {
 } from "./open/documents.ts";
 export { LaunchFailed } from "./open/documents.ts";
 
-// No launcher of the project's goes by `tool`.
 export class UnknownLauncher extends Schema.TaggedError<UnknownLauncher>()(
   "UnknownLauncher",
   { tool: Schema.String, labels: Schema.Array(Schema.String) },
@@ -47,7 +42,6 @@ export class UnknownLauncher extends Schema.TaggedError<UnknownLauncher>()(
   }
 }
 
-// No file at the path `edit` was given.
 export class MissingFile extends Schema.TaggedError<MissingFile>()(
   "MissingFile",
   { path: Schema.String },
@@ -61,7 +55,6 @@ export class MissingFile extends Schema.TaggedError<MissingFile>()(
   }
 }
 
-// `edit` was given a folder.
 export class NotAFile extends Schema.TaggedError<NotAFile>()("NotAFile", {
   path: Schema.String,
 }) {
@@ -70,14 +63,13 @@ export class NotAFile extends Schema.TaggedError<NotAFile>()("NotAFile", {
   }
 }
 
-// The dev build has no installed app: it runs from a checkout.
 export class NoDevApp extends Schema.TaggedError<NoDevApp>()("NoDevApp", {}) {
   override get message(): string {
     return "This is the dev CLI, and the dev app isn't installed. Run `pnpm dev` in a checkout instead.";
   }
 }
 
-// A path as Go's url.QueryEscape writes it into a deep link.
+// As Go's url.QueryEscape writes it into a deep link.
 const queryEscape = (text: string) =>
   encodeURIComponent(text)
     .replaceAll(
@@ -88,8 +80,7 @@ const queryEscape = (text: string) =>
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-// A launcher the tool names: its id first, then its label or the part
-// of its id after the colon, letter case aside.
+// Its id first, then its label or the part of its id after the colon, letter case aside.
 const matching = (entries: ReadonlyArray<Launchers.Launchable>, tool: string) =>
   entries.find(({ id }) => same(id, tool)) ??
   entries.find(
@@ -98,10 +89,8 @@ const matching = (entries: ReadonlyArray<Launchers.Launchable>, tool: string) =>
       (id.includes(":") && same(id.slice(id.indexOf(":") + 1), tool)),
   );
 
-// The worktree's terminal in the app, where a terminal tool's command
-// line runs when the `terminal` setting is "app". The app's host
-// provides it around its own opens. Without it (the CLI), Terminal
-// opens instead.
+// Provided by the app's host around its own opens. Without it (the CLI),
+// Terminal opens instead.
 export class AppTerminal extends Context.Service<
   AppTerminal,
   {
@@ -112,10 +101,8 @@ export class AppTerminal extends Context.Service<
   }
 >()("sm/engine/AppTerminal") {}
 
-// `program` run with `args`, typed as `line` writes them for the
-// terminal's shell, once that shell is known to hand them over as they
-// are (Shells' untypable). `what` names the arguments in the message
-// when it doesn't.
+// `line` is typed only once the terminal's shell is known to hand the args
+// over as they are (Shells' untypable). `what` names them in the message when it doesn't.
 export type TypedCommand<E> = {
   readonly label: string;
   readonly what: string;
@@ -129,27 +116,20 @@ export type TypedCommand<E> = {
 export class Open extends Context.Service<
   Open,
   {
-    // Opens the worktree in the launcher `tool` names, and counts it.
     readonly open: (
       located: Worktrees.Located,
       tool: string,
     ) => Effect.Effect<Launchers.Launchable, UnknownLauncher | LaunchFailed>;
-    // Runs a command in the user's chosen terminal, or `terminal` when
-    // given, in a folder or a worktree (which the app's own terminal can
-    // take).
     readonly inTerminal: <E>(
       where: string | Worktrees.Located,
       command: TypedCommand<E>,
       terminal?: TerminalId,
     ) => Effect.Effect<void, LaunchFailed | E>;
-    // Opens a worktree's file, absolute or relative to its root, in the
-    // editor the device settings name, or with its default app while
-    // that is unset or no longer installed. Answers the file's path.
+    // With the file's default app while the setting is unset or no longer installed.
     readonly edit: (
       located: Worktrees.Located,
       file: string,
     ) => Effect.Effect<string, MissingFile | NotAFile | LaunchFailed>;
-    // Opens (or brings forward) the installed app.
     readonly app: Effect.Effect<
       void,
       AppNotOpened | NoDevApp | NoAppWindow | NoWindowsApp
@@ -171,13 +151,8 @@ const make = Effect.gen(function* () {
   const { launched, onScreen } = commands;
   const desktop: Desktop = yield* thisDesktop().make(commands);
 
-  // A terminal tool's command line, run in a folder or a worktree in
-  // `picked`, else the desktop's chosen terminal: a worktree's in the
-  // app when that is chosen and the app is the one opening, else the
-  // chosen terminal app (Terminal when that one isn't installed, or the
-  // app's own can't take it). `entries` are the launchers already read,
-  // which say whether the chosen terminal is installed. Without them it
-  // is looked up.
+  // Terminal when the chosen one isn't installed, or the app's own can't take
+  // it. Without `entries` the chosen terminal is looked up.
   const inTerminal = (
     label: string,
     command: string,
@@ -227,8 +202,6 @@ const make = Effect.gen(function* () {
       const where = located.worktree.path;
       switch (entry.kind) {
         case "custom": {
-          // Started in its own session and left running, the worktree's
-          // script variables set.
           const context = yield* worktrees.scriptContext(located);
           return yield* Effect.scoped(
             Effect.gen(function* () {
@@ -254,8 +227,8 @@ const make = Effect.gen(function* () {
                   },
                 ),
               );
-              // Unreferenced, so the scope's close leaves the group the
-              // launched command shares with its sh alone.
+              // Unreferenced, so the scope's close leaves the group the launched
+              // command shares with its sh alone.
               yield* Effect.asVoid(handle.unref);
               yield* handle.exitCode;
             }),
@@ -319,12 +292,11 @@ const make = Effect.gen(function* () {
       });
     }
     yield* launch(entry, located, entries);
-    // The launchers' order, best effort: the launch went through.
+    // Best effort: the launch went through.
     yield* usage.record("launcher", "", entry.id).pipe(Effect.ignoreCause);
     return entry;
   });
 
-  // `terminalLabel` names the terminal in a failure to open it.
   const typedInTerminal = <E>(
     terminalLabel: string,
     where: string | Worktrees.Located,
@@ -391,8 +363,7 @@ const make = Effect.gen(function* () {
       });
       return absolute;
     }
-    // The worktree goes along, so the file opens in the window that has
-    // it (or a new one for it) rather than the last one used.
+    // So the file opens in the window that has the worktree rather than the last one used.
     if (app.cli !== undefined && entry.cliOnPath) {
       if ((yield* launched(app.cli, [where, absolute])) === 0) return absolute;
     }

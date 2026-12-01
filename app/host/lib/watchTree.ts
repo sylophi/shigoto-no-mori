@@ -1,14 +1,8 @@
-// A folder's whole tree watched, its events as a recursive `fs.watch`
-// gives them: each path relative to the root, `/`-separated. On a Mac
-// that is the one recursive watch, since FSEvents watches a tree as one
-// stream, and on Windows too, which watches a tree whole. Linux's
-// inotify watches a folder at a time, and Node's recursive watch there
-// puts a watch on every file of the tree as well, which one worktree's
-// dependencies take past the user's limit on watches. So there the tree
-// is watched a folder at a time, but for the folders `leaveOut` answers,
-// asked a level of the tree at a time, and a folder that appears is
-// watched as it appears. A folder left out stays out until the watch
-// starts again.
+// Linux's inotify watches a folder at a time, and Node's recursive watch
+// there also watches every file, which a worktree's dependencies take past
+// the user's watch limit. So there the tree is watched a folder at a time,
+// skipping what `leaveOut` answers. A folder left out stays out until the
+// watch starts again.
 import { lstat, readdir } from "node:fs/promises";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -22,8 +16,6 @@ import { byPlatform } from "@shigomori/engine/platform";
 import { log } from "@shared/log";
 import { untilWatchable, watchPath } from "./watchPath";
 
-// Of some of the tree's folders (root-relative, `/`-separated), the ones
-// not to watch.
 export type LeaveOut = (
   folders: ReadonlyArray<string>,
 ) => Effect.Effect<ReadonlySet<string>>;
@@ -52,12 +44,9 @@ const watchFolders = (
       yield* untilWatchable(root);
       const full = (folder: string) =>
         folder === "" ? root : `${root}/${folder}`;
-      // Each folder below the root watched, and its watch.
       const watched = yield* FiberMap.make<string>();
       let warned = false;
 
-      // A folder's events, as the root's paths. A folder that appears in
-      // it is watched in turn, and one that goes takes its watches along.
       const eventsOf = (folder: string) =>
         fs.watch(full(folder)).pipe(
           Stream.runForEach((event) => {
@@ -79,7 +68,6 @@ const watchFolders = (
           }),
         );
 
-      // Folders watched, and theirs below them, a level at a time.
       const add = (folders: ReadonlyArray<string>): Effect.Effect<void> =>
         Effect.gen(function* () {
           let level = folders;
@@ -93,8 +81,8 @@ const watchFolders = (
               yield* FiberMap.run(
                 watched,
                 folder,
-                // A folder that can't be watched (the user's watches all
-                // taken) goes unwatched, said once for the tree.
+                // A folder that can't be watched (the user's watches all taken) goes
+                // unwatched, said once for the tree.
                 eventsOf(folder).pipe(
                   Effect.catch((error) =>
                     Effect.sync(() => {
@@ -119,8 +107,6 @@ const watchFolders = (
           }
         });
 
-      // Only a watched folder has watched ones below it, so a file's
-      // removal is one lookup.
       const drop = (path: string) =>
         Effect.gen(function* () {
           if (!(yield* FiberMap.has(watched, path))) return;
@@ -133,7 +119,6 @@ const watchFolders = (
           );
         });
 
-      // The root's watch is the tree's: its end, or its failure, ends it.
       const rootWatch = yield* Effect.forkScoped(eventsOf(""));
       const entries = yield* Effect.promise(() =>
         readdir(root, { withFileTypes: true }).catch(() => []),

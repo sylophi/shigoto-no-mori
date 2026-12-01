@@ -9,8 +9,8 @@ import {
 } from "../schemas/index.ts";
 import { strict } from "../schemas/strict.ts";
 
-// Client-scoped: the engine binds listeners on this machine's loopback.
-// The web client refuses these by design: a browser can't bind a port.
+// Client-scoped: the engine binds listeners on this machine's loopback, which
+// a browser can't.
 
 // Engine-minted, so a caller can only name a forward it was told about.
 const ForwardIdSchema = HexId32Schema;

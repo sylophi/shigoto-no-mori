@@ -12,10 +12,6 @@ import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import { toast, UNDO_TOAST_MS } from "@/lib/toast";
 import type { Worktree } from "@shigomori/contracts/schemas";
 
-// The hard reset dialog (HardResetDialogView): where the branch would
-// go, and the move, with an Undo on its toast. The History tab opens on
-// where the branch landed. `initialRef` is the commit a commit's menu
-// opened it on.
 export function HardResetDialog({
   worktree,
   initialRef = "",
@@ -53,7 +49,6 @@ export function HardResetDialog({
       {
         onSuccess: ({ previousHead, head, snapshot, worktree: after }) => {
           onClose();
-          // The page's own hash for it, which the History list marks.
           nav.toCommit(
             projectId,
             worktreeId,
@@ -80,8 +75,7 @@ export function HardResetDialog({
   };
 
   return (
-    // Held open while the reset runs: closed, its failure would go
-    // unsaid.
+    // Held open while the reset runs: closed, its failure would go unsaid.
     <ModalShell
       label={`Hard reset ${branch}`}
       onClose={() => {

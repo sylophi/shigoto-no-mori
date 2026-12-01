@@ -1,11 +1,5 @@
-// Builds the prod-flavor sm (with the filesystem helper beside it) and
-// symlinks it into the user's bin dir,
-// the repo-checkout equivalent of the app's Settings install (which
-// links the binary bundled in its Resources). Both command names (sm
-// and shigomori) point at dist-cli/sm in this checkout, so rebuilding
+// The links point at dist-cli/sm in this checkout, so rebuilding
 // refreshes the installed commands in place.
-//
-// Run: pnpm cli:install
 import { lstatSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import {

@@ -102,8 +102,7 @@ export type PushProducerPayload<
   Extract<PushesOf<M>, { readonly _tag: `${string}:${K}` }>
 >["Encoded"];
 
-// For something answering channels straight off the wire. A view is
-// answered with its value as it reads now.
+// A view is answered with its value as it reads now.
 export type ChannelHandlers<M extends ContractModule> = {
   [R in InvokesOf<M> as R["_tag"]]: (
     input: InputOf<R>["Type"],

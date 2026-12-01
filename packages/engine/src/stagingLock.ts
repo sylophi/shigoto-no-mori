@@ -1,10 +1,5 @@
-// The update stager's pidfile (updates/staging.pid in the data dir):
-// one stager at a time, across the terminal and the app's periodic
-// check. A pidfile rather than a lock with a timeout, since staging
-// holds it for a whole download, and a crashed holder is told by its
-// pid being dead, or alive in another process that started since. A v2
-// Go sm reads a file with a start in it as holding no pid, but the two
-// never stage into one data dir.
+// A pidfile rather than a lock with a timeout, since staging holds it for a
+// whole download.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -14,7 +9,6 @@ import * as Schema from "effect/Schema";
 import { atoi } from "./doctorParse.ts";
 import * as ProcessTable from "./ProcessTable.ts";
 
-// A stager is downloading an update, and owns the files in updates/.
 export class UpdateInProgress extends Schema.TaggedError<UpdateInProgress>()(
   "UpdateInProgress",
   { pid: Schema.Finite },
@@ -28,7 +22,6 @@ export class UpdateInProgress extends Schema.TaggedError<UpdateInProgress>()(
   }
 }
 
-// The pidfile kept changing hands and couldn't be taken.
 export class StagingLockUnavailable extends Schema.TaggedError<StagingLockUnavailable>()(
   "StagingLockUnavailable",
   { path: Schema.String },
@@ -38,14 +31,8 @@ export class StagingLockUnavailable extends Schema.TaggedError<StagingLockUnavai
   }
 }
 
-// Who holds the pidfile: none when there is none, and pid 0 when its
-// content isn't one. The file holds the stager's pid and when it
-// started, so a live pid that started at another time is another
-// process the system handed the number to after a crash or a reboot:
-// the holder is gone. Both times are this machine's, read the same way,
-// so neither the file's own clock nor a skew between them counts. A
-// file with no start (v2's, or one written when its writer's start
-// couldn't be read) holds while its pid lives.
+// The holder's start time tells it from a recycled pid. A file with no
+// start (v2's, or an unreadable one) holds while its pid lives.
 export const stagingHolder = Effect.fn("stagingHolder")(function* (
   file: string,
 ) {
@@ -68,9 +55,8 @@ export const stagingHolder = Effect.fn("stagingHolder")(function* (
   });
 });
 
-// The pidfile, held by this process until the scope closes. A dead
-// holder's file is claimed by renaming it first: the rename succeeds for
-// exactly one contender, so two processes breaking the same stale lock
+// A dead holder's file is claimed by renaming it first: the rename succeeds
+// for exactly one contender, so two processes breaking the same stale lock
 // can't each remove the other's fresh one.
 export const acquireStagingLock = Effect.fn("acquireStagingLock")(function* (
   file: string,
@@ -78,10 +64,8 @@ export const acquireStagingLock = Effect.fn("acquireStagingLock")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const processTable = yield* ProcessTable.ProcessTable;
-  // One try: taken, or a dead holder's file cleared for the next.
   const attempt = Effect.gen(function* () {
-    // Only an existing file is someone else's: a folder that can't be
-    // written, or a full disk, says so.
+    // Only an existing file is someone else's. Any other failure says so.
     const self = yield* processTable.startedAt(process.pid);
     const taken = yield* fs
       .writeFileString(

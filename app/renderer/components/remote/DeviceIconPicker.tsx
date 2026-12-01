@@ -3,8 +3,6 @@ import type { StatusTone } from "@shigomori/ui/primitives/status-dot.tsx";
 import { useAccountStatus, useSetDeviceIcon } from "@/hooks/account/useAccount";
 import { DeviceIconPickerView } from "@shigomori/ui/views/remote/DeviceIconPickerView.tsx";
 
-// A device's icon picker (DeviceIconPickerView), its pick written to
-// the device hub.
 export function DeviceIconPicker({
   deviceId,
   isThisDevice,
@@ -25,8 +23,6 @@ export function DeviceIconPicker({
       icon={icon}
       tone={tone}
       label={label}
-      // The icon worn now until the status lands, moments before the
-      // picker re-renders with the real answer.
       detected={isThisDevice ? (status?.detectedDeviceIcon ?? icon) : undefined}
       disabled={setDeviceIcon.isPending}
       onPick={(next) => {

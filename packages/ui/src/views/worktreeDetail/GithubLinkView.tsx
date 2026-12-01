@@ -3,8 +3,7 @@ import { IconButton } from "../../primitives/icon-button.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { useOutside } from "../../outside.tsx";
 
-// The repo's page on GitHub, on the header's branch line, opened on the
-// device the page is viewed from.
+// Opened on the device the page is viewed from.
 export function GithubLinkView({ url }: { url: string }) {
   const { openUrl } = useOutside();
   return (

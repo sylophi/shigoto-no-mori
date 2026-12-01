@@ -1,6 +1,3 @@
-// A page's own list in the sidebar's place (SidebarTakeover portals it
-// into the slot), led by the way back off the page, and the slot it
-// lands in, which arrives from the right as the forest steps aside.
 import type { ReactNode, Ref } from "react";
 import { BackButton } from "../../primitives/back-button.tsx";
 import { cn } from "../../lib/utils.ts";
@@ -35,7 +32,6 @@ export function SidebarTakeoverSlotView({
   children,
 }: {
   slotRef?: Ref<HTMLDivElement>;
-  // A takeover drawn in place, where nothing portals (a scene).
   children?: ReactNode;
 }) {
   return (

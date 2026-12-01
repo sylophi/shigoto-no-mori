@@ -1,17 +1,7 @@
-// The data dir: where shigomori keeps its on-disk state, as the
-// engine's Paths finds it (packages/engine/src/Paths.ts), the same way
-// the terminal `sm` does: SHIGOMORI_DATA_DIR, then the flavor's pointer
-// file, then a pre-2.0 default adopted in place, then the flavor's
-// default under the home directory. Found once at launch and answered
-// from memory after, since much of the host reads it synchronously.
-//
-// The override is something a human or a test harness sets, and it must
-// stay that way: the app itself may never put SHIGOMORI_DATA_DIR into a
-// child's environment. Env vars are inherited by the whole process
-// tree, and the app runs the user's package.json scripts, so a `dev`
-// script launched from the packaged app's script runner would boot the
-// dev build, see the packaged app's data dir here, and quietly operate
-// on real data.
+// Found once at launch and answered from memory after, since much of the
+// host reads it synchronously. The app must never put SHIGOMORI_DATA_DIR
+// into a child's environment: a `dev` script run from the packaged app
+// would boot the dev build on real data.
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 import * as NodeServices from "@shared/nodeServices";
@@ -34,11 +24,8 @@ type Found = {
   readonly source: DataDirSource;
   readonly dataDirName: string;
   readonly defaultDataDir: string;
-  // The pointer file that redirected this launch, null when none did.
   readonly pointer: string | null;
-  // Where a move of the data folder writes the pointer, and the pre-2.0
-  // one it clears: null under initDataDirAt (the proofs), where there is
-  // no pointer to write and no canonical name to rename to.
+  // Null under initDataDirAt, which has no pointer to write.
   readonly pointerFiles: {
     readonly pointer: string;
     readonly legacy: string | null;
@@ -47,7 +34,6 @@ type Found = {
 
 let found: Found | null = null;
 
-// The engine's Paths of a flavor, as this machine has them now.
 export const resolvePaths = (flavor: Flavor) =>
   Effect.runPromise(
     Effect.service(Paths.Paths).pipe(
@@ -57,9 +43,8 @@ export const resolvePaths = (flavor: Flavor) =>
     ),
   );
 
-// Called once at launch (main/index.ts, host/process/host.ts), before
-// anything reads the data dir. Refuses a second call so a stray re-init
-// fails loudly instead of flipping the path under live callers.
+// Refuses a second call so a stray re-init can't flip the path under
+// live callers.
 export async function initDataDir(flavor: Flavor): Promise<void> {
   if (found !== null) throw new Error("dataDir already initialized");
   const paths = await resolvePaths(flavor);
@@ -103,9 +88,7 @@ export function dataDir(): string {
   return current().dataDir;
 }
 
-// The data dir with its links resolved, none where that spells it the
-// same or it can't be read. On Windows the OS's own call, which spells
-// it as git does (canonicalPlatform.ts).
+// None where resolving links spells it the same or it can't be read.
 export function dataDirReal(): string | undefined {
   const dir = dataDir();
   try {
@@ -124,19 +107,16 @@ export function dataDirPointerRead(): string | null {
   return current().pointer;
 }
 
-// The flavor's name for the data dir (.sm, .smd).
 export function canonicalDataDirName(): string {
   return current().dataDirName;
 }
 
-// The flavor's default location, which needs no pointer file.
 export function defaultDataDir(): string {
   return current().defaultDataDir;
 }
 
-// Where a move of the data folder writes the pointer, and the legacy
-// one it clears. Refused when the data dir was overridden, since a
-// pointer would then be ignored.
+// Refused when the data dir was overridden, since a pointer would then
+// be ignored.
 function pointerFiles(): NonNullable<Found["pointerFiles"]> {
   const { pointerFiles: files, source } = current();
   if (files === null || source === "env") {
@@ -156,9 +136,8 @@ export function legacyDataDirPointerPath(): string | null {
   return pointerFiles().legacy;
 }
 
-// The home folder as the OS gives it, which is the account's home where
-// HOME is unset. Paths.home reads the variable alone (HOME, or
-// USERPROFILE on Windows).
+// The account's home where HOME is unset. Paths.home reads the variable
+// alone.
 export function home(): string {
   return canonicalPath(homedir());
 }

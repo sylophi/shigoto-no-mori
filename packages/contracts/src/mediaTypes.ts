@@ -1,7 +1,5 @@
-// The images, videos and audio the renderer's Chromium draws, by
-// extension. SVG stays out: it is text, and its source is what a code
-// viewer is for. A .mov goes as MP4, the container it shares: Chromium
-// turns away video/quicktime even when it can play what's inside.
+// SVG stays out: it is text, and its source is what a code viewer is for. A .mov goes as MP4,
+// since Chromium turns away video/quicktime even when it can play what's inside.
 const MEDIA_TYPES: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -25,10 +23,9 @@ const MEDIA_TYPES: Record<string, string> = {
   ".opus": "audio/ogg",
 };
 
-// The media type a path's extension names, when it is one of those.
 export function mediaTypeOf(path: string): string | undefined {
   const dot = path.lastIndexOf(".");
-  // Past the name's first character, as for extname: ".png" has none.
+  // ".png" has no extension, as with extname.
   if (dot <= path.lastIndexOf("/") + 1) return undefined;
   return MEDIA_TYPES[path.slice(dot).toLowerCase()];
 }

@@ -1,12 +1,3 @@
-// One port of a worktree, as a small card in two parts. The header
-// names it (live dot, label, number, where it came from) and holds the
-// row's own actions on the right: Open, and for a custom port, Edit
-// and Remove. Under a remote scope a second band carries the forward:
-// the `from -> localhost:port` form on the left and the switch on the
-// right (ForwardControl, PortRow puts it in). Locally there is nothing
-// to forward, so the header is the whole card. `plain` drops the card's
-// border and fill, for a page section whose neighbors are plain rows,
-// and sets the band in under the label instead.
 import { useState, type ReactNode } from "react";
 import { Pencil, X } from "lucide-react";
 import type { CustomPort, WorktreePort } from "@shigomori/contracts/schemas";
@@ -34,26 +25,19 @@ export function PortRowView({
   forward,
 }: {
   entry: WorktreePort;
-  // Every listed port, for the edit form's duplicate check.
   taken: readonly WorktreePort[];
   remote: boolean;
-  // The scope's device by name, for the copy under a remote scope.
   deviceLabel: string;
-  // Present only when this row may be changed (a custom entry, and the
-  // viewer holds command access on the host).
+  // Only for a custom entry, with command access on the host.
   onUpdate?: (next: CustomPort) => Promise<unknown>;
   onRemove?: () => void;
   plain?: boolean;
-  // Under a remote scope where this client can forward, the forward's
-  // band (ForwardControl), framed by forwardBandClass.
   forward?: ReactNode;
 }) {
   const { port, label, source, listening } = entry;
   const [editing, setEditing] = useState(false);
-  // Forwarding lands the remote port on this machine, so under a remote
-  // scope Open means the local end and lives in the forward band. A
-  // client that cannot forward (the browser) has no local end to open.
-  // Locally the port is right here.
+  // Under a remote scope Open means the local end, in the forward band. A
+  // client that can't forward (the browser) has no local end to open.
   const where = remote ? `on ${deviceLabel}` : "here";
 
   return (
@@ -136,8 +120,6 @@ export function PortRowView({
   );
 }
 
-// The forward band's frame and inset under a row: set in under the
-// label on a plain row, a band of its own on a card.
 export function forwardBandClass(plain: boolean): string {
   return plain
     ? // The header's px-3, the dot and its gap-x-3: under the label.

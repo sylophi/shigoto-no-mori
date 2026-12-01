@@ -1,11 +1,5 @@
-// Opens the page a deep link names (`<scheme>://open/<route>`, see
-// main/electron/deepLink.ts): the route is a device page's own path,
-// device included since the link may be clicked on another device, so
-// the router resolves it like any other path, and a path it has no
-// page for shows its not-found page. Main holds the link and nudges,
-// so this takes on mount too: a link that launched the app arrived
-// before anything listened. Desktop only, a browser tab receives no
-// links.
+// Also taken on mount: main holds the link, and one that launched the app
+// arrived before anything listened.
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { navContract } from "@shigomori/contracts/modules/nav";

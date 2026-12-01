@@ -5,8 +5,7 @@ import { CodeSignInDialogView } from "@shigomori/ui/views/account/CodeSignInDial
 
 const close = () => codeSignIn.publish(null);
 
-// Up while a sign-in with a code waits on its approval. Closing it
-// drops the sign-in.
+// Closing it drops the sign-in.
 export function CodeSignInDialog() {
   const code = useExternalStore(codeSignIn);
   if (code === null) return null;

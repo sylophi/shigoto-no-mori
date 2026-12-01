@@ -9,12 +9,10 @@ interface CopyButtonProps {
   label?: string;
   size?: ComponentProps<typeof IconButton>["size"];
   icon?: LucideIcon;
-  // For an icon that doesn't say what it copies.
   tip?: string;
 }
 
-// Copies a value and says so for a moment: the check a copy control
-// swaps its icon for. A function is read at the click.
+// A function is read at the click.
 export function useCopied(
   value: string | (() => string),
 ): [copied: boolean, copy: () => void] {

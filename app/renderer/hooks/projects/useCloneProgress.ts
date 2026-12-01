@@ -1,5 +1,4 @@
-// How far a clone has got, as the device running it pushes it, null
-// until it first says. A device on an older build never does.
+// Null until it first says. A device on an older build never does.
 import { useEffect, useState } from "react";
 import {
   type CloneFromDeviceProgress,
@@ -8,7 +7,6 @@ import {
 } from "@shigomori/contracts/modules/projects";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
 
-// The clone into `parentDir/name` on the scoped device.
 export function useCloneProgress(
   parentDir: string | null,
   name: string | null,
@@ -33,8 +31,6 @@ export function useCloneProgress(
   return progress;
 }
 
-// The clone of `deviceId`'s project `projectId` that `api`'s device runs
-// (projects:cloneFromDevice).
 export function useCloneFromDeviceProgress(
   api: HostApi,
   deviceId: string,

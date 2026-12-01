@@ -1,6 +1,5 @@
-// The pickers behind every command that runs without naming its
-// target. Only a person at a terminal sees one (`interactive`), so
-// agents, pipelines and --json keep the explicit-forms errors.
+// Only a person at a terminal sees one (`interactive`), so agents, pipelines and --json keep
+// the explicit-forms errors.
 import { tildify } from "@shigomori/contracts/projectPaths";
 import * as Launchers from "@shigomori/engine/Launchers";
 import * as Paths from "@shigomori/engine/Paths";
@@ -17,7 +16,6 @@ import {
 import { select } from "./menu.ts";
 import { note, Output, styles } from "./output.ts";
 
-// A menu with nothing to offer.
 class NothingToPick extends Schema.TaggedError<NothingToPick>()(
   "NothingToPick",
   { problem: Schema.String },
@@ -27,7 +25,6 @@ class NothingToPick extends Schema.TaggedError<NothingToPick>()(
   }
 }
 
-// A cwd in a repo that isn't a project is said before the project menu.
 export const noteUnregistered = (at: Worktrees.Here) =>
   Effect.gen(function* () {
     if (at.unregisteredRepo === undefined || at.unregisteredRepo === "") {
@@ -41,7 +38,6 @@ export const noteUnregistered = (at: Worktrees.Here) =>
     );
   });
 
-// `preferredId` is highlighted first, so enter alone keeps you there.
 export const pickProject = (at: Worktrees.Here, preferredId = "") =>
   Effect.gen(function* () {
     const projects = at.projects;
@@ -70,11 +66,8 @@ export const pickProject = (at: Worktrees.Here, preferredId = "") =>
   });
 
 export type PickOptions = {
-  // Left off the menu: for `cd`, wherever you stand.
   readonly excludeId?: string;
-  // Off for the commands that refuse the primary checkout anyway.
   readonly primaryOk: boolean;
-  // The primary last, off the first highlight, for a menu shown from it.
   readonly primaryLast?: boolean;
 };
 
@@ -125,7 +118,6 @@ export const pickWorktree = (
     });
   });
 
-// The launchers `sm open` offers, hidden ones left out, most used first.
 export const pickLauncher = (
   project: Registry.ListedProject,
   worktreeName: string,

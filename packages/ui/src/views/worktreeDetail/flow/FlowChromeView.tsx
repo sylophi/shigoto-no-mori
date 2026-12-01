@@ -1,8 +1,3 @@
-// What a multi-step worktree dialog adds to the dialog's bands
-// (primitives/dialog.tsx): the step rail and the card styles. The
-// transplant and the mirror (../transplant/, ../mirror/) walk them
-// through PullFlow.tsx. LandedPath (FlowChrome.tsx) reads the landing
-// machine's home.
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { Skeleton } from "../../../primitives/skeleton.tsx";
@@ -63,9 +58,6 @@ export function StepRailView({
 
 export const MAX_LIST_ROWS = 8;
 
-// The dialogs' file lists (changed, carry-over) share one card: a
-// bordered monospace list showing the first MAX_LIST_ROWS entries and
-// counting the rest. A list of another shape takes CARD directly.
 export const CARD = "rounded-lg border border-border bg-card p-3";
 export const CARD_NOTE = `${CARD} text-xs text-muted-foreground`;
 

@@ -1,6 +1,4 @@
-// --verbose: a line on stderr for every git and gh a command runs. The
-// engine's services take the spawner from the platform layer, so
-// wrapping it there reaches all of them.
+// Wrapping the platform layer's spawner reaches every engine service.
 import { basename } from "node:path";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

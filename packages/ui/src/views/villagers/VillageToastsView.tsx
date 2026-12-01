@@ -1,7 +1,3 @@
-// The village toasts' parts, drawn (toasts.tsx sends them through
-// sonner): the faces in a toast's icon slot with the badge on the front
-// one, a moving-news title that ticks over, its detail line, and the
-// lane's wrapper that sends news off at a click.
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { VillagerFaceView } from "../shared/VillagerSaysView.tsx";
@@ -9,13 +5,10 @@ import type { MoveDetail, Speaker } from "../../lib/villagerVoice.ts";
 import { cn } from "../../lib/utils.ts";
 import { MovingBoxView } from "./MovingBoxView.tsx";
 
-// News goes at a click anywhere on it, or Enter on it focused, the way
-// a villager's line goes at a press of A.
 export function VillageToasterView({
   onDismiss,
   children,
 }: {
-  // The card under the event's target goes.
   onDismiss: (target: EventTarget) => void;
   children: ReactNode;
 }) {
@@ -37,9 +30,6 @@ export function VillageToasterView({
   );
 }
 
-// The faces in the icon slot, overlapping like a group photo, the badge
-// on the front one. One who joined news already showing (`joined`) pops
-// in.
 export function ToastFacesView({
   faces,
   badge,
@@ -83,13 +73,11 @@ export function SuccessBadgeView() {
   );
 }
 
-// A moving-news title that ticks over to name who joined it. Keyed by
-// the title by its caller, so each change starts the tick over.
+// Keyed by the title by its caller, so each change starts the tick over.
 export function TickingTitleView({ children }: { children: ReactNode }) {
   return <span className="villager-tick block">{children}</span>;
 }
 
-// The news's note under its title, with the branch it is about.
 export function MoveDetailView({ detail }: { detail: MoveDetail }) {
   return (
     <span className="block wrap-anywhere">

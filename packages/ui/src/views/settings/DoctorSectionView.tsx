@@ -7,11 +7,6 @@ import { SectionIntro } from "../../primitives/section-heading.tsx";
 import { StatusDot } from "../../primitives/status-dot.tsx";
 import { summaryLabel, summaryTone } from "./DoctorDialogView.tsx";
 
-// Settings' door to `sm doctor` on whichever device the section is
-// mounted under. The checklist itself lives in the dialog, which runs
-// it on open. The section only repeats the last run's verdict: the
-// dialog's, or for this machine the app's own daily run
-// (useDoctorWatch).
 export function DoctorSectionView({
   remote,
   report,
@@ -19,13 +14,11 @@ export function DoctorSectionView({
   onRun,
   dialog,
 }: {
-  // A peer's section: only this machine runs its check daily.
+  // Only this machine runs its check daily.
   remote: boolean;
-  // The last run's report, and when it came.
   report: DoctorReport | undefined;
   checkedAt: number;
   onRun: () => void;
-  // The checklist (DoctorDialog), while it is open.
   dialog: ReactNode;
 }) {
   return (

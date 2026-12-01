@@ -24,19 +24,16 @@ import * as GitHub from "@shigomori/engine/GitHub";
 import { ageOf, type Stamp } from "@shigomori/engine/keptAnswers";
 import { GH_TIMEOUT_MS, gh } from "./GithubCli";
 
-// Open PRs read apart from closed ones (gh's "closed" is merged too), so
-// a busy repo's newer closed PRs don't crowd out its older open ones. Past
-// the open limit, the oldest open PRs still fall out (no title, no stack).
-// Listed closed first, so a PR that closed between the reads keeps its
-// closed copy.
+// Open PRs read apart from closed ones (gh's closed includes merged), so newer
+// closed PRs don't crowd out older open ones. Closed first, so a PR that closed
+// between the reads keeps its closed copy.
 const PROJECT_PAGES = [
   { state: "closed", limit: 200 },
   { state: "open", limit: 1000 },
 ] as const;
 
-// A PR's slim fields (PullRequestSchema). A fork's PR here is always the
-// one its branch was checked out from (GitHub's ownership), marked so
-// the renderer keeps it too (isBranchsPullRequest).
+// A fork's PR here is always the one its branch was checked out from, marked so
+// the renderer keeps it too.
 const slimOf = (pr: GitHub.PullRequestSummary | GitHub.PullRequestRow) => ({
   number: pr.number,
   url: pr.url,
@@ -50,8 +47,7 @@ const slimOf = (pr: GitHub.PullRequestSummary | GitHub.PullRequestRow) => ({
 
 const decodePullRequest = Schema.decodeUnknownOption(PullRequestSchema);
 
-// The project's PRs by head branch, or null when gh failed (the
-// network, its output).
+// Null when gh failed.
 export const readProjectPullRequests = Effect.fnUntraced(function* (
   cwd: string,
 ) {
@@ -92,7 +88,6 @@ export function pullRequestMapsEqual(
   return true;
 }
 
-// gh answered a branch's pull requests in a shape this build can't read.
 class PullRequestShapeError extends Schema.TaggedError<PullRequestShapeError>()(
   "PullRequestShapeError",
   { branch: Schema.String, cause: Schema.Defect() },
@@ -102,20 +97,15 @@ class PullRequestShapeError extends Schema.TaggedError<PullRequestShapeError>()(
   }
 }
 
-// detailsUrl/targetUrl are whatever the CI integration wrote: frequently
-// an empty string (no details link), occasionally relative, and in the
-// worst case a non-web scheme. PullRequestCheckSchema.url requires a real
-// URL, and the renderer feeds it to openExternal, so only absolute
-// http(s) links make the cut.
+// CI integrations write empty, relative or non-web URLs here. The renderer
+// feeds this to openExternal, so only absolute http(s) links pass.
 function toCheckUrl(value: string): string | undefined {
   return isWebUrl(value) ? value : undefined;
 }
 
 const isMergeMethod = Schema.is(MergeMethodSchema);
 
-// GraphQL spells the armed method MERGE / SQUASH / REBASE. A spelling
-// this build doesn't know reads as "not armed" rather than failing
-// the whole PR.
+// An unknown spelling reads as not armed rather than failing the whole PR.
 function autoMergeMethod(
   request: { mergeMethod?: string } | null | undefined,
 ): MergeMethod | null {
@@ -126,8 +116,7 @@ function autoMergeMethod(
 const isMergeState = Schema.is(PullRequestMergeStateSchema);
 const decodeDetail = Schema.decodeUnknownEffect(PullRequestDetailSchema);
 
-// The second decode, against the contract's schema, is what checks the
-// page's shape.
+// The second decode, against the contract's schema, checks the page's shape.
 const detailOf = (pr: GitHub.PullRequestRow) => {
   const checkList = pr.statusCheckRollup.map((item) => ({
     name: item.name || item.context || "check",
@@ -151,11 +140,7 @@ const detailOf = (pr: GitHub.PullRequestRow) => {
   });
 };
 
-// One branch's PR with its checks and merge state, for the worktree
-// page (GitHub.detailFor). Null is GitHub's "no PR": a gh, network or
-// output failure fails, and the caller has checked the repo is ready.
-// `sign` points the body's images at the rendered body's URLs
-// (withSignedImages).
+// Null is GitHub's no PR. A gh, network or output failure fails.
 export const readBranchPullRequest = Effect.fnUntraced(function* (
   cwd: string,
   branch: string,
@@ -190,14 +175,10 @@ export const readBranchPullRequest = Effect.fnUntraced(function* (
   } satisfies PullRequestDetail;
 });
 
-// The reviews come from GraphQL, beside the gh pr list call, for two
-// fields gh pr list doesn't offer: latestOpinionatedReviews, which keeps
-// an approval its reviewer later commented under (latestReviews has the
-// comment instead), and review states without each review's body. So
-// does the body as GitHub renders it, for its images' signed URLs
-// (withSignedImages). On its own call so a failure (a team request
-// needs read:org, which a token can lack) costs only the reviews chip
-// and the private images, not the PR.
+// GraphQL for what gh pr list doesn't offer: latestOpinionatedReviews keeps an
+// approval its reviewer later commented under, and the rendered body carries
+// signed image URLs. A separate call so a failure (a team request needs
+// read:org) costs only the reviews chip and private images, not the PR.
 const EXTRAS_QUERY = `query($owner: String!, $repo: String!, $head: String!) {
   repository(owner: $owner, name: $repo) {
     pullRequests(headRefName: $head, first: 10, orderBy: {field: CREATED_AT, direction: DESC}) {
@@ -274,8 +255,7 @@ const decodeGqlExtrasResponse = Schema.decodeUnknownOption(
   ),
 );
 
-// The branch's newest PRs with their reviews and rendered bodies, or
-// null on any failure: the PR shows without the reviews chip then.
+// Null on any failure: the PR shows without the reviews chip then.
 const fetchGraphqlExtras = (cwd: string, branch: string) =>
   gh(cwd, [
     "api",
@@ -300,10 +280,8 @@ const fetchGraphqlExtras = (cwd: string, branch: string) =>
 
 const isReviewerState = Schema.is(PullRequestReviewerStateSchema);
 
-// Each reviewer's opinion (an approval or a request for changes),
-// else their comment, then whoever's asked and hasn't answered. The
-// author's own reviews (replies in a thread are reviews too) are left
-// out, and DISMISSED fails the state parse and drops.
+// The author's own reviews (thread replies are reviews too) are left out, and
+// DISMISSED fails the state parse and drops.
 function toReviews(pr: GqlExtrasPullRequest): PullRequestReviews {
   const author = pr.author?.login;
   const reviewers: PullRequestReviews["reviewers"][number][] = [];
@@ -331,26 +309,16 @@ function toReviews(pr: GqlExtrasPullRequest): PullRequestReviews {
   return { decision: pr.reviewDecision, reviewers };
 }
 
-// An attachment (<host>/user-attachments/assets/<id>, or the older
-// <host>/<owner>/<repo>/assets/<n>/<id>, on github.com, a GitHub
-// Enterprise Server or GHE.com) in a private repo, or anywhere on an
-// Enterprise Server in private mode, loads only for a browser signed in
-// to that host, which the app's windows aren't, so the markdown body's
-// images stay blank. The body GitHub renders points each at a URL anyone
-// can load (signed for a few minutes where it is signed), on the
-// attachment's host, a subdomain of it or githubusercontent.com, with
-// the attachment's id in it, and an
-// image in the markdown (![](…) or src=…) takes its attachment's. A link
-// stays as written, for the browser it opens in. A signed URL is reused
-// for a few minutes, so a refetch leaves the body as it was and its
-// images don't load again, but never within a minute of the expiry its
-// token names.
+// A private repo's attachment loads only for a browser signed in to its host,
+// which the app's windows aren't. GitHub's rendered body points each at a URL
+// anyone can load (signed for a few minutes), and markdown images take their
+// attachment's. A signed URL is reused for a few minutes so a refetch leaves
+// the body unchanged, but never within a minute of its token's expiry.
 const SIGNED_URL_REUSE_MS = 4 * 60_000;
 const SIGNED_URL_MARGIN_MS = 60_000;
 
-// By attachment (host/id): the URL, when it was signed, and its token's
-// expiry on the wall clock, null when it names none (an Enterprise
-// Server's media host signs with an opaque token).
+// Expiry is null when the URL names none (an Enterprise Server's media host
+// signs with an opaque token).
 export type SignedUrls = Map<
   string,
   {
@@ -361,8 +329,7 @@ export type SignedUrls = Map<
 >;
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const ATTACHMENT_PATH = `/(?:user-attachments/assets|[\\w.-]+/[\\w.-]+/assets/\\d+)/(${UUID})`;
-// The attachment's authority, with an Enterprise Server's port if its
-// URL names one.
+// Captures the authority with an Enterprise Server's port if its URL names one.
 const ATTACHED_IMAGE = new RegExp(
   `(!\\[[^\\]]*\\]\\(\\s*<?|\\bsrc\\s*=\\s*["']?)https://([a-z0-9.-]+(?::\\d+)?)${ATTACHMENT_PATH}`,
   "gi",
@@ -375,8 +342,7 @@ const decodeTokenClaims = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ exp: Schema.Finite })),
 );
 
-// The wall-clock expiry a URL's `jwt` names (its `exp` claim, in
-// seconds), or null.
+// The jwt's exp claim is in seconds.
 function tokenExpiry(url: URL): number | null {
   const payload = url.searchParams.get("jwt")?.split(".")[1];
   if (payload === undefined) return null;

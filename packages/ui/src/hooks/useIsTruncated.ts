@@ -1,20 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-// Whether an element's content overflows its box: a `truncate` ellipsis
-// or a `line-clamp`. A pixel of slack on height: a fractional line box
-// (leading-snug on text-xs) rounds the two heights apart without any
-// overflow.
+// A pixel of slack on height: a fractional line box rounds the two heights apart without overflow.
 export function isTruncated(el: Element): boolean {
   return (
     el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1
   );
 }
 
-// Reports whether an element's content is overflowing its box (i.e. the
-// `truncate` ellipsis or a `line-clamp` has kicked in). Re-checks on
-// size changes via ResizeObserver, so it tracks sidebar resizes and font
-// metrics changes, and on `content` changes, which can overflow a box
-// that keeps its size.
+// Re-checks on `content` changes too, which can overflow a box that keeps its size.
 export function useIsTruncated<T extends HTMLElement>(
   content?: unknown,
 ): [React.RefObject<T | null>, boolean] {

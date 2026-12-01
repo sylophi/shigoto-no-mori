@@ -2,13 +2,9 @@ import { githubRepoOf } from "@shigomori/contracts/predicates/remoteUrl";
 import * as Effect from "effect/Effect";
 import * as Git from "@shigomori/engine/Git";
 
-// The remote pointing at the repo `url` belongs to, by name. Fetching a
-// PR head needs a name, and neither "origin" nor "the first GitHub
-// remote" is a safe stand-in: a fork checkout has both the fork and the
-// parent as remotes, gh resolves pull requests against the parent, and
-// fetching a head from the wrong one lands different code under the
-// right branch name. Pass the PR's own URL. It names the repo gh
-// actually answered from.
+// Not "origin" or the first GitHub remote: a fork checkout has both, gh
+// resolves PRs against the parent, and the wrong one lands different code under
+// the right branch name. Pass the PR's own URL.
 export const remoteNameForUrl = Effect.fnUntraced(function* (
   cwd: string,
   url: string,

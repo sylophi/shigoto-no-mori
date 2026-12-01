@@ -1,12 +1,7 @@
-// The find bar's work on the page: where a query occurs, its matches
-// painted through the CSS Custom Highlight API (index.css styles
-// `find` and `find-current`), and the view scrolled to one. Painting
-// leaves the DOM alone, so pierre's rows, which it draws again as they
-// scroll, take no part in it.
+// Matches are painted through the CSS Custom Highlight API, which leaves
+// the DOM alone, so pierre's rows, redrawn as they scroll, take no part.
 import { DIFFS_TAG_NAME } from "@pierre/diffs";
 
-// Where `query` starts in `text`, ignoring case, matches not
-// overlapping.
 export function occurrences(text: string, query: string): number[] {
   const haystack = text.toLowerCase();
   const needle = query.toLowerCase();
@@ -22,8 +17,6 @@ export function occurrences(text: string, query: string): number[] {
   return at;
 }
 
-// The ranges `query` covers in a node's text, each of which may span
-// several text nodes (a line's tokens).
 export function rangesIn(root: Element, query: string): Range[] {
   const doc = root.ownerDocument;
   const segments: { node: Text; start: number }[] = [];
@@ -36,9 +29,8 @@ export function rangesIn(root: Element, query: string): Range[] {
   }
   const ranges: Range[] = [];
   let i = 0;
-  // Where the text's `at`th character is, searched on from the last,
-  // since the matches come in order. An end lands at the end of its
-  // node rather than the start of the next.
+  // Searched on from the last, since the matches come in order. An end
+  // lands at the end of its node rather than the start of the next.
   const point = (at: number, end: boolean) => {
     for (
       let next = segments[i + 1];
@@ -61,8 +53,6 @@ export function rangesIn(root: Element, query: string): Range[] {
   return ranges;
 }
 
-// The rows pierre has drawn in an element: a diff's file or a file
-// viewer's code.
 export function codeLines(root: Element): Element[] {
   const shadow = root.querySelector(DIFFS_TAG_NAME)?.shadowRoot;
   return shadow ? [...shadow.querySelectorAll("[data-line]")] : [];
@@ -89,9 +79,7 @@ export function clearFind(): void {
   CSS.highlights.delete("find-current");
 }
 
-// Runs `paint` now and again whenever what `root` shows changes,
-// pierre's shadow roots included, at most once a frame. Returns the
-// stop.
+// Also on pierre's shadow roots, at most once a frame.
 export function watchRenders(root: Element, paint: () => void): () => void {
   const options = { childList: true, subtree: true, characterData: true };
   const observe = () => {
@@ -117,8 +105,6 @@ export function watchRenders(root: Element, paint: () => void): () => void {
   };
 }
 
-// Scrolls `view` to a match out of its sight, a third of the way down,
-// and a long line's code sideways to it.
 export function revealRange(view: Element, range: Range): void {
   const box = view.getBoundingClientRect();
   let rect = range.getBoundingClientRect();
@@ -129,8 +115,7 @@ export function revealRange(view: Element, range: Range): void {
   const code = range.startContainer.parentElement?.closest("[data-code]");
   if (!code) return;
   const sides = code.getBoundingClientRect();
-  // The line numbers stay put at the left as the code scrolls under
-  // them.
+  // The line numbers stay put at the left as the code scrolls under them.
   const left =
     code.querySelector("[data-gutter]")?.getBoundingClientRect().right ??
     sides.left;

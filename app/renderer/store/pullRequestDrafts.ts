@@ -1,9 +1,5 @@
-// The create pull request dialog's unsent form, per worktree and
-// branch, so closing the dialog (or leaving the worktree) and opening it
-// again finds the form as it was left, its attachments still staged on
-// the host. This window's, kept for the session, and dropped once the PR
-// is made. A field still null was never touched and shows what the
-// dialog seeds it with.
+// A field still null was never touched and shows what the dialog seeds
+// it with.
 import type { Attachment } from "@shigomori/ui/lib/pullRequestAttachments.ts";
 import {
   createWorktreeStore,
@@ -44,7 +40,6 @@ export function usePullRequestDraftForm(
   return useWorktreeStore(drafts, ref).get(branch) ?? EMPTY;
 }
 
-// The form as it is now, outside a render.
 export function pullRequestDraftForm(
   ref: WorktreeRef,
   branch: string,
@@ -52,8 +47,7 @@ export function pullRequestDraftForm(
   return drafts.get(ref).get(branch) ?? EMPTY;
 }
 
-// Applies to the form as it is now, so an upload finishing after the
-// dialog was closed still lands on it.
+// So an upload finishing after the dialog was closed still lands on it.
 export function patchPullRequestDraft(
   ref: WorktreeRef,
   branch: string,

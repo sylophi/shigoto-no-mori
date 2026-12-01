@@ -1,5 +1,3 @@
-// What a clone checkout reads: config, attributes' conversions,
-// lstats, the umask, a file's blob id.
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -16,8 +14,8 @@ export const makeReads = Effect.gen(function* () {
   const path = yield* Path.Path;
   const digest = yield* Digest.Digest;
 
-  // The process's umask, read the only way that doesn't set it: a file
-  // made with every permission keeps those the umask leaves.
+  // The only way that doesn't set it: a file made with every permission keeps
+  // those the umask leaves.
   const umask = yield* Effect.cached(
     Effect.scoped(
       Effect.gen(function* () {
@@ -35,8 +33,7 @@ export const makeReads = Effect.gen(function* () {
   const lstatUnder = (root: string, relative: ReadonlyArray<string>) =>
     NativeFs.lstatByPath(nativeFs, root, relative);
 
-  // lstat of absolute paths, by path. Best effort: a path it can't answer
-  // for reads as absent.
+  // Best effort: a path it can't answer for reads as absent.
   const lstatAll = (files: ReadonlyArray<string>) =>
     lstatUnder(
       "/",
@@ -56,15 +53,13 @@ export const makeReads = Effect.gen(function* () {
       Effect.orElseSucceed(() => Option.none<string>()),
     );
 
-  // A boolean setting git reads as true.
   const configBool = (checkout: string, key: string) =>
     configValue(checkout, ["--bool", key]).pipe(
       Effect.map((value) => Option.contains(value, "true")),
     );
 
-  // What decides each path's conversions: the attributes as a checkout
-  // of HEAD sees them and as the source saw them when it wrote and last
-  // hashed its files, and both sides' config.
+  // The attributes as a checkout of HEAD sees them and as the source saw them
+  // when it wrote and last hashed its files.
   const readConversions = (
     source: string,
     worktree: string,
@@ -95,8 +90,7 @@ export const makeReads = Effect.gen(function* () {
       { concurrency: "unbounded" },
     );
 
-  // The object id git gives the file at `file` as a blob of this mode,
-  // its bytes taken as they are: a symlink's target, a file's content.
+  // Its bytes taken as they are: a symlink's target, a file's content.
   const blobId = Effect.fnUntraced(function* (file: string, mode: number) {
     const content =
       mode === 0o120000

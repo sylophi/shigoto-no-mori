@@ -23,10 +23,7 @@ export function ConvertExternalWorktrees() {
   );
 }
 
-// The externals of whichever device the surrounding scope names.
 function ConvertExternalBody({ project }: { project: Project }) {
-  // Scope-aware: a worktree converted on a peer opens under that
-  // device's route, like every other link out of a scoped page.
   const { toWorktree } = useWorktreeNav();
   const device = useDeviceLayout();
   const { data: worktrees = [], isLoading } = useWorktrees(project.id);
@@ -37,17 +34,14 @@ function ConvertExternalBody({ project }: { project: Project }) {
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { status, batchRunning, runBatch } = useSequentialBatch();
-  // Once a batch has run, the page behind may be one it removed.
   const goBack = useGoBack({ home: status.size > 0 });
 
   const home = device?.homedir ?? null;
 
   const proposedPath = (worktree: Worktree): string => {
     if (!device) return "";
-    // A branch whose name sanitizes to nothing (reserved words like
-    // root/primary, DOS device names) gets a generated folder name at
-    // convert time. Show that honestly instead of a path with an empty
-    // leaf.
+    // A branch whose name sanitizes to nothing (root, primary, DOS device
+    // names) gets a generated folder name at convert time.
     return shownPath(
       worktreePathFor(
         {
@@ -75,19 +69,15 @@ function ConvertExternalBody({ project }: { project: Project }) {
 
   const runConversions = async () => {
     if (batchRunning || selected.size === 0) return;
-    // Snapshot the selection so toggles during the run don't drift it.
     const queue = externals.filter((w) => selected.has(w.id));
     const converted: Worktree[] = [];
     await runBatch(
       queue,
       (wt) => wt.id,
       async (wt) => {
-        // Unforced first, whatever the row's count showed: the engine's
-        // guard also sees what the row can't (an edit since the list
-        // loaded, a status the row couldn't read), and its refusal is
-        // the one warning before a wipe.
-        // A row forces only while that refusal is the status it shows,
-        // which the next batch replaces.
+        // Unforced first: the engine's guard sees what the row can't, and its
+        // refusal is the one warning before a wipe. A row forces only while
+        // that refusal is its shown status.
         const shown = status.get(wt.id);
         const force =
           shown?.kind === "error" && isConvertRefusedError(shown.error);
@@ -101,8 +91,6 @@ function ConvertExternalBody({ project }: { project: Project }) {
     );
     setSelected(new Set());
 
-    // One success? Drop the user into it. Multiple successes? Stay on the
-    // page so they can see what happened with the rest.
     const lastSuccess = converted.at(-1) ?? null;
     if (lastSuccess && queue.length === 1) {
       toWorktree(project.id, lastSuccess.id);

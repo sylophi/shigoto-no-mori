@@ -1,12 +1,6 @@
-// Contact sheet for VillagerIcon (renderer/components/shared/
-// VillagerIcon.tsx), a standalone fake host page over the fixture bridge:
-// http://localhost:<FAKE_HOST_PORT>/villager-icons.html
-//   default       the doubutsu overlay (one panel, in ?theme)
-//   ?doubutsu=0   plain mode light and dark side by side, since the plain-mode dark
-//                 tokens also apply under a nested .dark
-// The faces come from lab/fake-host/villager-data (villagerData.ts), a
-// download that never enters the repo. Without it the sheet says so,
-// and every face renders nothing.
+// Contact sheet for VillagerIcon at /villager-icons.html. ?doubutsu=0 shows
+// plain light and dark side by side, since the plain-mode dark tokens also
+// apply under a nested .dark.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { VillagerIcon } from "@/components/shared/VillagerIcon";
@@ -20,9 +14,6 @@ const doubutsu = themeRoot?.classList.contains("doubutsu") ?? false;
 const posedDark = themeRoot?.classList.contains("dark") ?? false;
 
 const slugs = Object.keys(villagerManifest.villagers);
-// The icons picked by hand (the fetch script's overrides), every eighth
-// icon, the special characters, the two slugs two characters share, and
-// a New Leaf (64x64) one.
 const SHEET = [
   ...new Set([
     "kk-slider",

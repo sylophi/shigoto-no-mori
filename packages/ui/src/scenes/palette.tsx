@@ -1,7 +1,3 @@
-// The ⌘K palette over the fixtures: shigoto-no-mori's worktrees found by
-// "port", a project and a page it names and the worktree it could make,
-// with the highlighted row's verbs beside them, the verbs holding the
-// keys once ⇥ picks the row, and a pasted URL nothing matches.
 import { KEYS } from "../lib/keys.ts";
 import { noMatch } from "@shigomori/contracts/words";
 import type { ReactNode } from "react";
@@ -40,7 +36,6 @@ import { SceneSidebar } from "./sidebar.tsx";
 import { noop, projectNamed } from "./world.ts";
 
 const QUERY = "port";
-// A repo's URL, which is no branch to offer and names nothing here.
 const UNMATCHED = "https://github.com/acme/rocket.git";
 const NOW = Date.now();
 const SM = projectNamed(LOCAL_DEVICE_ID, "shigoto-no-mori");
@@ -233,8 +228,6 @@ function verbs() {
   );
 }
 
-// What the palette shows: "port" found, its first row picked, or
-// nothing matched.
 function palette(shown: "found" | "picked" | "none") {
   const picked = shown === "picked";
   const none = shown === "none";
@@ -276,17 +269,14 @@ function palette(shown: "found" | "picked" | "none") {
   );
 }
 
-// The palette finding "port".
 export function PaletteScene() {
   return palette("found");
 }
 
-// The first row picked, its verbs holding the keys.
 export function PalettePickedScene() {
   return palette("picked");
 }
 
-// A query nothing matches.
 export function PaletteEmptyScene() {
   return palette("none");
 }

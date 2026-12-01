@@ -1,16 +1,3 @@
-// The device filter above the forest, in both views: one pill per
-// machine on the account, and All. Picking one narrows both views to
-// that machine's worktrees. It draws only while there is more than one
-// machine to choose from. A forest with nothing to narrow has no bar.
-//
-// Each pill is the outline button the New worktree button below it is,
-// so the row reads as one set of controls with it rather than a second
-// kind of chip. Each pill leads with the device's dot and glyph like
-// every device row, then its two-letter mark (deviceAbbrev), so the
-// bar stays one row however many machines there are, and the picked
-// pill spells its name out, so the narrowed forest always says which
-// machine it is showing. A radio group: one pick at a time, arrows
-// move it, the way the device tabs do.
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import type { DeviceIcon } from "@shigomori/contracts/deviceIcon";
@@ -24,10 +11,8 @@ import { deviceAbbrev } from "../../lib/deviceAbbrev.ts";
 import { deviceTitle } from "../../lib/deviceStatus.ts";
 import { cn } from "../../lib/utils.ts";
 
-// The All pill's id.
 export const ALL_DEVICES = "all";
 
-// One pill: a device, or the All pill, which has no glyph and no tone.
 type Pill = {
   id: string;
   icon: DeviceIcon | null;
@@ -52,9 +37,7 @@ export function DeviceFilterBarView({
   onPick,
 }: {
   choices: readonly DeviceRosterEntry[];
-  // A device's id, or ALL_DEVICES.
   selectedId: string;
-  // Narrows to a device, or null for every one (setDeviceFilter).
   onPick: (deviceId: string | null) => void;
 }) {
   const pills: Pill[] = [
@@ -72,7 +55,6 @@ export function DeviceFilterBarView({
     selectedId,
     pills.map((pill) => pill.id),
   );
-  // One machine is nothing to filter by.
   if (choices.length < 2) return null;
 
   return (
@@ -95,9 +77,6 @@ export function DeviceFilterBarView({
             nativeButton
             render={<Button variant="outline" size="xs" />}
             aria-label={pill.ariaLabel}
-            // The picked pill wears the accent fill every selection in
-            // the app wears, hover included, over the variant's own
-            // fill.
             className={cn(
               "font-normal",
               checked &&

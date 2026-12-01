@@ -15,9 +15,6 @@ import {
   FormFooterView,
 } from "./DialogPartsView.tsx";
 
-// The clone tab: the URL as typed, the device's GitHub repositories
-// under it to pick from, and the folder it clones into (CloneForm.tsx
-// runs the clone).
 export function CloneFormView({
   url,
   onUrl,
@@ -38,19 +35,14 @@ export function CloneFormView({
   inputRef: RefObject<HTMLInputElement | null>;
   highlighted: string;
   onHighlight: (value: string) => void;
-  // The repositories to pick from, narrowed by what is typed.
   rows: readonly string[];
   // The first row is the `owner/repo` typed out, not one of the list.
   typedRow: boolean;
-  // The repository as repo identity spells it.
   repo: string;
-  // What is typed or picked names a repository.
   canClone: boolean;
   onClone: () => void;
-  // Where it clones to.
   dest: string;
   onChangeParent: () => void;
-  // The folder picker, while it is open.
   picker: ReactNode;
 }) {
   return (

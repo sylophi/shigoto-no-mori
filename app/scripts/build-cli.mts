@@ -1,15 +1,5 @@
-// Compiles the terminal sm (packages/cli) into a standalone Bun binary.
-// The packaged build's flavor (SM_FLAVOR, shared/packaging/buildFlavor.mts),
-// or dev. Naming and data dir policy are the flavor table's
-// (packages/engine/src/flavor.ts).
-//   default          -> dist-cli/sm       targets ~/.sm (bundled with the app)
-//   SM_FLAVOR=<word> -> dist-cli/sm<word> targets ~/.sm<word> (a test flavor's)
-//   --dev            -> dist-cli/smd      targets ~/.smd (built by `pnpm dev`)
 // The binary finds the filesystem helper beside itself, as the app's
-// Resources ship them, so the build gets a copy of the one in
-// dist-nativefs/ (build it first, as dev-cli.mts and install-cli.mts do).
-//
-// Run: pnpm cli:build [--dev] [--arch arm64]
+// Resources ship them, so the build gets a copy of dist-nativefs/'s.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

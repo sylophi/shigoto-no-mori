@@ -7,11 +7,8 @@ import {
 type TitledWorktree = Pick<Worktree, "title" | "branch" | "primaryBranch">;
 type TitlePullRequest = Pick<PullRequest, "title" | "isCrossRepository">;
 
-// Whether a PR found by the worktree's branch name is the worktree's
-// own: one from this repository (isFromThisRepository), and not on the
-// primary branch, which is never the checkout's own. A fork's PR the
-// branch was checked out from doesn't count either, as for `sm describe`.
-// The worktree's own PR names it in any state (worktreeTitle).
+// A PR on the primary branch is never the checkout's own, and neither is
+// a fork's PR the branch was checked out from.
 export function isOwnPullRequest<
   P extends Pick<PullRequest, "isCrossRepository">,
 >(worktree: TitledWorktree, pr: P | null | undefined): pr is P {
@@ -22,9 +19,6 @@ export function isOwnPullRequest<
   );
 }
 
-// What a worktree's work is called: its PR's title, else its own
-// (`sm describe`). Null when there is neither, and the branch names it
-// instead.
 export function worktreeTitle(
   worktree: TitledWorktree,
   pr: TitlePullRequest | null | undefined,
@@ -32,8 +26,6 @@ export function worktreeTitle(
   return isOwnPullRequest(worktree, pr) ? pr.title : (worktree.title ?? null);
 }
 
-// What the sidebar calls a worktree: its title (worktreeTitle) by the
-// project's PR map, else the branch it is rebasing, else its branch.
 export function worktreeName(
   worktree: TitledWorktree & Pick<Worktree, "detached" | "rebasing">,
   prs: Record<string, PullRequest> | undefined,
@@ -45,8 +37,6 @@ export function worktreeName(
   );
 }
 
-// The worktree's PR in a project's map (keyed by head branch), none
-// for a detached head.
 export function mappedPullRequest(
   prs: Record<string, PullRequest> | undefined,
   worktree: Pick<Worktree, "branch" | "detached">,

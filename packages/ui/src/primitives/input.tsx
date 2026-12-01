@@ -7,10 +7,7 @@ import {
 import { cn } from "../lib/utils.ts";
 import type { WithoutTitle } from "./tooltip.tsx";
 
-// Single source of truth for text-field chrome. Sizing, font, and layout
-// stay at the call site. This carries the surface and focus treatment so
-// every field reads the same and theme overlays (doubutsu) have one
-// stable data-slot hook instead of a per-site class contract.
+// Sizing, font and layout stay at the call site.
 export const fieldClass =
   "rounded-md border border-input bg-background transition-colors outline-none hover:border-ring/50 focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -21,9 +18,8 @@ export function Input({
   ref,
   ...props
 }: WithoutTitle<ComponentProps<"input">> & {
-  // For a field whose value can arrive while the person is in it (an
-  // async default): a value that changed from outside, under focus, is
-  // selected, so what they type next replaces it rather than joining it.
+  // Selects a value that changes from outside under focus, so typing
+  // replaces it rather than joining it.
   readonly selectOutsideChanges?: boolean;
 }) {
   const field = useRef<HTMLInputElement>(null);

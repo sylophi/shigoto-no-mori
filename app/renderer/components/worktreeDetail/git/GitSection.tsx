@@ -1,6 +1,3 @@
-// The worktree page's way into the Git page (GitSectionView): its
-// changes, stashes and newest commits, and the moves worth a click:
-// pushing, syncing from the primary branch and opening a pull request.
 import { useBranchHistory } from "@/hooks/git/useBranchCommits";
 import { useWorktreeStashes } from "@/hooks/worktrees/useGitHistory";
 import { useWorktreeChanges } from "@/hooks/worktrees/useWorktreeChanges";
@@ -15,7 +12,6 @@ import { GitSectionView } from "@shigomori/ui/views/worktreeDetail/git/GitSectio
 import { BaseBranchPicker, useCanSetBase } from "./BaseBranchPicker";
 import { OperationBanner } from "./OperationBanner";
 
-// How many of the newest commits the History row lists.
 const SHOWN_COMMITS = 3;
 
 export function GitSection({ worktree }: { worktree: Worktree }) {

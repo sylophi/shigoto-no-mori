@@ -1,12 +1,8 @@
-// The control the guide points at, found again when a re-render replaces
-// its element and takes the shell's mark (`data-guide-target`,
-// main/core/guide/Guide.ts) with it: a row the agent clicks re-renders as
-// the page moves under it. GuideCallout.tsx keeps the key of what it
-// last followed and marks the replacement.
+// A re-render replaces the element the guide points at and takes the
+// shell's mark with it, so the control is found again by its key.
 
 export const GUIDE_TARGET = "data-guide-target";
 
-// What an element is read by here.
 export interface TargetLike {
   readonly tagName: string;
   readonly textContent: string | null;
@@ -20,23 +16,17 @@ export interface TargetLike {
   readonly ownerDocument: {
     getElementById(id: string): { readonly textContent: string | null } | null;
   };
-  // A field's own labels (`<label for>`, or one wrapping it).
   readonly labels?: ArrayLike<{ readonly textContent: string | null }> | null;
 }
 
-// The attributes that name a control and stay the same through a
-// re-render. Not an id or aria-labelledby's ids, which a remount draws
-// anew: what those ids label it with is read instead, as are a field's
-// own labels.
+// Stable through a re-render. Not an id or aria-labelledby's ids, which a
+// remount draws anew: what those ids label it with is read instead.
 const NAMING = ["role", "aria-label", "href", "name"] as const;
 
 const collapsed = (text: string | null) =>
   (text ?? "").replace(/\s+/g, " ").trim();
 
-// Which control an element is: its tag, the attributes that name it, the
-// text of what labels it, and its own text, which a re-render of the same
-// control draws again. Two switches named only by their labels differ by
-// those.
+// Two switches named only by their labels differ by those.
 export function targetKey(el: TargetLike): string {
   return [
     el.tagName,
@@ -65,9 +55,8 @@ export const centerOf = (el: TargetLike): Point => {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 };
 
-// The element under `root` that is the control `key` names, or null
-// when the page no longer has it. Of two that are (two rows of one
-// name), the one nearest where the last one stood.
+// Of two matches (two rows of one name), the one nearest where the last
+// one stood.
 export function refindTarget<E extends TargetLike>(
   root: { querySelectorAll(selectors: string): Iterable<E> },
   key: string,

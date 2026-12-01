@@ -3,17 +3,13 @@ import type { CarryOverEntry } from "@shigomori/contracts/schemas";
 import { Button } from "../../primitives/button.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 
-// A carry-over picker row's control: Symlink and Copy on an ignored
-// path, and why not otherwise.
 export function CarryOverTrailingView({
   added,
   covered,
   ignored,
   onPick,
 }: {
-  // Already in the list.
   added: boolean;
-  // .worktreeinclude already copies it into every new worktree.
   covered: boolean;
   ignored: boolean;
   onPick: (mode: CarryOverEntry["mode"]) => void;

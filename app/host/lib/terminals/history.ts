@@ -1,15 +1,5 @@
-// A terminal's history: its last output chunks, each with its seq, up
-// to a cap on their length, which a client coming back catches up
-// from.
-
-// A terminal query: the program asks the terminal something and reads
-// the answer as input. Replayed into a terminal again, the terminal
-// answers again, into whatever the program is doing now, so the
-// history keeps none. Device attributes (DA1, DA2, DA3), status and
-// cursor reports (DSR, CPR), mode and setting requests (DECRQM,
-// DECRQSS, XTGETTCAP, XTVERSION, the kitty keyboard flags), the window
-// reports (XTWINOPS 11, 13, 14, 16, 18, 19, 20, 21), and the OSC
-// colour, palette and clipboard queries.
+// Replayed, a query is answered again into whatever the program is doing
+// now, so the history keeps none.
 const QUERIES = new RegExp(
   [
     String.raw`\x1b\[[>=]?0?c`,
@@ -26,29 +16,21 @@ const QUERIES = new RegExp(
 
 const withoutQueries = (data: string): string => data.replace(QUERIES, "");
 
-// How much output a terminal keeps, in UTF-16 code units: a few
-// screens of a full-screen program's redraws, or thousands of lines of
-// a log.
 const HISTORY_LIMIT = 512 * 1024;
 
 type Chunk = { readonly seq: number; readonly data: string };
 
 export type History = {
-  // Keeps a chunk of output, without its queries.
   readonly append: (seq: number, data: string) => void;
-  // What came after `after`, joined, ending at the last chunk's seq, or
-  // nothing once the ring no longer holds all of it.
+  // Nothing once the ring no longer holds all of it.
   readonly since: (
     after: number,
   ) => { readonly data: string; readonly seq: number } | undefined;
 };
 
-// A ring starting after `seq`.
 export function makeHistory(seq: number): History {
   const chunks: Chunk[] = [];
   let length = 0;
-  // The seq of the last chunk dropped, or the start's: a client holding
-  // less than that can't catch up.
   let dropped = seq;
   let last = seq;
   return {

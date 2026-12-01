@@ -1,7 +1,3 @@
-// A worktree row's right-click, in the tree and the inbox alike
-// (WorktreeMenu binds it): the ways off it (its project, from the
-// inbox, and its PR), its path and branch to copy, then what its page's
-// footer holds (mirror, transplant, auto-pull, the shelf and delete).
 // The list mounts only while the menu is open, so a row carries no more
 // than the root.
 import type { ReactElement, ReactNode } from "react";
@@ -36,7 +32,6 @@ export function WorktreeMenuView({
   // An element for the trigger to `render`, so it wraps no extra div.
   row: ReactElement;
   onOpenChange: (open: boolean) => void;
-  // The list (the views below), mounted while the menu is open.
   children: ReactNode;
 }) {
   return (
@@ -47,8 +42,6 @@ export function WorktreeMenuView({
   );
 }
 
-// The list's lead: the inbox's way to the project in the tree, the PR,
-// and the path and branch to copy.
 export function WorktreeMenuLeadView({
   onGoToProject,
   pullRequest,
@@ -58,7 +51,6 @@ export function WorktreeMenuLeadView({
   onGoToProject?: () => void;
   pullRequest?: { number: number; url: string };
   path: string;
-  // Absent for a detached worktree.
   branch?: string;
 }) {
   const { openUrl } = useOutside();
@@ -96,10 +88,6 @@ export function WorktreeMenuLeadView({
   );
 }
 
-// Mirror and transplant, when the page's footer would offer them, each
-// opening the page with its dialog up. A worktree already mirrored
-// offers its running mirror instead, as the footer's Mirroring button
-// does.
 export function WorktreeMenuTransfersView({
   onMirroring,
   mirror,
@@ -135,8 +123,6 @@ export function WorktreeMenuTransfersView({
   );
 }
 
-// Auto-pull, the shelf and delete. Delete takes two clicks, the menu
-// staying open while it is armed.
 export function WorktreeMenuManageView({
   autoPull,
   shelve,
@@ -147,9 +133,7 @@ export function WorktreeMenuManageView({
     disabled: boolean;
     onChange: (autoPull: boolean) => void;
   };
-  // Only a managed worktree shelves.
   shelve?: { shelved: boolean; disabled: boolean; onToggle: () => void };
-  // Never for the primary checkout, which is the project itself.
   remove?: { armed: boolean; disabled: boolean; onClick: () => void };
 }) {
   return (

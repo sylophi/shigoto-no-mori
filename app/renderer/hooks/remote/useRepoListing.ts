@@ -5,29 +5,15 @@ import type { RepoEntryHolder } from "@shigomori/ui/views/configure/OnlyInWorktr
 import { isHolder, useDeviceTargets } from "@/components/shared/deviceTargets";
 import { carryOverListingQueryOptions } from "@/hooks/projects/useCarryOverListing";
 
-// A folder entry of the repo as the devices holding it have it.
-// `everywhere` when every one of them has it in its main checkout, so
-// there is nothing to single out.
 export type RepoListingEntry = PickerEntry & {
   holders: RepoEntryHolder[];
   everywhere: boolean;
 };
 
-// One folder of the repo, unioned across every device holding it: each
-// device's own union of its checkouts (carryOverListingQueryOptions),
-// merged by name. The leave-out preset holds on every device, so its
-// picker has to offer a path that exists on a peer and not here. A
-// device that is asleep contributes nothing, and neither does one
-// without the folder (its listing throws), so only when no device can
-// list it is this an error. A name is ignored only when every device
-// holding it says so, the rule the per-device union already keeps: the
-// preset must not leave out a path a checkout tracks. Devices are read
-// in roster order, this one first, and a name any of them holds as a
-// folder is one, so what a peer keeps under it can be reached.
-//
-// The listing is a plain read a peer serves without its command grant,
-// the one its own Configure tab already shows here, so a read-only
-// peer's files are offered too.
+// Unioned across every device holding the repo, since the leave-out preset
+// holds on every device and must offer a path that exists only on a peer.
+// A name is ignored only when every holder says so: the preset must not
+// leave out a path a checkout tracks.
 export function useRepoListing(project: Project, relative: string) {
   const holders = useDeviceTargets(project).filter(isHolder);
   const listings = useQueries({
@@ -47,11 +33,9 @@ export function useRepoListing(project: Project, relative: string) {
     const entries = listings[index]?.data;
     return entries === undefined ? [] : [{ device: holder.label, entries }];
   });
-  // The rows show once one device has answered and the rest fold in as
-  // they land: a call to a peer has no timeout, so waiting on every
-  // device would leave one stalled peer holding the whole picker.
-  // isLoading, not isPending: an asleep device's disabled query stays
-  // pending forever.
+  // A call to a peer has no timeout, so rows show once one device answers.
+  // isLoading, not isPending: an asleep device's disabled query stays pending
+  // forever.
   const waiting =
     answered.length === 0 && listings.some((listing) => listing.isLoading);
   const failed = !waiting && answered.length === 0;
@@ -68,8 +52,8 @@ function unionListings(
     device: string;
     entries: readonly (PickerEntry & Omit<RepoEntryHolder, "device">)[];
   }[],
-  // Every device holding the repo, answered or not: an entry is only
-  // everywhere once each of them is known to have it.
+  // Every holder, answered or not: an entry is only everywhere once each is
+  // known to have it.
   deviceCount: number,
 ): RepoListingEntry[] {
   const byName = new Map<string, RepoListingEntry>();
@@ -96,7 +80,6 @@ function unionListings(
       entry.holders.length === deviceCount &&
       entry.holders.every((holder) => holder.inPrimary);
   }
-  // Folders first, then alphabetical, like each device's own listing.
   return [...byName.values()].toSorted(
     (a, b) =>
       Number(b.isDirectory) - Number(a.isDirectory) ||

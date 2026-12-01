@@ -1,19 +1,7 @@
-// Holds the JSON the schemas read and write to the golden fixtures in
-// fixtures/, one file per schema family.
-// The terminal's --json prints these shapes and other builds read them
-// on the wire, so a schema's rewrite must keep the JSON it accepts,
-// produces and refuses exactly as it is.
-//
-// Each schema exported from the schemas barrel or the hub protocol, and
-// the contract errors' wire form, has an entry:
-//   accepts     values that decode to themselves, key order included
-//   normalizes  { input, output } pairs where decoding changes the value
-//               (a default filled in, an unknown key dropped)
-//   rejects     values that must fail to decode
-//
-// Each schema must also encode its decoded value
-// back to the same JSON, and the decoded value itself must serialize
-// to it, since the wires send decoded values as they are.
+// The terminal's --json prints these shapes and other builds read them on
+// the wire, so a schema's rewrite must keep the JSON it accepts, produces
+// and refuses exactly as it is. The decoded value must also serialize to
+// that JSON, since the wires send decoded values as they are.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,6 +1,3 @@
-// The sidebar's footer (SidebarFooterView): the layout toggle, and the
-// app-level actions. A hostless client has no local tree to arrange,
-// so its bar carries the toggle and the page-nav cluster.
 import { useBinding } from "@/hooks/ui/useKeymap";
 import { startGuide, useGuideChoices } from "@/hooks/useGuide";
 import { useLocation, useNavigate } from "@tanstack/react-router";

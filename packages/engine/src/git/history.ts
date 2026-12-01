@@ -1,4 +1,3 @@
-// Git's history: commits, logs and what a commit holds.
 import { type BranchHistory, isCommitHash } from "@shigomori/contracts/schemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -93,15 +92,12 @@ export const makeHistory = ({
         "log",
         `--skip=${page.skip}`,
         `-${page.count}`,
-        // A search of the messages, literal and case blind.
         ...(page.query
           ? ["--fixed-strings", "--regexp-ignore-case", `--grep=${page.query}`]
           : []),
         `--pretty=format:${LOG_FORMAT}`,
         "--shortstat",
-        // A merge's counts are what it brought in.
         "--diff-merges=first-parent",
-        // History from a commit other than HEAD.
         ...(page.from ? ["--end-of-options", page.from, "--"] : []),
       ]).pipe(
         Effect.map(parseLog),
@@ -109,24 +105,12 @@ export const makeHistory = ({
       );
     });
 
-    // What the Git page's History tab draws: the branch's own commits,
-    // newest first (children before parents, so a merge never lists its
-    // side above what it was merged into), back to where it left `base`
-    // (the project's primary ref), and which commit that is. Without a
-    // base (the primary checkout, a branch that is the primary branch, a
-    // detached HEAD) it is the newest commits of HEAD as `git log` lists
-    // them: sorting all of HEAD's history walks every commit of a
-    // repository that has no commit-graph. `more` says the list was cut
-    // at `count`.
-    //
-    // Against the upstream: which of HEAD's commits it lacks
-    // (`unpushed`, by the same short hash the list uses), which of its
-    // own HEAD lacks (`incoming`, cut at `count` too), and where the two
-    // last agreed (`upstreamFork`). Without an upstream all are empty.
-    // `merges` are the listed commits with more than one parent, with
-    // the first: the commit menu won't rewrite across one, and a merge
-    // on top is undone back to its first parent. Every commit's counts
-    // are against its first parent, so a merge's are what it brought in.
+    // Children before parents, so a merge never lists its side above what
+    // it was merged into. Without a base it is HEAD as `git log` lists it:
+    // sorting all of HEAD walks every commit of a repository that has no
+    // commit-graph. `merges` include the first commit: the commit menu
+    // won't rewrite across one, and a merge on top is undone back to its
+    // first parent.
     const readBranchHistory = Effect.fn("Git.readBranchHistory")(function* (
       worktree: string,
       opts: { readonly base: string | undefined; readonly count: number },
@@ -153,9 +137,7 @@ export const makeHistory = ({
           range,
           "--",
         ]);
-      // Two rounds: everything that needs no answer from another, then
-      // what reads past where the branch left its base. Without an
-      // upstream the reads against it fail and come back empty.
+      // Without an upstream the reads against it fail and come back empty.
       const [upstream, mergeBase, unpushedOut, incoming, forkOut] =
         yield* Effect.all(
           [
@@ -243,13 +225,9 @@ export const makeHistory = ({
       );
     });
 
-    // Whether the branch's work is in the primary. A branch behind the
-    // primary and not ahead is in its history for one of two reasons:
-    // its work was merged, or it never left (a worktree made and left
-    // while the primary moved on). A merged branch hangs off the
-    // primary's first-parent chain and an untouched one sits on it, which
-    // keeps idle worktrees out of the merged list. A local fast-forward
-    // or rebase merge reads as not landed: its history is identical.
+    // A merged branch hangs off the primary's first-parent chain and an
+    // untouched one sits on it, which keeps idle worktrees out of the merged
+    // list. A local fast-forward or rebase merge reads as not landed.
     const primaryRelation = Effect.fn("Git.primaryRelation")(function* (input: {
       readonly worktree: string;
       readonly primaryRef: string;

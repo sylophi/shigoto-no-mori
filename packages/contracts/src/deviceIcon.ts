@@ -1,17 +1,5 @@
-// What a device on the account looks like: the one closed catalog of
-// device icons every surface draws a device with. An icon is the
-// device's own answer (detected at enroll, or picked by its owner on
-// the account page) and the hub stores it beside the name, so
-// every device draws every other one the same way. Shared by the hub
-// protocol, both enroll paths (desktop and web), the fake host and every
-// renderer surface, so the set cannot drift between them. Pure: no
-// node, no DOM.
-//
-// Two families. The shapes say what a device is: a Mac or a browser
-// detects its own (a laptop, desktop or mini, or a phone, tablet or browser)
-// and reads as it until its owner picks, and a server is picked. The
-// marks are picked only: a leaf, a cat, a rocket, things that tell two
-// laptops apart at a glance, which a shape never can.
+// The hub stores a device's icon beside its name, and every surface draws from this one
+// catalog so the set cannot drift. Pure: no node, no DOM.
 import * as Schema from "effect/Schema";
 import { WEB_PLATFORM } from "./platform.ts";
 
@@ -63,7 +51,6 @@ export type DeviceIcon = DeviceShape | (typeof DEVICE_MARKS)[number];
 
 export const DeviceIconSchema = Schema.Literals(DEVICE_ICONS);
 
-// The icon as the picker names it.
 export const DEVICE_ICON_LABELS: Record<DeviceIcon, string> = {
   laptop: "Laptop",
   desktop: "Desktop",
@@ -104,16 +91,10 @@ export const DEVICE_ICON_LABELS: Record<DeviceIcon, string> = {
 
 export const isDeviceIcon = Schema.is(DeviceIconSchema);
 
-// The shape a machine is drawn as when nothing better is known: the one
-// that claims the least. The one literal, so every fallback (an id the
-// registry no longer knows, a placeholder before the status lands, an
-// icon this build does not know, a Mac the detector can't place) lands
-// on the same glyph.
+// The one literal, so every fallback lands on the same glyph.
 export const MACHINE_FALLBACK_ICON: DeviceShape = "desktop";
 
-// The shape a device of this platform is drawn as when the registry
-// carries an icon this build does not know (a newer build's pick). A
-// browser is a browser, and a machine is the fallback shape.
+// For an icon this build does not know (a newer build's pick).
 export function fallbackDeviceIcon(platform: string): DeviceShape {
   return platform === WEB_PLATFORM ? "browser" : MACHINE_FALLBACK_ICON;
 }

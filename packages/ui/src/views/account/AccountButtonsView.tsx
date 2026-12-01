@@ -1,5 +1,3 @@
-// The account's two buttons, drawn (ClerkSignInButton.tsx and
-// ClerkSignOutButton.tsx drive Clerk behind them).
 import { LogIn, LogOut } from "lucide-react";
 import { Button } from "../../primitives/button.tsx";
 

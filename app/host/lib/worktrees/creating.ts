@@ -1,7 +1,3 @@
-// The Worktrees service's creates (../Worktrees.ts): a new worktree and
-// an adopt, run by the engine with the host's create mark tied to the
-// run's phases and its lifecycle scripts booked, and a landing's create,
-// undone unless the landing keeps it.
 import {
   ConvertRefusedError,
   type UnknownProjectError,
@@ -33,7 +29,6 @@ import { findProject, findProjectAndWorktree } from "../projects";
 import * as Scripts from "../Scripts";
 import { scriptEventOf } from "./documents";
 
-// What a create's run tells the calling window or peer as it goes.
 export type CreateNotifiers = {
   readonly notifyCreated?: (worktree: Worktree) => void;
   readonly notifyPhase: (payload: WorktreeLifecyclePhase) => void;
@@ -49,14 +44,9 @@ export type CreateInput = {
   readonly branchName?: string | undefined;
   readonly base?: string | undefined;
   readonly checkout?: boolean | undefined;
-  // false has git write every tracked file instead of cloning them.
   readonly cloneFiles?: boolean | undefined;
-  // Leave the project's setup script out (carry-over and port provision
-  // still run): a mirror or transplant told not to set the copy up.
   readonly skipSetup?: boolean | undefined;
   readonly ignoredFilesFollow?: readonly string[] | undefined;
-  // How its checkout reads and writes its files (a mirror's copy takes
-  // its original's).
   readonly checkoutConfig?: CheckoutConfig | undefined;
 };
 
@@ -66,10 +56,6 @@ export type CreateFailure =
   | UnknownWorktreeError
   | Engine.EngineCallError;
 
-// An unforced adopt stopped by its guard (the worktree's uncommitted
-// changes, untracked files included, or a status that can't be read)
-// as the contract's ConvertRefusedError, and any other failure of a
-// run as the engine's words say it.
 const createFailure = (error: unknown): CreateFailure => {
   const code = codeOf(error);
   return code === "uncommitted-changes" || code === "status-unreadable"
@@ -77,7 +63,6 @@ const createFailure = (error: unknown): CreateFailure => {
     : Engine.engineFailure(error);
 };
 
-// The engine's create, every event of its run to `reporter`.
 const createIn =
   (project: Registry.RegisteredProject, input: CreateInput) =>
   (reporter: EngineWorktrees.Reporter) =>
@@ -113,18 +98,9 @@ export const makeCreating = (removing: {
   Effect.gen(function* () {
     const scripts = yield* Scripts.Scripts;
 
-    // A create's or an adopt's run, answered on its "created" event (the
-    // app navigates at once) while it goes on to carry-over and setup in
-    // the engine's scope (EngineRuns), or once it ended (`resolveOn`
-    // "exit", for a caller that builds on the copy). A failure after
-    // "created" still answers with the worktree: it only surfaces as the
-    // run's lifecycle events, as it does after an early answer.
-    //
-    // `cancelled` stops the run, but only once "created" is in: an
-    // interrupt inside `git worktree add` would leave a half-made checkout
-    // nobody can name, and that one git command is all that comes before.
-    // A run cancelled after it answers with its worktree like one whose
-    // lifecycle step failed.
+    // A failure after "created" still answers with the worktree. `cancelled`
+    // stops the run only once "created" is in: an interrupt inside
+    // `git worktree add` would leave a half-made checkout nobody can name.
     const run = Effect.fnUntraced(function* (
       start: (
         reporter: EngineWorktrees.Reporter,
@@ -141,11 +117,9 @@ export const makeCreating = (removing: {
       const made = yield* Deferred.make<Worktree, CreateFailure>();
       let created: Worktree | null = null;
       const booked = yield* scripts.lifecycleRuns(notify.notifyScript);
-      // The create mark (which refuses a delete, a move or a script run)
-      // opens and closes with the phases the page disables its delete
-      // and run buttons on, so the two agree. A run that dies
-      // mid-lifecycle never sends its "idle", so the end closes an open
-      // phase itself.
+      // The create mark opens and closes with the phases the page disables its
+      // buttons on, so the two agree. A run that dies mid-lifecycle never sends
+      // "idle", so the end closes an open phase itself.
       let phaseOpen = false;
       const setPhase = (id: string, phase: WorktreeLifecyclePhase["phase"]) => {
         if (phase === "idle") {
@@ -188,9 +162,8 @@ export const makeCreating = (removing: {
       const reporter: EngineWorktrees.Reporter = {
         report: (event) =>
           Effect.sync(() => {
-            // A schema mismatch before "created" fails the whole call;
-            // after it the caller has its answer, so it is logged instead
-            // of lost.
+            // After "created" the caller has its answer, so a mismatch is logged
+            // instead of lost.
             try {
               onEvent(event);
             } catch (error) {
@@ -206,8 +179,6 @@ export const makeCreating = (removing: {
           }),
         color: true,
       };
-      // Held and counted as a create for the whole run, which outlives
-      // the call that started it.
       const held = Engine.changing(start(reporter), ids, "create").pipe(
         Effect.mapError(createFailure),
       );
@@ -215,8 +186,8 @@ export const makeCreating = (removing: {
         Effect.onExit((exit) =>
           Effect.sync(() => {
             booked.end();
-            // Before the run ends, so a caller sequencing work after it
-            // (an undo that removes it) finds the mark cleared.
+            // Before the run ends, so a caller sequencing work after it finds the mark
+            // cleared.
             if (created !== null) {
               setPhase(created.id, "idle");
               return;
@@ -273,8 +244,6 @@ export const makeCreating = (removing: {
       },
       notify: CreateNotifiers,
     ) {
-      // force only once the user has seen the changes the convert
-      // wipes. Unforced, the engine refuses a dirty worktree.
       const located = yield* findProjectAndWorktree(
         input.projectId,
         input.worktreeId,
@@ -290,11 +259,8 @@ export const makeCreating = (removing: {
       );
     });
 
-    // What undoes a create the landing didn't keep: the forced removal,
-    // then the branch, which the create made and `sm rm` keeps when the
-    // project is set to keep branches (a retry would meet it). Best
-    // effort: what could not be removed is logged, and the landing still
-    // answers with why it ended.
+    // The branch too, which `sm rm` keeps when the project keeps branches (a
+    // retry would meet it).
     const undo = (worktree: Worktree) =>
       Effect.gen(function* () {
         const project = yield* findProject(worktree.projectId);
@@ -318,17 +284,9 @@ export const makeCreating = (removing: {
         ),
       );
 
-    // A landing's create (sync/landing.ts), on a new branch, its run whole
-    // (resolveOn "exit"). Its commit point is `keep`, which the landing
-    // calls once its last step is done: until then the close of the scope
-    // it was made in undoes it, whatever ended that scope; after, only an
-    // interrupt does (a cancel at a later step of the move). The engine's
-    // "created" is what there is to undo: a cancel before it waits for it
-    // (see `run`) and stops the run, and one that came while the run had
-    // not made the worktree has nothing to undo. The create runs on a
-    // fiber of that scope, waited on interruptibly, and the undo waits for
-    // its answer, so a cancel reaches the run through `cancelled` and its
-    // setup script dies with it.
+    // Until `keep`, closing the scope it was made in undoes it, whatever ended
+    // the scope. After, only an interrupt does. The undo waits for the create's
+    // answer, so a cancel reaches the run and its setup script dies with it.
     const createHeld = Effect.fn("Worktrees.createHeld")(function* (
       input: CreateInput & { readonly branchName: string },
       notify: CreateNotifiers,

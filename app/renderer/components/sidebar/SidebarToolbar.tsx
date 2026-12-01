@@ -1,5 +1,3 @@
-// The project tree's toolbar (SidebarToolbarView): the projects' sort
-// on the list, the way back and the worktree sort inside a project.
 import type { WorktreeSortMode } from "@shigomori/contracts/schemas";
 import {
   useGroupProjectsByOwner,
@@ -21,12 +19,8 @@ import {
 } from "@shigomori/ui/views/sidebar/SidebarToolbarView.tsx";
 
 interface SidebarToolbarProps {
-  // Enter-only: the footer owns "Done arranging", so this never toggles
-  // back out.
+  // Enter-only: the footer owns "Done arranging".
   onArrange: () => void;
-  // Inside a project: its worktree sort and the group key
-  // (projectGroupKey) the sort is kept by, and the way back to the
-  // list of projects. Absent on the list itself.
   open:
     | { groupKey: string; sort: WorktreeSortMode; onBack: () => void }
     | undefined;
@@ -78,7 +72,6 @@ function WorktreeSortMenu({
   );
 }
 
-// The worktree sort in a project header's menu (the inline list's).
 export function WorktreeSortSubmenu({ groupKey }: { groupKey: string }) {
   return (
     <WorktreeSortSubmenuView

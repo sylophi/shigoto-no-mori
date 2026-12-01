@@ -50,24 +50,16 @@ export type GoTo = (
   extra?: { scriptKey?: string },
 ) => void;
 
-// What a verb can do, the palette's to give: each closes it on the way.
 export interface PaletteActions {
   go: GoTo;
   close: () => void;
-  // A worktree off the project's default branch, on `branch` when the
-  // query named one. The palette stays up until it lands.
+  // The palette stays up until it lands.
   create: (projectId: string, branch?: string) => void;
-  // The new-worktree form, on the device `deviceId` names, else here.
   openCreateForm: (projectId: string, deviceId?: string) => void;
   openPage: (page: PalettePage) => void;
 }
 
-// The highlighted row's verbs: a preview beside the list, where a click
-// runs one and the keys they carry work from the list, until ⇥ hands
-// the pane the keys and the query filters it. The first verb is the
-// row's ↩. `launchers` are the highlighted worktree's tools, when it
-// has any here: the palette holds their ⌘1..⌘9. Until `settled`, the
-// verbs that load something (its scripts, its git move) wait.
+// Until `settled`, the verbs that load something (scripts, git move) wait.
 export function PaletteVerbs({
   row,
   query,
@@ -101,10 +93,8 @@ export function PaletteVerbs({
   }
 }
 
-// Its pages first, then its tools, its git move and its scripts. The
-// scripts and the git move run on the machine it lives on, so they
-// mount in that device's scope: a peer asleep has no session to run
-// anything over, and offers the rest alone.
+// The scripts and the git move mount in the owning device's scope: a peer
+// asleep has no session to run them over.
 function WorktreeVerbs({
   entry,
   query,
@@ -217,7 +207,6 @@ function WorktreeVerbs({
   );
 }
 
-// Its tools, the keymap's launch tools (⌘1..⌘9) in the order drawn.
 function LauncherVerbs({
   entry,
   query,
@@ -267,7 +256,6 @@ function SyncVerbs({
   const mutations = useSyncMoveMutations();
   const { canCommand } = useCommandAccess();
   const deviceLabel = useScopedDeviceLabel();
-  // The pill's safe move, when it can run now (lib/syncState).
   const { move } = worktreeSyncView(worktree);
   if (!move || move.disabledReason) return null;
   return (
@@ -323,8 +311,7 @@ function ScriptVerbs({
   );
 }
 
-// A script's verb: its own row, not a Verb, since each script asks its
-// runner whether it is busy.
+// Not a Verb, since each script asks its runner whether it is busy.
 function ScriptVerb({
   entry,
   name,
@@ -373,7 +360,6 @@ function ProjectVerbs({
       run: () => actions.go(lead, "detail"),
     });
   }
-  // This device's checkout, when it has one: where a quick create goes.
   if (!device) {
     verbs.push({
       key: "create",
@@ -382,8 +368,6 @@ function ProjectVerbs({
       run: () => actions.create(project.id),
     });
   }
-  // With no worktree to open, ↩ opens the form, on the device that
-  // holds the project.
   verbs.push({
     key: "form",
     label: "New worktree from…",
@@ -420,8 +404,6 @@ function PageVerbs({
   );
 }
 
-// Which project the new worktree goes into: the likeliest is ↩, the
-// rest a ⇥ away, and the form for a base or a device of its own.
 function CreateVerbs({
   row,
   query,

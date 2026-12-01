@@ -1,8 +1,3 @@
-// The folders on the list of projects (useProjectFolders): a folder's
-// header, with its rename and ungroup, a project's pick of folder, a
-// project dragged into one (on the forest and the home page's grid),
-// and the dialog naming a folder, which the shell mounts
-// (FolderNameDialog) so it outlasts the row it was asked for from.
 import { useState, type ReactNode } from "react";
 import {
   DndContext,
@@ -32,15 +27,11 @@ import { ProjectDragPreviewView } from "@shigomori/ui/views/sidebar/ProjectDragP
 import { useSetProjectFolder } from "@/hooks/sharedSettings/useProjectFolders";
 import { usePhoneLayout } from "@/hooks/ui/useViewport";
 
-// The projects being named a folder for, and the folder's name when
-// it is a rename (null: a new one).
+// A null name is a new folder.
 const namingAtom = Atom.keepAlive(
   Atom.make<{ groupKeys: readonly string[]; name: string | null } | null>(null),
 );
 
-// A project dragged on the list, and what it can be dropped on. Each
-// is in a section (an owner's, or the whole list's), which a folder
-// is kept within.
 interface FolderDragItem {
   section: string;
   groupKey: string;
@@ -53,10 +44,6 @@ type FolderDropTarget =
 
 type FolderDrop = { folder: string | null } | { newFolderWith: string };
 
-// Onto a folder, or a project in one, files it there. Onto a project in
-// none takes it out of its folder, or, out of one already, starts a new
-// folder with both. Null where the drop changes nothing, and across
-// sections.
 function folderDrop(
   item: FolderDragItem,
   target: FolderDropTarget,
@@ -71,9 +58,6 @@ function folderDrop(
     : { folder: null };
 }
 
-// The drag into folders: its DndContext's sensors and handlers, and
-// the preview it draws. The forest's context shares the sensors with
-// arranging.
 export function useFolderDragging() {
   const [dragged, setDragged] = useState<Project | null>(null);
   const setFolder = useSetProjectFolder();
@@ -110,8 +94,6 @@ export function useFolderDragging() {
   return { sensors, handlers, overlay };
 }
 
-// The drag into folders on a page with no drag of its own (the home
-// page's grid).
 export function FolderDragContext({ children }: { children: ReactNode }) {
   const { sensors, handlers, overlay } = useFolderDragging();
   return (
@@ -122,8 +104,6 @@ export function FolderDragContext({ children }: { children: ReactNode }) {
   );
 }
 
-// The preview trails the pointer, below and to the right of it,
-// leaving what is under it to show where the project lands.
 const trailPointer: Modifier = ({
   transform,
   activatorEvent,
@@ -138,9 +118,7 @@ const trailPointer: Modifier = ({
   };
 };
 
-// A project's row or tile, dragged into a folder and dropped on. Not a
-// missing one, and not on a phone, where the drag would fight the
-// scroll.
+// Not on a phone, where the drag would fight the scroll.
 export function useFolderDrag({
   id,
   project,
@@ -148,7 +126,6 @@ export function useFolderDrag({
   disabled,
   droppable = true,
 }: {
-  // The row's group id.
   id: string;
   project: Project;
   item: FolderDragItem;
@@ -175,8 +152,6 @@ export function useFolderDrag({
   };
 }
 
-// The drop target a row is, and whether the project dragged over it
-// would land.
 export function useFolderDropTarget(
   id: string,
   target: FolderDropTarget,

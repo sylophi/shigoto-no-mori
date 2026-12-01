@@ -18,17 +18,13 @@ import { CommitBylineView } from "@shigomori/ui/views/diff/DiffTitlesView.tsx";
 export function CommitDiff() {
   const { projectId, hash, worktree, goBack, missing } = useRouteWorktree();
   const diff = useCommitDiff(projectId, worktree?.id, hash);
-  // The commits the worktree's Git timeline shows (the same view, so
-  // it's cached), for the commit's place among them: what may be
-  // rewritten from it.
+  // The same view the Git timeline shows, so it's cached.
   const { data: history } = useBranchHistory(projectId, worktree?.id);
   const recent = worktree?.recentCommits ?? [];
   const timeline = history?.commits ?? recent;
   const index = timeline.findIndex((c) => c.hash === hash);
-  // One only the upstream has (its side of a split) comes from the
-  // history read too. Any other off the timeline (the history before
-  // the branch, a search result, one HEAD moved away from, a deep link)
-  // is read by its hash.
+  // One only the upstream has comes from the history read too. Any other
+  // off the timeline is read by its hash.
   const incoming = history?.incoming.find((c) => c.hash === hash);
   const listed =
     timeline[index] ?? incoming ?? recent.find((c) => c.hash === hash);
@@ -51,7 +47,6 @@ export function CommitDiff() {
       onBack={goBack}
       worktree={worktree}
       title={commit?.subject ?? "Commit"}
-      // A known commit's hash ends its details' row of buttons.
       subtitle={
         <CommitBylineView commit={commit} author={author} hash={hash} />
       }
@@ -80,8 +75,7 @@ export function CommitDiff() {
   );
 }
 
-// The commit's details with what its place on the timeline allows. Off
-// it (index -1), nothing that rewrites.
+// Off the timeline (index -1), nothing that rewrites.
 function TimelineCommitDetails({
   worktree,
   commit,

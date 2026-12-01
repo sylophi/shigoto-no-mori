@@ -1,11 +1,7 @@
-// The web-shell flavor of the fake host (see vite.config.ts): serves
-// web.html for every app path so the web router's
-// browser history works, on its own port beside the desktop fake host.
 import { defineConfig, type Plugin } from "vite";
 import { fakeHostBaseConfig } from "./vite.base";
 
-// Rewrite document requests to the web entry (vite's default SPA
-// fallback only serves index.html, which is the desktop fake host's entry).
+// vite's default SPA fallback only serves index.html, the desktop entry.
 function webHtmlFallback(): Plugin {
   return {
     name: "fake-host-web-html-fallback",

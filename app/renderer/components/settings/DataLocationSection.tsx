@@ -10,29 +10,23 @@ import { DataLocationSectionView } from "@shigomori/ui/views/settings/DataLocati
 import { revealInFolder } from "@/lib/openExternal";
 import { useApi } from "@/lib/runtime/pageApi";
 
-// Where the shigomori data dir lives (DataLocationSectionView), and
-// the move that relaunches the app holding it.
 export function DataLocationSection() {
   const page = useApi();
   const { api, remote } = useHostScope();
   const deviceLabel = useScopedDeviceLabel();
-  // Whose app the copy below is talking about.
   const there = remote ? ` on ${deviceLabel}` : "";
   const { data: runtime } = useRuntimeInfo();
   const root = runtime?.dataDir ?? null;
   const home = runtime?.homedir ?? null;
   const [moving, setMoving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  // The folder a peer's move just left. Its app is restarting, and
-  // until the session that lands afterwards re-reads the path, the
-  // cached one is this stale one and another move would be aimed at a
-  // folder that is gone. Derived against `root`, so it clears itself.
+  // Until the session after a peer's move re-reads the path, the cached one is
+  // the folder that's gone. Derived against `root`, so it clears itself.
   const [movedFrom, setMovedFrom] = useState<string | null>(null);
   const restarting = movedFrom !== null && movedFrom === root;
   const busy = moving || restarting;
 
-  // The move is refused when this session's data dir came from
-  // SHIGOMORI_DATA_DIR (a sandbox owns it), so don't offer it.
+  // A session whose data dir came from SHIGOMORI_DATA_DIR refuses the move.
   const movable = runtime !== undefined && runtime.dataDirSource !== "env";
 
   const moveTo = async (parent?: string) => {
@@ -45,9 +39,8 @@ export function DataLocationSection() {
         setMoving(false);
         return;
       }
-      // Acknowledge: the main process relaunches only after this call,
-      // which can't fire before the moveDataDir reply above was delivered.
-      // Fire-and-forget, because the app quits out from under the promise.
+      // The main process relaunches only after this call, which can't fire before the
+      // moveDataDir reply was delivered. Not awaited, since the app quits under it.
       void page.run(page.window.relaunch());
     } catch (err) {
       notifyError("Couldn't move data folder", err);
@@ -55,9 +48,7 @@ export function DataLocationSection() {
     }
   };
 
-  // Reset to the default location, which the host resolves. Two clicks,
-  // since the app restarts on the spot and the first click is the
-  // moment to learn that.
+  // Two clicks, since the app restarts on the spot.
   const reset = useConfirmTwice(CONFIRM_QUICK_MS);
   const handleReset = () => reset.trigger(() => void moveTo());
 
@@ -81,8 +72,6 @@ export function DataLocationSection() {
         pickerOpen &&
         runtime && (
           <FolderPickerModal
-            // Start beside the current folder: the common move is to a
-            // sibling location, and the parent is where "here" resolves.
             initialPath={getBrowseParentPath(runtime.dataDir) ?? undefined}
             title="Move the data folder"
             confirmLabel="Move here"

@@ -1,6 +1,5 @@
-// pnpm scenes:compare [--base <ref>] [--threshold <pixels>]: every scene,
-// light and dark, drawn by the working tree and by a base ref, and the
-// pairs that differ written to a report (README.md beside this file).
+// pnpm scenes:compare [--base <ref>] [--threshold <pixels>]: every scene drawn
+// by the working tree and by a base ref, with the differing pairs written to a report.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import {
   existsSync,
@@ -29,8 +28,7 @@ const { values } = parseArgs({
 const base = values.base;
 const threshold = Number(values.threshold);
 const THEMES = ["light", "dark"] as const;
-// How far a channel may move before a pixel counts as changed: enough
-// to absorb the rounding of a gradient, not enough to hide a colour.
+// Absorbs a gradient's rounding without hiding a colour change.
 const CHANNEL_TOLERANCE = 16;
 
 const out = join(import.meta.dirname, "report");
@@ -39,23 +37,18 @@ const started = Date.now();
 const git = (...args: string[]) =>
   execFileSync("git", args, { cwd: repoDir, encoding: "utf8" }).trim();
 
-// Its scratch files, Vite's and Chromium's with them, in a folder of
-// this run's (../../../test/testTemp.mts), and its git off this machine's
-// config (../../../test/gitIsolation.ts). It runs git at the repository's
-// root, which the isolation still lets it find.
+// Git runs at the repository root, which the isolation still lets it find.
 ownTestTemp("scenes");
 isolateGit();
 
-// The base, checked out beside the working tree. realpath: macOS's
-// temp dir is behind a symlink, which Vite resolves its way out of and
-// then serves nothing from.
+// realpath: macOS's temp dir is behind a symlink, which Vite resolves its
+// way out of and then serves nothing from.
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), "scenes-compare-")));
 const baseCheckout = join(scratch, "base");
 const servers: ChildProcess[] = [];
 let browser: Browser | undefined;
 
-// Each step whatever the one before did: a server already gone, a
-// checkout never added. However the run ends (../../../test/testProcesses.mts).
+// Each step tolerates the one before failing.
 function cleanUp(): void {
   for (const server of servers) {
     if (server.pid) signalIfAlive(-server.pid, "SIGTERM");
@@ -74,7 +67,6 @@ function cleanUp(): void {
 }
 const forget = onRunEnd(cleanUp);
 
-// The desktop fake host's server, whose /scenes.html draws one scene.
 async function serve(checkout: string): Promise<string> {
   const port = await freePort();
   servers.push(
@@ -96,9 +88,8 @@ async function serve(checkout: string): Promise<string> {
   throw new Error(`the fake host in ${checkout} did not start`);
 }
 
-// The viewer's list, loaded twice: the first load is where Vite finds
-// and bundles the dependencies, and reloads the page once it has. On a
-// cold CI runner that takes minutes.
+// Loaded twice: on the first load Vite bundles the dependencies and reloads
+// the page. On a cold CI runner that takes minutes.
 async function sceneNames(page: Page, origin: string): Promise<string[]> {
   const warm = { waitUntil: "networkidle", timeout: 300_000 } as const;
   await page.goto(`${origin}/scenes.html`, warm);
@@ -113,9 +104,7 @@ async function sceneNames(page: Page, origin: string): Promise<string[]> {
     .then((names) => names.filter((name) => name !== null));
 }
 
-// The terminal's canvas is masked rather than its scenes skipped:
-// headless Chrome draws its WebGL blank, and the rest of the scene
-// still counts.
+// Headless Chrome draws the terminal's WebGL blank, so its canvas is masked.
 async function shoot(
   page: Page,
   origin: string,
@@ -136,9 +125,8 @@ async function shoot(
 
 type Difference = { pixels: number; diff?: string };
 
-// Compared in a blank page, on a canvas, so no image library is needed:
-// the count of pixels that changed, and an image of them in red over a
-// faded copy of the base. A change of size is all difference.
+// Compared on a canvas in a blank page, so no image library is needed.
+// A change of size is all difference.
 function compare(
   page: Page,
   baseShot: Buffer,
@@ -195,13 +183,10 @@ function compare(
   );
 }
 
-// How long the base's install may take: a minute or two from the store.
 const INSTALL_TIMEOUT_MS = 10 * 60_000;
 
-// A base from when the file icons were copied into the app's public/
-// by its postinstall (scripts/copy-material-icons.mts), which an install
-// that runs no scripts skips: run where it exists, or every comparison
-// carries the icons as changes.
+// Bases older than the postinstall copying icons into public/ need it run,
+// since the install runs no scripts, or every comparison carries the icons.
 const copyIconsInto = (checkout: string) => {
   const script = join(checkout, "app", "scripts", "copy-material-icons.mts");
   if (existsSync(script)) {
@@ -215,8 +200,7 @@ try {
   const dirty = git("status", "--porcelain") !== "";
   console.log(`base ${base} (${baseCommit}), installing…`);
   git("worktree", "add", "--detach", baseCheckout, base);
-  // Its words kept and its time bounded: a failed or stalled install
-  // otherwise read as the tool hanging, with nothing to say why.
+  // Bounded and with its output kept, or a stalled install reads as a hang.
   try {
     execFileSync(
       "pnpm",
@@ -229,8 +213,6 @@ try {
       },
     );
   } catch (error) {
-    // Which pnpm answered, if it can say so quickly: the install's own
-    // failure stands either way.
     let which = "unknown";
     try {
       which = execFileSync("sh", ["-c", "command -v pnpm; pnpm --version"], {
@@ -289,8 +271,7 @@ try {
         shoot(basePage, baseOrigin, scene, theme),
         shoot(headPage, headOrigin, scene, theme),
       ]);
-      // A scene that never settles enough to shoot (a side that keeps
-      // moving) is named in the report, not the end of the run.
+      // A scene that never settles is named in the report, not the end of the run.
       if (baseShot.status === "rejected" || headShot.status === "rejected") {
         const why = [
           ["base", baseShot],

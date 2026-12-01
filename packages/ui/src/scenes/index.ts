@@ -1,6 +1,3 @@
-// Every scene, by name: a picture of the app, drawn by its own views
-// over the fixtures (../fixtures). The marketing site shows them, and the
-// lab's viewer (app/lab/fake-host/scenes.html) draws one at a time.
 import type { ComponentType } from "react";
 import type { SceneWindow } from "./frame.tsx";
 import {
@@ -80,16 +77,12 @@ import { WorktreePagePartsScene, WorktreePageScene } from "./worktreePage.tsx";
 import { WorktreeSectionsScene } from "./worktreeSections.tsx";
 
 export interface Scene {
-  // Takes no props: a scene is one picture.
   Scene: ComponentType;
-  // The size it lays out at, in CSS pixels: the window it draws, or
-  // what a part comes to at the width it is given.
   size: readonly [width: number, height: number];
-  // The window it draws a whole one of. Unset for a part.
   window?: SceneWindow;
 }
 
-// The desktop window's default size (main/index.ts), and a phone's.
+// Matches the desktop window's default size in main/index.ts.
 const DESKTOP = { size: [920, 720], window: "desktop" } as const;
 const PHONE = { size: [390, 844], window: "phone" } as const;
 

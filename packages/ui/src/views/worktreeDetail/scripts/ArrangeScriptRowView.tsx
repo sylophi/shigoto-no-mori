@@ -4,27 +4,20 @@ import { GripVertical, Pin } from "lucide-react";
 import { SimpleTooltip } from "../../../primitives/tooltip.tsx";
 import { cn } from "../../../lib/utils.ts";
 
-// Same padding and type as ScriptRow, whose cell is also a wide button
-// with a narrow one beside it, so the grid doesn't shift on the way in
-// or out of arranging.
+// Same padding and type as ScriptRow, so the grid doesn't shift in or out of arranging.
 const CELL = "flex items-stretch text-xs";
 const HANDLE = "flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5";
 const PIN = "flex shrink-0 items-center px-2.5";
 
 interface ArrangeScriptRowProps {
   name: string;
-  // What the cell reads: the name within its file's group.
   label: string;
   pinned: boolean;
   onPin: (onRow: boolean) => void;
 }
 
-// A script's cell while the list is being arranged: the cell minus its
-// pin toggle is the drag handle, and it runs nothing. The pin puts the
-// script on the Launch section's row. The cell that's picked up stays
-// behind as a dimmed marker of where the script will land, and
-// ScriptDragPreviewView follows the pointer (the list's frame clips, so the
-// cell itself can't).
+// The picked-up cell stays behind as a dimmed marker. ScriptDragPreviewView
+// follows the pointer, since the list's frame clips.
 export function ArrangeScriptRowView({
   name,
   label,
@@ -46,8 +39,7 @@ export function ArrangeScriptRowView({
   return (
     <div
       ref={setNodeRef}
-      // Translate, not Transform: cells of different widths would
-      // otherwise stretch to their target's size as they shift.
+      // Translate, not Transform: cells of different widths would stretch as they shift.
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(CELL, isDragging && "opacity-30")}
     >

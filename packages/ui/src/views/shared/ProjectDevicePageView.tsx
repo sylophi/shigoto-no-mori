@@ -1,7 +1,3 @@
-// The frame every project page shares (ProjectDevicePage binds it): a
-// header over the picked device's body, led by the device tab bar when
-// more than one device holds the repo, and the all-devices tab's body
-// beside it.
 import type { ReactNode } from "react";
 import { PageHeaderView } from "./PageHeaderView.tsx";
 import { TerrierPawView } from "./TerrierPawView.tsx";
@@ -19,21 +15,14 @@ export function ProjectDevicePageView({
 }: {
   projectName: string;
   title: string;
-  // The page this one is a subpage of, linked from the eyebrow after
-  // the project's name.
   parent?: { label: string; onOpen: () => void };
-  // The device tab bar (DeviceTabBarView), when there is a pick.
   tabs?: ReactNode;
-  // A terrier-sourced project is otherwise indistinguishable from a
-  // registered one, and the difference shows up in what you can do to
-  // it (no remove).
+  // A terrier-sourced project can't be removed, and nothing else tells it
+  // apart from a registered one.
   terrier: boolean;
-  // Names the device where there are no tabs to: the chip a peer's
-  // project wears (DeviceChip, nothing locally).
   chip?: ReactNode;
-  // The all-devices tab is picked: its body shows in place of the
-  // device's, which stays mounted, so a form's unsaved edits survive
-  // the visit.
+  // The device's body stays mounted, so a form's unsaved edits survive the
+  // visit.
   showAllDevices: boolean;
   body: ReactNode;
   allDevices?: ReactNode;

@@ -1,12 +1,6 @@
-// The Worktrees service's removals (../Worktrees.ts): one worktree, a
-// landed stack's, or one that must go (forced), which the engine commits
-// under the tombstone, each announced to every viewer while it goes and
-// with its outcome after. The engine stops a worktree's mirror before
-// its files go (mirror/onDelete.ts). A mirror is one worktree on two
-// devices, so a delete takes the other side too. A move's teardown, a
-// removal that must happen and a delete the other side asked for
-// (`oneSide`) leave that side alone and end the mirror after instead,
-// its thread forgotten with the worktree.
+// A mirror is one worktree on two devices, so a delete takes the other side
+// too. A move's teardown, a forced removal and a delete the other side asked
+// for (`oneSide`) leave that side alone.
 import { isEntityGoneError } from "@shigomori/contracts/errors";
 import {
   type CleanupError,
@@ -38,7 +32,6 @@ import {
 
 const decodeCleanupError = Schema.decodeUnknownSync(CleanupErrorSchema);
 
-// How long a forced removal's cleanup may run before it reads as failed.
 const FORCED_CLEANUP_MS = 60_000;
 
 export type RemoveInput = {
@@ -48,15 +41,10 @@ export type RemoveInput = {
   readonly skipCleanup?: boolean | undefined;
 };
 
-// A removal's account of a cleanup script that failed, which left the
-// worktree in place.
 type Removal =
   | { ok: true; cleanupError?: undefined }
   | { ok: false; cleanupError: CleanupError };
 
-// The engine's removal, held and counted as one (changing), the scripts it
-// runs to `reporter`, each cleanup script on a clock of `cleanupWithin` ms
-// when given.
 const removeWorktree = (
   projectId: string,
   input: {
@@ -108,9 +96,6 @@ const removeWorktree = (
     ),
   );
 
-// The worktrees a stack's plan names, removed together, and on a
-// cleanup failure whatever went before it. `removedOther` hears each of
-// the others as it goes, so a removal cut short still tells what went.
 const removeStackWorktrees = (
   removal: Landing.StackRemoval,
   reporter: EngineWorktrees.Reporter,
@@ -121,8 +106,6 @@ const removeStackWorktrees = (
       ...reporter,
       removedOther: (removed) => Effect.sync(() => removedOther(removed.id)),
     });
-    // The lower layers first and the worktree it ran from last, the order
-    // they were removed in.
     const removed = (cleanup.stack?.removed ?? []).map((entry) => entry.id);
     switch (cleanup.kind) {
       case "done":
@@ -157,7 +140,6 @@ const announce = (
     state,
   });
 
-// The other side of a worktree's mirror left alone.
 const thisSideOnly = Effect.provideServiceEffect(
   MirrorsOnDelete,
   mirrorsOnDelete("this"),
@@ -177,9 +159,8 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
 
     const remove = Effect.fn("Worktrees.remove")(function* (
       input: RemoveInput & {
-        // The transplant's teardown, which must never take down work
-        // still running on the source device, refuses where a delete
-        // would stop it.
+        // A transplant's teardown must never take down work still running on the
+        // source device.
         readonly refuseRunningScripts?: boolean | undefined;
         readonly expect?: MovedSource | undefined;
         readonly expectHead?: ExpectedHead | undefined;
@@ -188,14 +169,13 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
       },
       notifyScript: Scripts.NotifyScriptEvent,
     ) {
-      // A mirror's stop names its copy by the id it may have had before
-      // a move.
+      // A mirror's stop names its copy by the id it may have had before a move.
       const worktreeId = yield* currentWorktreeId(
         input.projectId,
         input.worktreeId,
       );
-      // Asked first, so a worktree that changed keeps its scripts and its
-      // cleanup unrun. The engine asks again right before the delete.
+      // Asked first, so a worktree that changed keeps its scripts and its cleanup
+      // unrun. The engine asks again right before the delete.
       const { expect, expectHead } = input;
       if (input.mirrorCopy === true) {
         const { worktree } = yield* asCall(
@@ -234,14 +214,12 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
           return yield* new ScriptsRunningError({ scripts: running });
         }
       }
-      // Refused before it is announced, so a second caller's "kept"
-      // can't close the first one's removal under every viewer.
+      // Refused before it is announced, so a second caller's "kept" can't close
+      // the first one's removal under every viewer.
       const busy = "This worktree is already being removed.";
       yield* scripts.assertWorktreeMutable(worktreeId, busy);
       yield* announce(input.projectId, worktreeId, "removing");
       let removed = false;
-      // A move's teardown (the worktree lives on on the device it went
-      // to) or a delete the other side asked for: the other side stays.
       const oneSide = input.expect !== undefined || input.oneSide === true;
       return yield* scripts
         .withDeletesInflight(
@@ -282,8 +260,6 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
         );
     }, Effect.provide(host));
 
-    // The worktrees the engine's plan names are the ones marked,
-    // announced and removed, the plan made before any of them is marked.
     const removeStack = Effect.fn("Worktrees.removeStack")(function* (
       input: RemoveInput,
       notifyScript: Scripts.NotifyScriptEvent,
@@ -306,8 +282,8 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
       const busy = "A worktree of this stack is already being removed.";
       for (const id of ids) yield* scripts.assertWorktreeMutable(id, busy);
       for (const id of ids) yield* announce(project.id, id, "removing");
-      // Each as it goes, so an interrupt between two removals announces
-      // the one already gone as removed.
+      // Each as it goes, so an interrupt between two removals announces the one
+      // already gone as removed.
       const removed = new Set<string>();
       return yield* scripts
         .withDeletesInflight(
@@ -352,14 +328,9 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
         );
     }, Effect.provide(host));
 
-    // A removal that must happen (a nuke, the undo of a create a landing
-    // didn't keep): forced, so the port-pool lease is released and the
-    // teardown runs like any removal, and when that cleanup fails, again
-    // without it, since leaving the worktree behind is not an option. The
-    // cleanup runs on a clock: the nuke, or the cancel of something that
-    // hung, must not wait on a teardown that hangs the same way. It
-    // overlaps a removal already under way rather than wait for it, and
-    // reads a worktree that removal took first as removed.
+    // When the forced cleanup fails it runs again without it, since leaving the
+    // worktree behind is not an option. The cleanup runs on a clock: a nuke or
+    // the cancel of something that hung must not wait on a teardown that hangs.
     const forceRemove = Effect.fn("Worktrees.forceRemove")(function* (input: {
       readonly projectId: string;
       readonly worktreeId: string;
@@ -392,9 +363,8 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
           [worktreeId],
           { kind: "remove", busy: undefined },
           Effect.gen(function* () {
-            // A cleanup the clock stopped reads as a cleanup failure. A
-            // worktree already gone (another removal beat this one) is
-            // what this one was for.
+            // A worktree already gone (another removal beat this one) is what this one
+            // was for.
             const first = yield* once({ skipCleanup: false }).pipe(
               Effect.catch((error) =>
                 Effect.succeed({ ok: isEntityGoneError(error) }),

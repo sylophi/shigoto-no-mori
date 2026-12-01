@@ -1,12 +1,5 @@
-// The one Clerk mount decision, shared by both shells: mount the given
-// ClerkProvider (the @clerk/electron/react flavor on desktop, plain
-// @clerk/react on web, the only difference between the two boots) iff
-// the build carries a publishable key, and keep ClerkAccountSync inside
-// it so the session-to-credential reconciler can never be forgotten or
-// mounted outside the provider. Components under an absent provider
-// must not call Clerk hooks, which the status.configured gates in the
-// account UI guarantee (configured requires the key, so a configured
-// status implies this gate mounted the provider).
+// Components under an absent provider must not call Clerk hooks, which the
+// account UI's status.configured gates guarantee.
 import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 import type { ClerkProviderProps } from "@clerk/react";
 import { clerkAppearance } from "@/lib/clerkAppearance";
@@ -35,8 +28,7 @@ export function ClerkGate({
   const appearance = useThemedAppearance();
   if (!publishableKey) return children;
   return (
-    // No telemetry: the app sends nothing Clerk does not need to sign in,
-    // and the window's CSP refuses its host.
+    // No telemetry: the window's CSP refuses its host.
     <Provider
       publishableKey={publishableKey}
       appearance={appearance}
@@ -49,10 +41,8 @@ export function ClerkGate({
   );
 }
 
-// Clerk mounts its sign-in modal on the page's body, outside the theme
-// root the tokens live on, so the appearance's token references are
-// resolved against the root and handed over as values, again whenever
-// the root's theme changes.
+// Clerk mounts its modal on the body, outside the theme root the tokens live
+// on, so token references are resolved against the root and passed as values.
 function useThemedAppearance(): ClerkProviderProps["appearance"] {
   const root = useWindowRoot();
   const [appearance, setAppearance] = useState(() => resolvedAppearance(root));

@@ -1,8 +1,4 @@
-// What became of a move queued on another device (hooks/remote/
-// useMoveQueue.ts), told once it ran, whichever page is open: one that
-// went through as a toast with the way to the copy, which then leaves
-// the queue, and one that failed as a toast, which stays on its
-// worktree's footer to retry or dismiss.
+// A failed move's toast stays on its worktree's footer to retry or dismiss.
 import { useEffect, useEffectEvent, useRef } from "react";
 import {
   queuedMoveKey,
@@ -30,7 +26,6 @@ export function QueuedMoveToasts() {
   const peers = usePeers();
   const nav = useWorktreeNav();
   const drop = useDropQueuedMove();
-  // The failures told already, by move, so each is told once.
   const told = useRef(new Set<string>());
 
   const report = useEffectEvent((queued: readonly SyncQueuedMove[]) => {

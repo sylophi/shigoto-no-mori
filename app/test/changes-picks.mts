@@ -1,6 +1,3 @@
-// A file left out of a commit and later turned conflicted comes back
-// ticked once resolved: the merge commit takes the resolution, and
-// "Discard unticked" doesn't count it.
 import { describe, expect, it } from "vitest";
 import {
   ALL_TICKED,

@@ -1,17 +1,7 @@
-// Wrappers over the commands a workflow runs (git, cp, rmdir), put first
-// on a PATH, that hold the workflow at one step: before or after the
-// command whose arguments hold `match`, they write their pid to `mark` and
-// sleep, then go on, so a test can kill or interrupt the process right there. git's move can be
-// made to refuse as it does across volumes (`crossVolume`), which takes
-// the copy path on one disk. The stop is written beside the wrappers,
-// since the engine hands a command only part of its environment.
-//
-// Windows copies a tree and removes a folder in the engine's own process
-// (entries.ts), with no cp or rmdir to wrap. There `holdingFs` holds the
-// same steps in node:fs/promises, which a test file mocks with it: after
-// a file is copied to a path holding `match`, or before the folder at
-// one is removed, it writes this process's pid to `mark` and sleeps. It
-// holds once per stopWrappers, as a cp of the whole tree does.
+// Wrappers first on PATH for git, cp and rmdir. Before or after the command whose arguments hold `match`,
+// they write their pid to `mark` and sleep, so a test can kill or interrupt the process there.
+// The stop is written beside the wrappers, since the engine hands a command only part of its environment.
+// Windows copies and removes in process, so `holdingFs` holds the same steps in node:fs/promises.
 import { mkdirSync, writeFileSync } from "node:fs";
 import type * as FsPromises from "node:fs/promises";
 import { delimiter, join } from "node:path";
@@ -30,13 +20,11 @@ const quoted = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 const CROSS_DEVICE =
   process.platform === "win32" ? "Improper link" : "Invalid cross-device link";
 
-// The stop the last stopWrappers armed, for holdingFs.
 let armed:
   | { readonly stop?: Stop; readonly mark: string; readonly seconds: number }
   | undefined;
 
-// The wrappers in `dir`, and the environment that arms them: a stop at
-// `stop` (none runs every command as itself), held for `seconds`.
+// No `stop` runs every command as itself.
 export function stopWrappers(
   dir: string,
   options: {
@@ -93,7 +81,6 @@ exit $code
   return { PATH: `${dir}${delimiter}${process.env["PATH"] ?? ""}` };
 }
 
-// node:fs/promises with the armed stop's cp and rmdir steps held.
 export const holdingFs = (real: typeof FsPromises): typeof FsPromises => {
   const hold = async (
     tool: Stop["tool"],

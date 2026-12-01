@@ -1,7 +1,3 @@
-// A worktree row's right-click (WorktreeMenuView), in the tree and the
-// inbox alike. What its page's footer holds acts on the device the
-// worktree lives on, so it needs that device to take commands from
-// here.
 import type { ReactElement } from "react";
 import { isCommandRefusedError } from "@shigomori/contracts/errors";
 import {
@@ -49,10 +45,7 @@ type DeleteArm = ReturnType<typeof useConfirmTwice>;
 interface WorktreeMenuProps {
   worktree: Worktree;
   pr: PullRequest | undefined;
-  // The device the worktree lives on.
   deviceId: string;
-  // The inbox's: the menu leads with the way to it in the tree. The
-  // tree's rows sit under their project already.
   project?: Project;
 }
 
@@ -60,10 +53,8 @@ export function WorktreeMenu({
   row,
   ...props
 }: WorktreeMenuProps & { row: ReactElement }) {
-  // Held by the root and cleared the moment the menu closes, as the
-  // project menu's remove is (useProjectMenuRemoveArm): the list
-  // unmounts only after its exit animation, and a reopen inside it
-  // would find the item still armed.
+  // Cleared the moment the menu closes: the list unmounts only after its exit
+  // animation, and a reopen inside it would find the item still armed.
   const deleteArm = useConfirmTwice(CONFIRM_DESTRUCTIVE_MS);
   return (
     <WorktreeMenuView
@@ -104,8 +95,6 @@ function MenuItems({
   );
 }
 
-// Their dialogs belong to the page, so a pick opens the page with its
-// dialog up (useTakeWorktreeDialog).
 function TransferItems({ worktree }: { worktree: Worktree }) {
   const { remote } = useHostScope();
   const { data: projects } = useProjects();
@@ -160,11 +149,6 @@ function TransferMenuItems({
   );
 }
 
-// The delete is the footer's without its page: a refusal (uncommitted
-// changes) or a cleanup that kept the worktree says so in a toast, and
-// the page's delete takes it from there with its force and its
-// cleanup's output. Gone, the worktree's open page leaves on its own
-// (WorktreeDetail).
 function ManageItems({
   worktree,
   deleteArm,
@@ -207,9 +191,6 @@ function ManageItems({
           !canSetAutoPull(worktree) || deleting || setAutoPull.isPending,
         onChange: (autoPull) => setAutoPull.mutate({ ...target, autoPull }),
       }}
-      // The primary checkout is the project itself: never shelved,
-      // never deleted. One made by hand elsewhere can go, but has no
-      // shelf.
       shelve={
         isManagedWorktree(worktree)
           ? {

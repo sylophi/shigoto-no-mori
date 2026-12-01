@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Runs a built terminal sm through each verb a release depends on: the
-# version, the store opened and read, and the feed asked. The check needs
-# the network, so only a start that failed (a signal, a refused exec, no
-# word at all) fails it. Its answer goes to the log.
-# Usage: scripts/smoke-sm.sh <path-to-sm> <version>
-# Run it on an empty SHIGOMORI_DATA_DIR.
+# Runs a built terminal sm through each verb a release depends on. The
+# update check needs the network, so only a start that failed fails it.
+# Usage: scripts/smoke-sm.sh <path-to-sm> <version>, on an empty
+# SHIGOMORI_DATA_DIR.
 set -euo pipefail
 
 SM="$1"

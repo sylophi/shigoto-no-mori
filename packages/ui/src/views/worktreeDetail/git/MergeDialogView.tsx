@@ -1,4 +1,3 @@
-// The merge dialog's content (MergeDialog puts it in a ModalShell).
 import { KEYS } from "../../../lib/keys.ts";
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
@@ -15,7 +14,6 @@ import type {
   MergePreview,
 } from "@shigomori/contracts/schemas";
 
-// How many conflicted files the dialog names before it counts the rest.
 const NAMED_CONFLICTS = 3;
 
 const METHODS: { value: IntegrateMethod; label: string }[] = [
@@ -25,11 +23,6 @@ const METHODS: { value: IntegrateMethod; label: string }[] = [
   { value: "fastForward", label: "Fast-forward" },
 ];
 
-// Another branch's work into this one, the four ways git has, each
-// saying what it will do before it runs: how many commits come in, and
-// which files would conflict. A merge, squash or rebase that conflicts
-// stops for the Changes tab to settle, where the banner continues it.
-// Otherwise the History tab opens on what it made.
 export function MergeDialogView({
   branch,
   source,
@@ -47,20 +40,16 @@ export function MergeDialogView({
   onSubmit,
   onCancel,
 }: {
-  // The branch merged into, and the one brought in.
   branch: string;
   source: string;
-  // The pick of the branch brought in (BranchCombobox).
   from: ReactNode;
   method: IntegrateMethod;
   onMethod: (method: IntegrateMethod) => void;
-  // What the move would do, read once a branch is picked.
   preview: MergePreview | undefined;
   previewError: Error | null;
   squashMessage: string;
   onSquashMessage: (message: string) => void;
   mergeError: string | undefined;
-  // Why nothing can merge right now.
   blocked: string | null;
   pending: boolean;
   ready: boolean;
@@ -124,8 +113,8 @@ export function MergeDialogView({
             onChange={(e) => onSquashMessage(e.target.value)}
           />
         )}
-        {/* The error first: a failure can leave the very state that
-              blocks another go (a squash whose commit a hook refused). */}
+        {/* The error first: a failure can leave the very state that blocks
+              another go (a squash whose commit a hook refused). */}
         {mergeError !== undefined ? (
           <Warning>
             <InlineError
@@ -142,8 +131,6 @@ export function MergeDialogView({
   );
 }
 
-// What the move will do with the branch picked, in a line, and whether
-// it will stop on conflicts.
 function Outcome({
   branch,
   ref_: ref,

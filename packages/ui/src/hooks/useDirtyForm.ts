@@ -1,16 +1,12 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 
-// A per-key setter over a form's state setter, so a control bound to
-// one field reads `onCheckedChange={setField("autoPullNew")}`.
 export function fieldSetter<T>(setForm: Dispatch<SetStateAction<T>>) {
   return <K extends keyof T>(key: K) =>
     (value: T[K]) =>
       setForm((prev) => ({ ...prev, [key]: value }));
 }
 
-// A draft over a seed that moved: what the form changed stays, the rest
-// takes the new seed.
 export function keepTouched<T extends object>(form: T, saved: T, next: T): T {
   const merged = { ...next };
   for (const key of Object.keys(form) as (keyof T)[]) {
@@ -21,8 +17,7 @@ export function keepTouched<T extends object>(form: T, saved: T, next: T): T {
   return merged;
 }
 
-// The keys of `now` that differ from `was`, a key gone from `now`
-// given as undefined (its default, stored by omission).
+// A key gone from `now` is given as undefined, its default stored by omission.
 export function changedKeys<T extends object>(was: T, now: T): Partial<T> {
   const changed: Record<string, unknown> = {};
   const keys = new Set([...Object.keys(was), ...Object.keys(now)]);
@@ -34,27 +29,19 @@ export function changedKeys<T extends object>(was: T, now: T): Partial<T> {
   return changed as Partial<T>;
 }
 
-// Tracks a form value against its last-saved snapshot. Dirty detection
-// is a JSON.stringify comparison, which is fine for the shallow,
-// JSON-serializable shapes we use in settings/configure forms.
+// JSON.stringify comparison, fine for the shallow shapes these forms hold.
 export function useDirtyForm<T>(initial: T) {
   const [form, setForm] = useState<T>(initial);
   const [savedSnapshot, setSavedSnapshot] = useState<T>(initial);
   const isDirty = JSON.stringify(form) !== JSON.stringify(savedSnapshot);
 
-  // Latest-value ref so reseed stays referentially stable: it captures
-  // only the ref and setters, so callers can list it in effect deps
-  // without the effect re-running (and re-stringifying) every render.
+  // A ref so reseed stays stable and callers can list it in effect deps.
   const latest = useRef({ form, savedSnapshot });
   useEffect(() => {
     latest.current = { form, savedSnapshot };
   });
 
-  // Rebase onto a value that changed underneath the form (e.g. the host
-  // rewrote the config while a draft was open). Clean form: adopt `next`
-  // wholesale. Dirty form: move the snapshot to `next` so Save diffs
-  // against reality instead of a stale baseline, and let the caller merge
-  // the remote change into the draft.
+  // A dirty form moves only the snapshot, so Save diffs against reality and the caller merges the change into the draft.
   const reseed = (
     next: T,
     mergeWhenDirty: (prevForm: T, prevSnapshot: T, next: T) => T,

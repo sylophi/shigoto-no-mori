@@ -7,14 +7,8 @@ import {
 } from "@/hooks/remote/hostForestScope";
 import { queryKeysFor } from "@/lib/queryKeys";
 
-// The icon belongs to (device, project), not to a project alone, so the
-// query takes the scope pair (HostForestScope): the key
-// registry derives from the device id, and the queryFn calls that
-// device's api. Disabled while the device has no api, so an offline
-// peer still serves the icon its last session cached rather than
-// dropping it. Cached forever: `null` is the success case for
-// icon-less projects, not an error, and an icon does not change while
-// the app runs.
+// Disabled while the device has no api, so an offline peer still serves its
+// cached icon. `null` is the icon-less success case, not an error.
 function projectIconQueryOptions(projectId: string, scope: HostForestScope) {
   const { deviceId, api } = scope;
   return queryOptions<ProjectIcon | null>({
@@ -33,12 +27,8 @@ function projectIconQueryOptions(projectId: string, scope: HostForestScope) {
   });
 }
 
-// A project's icon as a data URL, null for an icon-less project, or
-// undefined while that isn't known yet: the first fetch is out, the
-// device can't be asked (a peer not connected, with nothing cached),
-// or the fetch failed. Unknown is not icon-less, so a repo with a logo
-// never shows the generated tile on its way there. A deviceId names
-// another machine than the surrounding scope's (useDeviceApi).
+// Undefined while not known. Unknown is not icon-less, so a repo with a logo
+// never shows the generated tile on its way there.
 export function useProjectIcon(
   projectId: string,
   deviceId?: string,

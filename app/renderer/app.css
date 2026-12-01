@@ -1,14 +1,11 @@
-/* The app's stylesheet: @shigomori/ui's, with the app's own sources
-   named, since auto-detection scans under the Vite root only and the
-   web build's root is web/. Without them, every utility that appears
-   only in a renderer component drops out of the web bundle. */
+/* Auto-detection scans under the Vite root only, and the web build's root
+   is web/, so the renderer's sources are named here. */
 @import "@shigomori/ui/styles/index.css";
 @source "./";
 @source "../web";
 
-/* The page a window is: its root, filling it. @shigomori/ui's
-   stylesheet stops at the root (insideTheRoot.ts), so the page's own
-   margin and height are the app's. */
+/* @shigomori/ui's stylesheet stops at the root, so the page's own margin
+   and height are the app's. */
 html,
 body,
 #root {

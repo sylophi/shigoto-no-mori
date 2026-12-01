@@ -1,6 +1,5 @@
 import type { FlowStage } from "../flow/pullSteps.ts";
 
-// The transplant dialog's headline at each stage.
 export function TransplantHeadlineView({
   stage,
   branch,
@@ -13,9 +12,7 @@ export function TransplantHeadlineView({
   branch: string;
   sourceDeviceLabel: string;
   thisDeviceLabel: string;
-  // Where the move takes it, in words ("to Mini", "off MacBook").
   away: string;
-  // The running stage's line, off the progress frames.
   running: string;
 }) {
   return (

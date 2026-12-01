@@ -1,16 +1,10 @@
-// What the window's worktree and project views stream
-// (hooks/worktrees/useWorktrees.ts, hooks/projects/useProjects.ts), for
-// the watchers that read all of them outside React: the villager news
-// and its album (lib/villagers/), and the agents waiting on you
-// (lib/agentWatch.ts). A list is heard from its first value on, and
-// heard to go when its stream stops, after which its next value starts
-// it over.
+// For the watchers that read every worktree and project view outside
+// React.
 import type { Project, Worktree } from "@shigomori/contracts/schemas";
 
 export type WorktreeListEvent = {
   readonly key: string;
   readonly deviceId: string;
-  // Null once the list's stream has stopped.
   readonly list: readonly Worktree[] | null;
 };
 
@@ -36,7 +30,6 @@ export function noteWorktreeList(event: WorktreeListEvent): void {
   for (const listener of listeners) listener(event);
 }
 
-// Every worktree list streaming now, with the device it is from.
 export function heldWorktreeLists(): readonly {
   deviceId: string;
   list: readonly Worktree[];
@@ -52,7 +45,6 @@ export function noteProjects(
   else projects.set(deviceId, list);
 }
 
-// A device's projects as its view last streamed them.
 export function heldProjects(deviceId: string): readonly Project[] | undefined {
   return projects.get(deviceId);
 }

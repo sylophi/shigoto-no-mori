@@ -1,10 +1,3 @@
-// sm run [<script> [args...]]: the scripts of the worktree the cwd is
-// in (its package.json scripts, justfile recipes and Makefile targets),
-// listed, or one of them run, with the SHIGOMORI_* variables, from the
-// worktree's root: a package.json script by the manager its lockfile
-// picks, a recipe by just, a target by make.
-//
-// The script gets the terminal to itself (handOver.ts).
 import * as Scripts from "@shigomori/engine/Scripts";
 import { scriptEnvOf } from "@shigomori/contracts/scriptEnv";
 import * as Worktrees from "@shigomori/engine/Worktrees";
@@ -20,8 +13,6 @@ import { childEnv } from "@shigomori/engine/processes";
 import { given, here } from "../here.ts";
 import { alignRows, emit, note, out, Output, styles } from "../output.ts";
 
-// Where the scripts are: the worktree the app names, else the one at
-// the cwd. Running a script somewhere else is the scripts panel's job.
 const target = (ids: {
   readonly projectId: Option.Option<string>;
   readonly worktreeId: Option.Option<string>;
@@ -86,7 +77,6 @@ export const runCommand = Command.make(
         );
       }
       if (json) {
-        // Script files that can't be read say so first.
         yield* scripts.readScripts(worktree.path);
         return yield* new UsageError({
           problem: `\`${binaryName} run <script>\` hands the terminal to the script. --json only applies to the list form.`,
@@ -102,13 +92,11 @@ export const runCommand = Command.make(
         project,
         worktree,
       });
-      // The order the menus list scripts in, best effort: a store busy
-      // or out of room must not keep the script from running.
+      // Best effort: a store busy or out of room must not keep the script from running.
       yield* scripts
         .recordRun(project.id, command.script)
         .pipe(Effect.ignoreCause);
-      // From the worktree's root, not the cwd: a nested package.json must
-      // not retarget the run.
+      // From the worktree's root, not the cwd: a nested package.json must not retarget the run.
       yield* handOver("exec", command.program, command.args, {
         cwd: worktree.path,
         env: {

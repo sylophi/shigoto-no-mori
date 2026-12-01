@@ -1,28 +1,10 @@
-// A packaged build's relaunch must leave a live window: opens the app
-// for the lab, has it relaunch (what a data-folder move and a nuke end
-// with), waits past the second or so after which macOS terminates a
-// quit app's subordinate processes (main/electron/relaunch.ts), and
-// reads the new window again. Fails, naming what it saw, when the new
-// instance never came, its window drew nothing, or a child process was
-// killed.
-//
-// It asks and looks from outside the page: started with --sm-lab, a
-// test flavor's app relaunches on SIGUSR2 (main/index.ts). The window
-// is read through macOS accessibility, which a page whose renderer
-// died has nothing in, and main.log says which child process was
-// killed. Accessibility needs the terminal running this to be allowed
-// in System Settings > Privacy & Security > Accessibility.
-//
-// Run it on a test flavor's build, which shares nothing with the
-// installed app (lab/dev-app.md, "Packaged build, as a test flavor"),
-// and take what it left off the machine after (`--keep-app` keeps the
-// bundle for another run):
+// A packaged build's relaunch must leave a live window, past the second or
+// so after which macOS terminates a quit app's subordinate processes.
+// Run it on a test flavor's build (lab/dev-app.md). Accessibility needs the
+// terminal running this allowed in System Settings > Privacy & Security.
 //   SM_FLAVOR=lab pnpm package
 //   node lab/relaunch.mts "out/Shigoto no Mori (lab)-darwin-arm64/Shigoto no Mori (lab).app"
 //   "out/Shigoto no Mori (lab)-darwin-arm64/Shigoto no Mori (lab).app/Contents/Resources/smlab" nuke --yes --keep-app
-// A shipped build ignores --sm-lab (main/argFlags.ts). The script
-// quits the app at the end, by SIGKILL (a window whose renderer was
-// killed ignores a quit), whether it passed or not.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -41,7 +23,6 @@ const appName = basename(bundle, ".app");
 const executable = join(bundle, "Contents", "MacOS", appName);
 const mainLog = join(homedir(), "Library", "Logs", appName, "main.log");
 
-// Every running instance of the app, its main process by its command.
 const pidsOfApp = (): number[] => {
   try {
     const pattern = executable.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -59,8 +40,6 @@ const pidsOfApp = (): number[] => {
 };
 const pidOfApp = (): number | null => pidsOfApp()[0] ?? null;
 
-// What the app's windows show, through accessibility (JavaScript for
-// Automation over System Events), for `pid`.
 const accessibility = (pid: number, body: string): string => {
   const script = `
     const app = Application("System Events").processes.whose({ unixId: ${pid} })[0];
@@ -85,9 +64,8 @@ const accessibility = (pid: number, body: string): string => {
 const hasWindow = (pid: number) =>
   accessibility(pid, "app.windows.length;") === "1";
 
-// Chromium builds a page's tree only for a client that asks for it, by
-// AXManualAccessibility on the app, and hears the ask only as its value
-// changes, so it is asked once the page is there.
+// Chromium builds a page's tree only for a client that asks, by
+// AXManualAccessibility, and hears the ask only as its value changes.
 const askForTree = (pid: number) =>
   accessibility(
     pid,
@@ -96,8 +74,6 @@ const askForTree = (pid: number) =>
     ask.value = true;`,
   );
 
-// How many texts and buttons the app's window shows: a few at least
-// once it draws a page, none once its renderer is gone.
 const drawn = (pid: number): number =>
   Number(
     accessibility(
@@ -108,13 +84,10 @@ const drawn = (pid: number): number =>
     ) || 0,
   );
 
-// A window that draws a page shows a few of each at least.
 const LIVE = 5;
 
-// The pid's window once it draws a page, after `since`, in ms.
 const drawnWindow = async (pid: number, since: number) => {
   await until("its window", 30_000, () => (hasWindow(pid) ? true : null));
-  // The page loads behind the window before it can be asked.
   await sleep(2000);
   askForTree(pid);
   return until("its page", 30_000, () =>
@@ -122,7 +95,6 @@ const drawnWindow = async (pid: number, since: number) => {
   );
 };
 
-// Polls `probe` every 500 ms until it answers something, for `ms`.
 const until = async <A,>(
   what: string,
   ms: number,
@@ -147,9 +119,7 @@ if (pidOfApp() !== null) {
   console.error(`${appName} is running. Quit it first.`);
   process.exit(2);
 }
-// The app runs from LaunchServices, not as this script's child, so it
-// is quit here however the run ends (../../test/testProcesses.mts): a failure, an
-// exit, a signal.
+// The app runs from LaunchServices, not as this script's child.
 onRunEnd(() => {
   for (const pid of pidsOfApp()) signalIfAlive(pid, "SIGKILL");
 });
@@ -165,8 +135,6 @@ const second = await until("the relaunched app", 60_000, () => {
   return pid !== null && pid !== first ? pid : null;
 });
 const windowBack = await drawnWindow(second, asked).catch(() => null);
-// Past the subordinate termination, which lands a second or so after
-// the old instance is gone.
 await sleep(5000);
 const later = drawn(second);
 const killed = killedLines().slice(killedBefore);

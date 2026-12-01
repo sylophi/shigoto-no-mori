@@ -16,11 +16,7 @@ import type { PullRequestDetail } from "@shigomori/contracts/schemas";
 import { CheckEntryView } from "./CheckEntryView.tsx";
 import { ChecksSummaryIconView } from "./ChecksSummaryIconView.tsx";
 
-// The PR's CI as one chip beside the merge state, with the run list in
-// a popover so a long list never pushes the merge box down the page.
-// `children` stands in for the chip's own words (MergeStatusView, which is
-// the merge box's one status with the run list still a click away),
-// and `tip` names the chip on hover when those leave out its words.
+// The run list is in a popover so a long list never pushes the merge box down.
 export function ChecksPopoverView({
   pr,
   children,
@@ -57,8 +53,7 @@ export function ChecksPopoverView({
         <p className="shrink-0 px-1.5 pt-1 pb-1.5 text-xs text-muted-foreground">
           {checksBreakdown(pr.checks)}
         </p>
-        {/* The list scrolls, not the surface, so the breakdown stays
-            pinned above it however little room the window leaves. */}
+        {/* The list scrolls, not the surface, so the breakdown stays pinned above it. */}
         <ul className="max-h-80 min-h-0 space-y-0.5 overflow-y-auto">
           {sortChecksWorstFirst(pr.checkList).map((check) => (
             <li key={`${check.name}::${check.url ?? ""}`}>

@@ -14,8 +14,6 @@ import {
 } from "@shigomori/contracts/schemas";
 import { MergeDialogView } from "@shigomori/ui/views/worktreeDetail/git/MergeDialogView.tsx";
 
-// The merge dialog (MergeDialogView): the preview of the move, and the
-// move.
 export function MergeDialog({
   worktree,
   onClose,
@@ -35,8 +33,6 @@ export function MergeDialog({
   const { data: operation } = useWorktreeOperation(worktree);
   const merge = useMergeBranch();
   const data = preview.data;
-  // Until one is picked: a fast-forward where the branch has nothing of
-  // its own, a merge otherwise.
   const method = picked ?? (data?.own === 0 ? "fastForward" : "merge");
   const squashMessage = message ?? data?.incomingSubject ?? "";
   const blocked =
@@ -80,8 +76,7 @@ export function MergeDialog({
   };
 
   return (
-    // Held open while the move runs: closed, its stop or its failure
-    // would go unsaid.
+    // Held open while the move runs: closed, its stop or failure would go unsaid.
     <ModalShell
       label={`Merge into ${branch}`}
       onClose={() => {

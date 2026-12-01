@@ -4,13 +4,10 @@ import type { Release } from "@shigomori/contracts/schemas";
 import { queryKeys } from "@/lib/queryKeys";
 import { useApi } from "@/lib/runtime/pageApi";
 
-// The app's GitHub releases, fetched when a changelog opens. GitHub
-// allows 60 unauthenticated calls an hour per address (shared with
-// the CLI's update checks), and a release lands a few times a day at
-// most, so an answer is kept and stays fresh for half an hour between
-// dialogs, and a focus doesn't ask again. A refusal for the rate limit
-// won't lift within a retry's backoff, so only other failures retry.
-// The dialog shows a failure itself.
+// GitHub allows 60 unauthenticated calls an hour per address, shared with
+// the CLI's update checks, so answers are kept and focus doesn't ask again.
+// A rate-limit refusal won't lift within a retry's backoff, so it doesn't
+// retry.
 const HALF_HOUR_MS = 30 * 60 * 1000;
 
 export function useReleases() {

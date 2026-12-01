@@ -26,12 +26,8 @@ const SUMMARY_ICON: Partial<Record<PullRequestTone, typeof UserRound>> = {
   rose: UserRoundX,
 };
 
-// The PR's reviews as one chip beside the checks, with who stands
-// where in a popover. A required review nobody has been asked for has
-// no list to show, so it reads as a plain chip. `compact` keeps the
-// icon alone, its words in the tooltip and for screen readers only,
-// for a row with no room (MergeBox). Words that show carry
-// data-reviews-label for that measuring.
+// A required review nobody has been asked for has no list, so it reads as a
+// plain chip. Words that show carry data-reviews-label for MergeBox's measuring.
 export function ReviewsPopoverView({
   pr,
   compact = false,
@@ -84,8 +80,7 @@ export function ReviewsPopoverView({
           {sortReviewersWorstFirst(reviewers).map(({ login, state }) => {
             const { Icon: StateIcon, tone, label } = REVIEWER_STATE[state];
             return (
-              // A re-requested reviewer is listed twice: their review,
-              // and the request for another.
+              // A re-requested reviewer is listed twice: their review, and the request.
               <li
                 key={`${state}::${login}`}
                 className="flex items-center gap-1.5 px-1.5 py-0.5 text-xs"

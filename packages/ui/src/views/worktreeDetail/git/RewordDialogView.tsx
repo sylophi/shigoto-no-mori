@@ -1,6 +1,3 @@
-// The reword dialog's content (useCommitActions' RewordDialog puts it
-// in a ModalShell): the commit's summary and description, editable,
-// read off the commit before the form shows.
 import type { Binding } from "../../../lib/keymap.ts";
 import type { KeyboardEvent } from "react";
 import { Button } from "../../../primitives/button.tsx";
@@ -20,7 +17,6 @@ function title(hash: string) {
   );
 }
 
-// While the commit's message is read, holding the form's place.
 export function RewordLoadingView({
   hash,
   onCancel,
@@ -57,7 +53,6 @@ export function RewordDialogView({
   canSave: boolean;
   onSave: () => void;
   onCancel: () => void;
-  // The keymap's save (⌘↩ unless rebound).
   saveKeys: Binding;
 }) {
   const onKeyDown = (e: KeyboardEvent) => {

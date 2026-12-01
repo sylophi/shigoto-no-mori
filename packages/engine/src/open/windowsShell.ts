@@ -1,6 +1,3 @@
-// Windows' desktop to Open (desktop.ts): files go to the shell's default
-// handlers through the screen opener, programs start on their own, and
-// a command line runs in Windows Terminal, else in a PowerShell window.
 import { typedLines } from "@shigomori/contracts/typedLines";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
@@ -12,8 +9,6 @@ import type { CommandsArea } from "./commands.ts";
 import type { Desktop, LauncherTable } from "./desktop.ts";
 import { LaunchFailed, NoWindowsApp } from "./documents.ts";
 
-// Windows finds the catalog's apps by their programs on PATH, and
-// Explorer always.
 export const windowsLaunchers: LauncherTable = {
   placesOf: (app) => app.programs ?? [],
   lookIn: "PATH",
@@ -22,26 +17,22 @@ export const windowsLaunchers: LauncherTable = {
 
 const WINDOWS_TERMINAL = "windows-terminal";
 
-// The engine spells a path with `/`, which a program can read as a
-// switch.
+// A program can read a `/` path as a switch.
 const native = (path: string) => path.replaceAll("/", "\\");
 
-// Windows Terminal splits its arguments into commands at every `;` that
-// isn't escaped (`\;`), even inside a folder's name, and reads a `\` in
-// a command line as an escape, so a path goes to it with `/`.
+// Windows Terminal splits commands at every unescaped `;`, even inside a
+// folder's name, and reads `\` as an escape.
 const forTerminal = (arg: string) =>
   arg.replaceAll("\\", "/").replaceAll(";", "\\;");
 
 const { quote, cd } = typedLines.powershell;
 
-// A script as -EncodedCommand takes it, which no command line parser
-// reads into.
+// No command line parser reads into -EncodedCommand.
 const encoded = (script: string) =>
   Buffer.from(script, "utf16le").toString("base64");
 
-// The command line, typed into PowerShell in the folder. Set as a
-// location, since Windows PowerShell can't start in a folder whose name
-// has brackets.
+// Set as a location, since Windows PowerShell can't start in a folder whose
+// name has brackets.
 const inFolder = (folder: string, command: string) =>
   `${cd(folder)}\n${command}`;
 
@@ -52,8 +43,7 @@ export const makeWindowsShell = ({ run, onScreen }: CommandsArea) =>
     const shells = yield* Shells.Shells;
     const config = yield* Config.Config;
 
-    // Started detached, so it has no console of ours (nor a window for
-    // one) and outlives the engine, and left running.
+    // Detached, so it has no console of ours and outlives the engine.
     const start = (
       label: string,
       program: string,
@@ -77,8 +67,6 @@ export const makeWindowsShell = ({ run, onScreen }: CommandsArea) =>
         ),
       );
 
-    // The terminal's shell, left open after it runs the command line in
-    // the folder.
     const shellIn = (folder: string, command: string) =>
       Effect.map(shells.interactive, ({ program, args }) => ({
         program,
@@ -90,8 +78,8 @@ export const makeWindowsShell = ({ run, onScreen }: CommandsArea) =>
         ],
       }));
 
-    // A new PowerShell window: a console of its own comes only with the
-    // shell's start (Start-Process), asked of a PowerShell no one sees.
+    // A console of its own comes only with Start-Process, asked of a
+    // PowerShell no one sees.
     const powerShellWindow = Effect.fnUntraced(function* (
       label: string,
       folder: string,
@@ -109,8 +97,6 @@ export const makeWindowsShell = ({ run, onScreen }: CommandsArea) =>
     });
 
     return {
-      // A terminal opens a folder its own way. Any other program takes
-      // it as its argument.
       openApp: (label, found, target) => {
         switch (path.parse(found).name.toLowerCase()) {
           case "wt":
@@ -123,14 +109,10 @@ export const makeWindowsShell = ({ run, onScreen }: CommandsArea) =>
         }
       },
       startApp: start,
-      // A file Windows would run opens in its text editor instead.
       openFile: (label, file, runnable) =>
         runnable
           ? start(label, "notepad.exe", [native(file)])
           : onScreen(label, [native(file)]),
-      // The command line in a new tab of Windows Terminal, run by the
-      // terminal's shell, or in a PowerShell window where PowerShell is
-      // chosen or Windows Terminal isn't installed.
       inTerminalApp: Effect.fnUntraced(
         function* (label, command, folder, chosen, installed) {
           const terminal =

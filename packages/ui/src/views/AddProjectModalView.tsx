@@ -11,9 +11,7 @@ const MODE_OPTIONS = [
   { value: "create", label: "Create new" },
 ] as const;
 
-// The add-project dialog's head: how to add it, on which device, and
-// whether terrier lists it too. Held still while a clone or a new
-// repository is under way.
+// Held still while a clone or a new repository is under way.
 export function AddProjectHeaderView({
   mode,
   onMode,
@@ -23,9 +21,7 @@ export function AddProjectHeaderView({
 }: {
   mode: AddProjectMode;
   onMode: (mode: AddProjectMode) => void;
-  // The device tab bar, when there is a pick.
   tabs: ReactNode;
-  // The terrier box, where the device offers it.
   terrierOptIn: ReactNode;
   working?: boolean;
 }) {
@@ -51,7 +47,6 @@ export function AddProjectHeaderView({
   );
 }
 
-// No device that holds projects to add one to.
 export function AddProjectNoDeviceView({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="p-6">

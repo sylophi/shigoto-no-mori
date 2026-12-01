@@ -1,5 +1,3 @@
-// A remote port's forward (ForwardControlView), driven on this machine:
-// the switch, and the local port it lands on.
 import { useState } from "react";
 import type { PortForwardWorktree } from "@shigomori/contracts/modules/portForward";
 import { useForwardLocalPort } from "@/hooks/config/useForwardLocalPort";
@@ -17,7 +15,6 @@ export function ForwardControl({
 }: {
   deviceId: string;
   remotePort: number;
-  // The worktree whose port list this is, recorded on the forward.
   worktree: PortForwardWorktree;
   listening: boolean;
   granted: boolean;
@@ -30,8 +27,7 @@ export function ForwardControl({
     deviceId,
     remotePort,
   );
-  // A live forward being relocated to another local port, so the
-  // state word says so instead of reading the old forward as a stop.
+  // So the state word doesn't read a relocation as a stop.
   const [pendingMove, setPendingMove] = useState(false);
   const live = forward !== undefined;
   const localPort = live ? forward.localPort : preferred;

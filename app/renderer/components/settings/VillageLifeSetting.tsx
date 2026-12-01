@@ -4,8 +4,6 @@ import { VillageLifeSettingView } from "@shigomori/ui/views/settings/VillageLife
 import { VillagerDataControl } from "./VillagerDataControl";
 import { villageLifeRow } from "@shigomori/ui/views/settings/villagerDataView.ts";
 
-// Village life's switches (VillageLifeSettingView) over the villager
-// data's state on this device.
 export function VillageLifeSetting({
   villageLife,
   ...props

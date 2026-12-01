@@ -1,7 +1,5 @@
 // What a quit, a restart into an update or a data-folder move would
-// interrupt, in words: the host counts it (host/lib/Scripts.ts, busy)
-// and the shell asks before going ahead (main/electron/busyPrompt.ts).
-// Both sides word it from the counts.
+// interrupt, in words, for both the host and the shell.
 import {
   capitalized,
   listed,
@@ -42,8 +40,7 @@ function isBusy(busy: BusyOperations): boolean {
   );
 }
 
-// What is running, scripts and terminals both: "2 scripts and 1
-// terminal are", and the pronoun for them. Null with neither.
+// "2 scripts and 1 terminal are", and the pronoun for them.
 function runningWords(
   busy: BusyOperations,
 ): { subject: string; obj: string } | null {
@@ -62,16 +59,13 @@ function runningWords(
   };
 }
 
-// What each kind of change is, as one and as several, and what it is
-// still doing, in the order a sentence names them. The worktrees a
-// removal or a move marks share the removal's and the move's words.
+// In the order a sentence names them.
 const CHANGE_WORDS: ReadonlyArray<{
   readonly kind: ChangeKind;
   readonly one: string;
   readonly many: string;
   readonly doing: string;
-  // What it is doing in words for another device's screen, where it
-  // differs.
+  // For another device's screen, where it differs.
   readonly doingThere?: string;
   readonly git: boolean;
 }> = [
@@ -198,12 +192,8 @@ const CHANGE_WORDS: ReadonlyArray<{
   },
 ];
 
-// Everything under way as one clause each, the ones doing the same
-// thing as one ("2 pulls and a push are still being made", "3
-// operations (…) are still being made" past two), worded for this
-// device's screen or another's (`there`), how many there are, and
-// whether any is a running script or terminal, a removal, or something
-// else. A pull and push is a pull and a push.
+// Clauses group the ones doing the same thing ("2 pulls and a push are
+// still being made").
 function underWay(busy: BusyOperations, there = false) {
   const changes = busy.engineChanges.flatMap((kind): ChangeKind[] =>
     kind === "pullAndPush" ? ["pull", "push"] : [kind],
@@ -238,8 +228,7 @@ function underWay(busy: BusyOperations, there = false) {
         : `${listed(parts)} ${plural(n, "is", "are")} still ${doing}`,
     );
   }
-  // A queued move, waiting on another device or under way: a quit
-  // drops it.
+  // A quit drops a queued move.
   const queued = busy.queuedMoves;
   if (queued > 0) {
     clauses.push(
@@ -264,8 +253,6 @@ function underWay(busy: BusyOperations, there = false) {
   };
 }
 
-// The dialog's detail: what going ahead would do. Null when nothing is
-// running and the action may proceed.
 export function busyDetail(
   busy: BusyOperations,
   action: BusyAction,
@@ -283,11 +270,8 @@ export function busyDetail(
   return `${capitalized(listed(what.clauses))}. ${gerund} now will ${then}.`;
 }
 
-// The same verdict worded for ANOTHER device's screen, for an action a
-// peer asked for: nobody here can answer a dialog, so it is refused
-// with this. The dialog's detail would read as if the restart had
-// happened once it crossed the wire. This says what was refused and
-// what to do about it.
+// For an action a peer asked for: nobody here can answer a dialog, so it
+// is refused with this.
 export function busyRemoteRefusal(
   busy: BusyOperations,
   action: BusyAction | "move",
@@ -309,8 +293,6 @@ export function busyRemoteRefusal(
   return `On that device, ${listed(what.clauses)}. ${then} before ${verb}.`;
 }
 
-// Why a change of this device's own can't start while the work under
-// way runs (the data-folder move), or null when nothing does.
 export function busyRefusal(busy: BusyOperations): string | null {
   if (!isBusy(busy)) return null;
   const what = underWay(busy);

@@ -38,8 +38,7 @@ import { cn } from "../../../lib/utils.ts";
 import { opensOnPress, warmOnRest } from "../../../lib/pointerIntent.ts";
 import type { CommitSummary } from "@shigomori/contracts/schemas";
 
-// The row the Git page shows, `branch` or `commit:<hash>`, marked in
-// the History tab's list. A pick replaces the page's entry, so Back
+// `branch` or `commit:<hash>`. A pick replaces the page's entry, so Back
 // still leaves the page.
 export const HistorySelection = createContext<string | null>(null);
 
@@ -47,10 +46,8 @@ export function useRowSelection(key: string): boolean {
   return use(HistorySelection) === key;
 }
 
-// One commit in the History tab's list, the same two lines as a stash:
-// its subject, then its age and size. Picking it shows it beside the
-// list. Its moves sit behind a "⋯" that floats over the first line's
-// end on hover (so it takes no room from the counts) or a right click.
+// The "⋯" floats over the first line's end on hover, so it takes no room from
+// the counts.
 export function CommitRowView({
   commit,
   rewrite,
@@ -63,25 +60,16 @@ export function CommitRowView({
   onAmend,
 }: {
   commit: CommitSummary;
-  // What the list allows for this row (lib/commitRewrite). The list
-  // knows the neighbours, the row doesn't.
   rewrite: CommitRewrite;
-  // The list's one set of moves (useCommitActions), shared across rows
-  // rather than subscribed to by each.
+  // One set shared across rows, rather than subscribed to by each.
   actions: CommitActions;
-  // The history before the branch.
   faded?: boolean;
-  // Off for a commit not on this branch (the remote's side of a split):
-  // it can be read, and nothing here acts on it.
+  // Off for a commit not on this branch (the remote's side of a split).
   menu?: boolean;
-  // Marked as on no remote yet, where the list can't say so with the
-  // remote's line (the unpushed commits aren't one run).
+  // For where the remote's line can't say it (the unpushed commits aren't one run).
   unpushed?: boolean;
-  // Shows the commit beside the list (CommitRow).
   onOpen: () => void;
-  // Starts reading the commit once the pointer rests on its row.
   warm?: () => void;
-  // Opens the Changes tab to amend it, for the newest commit.
   onAmend: () => void;
 }) {
   const selected = useRowSelection(`commit:${commit.hash}`);
@@ -173,8 +161,6 @@ export function CommitRowView({
   );
 }
 
-// A commit's moves, for its "⋯" and its right click alike. The ones that
-// rewrite it only while no remote has it (lib/commitRewrite).
 export function CommitMenuItemsView({
   commit,
   rewrite,

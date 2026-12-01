@@ -1,9 +1,4 @@
-// sm guide mcp: the guide's tools, an MCP server over stdio that the app
-// hands the agent it opens (the engine's Agents.guide). Each tool is one
-// of the guide's actions (contracts' modules/guide.ts), with the
-// action's own schema as its parameters, sent to the running app under
-// the session the app minted for the window that asked. Only the app
-// starts it, so the help leaves it out.
+// Only the app starts it, so the help leaves it out.
 import {
   type GuideAction,
   GuideActionFields,
@@ -23,7 +18,6 @@ import * as Flag from "effect/cli/Flag";
 import { version } from "../build.ts";
 import * as Control from "../Control.ts";
 
-// The app turned an action down, or could not be reached, in its words.
 class GuideToolFailed extends Schema.TaggedError<GuideToolFailed>()(
   "GuideToolFailed",
   { message: Schema.String },
@@ -32,12 +26,9 @@ class GuideToolFailed extends Schema.TaggedError<GuideToolFailed>()(
 const Reply = Schema.Struct({
   route: Schema.String,
   tree: Schema.optional(Schema.String),
-  // A screenshot's PNG file.
   path: Schema.optional(Schema.String),
 });
 
-// A tool of an action that takes something, which the action's fields
-// describe.
 const tool = <Name extends "navigate" | "click" | "fill" | "press" | "point">(
   name: Name,
   description: string,
@@ -49,8 +40,7 @@ const tool = <Name extends "navigate" | "click" | "fill" | "press" | "point">(
     failure: GuideToolFailed,
   });
 
-// One that takes nothing: an empty object, which an empty struct does not
-// describe to the server.
+// An empty struct does not describe an empty object to the server.
 const bareTool = <Name extends "look" | "screenshot" | "clear">(
   name: Name,
   description: string,
@@ -95,9 +85,7 @@ const handlers = (session: string) =>
       const app = (yield* Control.Control).client(guideDriveContract);
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      // The screenshots, gone when the server stops.
       const shots = yield* fs.makeTempDirectoryScoped({ prefix: "sm-guide-" });
-      // The agent is gone once its server stops, and so is its session.
       yield* Effect.addFinalizer(() =>
         app.drive({ session, action: { _tag: "end" } }).pipe(Effect.ignore),
       );
@@ -154,8 +142,7 @@ const mcp = Command.make(
   "mcp",
   { session: Flag.String("session") },
   ({ session }) =>
-    // Served until the agent closes its end, which ends the server by
-    // interrupting it: that is how it stops, not a failure.
+    // The agent closing its end interrupts the server: that is how it stops, not a failure.
     Layer.launch(server(session)).pipe(Effect.ignoreCause),
 );
 

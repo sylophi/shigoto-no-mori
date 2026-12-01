@@ -1,6 +1,3 @@
-// Git bundles, how a transfer carries commits between devices: one made
-// of a repository's refs (less the commits the far side already has),
-// and one unpacked into refs under refs/shigomori/.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -12,8 +9,6 @@ import * as Git from "./Git.ts";
 
 export type RefTip = { readonly ref: string; readonly commit: string };
 
-// A ref, a refspec or a bundle that won't do. `subject` is what
-// was given, and `said` git's words where git refused.
 export class BundleRefused extends Schema.TaggedError<BundleRefused>()(
   "BundleRefused",
   {
@@ -60,16 +55,13 @@ export const incomingRef = (branch: string) => `${INCOMING_PREFIX}${branch}`;
 export class Bundle extends Context.Service<
   Bundle,
   {
-    // `refs` bundled at `out` (git's path, from the repository), less
-    // what the `haves` reach. Answers the bundle's size in bytes.
+    // `out` is git's path, from the repository.
     readonly create: (
       repo: string,
       out: string,
       refs: ReadonlyArray<string>,
       haves: ReadonlyArray<string>,
     ) => Effect.Effect<number, BundleRefused | Git.GitError>;
-    // Each `<src>:<dst>` refspec fetched from the bundle at `bundle`,
-    // forced, into a ref under refs/shigomori/.
     readonly unpack: (
       repo: string,
       bundle: string,
@@ -78,7 +70,6 @@ export class Bundle extends Context.Service<
   }
 >()("sm/engine/Bundle") {}
 
-// Git's words for a failed run: the command, then its stderr.
 const said = (args: ReadonlyArray<string>) => (error: Git.GitError) =>
   `git ${args.join(" ")}: ${error instanceof Git.GitCommandError ? Git.stderrOf(error) : error.message}`;
 

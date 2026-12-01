@@ -20,8 +20,6 @@ function kindOf(
   return null;
 }
 
-// The mark for a worktree of a kind worth naming. `allowAgentWorking`
-// is the client setting of that name (useClientFlag).
 export function WorktreeKindIconView({
   worktree,
   allowAgentWorking,

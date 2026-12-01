@@ -1,5 +1,3 @@
-// A clone that fails or is cancelled once git has kept its folder
-// leaves nothing behind, so the next try isn't refused.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { dirname, join } from "../src/canonicalPath.ts";

@@ -24,7 +24,6 @@ interface ResultsPanelProps {
   onAdd: () => Promise<void>;
   bulkAdding: boolean;
   onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void;
-  // The keys that add the repos picked (the keymap's).
   confirmKeys: string;
 }
 

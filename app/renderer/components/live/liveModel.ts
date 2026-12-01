@@ -1,11 +1,3 @@
-// What the Live page draws, gathered around the worktrees things run
-// in: a dev server, the terminals open there, the port forwarded to it
-// and the mirror keeping it in step are one worktree's news, so they
-// share its card, and so does an agent there waiting on you, which
-// leads it. Cards file under the device holding the worktree, this
-// machine first, the ones with an agent waiting on you first. A forward
-// switched on from the account page names no worktree, and gets its
-// device's card of loose ports.
 import type { PortForwardSummary } from "@shigomori/contracts/modules/portForward";
 import type {
   AgentSession,
@@ -24,8 +16,7 @@ import { agentsNeedYou } from "@shigomori/ui/lib/agentNeeds.ts";
 type LiveItem =
   | { kind: "agent"; session: AgentSession }
   | { kind: "script"; run: RunningScript }
-  // `index` is its place among its worktree's terminals, as the
-  // drawer's tabs count them.
+  // Its place among its worktree's terminals, as the drawer's tabs count them.
   | { kind: "terminal"; terminal: Terminal; index: number }
   | { kind: "mirror"; mirror: LiveMirror }
   | { kind: "forward"; forward: PortForwardSummary };
@@ -33,7 +24,6 @@ type LiveItem =
 export type LiveCard = {
   key: string;
   deviceId: string;
-  // Null for the card of a device's loose forwards.
   worktree: { projectId: string; worktreeId: string } | null;
   items: LiveItem[];
 };
@@ -47,11 +37,8 @@ export function buildLive({
   mirrors,
   forwards,
 }: {
-  // Longest wait first, the order their cards take.
   agents: readonly WaitingAgent[];
-  // In device order, this machine first: the order the sections take.
   scripts: readonly HostScripts[];
-  // Each host's oldest first, as it lists them.
   terminals: readonly HostTerminals[];
   mirrors: readonly LiveMirror[];
   forwards: readonly PortForwardSummary[];
@@ -80,9 +67,7 @@ export function buildLive({
     card.items.push(item);
   };
 
-  // Added agents first, then scripts, terminals, mirrors and forwards,
-  // which is the order a card lists them: what waits on you, then what
-  // runs in the worktree before how it is reached.
+  // Added in the order a card lists them.
   for (const { deviceId, projectId, worktreeId, session } of agents) {
     add(deviceId, { projectId, worktreeId }, { kind: "agent", session });
   }
@@ -137,8 +122,6 @@ export function buildLive({
   const result: LiveDevice[] = [];
   for (const [deviceId, cards] of devices) {
     if (cards.size === 0) continue;
-    // The cards keep the order they were added in, so the agents
-    // waiting on you lead, and the loose ports close the device's cards.
     result.push({
       deviceId,
       cards: [...cards.values()].toSorted(
@@ -177,8 +160,6 @@ function countLive(devices: readonly LiveDevice[]): {
   return counts;
 }
 
-// "1 agent needs you, with 2 scripts, 3 terminals, 1 port forward and
-// 1 mirror running", leaving out what is none.
 export function summarize(devices: readonly LiveDevice[]): string {
   const { agents, scripts, terminals, forwards, mirrors } = countLive(devices);
   const parts = [

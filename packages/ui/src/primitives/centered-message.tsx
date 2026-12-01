@@ -5,8 +5,6 @@ interface CenteredMessageProps {
   className?: string;
 }
 
-// Full-pane placeholder used by detail routes when their target is missing
-// (project not found, worktree not found, script not found, etc.).
 export function CenteredMessage({ children, className }: CenteredMessageProps) {
   return (
     <div

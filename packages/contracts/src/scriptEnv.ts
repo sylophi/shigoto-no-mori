@@ -1,8 +1,5 @@
-// Env vars injected into every user-written command: setup, teardown,
-// `sm run`, custom tools, and a worktree's terminal. Built here for the
-// engine's lifecycle scripts (Lifecycle.ts) and the app's runs and
-// terminals (host/lib/scripts) alike, and listed for the user
-// (ScriptEnvPopover), so the three can't drift apart.
+// One source for the engine's lifecycle scripts, the app's runs and
+// terminals, and the list shown to the user, so they can't drift apart.
 
 const SCRIPT_ENV_KEYS = {
   SCRIPT_NAME: "SHIGOMORI_SCRIPT_NAME",
@@ -20,7 +17,6 @@ const SCRIPT_ENV_KEYS = {
 
 type ScriptEnvKey = (typeof SCRIPT_ENV_KEYS)[keyof typeof SCRIPT_ENV_KEYS];
 
-// Where a command runs, which its SHIGOMORI_* values say.
 export type ScriptEnvInput = {
   readonly worktree: {
     readonly path: string;
@@ -33,14 +29,13 @@ export type ScriptEnvInput = {
   readonly projectBranch: string;
   // Empty when the default branch can't be resolved.
   readonly defaultBranch: string;
-  // What `sm describe` set, empty when unset.
+  // Empty when unset.
   readonly title: string;
   readonly description: string;
 };
 
-// The SHIGOMORI_* values, with SHIGOMORI_SCRIPT_NAME for a script (a
-// terminal has none). exec refuses an environment holding a NUL, and
-// the title and description are free text.
+// exec refuses an environment holding a NUL, and the title and description
+// are free text.
 export const scriptEnvOf = (
   input: ScriptEnvInput,
   scriptName?: string,
@@ -68,10 +63,9 @@ export const scriptEnvOf = (
   );
 };
 
-// What a script runs with when nobody is at it and its output goes to
-// a pipe or the app's terminal: tools told it's a color terminal (a
-// runner such as turbo or a `| tee` would otherwise go monochrome), and
-// pagers off, so git and gh never wait in `less`.
+// For a script nobody is at: color stays on (a runner such as turbo or a
+// `| tee` would otherwise go monochrome), and pagers are off, so git and gh
+// never wait in `less`.
 export const UNATTENDED_ENV = {
   FORCE_COLOR: "1",
   TERM: "xterm-256color",

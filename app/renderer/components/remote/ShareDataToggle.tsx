@@ -1,6 +1,3 @@
-// This machine's sharing switch, written through the host as it flips.
-// Off, the account's other devices see it as not sharing, with nothing
-// on it, and a mirror into it pauses until it is back on.
 import { useSetSharing, useSharing } from "@/hooks/account/useSharing";
 import { ShareDataToggleView } from "@shigomori/ui/views/remote/ShareDataToggleView.tsx";
 
@@ -10,7 +7,6 @@ export function ShareDataToggle() {
   return (
     <ShareDataToggleView
       on={on}
-      // Inert until the first read lands, like the control switch.
       disabled={(on === undefined && !isError) || setSharing.isPending}
       onChange={(next) => setSharing.mutate(next)}
     />

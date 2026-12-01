@@ -1,7 +1,3 @@
-// What the control ops read off the account and the peers (ops.ts):
-// the roster, where each peer stands for a repo, their worktrees and
-// the mirrors they run against this device, and where a send would
-// clone.
 import { messageOf } from "@shigomori/engine/errorDocument";
 import {
   isHubRateLimitedError,
@@ -51,10 +47,9 @@ import {
   type Running,
 } from "./plan";
 
-// An ask that only informs an answer gets a probe's patience, the
-// registry included: it is a hub round trip with no clock of its own.
-// One whose limit came late (the host stopped) asks again before it
-// says `late` (answerWithin): a peer that answered isn't offline.
+// The registry is a hub round trip with no clock of its own. One whose limit
+// came late (the host stopped) asks again before it says late: a peer that
+// answered isn't offline.
 const probe = <A, E, R>(asked: Effect.Effect<A, E, R>, late: () => A) =>
   answerWithin(asked, PROBE_TIMEOUT_MS).pipe(
     Effect.flatMap(
@@ -78,13 +73,8 @@ export const roster = Effect.gen(function* () {
   };
 });
 
-// Where each peer stands for one repo, in the dialogs' three blocks
-// (renderer/components/shared/deviceTargets.ts) but not their order:
-// standingIn puts command access first, since a send without a
-// checkout clones one. The checkout is read fresh off the peer and the
-// command access off the status snapshot. A read leaves the access
-// out, since reads are ungated. The wording is the CLI's. The dialogs
-// word the same blocks for their verbs.
+// Command access comes first, since a send without a checkout clones one. A
+// read leaves the access out, since reads are ungated.
 export const standingsOf = (
   devices: DeviceInfo[],
   identity: string | null,
@@ -94,10 +84,8 @@ export const standingsOf = (
     held.map((peer) => standingIn(identity, peer)),
   );
 
-// What a peer holds, read fresh, beside its standing: offline, not
-// sharing, or a refusal in its words stand for the device whatever the
-// repo (and leave its projects unread), then with `grant`, no command
-// access.
+// Offline, not sharing, or a refusal stand for the device whatever the repo,
+// and leave its projects unread.
 const projectsOn = (
   device: DeviceInfo,
   // Undefined when no direct session is established.
@@ -141,9 +129,8 @@ const projectsOn = (
             ),
           },
     ),
-    // The session dropped between the roster read and the ask (the
-    // bridge reads a drop as no direct connection), the peer stopped
-    // sharing meanwhile, or it answered with a refusal, in its words.
+    // The session dropped since the roster read, the peer stopped sharing, or
+    // it refused.
     Effect.catch((error) =>
       Effect.succeed({
         standing: isNoDirectConnectionError(error)
@@ -161,10 +148,8 @@ const projectsOn = (
   );
 };
 
-// Sharing comes first: a device that isn't sharing serves nothing.
-// Then command access: a send needs it whether or not the device holds
-// the repo (without it, it clones the repo first), and a bring needs
-// both.
+// Sharing first: a device that isn't sharing serves nothing. A send needs
+// command access either way, and a bring needs both.
 const standingIn = (
   identity: string | null,
   {
@@ -173,8 +158,8 @@ const standingIn = (
   }: { standing: ControlDevice; projects: Project[] | null },
 ): ControlDevice => {
   if (projects === null) return standing;
-  // A null identity never matches: it means this device couldn't
-  // tell what repo this is, not "the same unknown repo".
+  // A null identity means this device couldn't tell the repo, not the same
+  // unknown repo.
   const held =
     identity === null
       ? undefined
@@ -185,9 +170,7 @@ const standingIn = (
     : standing;
 };
 
-// Each peer's projects beside its standing. With `grant`, a peer
-// without command access reads as one that can't serve (a clone reads
-// the peer's checkout over its grant).
+// With grant, a peer without command access reads as one that can't serve.
 export const projectsOnPeers = (
   devices: DeviceInfo[],
   { grant }: { grant: boolean },
@@ -200,16 +183,12 @@ export const projectsOnPeers = (
     ),
   );
 
-// A checkout git can't read (its folder moved away) has no identity
-// to match on, the same as one with no shared identity.
+// A checkout git can't read has no identity to match on.
 export const repoIdentityOf = (project: Project) =>
   Effect.flatMap(Identity.Identity, (identity) =>
     Effect.map(identity.of(project.path), (repo) => repo.identity),
   );
 
-// The peers a transfer of this repo could run against: the named one,
-// or every one. Each comes back with its standing, blocked or not,
-// beside the identity they were matched on.
 export const candidates = Effect.fnUntraced(function* (
   project: Project,
   query: string | undefined,
@@ -223,7 +202,6 @@ export const candidates = Effect.fnUntraced(function* (
   };
 });
 
-// The peers a verb asks: the one `query` names, or every one.
 export const askedPeers = Effect.fnUntraced(function* (
   query: string | undefined,
 ) {
@@ -259,9 +237,8 @@ export const askedPeers = Effect.fnUntraced(function* (
   return asked;
 });
 
-// The account's devices, for a verb that decides on what it finds (a
-// mirror a peer runs, or none): the hub's rate limit fails it, so the
-// verb says that rather than that nothing is there.
+// The hub's rate limit fails it, so the verb says that rather than that nothing
+// is there.
 export const registryUnlessRateLimited = probe(accountDevices, () => []).pipe(
   Effect.catchIf(
     (error) => !isHubRateLimitedError(error),
@@ -269,23 +246,16 @@ export const registryUnlessRateLimited = probe(accountDevices, () => []).pipe(
   ),
 );
 
-// The same, empty on any failure.
 export const registryOrEmpty = registryUnlessRateLimited.pipe(
   Effect.orElseSucceed((): DeviceInfo[] => []),
 );
 
-// A session a peer runs against one of this device's worktrees, with
-// the peer and the client to drive it through.
 export type PeerMirror = Running & {
   api: PeerEffects<typeof mirrorContract>;
 };
 
-// The sessions peers run against this device's worktrees, found by
-// asking each connected peer of the registry for its list (a read,
-// ungated). A peer that does not answer in a probe's time, or whose
-// session drops mid-ask, holds nothing this device can drive anyway.
-// Signed out, the registry is empty, so the answer is empty rather
-// than a refusal: the device's own sessions were already looked at.
+// A peer that does not answer in a probe's time holds nothing this device can
+// drive anyway.
 export const peerMirrors = (registry: DeviceInfo[]) =>
   Effect.gen(function* () {
     const hereId = yield* DeviceId.current;
@@ -329,8 +299,6 @@ export const peerMirrorOf = <E, R>(
     ),
   );
 
-// The mirror one of this device's worktrees is the original of, among
-// the sessions this device runs (a copy here is a peer's session).
 export const mirrorOf = (target: { projectId: string; worktreeId: string }) =>
   Effect.map(
     Effect.flatMap(MirrorLedger, (ledger) => ledger.list()),
@@ -342,22 +310,15 @@ export const mirrorOf = (target: { projectId: string; worktreeId: string }) =>
       ),
   );
 
-// A folder typed for another device. One under this device's home is
-// the same place under the target's. Any other is the target's own
-// spelling, left for its host to read: `//nas/src` typed on Linux is a
-// share on Windows.
+// One under this home is the same place under the target's. Any other is left
+// in the target's spelling: //nas/src typed on Linux is a share on Windows.
 export const targetFolder = (typed: string) => {
   const tildified = tildify(canonicalPath(typed), home());
   return tildified.startsWith("~") ? tildified : typed;
 };
 
-// Where a send clones the repo on a device with no checkout of it, as
-// the dialogs' review defaults it (shared/cloneDestination.ts): the
-// source's own layout with this device's home swapped for the
-// target's, or where the target keeps its repos. `parent` is the
-// caller's pick, a path under this device's home read as the same path
-// under the target's, the way the default is. The target's home and
-// projects are its own answers.
+// Matches the dialogs' default (shared/cloneDestination.ts). parent is read as
+// the same path under the target's home.
 export const cloneIntoOn = (
   deviceId: string,
   project: Project,
@@ -389,12 +350,9 @@ export const cloneIntoOn = (
   );
 };
 
-// Every worktree of the repo that could move, on the peers that hold
-// it, beside the peers that hold it and did not answer. A
-// blocked-for-commands peer still lists (reads are ungated), so a bring
-// can say which device to unblock. A worktree with no branch of its own
-// can't be moved (sync:sendWorktree refuses one the same way). A
-// primary is listed: a mirror can take it, and a bring says why not.
+// A blocked-for-commands peer still lists (reads are ungated), so a bring can
+// say which device to unblock. A primary is listed: a mirror can take it, and a
+// bring says why not.
 export const worktreesOn = (standings: ControlDevice[]) =>
   Effect.gen(function* () {
     const unanswered: ControlDevice[] = [];
@@ -438,8 +396,6 @@ export const worktreesOn = (standings: ControlDevice[]) =>
     return { worktrees: lists.flat(), unanswered };
   });
 
-// Which devices have a direct session up, each with whether it runs
-// this device's commands.
 export const directPeers = Effect.flatMap(
   AccountPeers.AccountPeers,
   (account) => account.directPeers,

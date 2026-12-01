@@ -1,42 +1,6 @@
-// Durable proof that a mirror's copy reads and writes its files the way
-// its original's checkout does (host/lib/sync/landing.ts, the engine's
-// create), so the file half, which carries bytes as they are, has
-// nothing to fight over, and git agrees with itself on both ends.
-// mirror:startTo runs for real: the send over a REAL direct websocket,
-// the landing on the listener, the engine's create with REAL git. The
-// mirror engine is the recording stand-in (lib/mirrorFakes.mts, its
-// real runs are test/mirror.mts's): what is pinned here is that git on
-// both ends writes the same bytes, which is all the engine would carry.
-// For each pairing of a Windows original (core.autocrlf=true,
-// core.symlinks=false, core.filemode=false) and a Mac one, with the
-// copy's device of the other kind, asserts:
-//   - after the start, every tracked file holds the same bytes on both
-//     ends and `git status` is clean on both,
-//   - `git checkout -- <file>`, `git stash` and `git stash pop` on either
-//     end keep that, with the bytes carried to the other end as the
-//     engine would,
-//   - a file committed on the copy is the blob the original would stage,
-//   - a file a Windows original holds with bytes its checkout wouldn't
-//     write (LF where it writes CRLF) reads clean on the copy, and the
-//     original's staged and unstaged changes read there as they do on
-//     the original,
-//   - files whose bytes the other end's checkout wrote, with the same
-//     content, read clean once checked after a sync, and a file edited
-//     before its entry is reset reads modified with nothing staged,
-//   - the copy's device's other worktrees keep their own config,
-//   - a copy whose device's checkout is the original's own writes
-//     nothing into its repository's config.
-// And for tracked symlinks:
-//   - a Mac original's link is a link on the copy where this OS can make
-//     one, and the start is refused where it can't,
-//   - a copy's device that can't make links refuses a Mac original's,
-//     before anything lands, and takes a Windows original's (plain
-//     files there) as they are.
-//
-// Both "devices" share one process, one global git config and one
-// sandboxed data dir, as in test/control.mts. Each device's kind is its
-// repository's own config, which git reads under the copy's per-worktree
-// one the same as a global one. Run: pnpm test mirror-checkout.
+// Both "devices" share one process, one global git config and one data dir.
+// Each device's kind is its repository's own config, which git reads under
+// the copy's per-worktree one the same as a global one.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
@@ -84,9 +48,8 @@ afterAll(async () => {
   await fixture.remove();
 });
 
-// The mirror engine's stand-in, whose start's replica pass writes the
-// original's bytes at every tracked path over what the copy's checkout
-// wrote.
+// Its start's replica pass writes the original's bytes at every tracked path
+// over what the copy's checkout wrote.
 standInMirror(
   recordingMirror({}, (input) => {
     if (input.direction !== "replica") return;
@@ -103,8 +66,7 @@ standInMirror(
   }).impl,
 );
 
-// A device's kind, as its git is set up. A Mac's filemode is what git
-// found the filesystem holds (`probed`).
+// A Mac's filemode is what git found the filesystem holds (`probed`).
 type Kind = "windows" | "mac";
 const kindConfig = (kind: Kind, probed: string) =>
   kind === "windows"
@@ -124,13 +86,10 @@ let targetRepo: string;
 let sourceProjectId: string;
 let otherWorktree: string;
 const probedFilemode = new Map<string, string>();
-// Whether this OS lets this process make a symlink.
 let canLink: boolean;
-// The listener's landing finds that symlinks can't be made.
 let linksRefused = false;
 
-// The listener's landing, on a filesystem that makes no symlink while
-// `linksRefused` holds, as Windows refuses one without Developer Mode.
+// As Windows refuses a symlink without Developer Mode.
 const receiveWorktree: typeof syncHandlers.receiveWorktree = (input, ctx) =>
   Effect.flatMap(FileSystem.FileSystem, (fs) =>
     syncHandlers.receiveWorktree(input, ctx).pipe(
@@ -165,9 +124,7 @@ const setKind = async (repo: string, kind: Kind) => {
 beforeAll(async () => {
   await fixture.buildSm();
 
-  // main holds a text file and an executable, `links` adds a tracked
-  // symlink to the text file, written with plumbing so no checkout has
-  // to make it.
+  // The symlink is written with plumbing so no checkout has to make it.
   sourceRepo = await fixture.initRepo("source");
   writeFileSync(join(sourceRepo, "a.txt"), "one\ntwo\n");
   writeFileSync(join(sourceRepo, "run.sh"), "#!/bin/sh\necho run\n");
@@ -210,8 +167,7 @@ beforeAll(async () => {
   }
 
   await fixture.useCli();
-  // Target first: the peer's identity scan takes the first registry
-  // match, which must be the peer's own checkout.
+  // Target first: the peer's identity scan takes the first registry match.
   await fixture.projectIdOf(targetRepo);
   sourceProjectId = await fixture.projectIdOf(sourceRepo);
 
@@ -234,7 +190,6 @@ beforeAll(async () => {
   standInDeviceId(DIALER);
 });
 
-// git fed `input` on stdin, in the sandbox's scrubbed environment.
 function gitIn(repo: string, args: string[], input: string) {
   return execFileSync("git", args, {
     cwd: repo,
@@ -243,9 +198,7 @@ function gitIn(repo: string, args: string[], input: string) {
   }).trim();
 }
 
-// An original on a new branch off `base`, checked out by git under the
-// source's config. `indexOnly` leaves its files out (a link this OS
-// can't make).
+// `indexOnly` leaves its files out (a link this OS can't make).
 async function original(name: string, base: string, indexOnly = false) {
   const path = join(sandbox, name);
   await git(sourceRepo, [
@@ -279,7 +232,6 @@ const start = (originalPath: string) =>
 const status = async (path: string) =>
   (await git(path, ["status", "--porcelain"])).stdout.trimEnd();
 
-// What sits at a tracked path: a link's target, or a file's bytes.
 const entryAt = (root: string, file: string) => {
   const full = join(root, file);
   return lstatSync(full).isSymbolicLink()
@@ -287,8 +239,6 @@ const entryAt = (root: string, file: string) => {
     : readFileSync(full).toString("latin1");
 };
 
-// The two ends hold the same bytes at every tracked path, and git on
-// each reads its own as clean.
 async function inStep(a: string, b: string, what: string) {
   const files = (await gitOut(a, "ls-files")).split("\n").filter(Boolean);
   for (const file of files) {
@@ -298,15 +248,12 @@ async function inStep(a: string, b: string, what: string) {
   assert.equal(await status(b), "", `${what}: status at ${b}`);
 }
 
-// The line ending `path` is written with.
 const eolOf = (path: string) =>
   readFileSync(path, "latin1").includes("\r\n") ? "\r\n" : "\n";
 
-// What the file half does with an edit: the bytes, as they are.
 const carry = (from: string, to: string, file: string) =>
   writeFileSync(join(to, file), readFileSync(join(from, file)));
 
-// git's own verbs on one end, the other end taking what they wrote.
 async function gitVerbs(end: string, other: string, what: string) {
   const file = join(end, "a.txt");
   writeFileSync(file, "edited\n");
@@ -330,8 +277,6 @@ async function gitVerbs(end: string, other: string, what: string) {
   await inStep(end, other, `${what}, back`);
 }
 
-// A file written on the copy and committed there is the blob the
-// original stages from the same bytes.
 async function commitsAlike(originalPath: string, copy: string) {
   const eol = eolOf(join(originalPath, "a.txt"));
   for (const root of [originalPath, copy]) {
@@ -351,7 +296,6 @@ async function commitsAlike(originalPath: string, copy: string) {
   );
 }
 
-// The copy's device's other worktrees read the repository's own config.
 async function othersKeepTheirs(kind: Kind, before: string) {
   const want = kindConfig(kind, probedFilemode.get(targetRepo) ?? "true");
   for (const root of [targetRepo, otherWorktree]) {
@@ -465,14 +409,12 @@ it("files whose bytes the other side's checkout wrote with the same content read
   writeFileSync(join(side, "edited.txt"), "edited\n");
   await git(side, ["add", "kept.txt", "edited.txt"]);
   await git(side, ["commit", "-qm", "lf"]);
-  // The other side checked them out again (CRLF), and the sync carried
-  // its bytes here, over the LF ones this index recorded.
+  // The sync carried the other side's CRLF over the LF this index recorded.
   writeFileSync(join(side, "kept.txt"), "kept\r\n");
   writeFileSync(join(side, "edited.txt"), "edited\r\n");
   assert.equal(await status(side), " M edited.txt\n M kept.txt");
   assert.equal(await gitOut(side, "diff"), "");
 
-  // An edit lands between the check and the reset of its entry.
   await runHost(
     Effect.gen(function* () {
       const real = yield* Git.Git;

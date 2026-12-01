@@ -11,9 +11,6 @@ import { hostViewAtom } from "@/lib/runtime/atoms";
 import { useApi } from "@/lib/runtime/pageApi";
 import { useView, useViewErrorToast } from "@/lib/runtime/viewHooks";
 
-// A device's config, as its host streams it (globalConfig:watch). Writes
-// go through useDeviceSettingsSave, which owns the dirty diff, and the
-// view follows them, as it does `sm config`.
 const globalConfigAtom = Atom.family((deviceId: string) =>
   hostViewAtom({
     deviceId,
@@ -21,10 +18,8 @@ const globalConfigAtom = Atom.family((deviceId: string) =>
   }),
 );
 
-// The scoped device's config. A hostless client has no local device
-// config at all, so the local scope reads none there (a peer's does).
-// This machine's failure is a toast, and a peer's is said inline by
-// the remote settings pane.
+// A hostless client has no local device config, so the local scope reads
+// none there. A peer's failure is said inline by its settings pane.
 export function useGlobalConfig() {
   const { deviceId, hasHost } = useHostScope();
   const state = useView(hasHost ? globalConfigAtom(deviceId) : null);
@@ -35,23 +30,15 @@ export function useGlobalConfig() {
   return state;
 }
 
-// The same pinned to THIS machine whatever scope the caller sits under,
-// for the preferences that belong to the device doing the viewing
-// (launchScripts on a peer's worktree page). Never read on a hostless
-// client.
+// Pinned to THIS machine whatever the scope, for preferences that belong to
+// the viewing device.
 export function useLocalGlobalConfig() {
   const api = useApi();
   return useView(api.isElectron ? globalConfigAtom(api.deviceId) : null);
 }
 
-// gh's answers read again when the device's `githubCli` switch moves,
-// whoever moved it (Settings, a peer's form, `sm config`). The rest of a
-// device's settings writes reach its requests through the push watch's
-// externalChange, which leaves gh's keys out for their cost; the host
-// gates them on this switch (GithubCli.unavailableReason). Held beside
-// each device's push watch, so a peer's config view stays up for the
-// account's life: retried while the peer refuses it, and started again
-// with each new session to it.
+// The push watch's externalChange leaves gh's keys out for their cost, so
+// gh's answers are read again here when the `githubCli` switch moves.
 export function followDeviceSettings(
   registry: AtomRegistry.AtomRegistry,
   queryClient: QueryClient,

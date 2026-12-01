@@ -1,14 +1,12 @@
 export const MIRROR_IGNORES_LIMIT = 512;
 
-// Each costs two patterns of the cap, and the gitignore rules need the
-// rest: a rule squeezed out is an ignored file that crosses.
+// Each costs two patterns of the cap, and the gitignore rules need the rest: a rule squeezed
+// out is an ignored file that crosses.
 export const BRING_PATHS_LIMIT = 64;
 
-// Escaped on the way in: unescaped, `app/[id]` matches a folder named
-// `i` or `d`, and a lone `[` fails the whole session.
+// Unescaped, `app/[id]` matches a folder named `i` or `d`, and a lone `[` fails the whole session.
 const GLOB_SYNTAX = /[\\*?[\]{}]/g;
 
-// A fully ignored folder ends in a slash.
 export function anchorIgnoredPath(path: string): string {
   return `/${path.replace(/\/+$/, "").replace(GLOB_SYNTAX, "\\$&")}`;
 }
@@ -16,9 +14,8 @@ export function unanchorIgnoredPath(pattern: string): string {
   return pattern.replace(/^\//, "").replace(/\\(.)/g, "$1");
 }
 
-// Rules can end in lines shaped just like a brought pair (an allowlist
-// gitignore), so the boundary is its own pattern: a path inside .git,
-// which the engine never scans.
+// Rules can end in lines shaped just like a brought pair, so the boundary is a path inside
+// .git, which the engine never scans.
 const BRING_MARKER = "/.git/shigomori-brought";
 
 export function bringRulesRoom(broughtCount: number): number {
@@ -27,10 +24,8 @@ export function bringRulesRoom(broughtCount: number): number {
   );
 }
 
-// Per brought path, `!/path` and `!/path/**` (a rule like *.log would
-// otherwise still catch a file inside), last because the last match wins.
-// The engine never walks into an ignored folder, so the picker offers
-// only the topmost ignored entry.
+// `!/path/**` too, since a rule like *.log would otherwise still catch a file inside. Last,
+// because the last match wins.
 export function bringIgnores(
   rules: readonly string[],
   brought: readonly string[],
@@ -46,10 +41,8 @@ export function bringIgnores(
   ];
 }
 
-// The ignores that let only `paths` cross, with all inside them:
-// everything ignored, then each path let in, its folders first, since
-// the engine never walks into an ignored folder. Within the cap, a path
-// that doesn't fit stays behind.
+// Each path's folders are let in first, since the engine never walks into an ignored folder.
+// A path that doesn't fit the cap stays behind.
 export function onlyIgnores(paths: readonly string[]): string[] {
   const rules = ["*"];
   const seen = new Set(rules);

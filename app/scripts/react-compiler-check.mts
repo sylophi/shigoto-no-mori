@@ -1,18 +1,6 @@
-// Fails on a component or hook the React Compiler bails out of. The
-// compiler skips such a function without a word, and the function then
-// runs unmemoized: a callback ref or a row's props that were stable
-// become new on every render.
-//
-// It runs the compiler as the builds do (vite.reactCompiler.ts's preset
-// and options) over app/renderer and packages/ui/src, and holds each
-// bailout to react-compiler-bailouts.json: the known ones, each with its
-// reason, to be fixed and taken off. A new one fails with its file,
-// function and reason, and so does a listed one that compiles now, so
-// the list only shrinks.
-//
-//   node scripts/react-compiler-check.mts           check
-//   node scripts/react-compiler-check.mts --write   rewrite the list
-//   node scripts/react-compiler-check.mts <file>... check those files
+// Fails on a component or hook the React Compiler silently bails out of,
+// held to react-compiler-bailouts.json so the list only shrinks.
+//   node scripts/react-compiler-check.mts [--write | <file>...]
 import { createRequire } from "node:module";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
@@ -51,8 +39,6 @@ type Bailout = {
 
 const keyOf = (b: Bailout) => `${b.file} ${b.function} ${b.category}`;
 
-// A file as the list names it: from the repo's root, with forward
-// slashes on every OS.
 const fromRepo = (path: string) =>
   relative(repoRoot, path).replaceAll(sep, "/");
 
@@ -68,8 +54,7 @@ function sources(dir: string): string[] {
   });
 }
 
-// A function's name, by where it starts: its own, or the binding or
-// key it is assigned to (a const arrow, memo(...), forwardRef(...)).
+// Its own name, or the binding or key it is assigned to.
 function namesByStart(ast: object): Map<number, string> {
   const names = new Map<number, string>();
   babel.traverse(ast, {
@@ -132,7 +117,6 @@ const write = args.includes("--write");
 const named = args
   .filter((a) => !a.startsWith("--"))
   .map((a) => resolve(repoRoot, a));
-// A change to the check or its list is checked against every file.
 const full =
   named.length === 0 ||
   named.some((p) => fromRepo(p).startsWith("app/scripts/react-compiler-"));

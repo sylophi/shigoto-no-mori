@@ -20,7 +20,6 @@ export function ManageBranches() {
   );
 }
 
-// The branch lists of whichever device the surrounding scope names.
 function BranchesBody({ project }: { project: Project }) {
   const projectId = project.id;
   const { data: branches, isLoading } = useBranches(projectId);

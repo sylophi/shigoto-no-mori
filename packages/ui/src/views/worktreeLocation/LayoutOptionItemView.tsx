@@ -29,9 +29,7 @@ export function LayoutOptionItemView({
   onOpenPicker,
 }: LayoutOptionItemProps) {
   const hasCustomPath = customPath.trim().length > 0;
-  // Skip the preview line entirely for an empty custom layout.
-  // The picker button below carries the next action instead, so
-  // a "/your/custom/path/<name>" stub would just be noise.
+  // None for an empty custom layout: the picker below carries the next action.
   const previewPath =
     option.value === "custom" && !hasCustomPath
       ? null
@@ -44,9 +42,8 @@ export function LayoutOptionItemView({
           })}/`,
           device.homedir,
         );
-  // The device's "Keep worktrees on the project's drive" setting takes
-  // the managed layout out of the data folder for a project on an
-  // external drive, and the description follows the preview there.
+  // "Keep worktrees on the project's drive" takes the managed layout off the
+  // data folder for a project on an external drive.
   const description =
     option.value === "managed-root" &&
     managedDriveBase(projectPath, device) !== undefined

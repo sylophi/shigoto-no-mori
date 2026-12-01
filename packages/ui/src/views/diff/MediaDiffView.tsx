@@ -9,18 +9,14 @@ import { formatBytes } from "../../lib/formatBytes.ts";
 import { cn } from "../../lib/utils.ts";
 import { MediaFileView } from "../files/FileViewerView.tsx";
 
-// An image, video or audio file's sides in a diff (MediaDiff.tsx binds
-// each to its blob), drawn under the file's header. With `unnamed` the
-// patch names a side's blob only in short (a pull request's diff from
-// GitHub, its commits not fetched here), so neither side is read, and
-// the file says so once: what to do about it.
+// With `unnamed` the patch names a side's blob only in short (a pull
+// request's diff from GitHub), so neither side is read.
 export function MediaDiffView({
   unnamed,
   children,
 }: {
   unnamed?: {
     readonly onRetry: (() => void) | undefined;
-    // The ask is out.
     readonly retrying: boolean;
   };
   children?: ReactNode;
@@ -55,8 +51,6 @@ export function MediaDiffView({
   return <div className="flex gap-2 pt-2 phone:flex-col">{children}</div>;
 }
 
-// One side: the old one on a rose wash, the new one on a green one,
-// like a diff's lines.
 export function MediaDiffSideView({
   side,
   file,
@@ -64,8 +58,6 @@ export function MediaDiffSideView({
   sideRef,
 }: {
   side: "old" | "new";
-  // What the side's blob reads as. Undefined while reading, or when it
-  // couldn't be read.
   file: WorktreeFile | undefined;
   reading: boolean;
   // Read once scrolled near: a patch that regenerates a hundred

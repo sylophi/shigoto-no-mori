@@ -78,9 +78,8 @@ const rows = (table: string) =>
     (found) => found.map((row) => ({ ...row })),
   );
 
-// One process holds one store, and node:sqlite waits for a lock by
-// blocking its thread, so the store's sharing is between processes:
-// the app and the terminal opening it at once, the first time included.
+// node:sqlite waits for a lock by blocking its thread, so sharing is only
+// testable between processes.
 it("opens one store from several processes at once, importing once", async () => {
   write("registry.json", { projects: [{ id: "A", name: "a", path: "/a" }] });
   const opened = await Promise.all(
@@ -98,8 +97,6 @@ it("opens one store from several processes at once, importing once", async () =>
   );
 });
 
-// Opening it never lets it write: the engine graph settles the journal
-// first, and that lets it write (dataDirMove.test.ts).
 it("opens a store a data-folder move retired still refusing writes", async () => {
   await query((sql) =>
     Effect.provideService(retireStore, SqlClient.SqlClient, sql),
@@ -255,14 +252,12 @@ it("deletes the v2 files once the store is verified to hold what they said, and 
   write("config.json", { portPool: true });
   write("state.json", { launcherUseLog: { "app:zed": [1, 2] } });
   write("projects/A/project.json", { defaultBranch: "main" });
-  // Each file names its version, as v2 wrote them.
   write("projects/A/worktrees/aaaaaaaaaaaa.json", {
     schemaVersion: 1,
     title: "Fox",
   });
   write("running-scripts.json", { ownerPid: 99999, scripts: [] });
-  // 2.x's mirror invitations, which 3.x drops unread: one that can't be
-  // read goes all the same.
+  // Dropped unread, so one that can't be read goes all the same.
   write("file-sync/mirror-invites.json", "not json");
   write("updater.json", { channel: "stable" });
   const listing = async () => ({

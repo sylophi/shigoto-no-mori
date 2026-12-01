@@ -1,4 +1,3 @@
-// The doctor's data dir checks: where it is, its settings and registry, the store, the updater's leftovers.
 import { listed, plural, pluralize } from "@shigomori/contracts/words";
 import { tildify } from "@shigomori/contracts/projectPaths";
 import { parse } from "semver";
@@ -47,8 +46,6 @@ import {
 } from "./documents.ts";
 import type { PortPoolListing, ReadsArea } from "./reads.ts";
 
-// Terrier's registry is terrier's, and sm only merges it in, so this
-// says why merged projects might be missing.
 const checkTerrier = (enabled: boolean, listing: Terrier.TerrierListing) => {
   if (!enabled) return [];
   const line = check("Data dir", "terrier", "terrier");
@@ -64,10 +61,8 @@ const checkTerrier = (enabled: boolean, listing: Terrier.TerrierListing) => {
   ];
 };
 
-// A project's state that no listed project claims is dormant: terrier
-// rm of a repo sm held settings for leaves it, since the id is all
-// that ties it to a path. Re-registering the path under terrier brings
-// back the same id and picks it up again, so dropping it asks first.
+// Re-registering the path under terrier brings back the same id and its
+// state, so dropping dormant state asks first.
 const checkDormantState = (
   projects: ReadonlyArray<ListedProject>,
   complete: boolean,
@@ -126,8 +121,6 @@ const checkDormantState = (
     ];
   });
 
-// The device's settings, each value checked against the key it sets,
-// none when there are none.
 const checkGlobalConfig = (
   stored: Option.Option<ConfigDoc>,
   fix = byHostKind({
@@ -173,7 +166,6 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
 
     const dataDirLine = check("Data dir", "data-dir", "data dir");
 
-    // "/Volumes/<name>" when the path is on a volume that isn't mounted.
     const unmountedVolume = (target: string) =>
       Effect.gen(function* () {
         if (!target.startsWith("/Volumes/")) return "";
@@ -183,8 +175,6 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
         return volume;
       });
 
-    // ~/<name>, a data dir sm isn't using, still holding state that is
-    // now silently ignored.
     const ignoredCopy = (name: string, fix: string) =>
       Effect.gen(function* () {
         const other = path.join(home, name);
@@ -203,8 +193,6 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
         );
       });
 
-    // The data dir's line, and whether there is a data dir the other
-    // checks can read.
     const checkDataDir = Effect.gen(function* () {
       const shown = `${tildify(dataDir, home)} (${sourceText})`;
       // A pointer that fails the guard is skipped without a word, which
@@ -295,10 +283,8 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
           usable: true,
         };
       }
-      // A data-folder move copies, repoints, then deletes the old copy, so
-      // one that died after the repoint leaves the old tree behind. Both
-      // names holding state means an upgrade seeded the current one while
-      // the old one was unreachable.
+      // A move that died after the repoint leaves the old tree behind. Both
+      // holding state means an upgrade seeded the current one while the old was unreachable.
       const ignored =
         paths.dataDirSource === "pointer"
           ? yield* ignoredCopy(
@@ -319,8 +305,6 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
 
     const registryLine = check("Data dir", "registry", "projects");
 
-    // The registry's line, by its projects, and how an incomplete one
-    // goes.
     const registeredLine = (
       projects: ReadonlyArray<{
         readonly id?: string | undefined;
@@ -352,9 +336,7 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
       );
     });
 
-    // Lock files under the data dir older than a write can take: the
-    // data dir itself, each project's folder and its worktrees folder,
-    // and iconCache/. updates/ holds downloads, never a lock.
+    // updates/ holds downloads, never a lock.
     const findStaleLocks = Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const stale: string[] = [];
@@ -418,9 +400,8 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
       );
     });
 
-    // The files a 2.x data dir kept its state in, which the store holds
-    // since its import: what the migration left, when it couldn't verify
-    // the import, or what a v2 build started since wrote.
+    // What the migration left when it couldn't verify the import, or what a
+    // v2 build started since wrote.
     const v2Context = Context.make(Paths.Paths, paths).pipe(
       Context.merge(platform),
     );
@@ -505,9 +486,7 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
       ];
     };
 
-    // The scratch a staging run left (the download and its extraction),
-    // plus a staged bundle this build already is or is newer than. An
-    // unparseable version on either side is "can't tell", never leftover.
+    // An unparseable version on either side is "can't tell", never leftover.
     const updateLeftovers = (version: string) =>
       Effect.gen(function* () {
         const found: string[] = [];
@@ -536,9 +515,8 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
         return found;
       });
 
-    // The bytes of the files under a path, the path itself when a file.
-    // A symlink counts as itself, never what it points at. Undefined when
-    // any of it can't be read, so no size is shown rather than a short one.
+    // A symlink counts as itself. Undefined when any of it can't be read, so
+    // no size is shown rather than a short one.
     const treeSize = (root: string) =>
       nativeFs.lstat({ root }).pipe(
         Stream.runFold(
@@ -553,9 +531,7 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
         Effect.orElseSucceed(() => undefined),
       );
 
-    // A crashed or superseded update leaves its scratch until the next
-    // update sweeps it. Only while no stager holds the lock: mid-run,
-    // these are its working files.
+    // Only while no stager holds the lock: mid-run, these are its working files.
     const checkUpdateLeftovers = (version: string, holder: Holder) =>
       Effect.gen(function* () {
         if (Option.isSome(holder) && holder.value.alive) return [];
@@ -596,9 +572,8 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
         ];
       });
 
-    // port-pool leases are keyed by directory and live in port-pool's own
-    // state. One whose directory is gone stays reserved forever. Reported,
-    // never fixed: the state belongs to port-pool.
+    // A lease whose directory is gone stays reserved forever. Reported, never
+    // fixed: the state belongs to port-pool.
     const checkPortAllocations = Effect.fnUntraced(function* (
       listing: PortPoolListing,
     ) {
@@ -670,12 +645,8 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
         return entries;
       });
 
-    // Everything kept by worktree id: the marks, the shelf snapshots, the
-    // unshelve times and each worktree's data. Removing a worktree clears
-    // them, so ids that match nothing mean worktrees were removed outside
-    // sm. Harmless, so reported and never cleared. With the project list
-    // short, every mark of a missing project would read as a leftover, so
-    // it stands down.
+    // Ids that match nothing are harmless, so reported and never cleared. With
+    // the project list short, every missing project's mark would look leftover.
     const checkBookkeeping = (
       projects: ReadonlyArray<ListedProject>,
       complete: boolean,
@@ -693,7 +664,6 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
         const idsOf = new Map<string, ReadonlySet<string>>();
         for (const project of projects) {
           const found = Option.fromUndefinedOr(listings.get(project.id));
-          // A project whose checks stopped early is listed here.
           const identities = Option.isSome(found)
             ? found
             : yield* worktrees.identities(project).pipe(Effect.option);

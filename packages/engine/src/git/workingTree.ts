@@ -1,4 +1,3 @@
-// Git's working tree: status, changes, cleaning and resetting.
 import type { ChangeCounts, ChangedFile } from "@shigomori/contracts/schemas";
 import { isUntracked } from "@shigomori/contracts/schemas";
 import * as Effect from "effect/Effect";
@@ -29,10 +28,8 @@ export const makeWorkingTree = ({
       );
     });
 
-    // Each file of an untracked folder its own entry, whatever the
-    // user's status.showUntrackedFiles. The changes list, every count of
-    // changes and the remove, adopt and apply guards read this one list,
-    // so they agree.
+    // Each file of an untracked folder its own entry, whatever the user's
+    // status.showUntrackedFiles, so every count and guard reading this agrees.
     const changedFiles = Effect.fn("Git.changedFiles")(function* (
       worktree: string,
     ) {
@@ -46,8 +43,7 @@ export const makeWorkingTree = ({
       );
     });
 
-    // A new file's lines, all additions. Not a symlink's target, which
-    // git sees as a one-line blob, and nothing too big or binary.
+    // Not a symlink's target, which git sees as a one-line blob.
     const countUntracked = (worktree: string, file: string) => {
       const full = path.join(worktree, file);
       return Effect.gen(function* () {
@@ -74,22 +70,16 @@ export const makeWorkingTree = ({
         // A last line without its newline is still a line.
         if (contents.length > 0 && contents.at(-1) !== 0x0a) additions++;
         return { additions, deletions: 0 } satisfies ChangeCounts;
-      }).pipe(
-        // Gone since the listing, or unreadable: the row lists without counts.
-        Effect.orElseSucceed(() => undefined),
-      );
+      }).pipe(Effect.orElseSucceed(() => undefined));
     };
 
     const changes = Effect.fn("Git.changes")(function* (worktree: string) {
-      // One `diff HEAD --numstat` covers everything git knows about, and
-      // needs nothing from the listing. New files are counted one at a
-      // time, so an unignored build directory holds one file's bytes in
-      // memory, not all of them.
+      // New files are counted one at a time, so an unignored build directory
+      // holds one file's bytes in memory, not all of them.
       const [files, tracked] = yield* Effect.all(
         [
           changedFiles(worktree),
-          // diff-index, which never writes the index back (see the runner),
-          // `-M` for the renames porcelain diff finds.
+          // diff-index never writes the index back.
           run(worktree, [
             "-c",
             "core.quotePath=false",
@@ -134,9 +124,8 @@ export const makeWorkingTree = ({
       worktree: string,
     ) {
       const files = yield* changedFiles(worktree);
-      // Tracked files first: an unignored folder's new files sort among
-      // them by path, and would take every stat. A deleted path fails
-      // its stat. Fine: only the newest hit counts.
+      // Tracked files first: an unignored folder's new files would take
+      // every stat. A deleted path fails its stat, which is fine.
       const times = yield* Effect.forEach(
         [
           ...files.filter((file) => !isUntracked(file)),

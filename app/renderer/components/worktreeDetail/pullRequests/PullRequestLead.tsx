@@ -4,8 +4,6 @@ import { useWorktreePullRequest } from "@/hooks/worktrees/useWorktreePullRequest
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { PullRequestBody } from "./PullRequestBody";
 
-// What to do about the PR under the page's header (WorktreeHeader):
-// merge it, or clean up after it.
 export function PullRequestLead({ worktree }: { worktree: Worktree }) {
   const { data: pr } = useWorktreePullRequest(
     worktree.projectId,

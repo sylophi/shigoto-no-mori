@@ -45,22 +45,14 @@ interface InnerProps {
   siblings: readonly Worktree[];
 }
 
-// Split from WorktreeDetail so per-worktree hooks (teardown state,
-// deletion phase) only attach when worktree+project resolved. Avoids
-// short-lived subscriptions on empty keys.
+// Split out so per-worktree hooks only subscribe once worktree and project resolve.
 export function WorktreeDetailInner({
   worktree,
   project,
   siblings,
 }: InnerProps) {
-  // Configure exists for every device, so the breadcrumb links there
-  // whichever device the page is scoped to.
   const { toProjectPage } = useProjectNav();
-  // The transfers render in two parts (the footer below) that share
-  // which dialog is open.
   const [transferDialog, setTransferDialog] = useState<TransferDialog>(null);
-  // Or asked for off the page (the sidebar's worktree menu), as is the
-  // running mirror's, which its button opens.
   const [mirrorAsked, setMirrorAsked] = useState(false);
   useTakeWorktreeDialog((dialog) => {
     if (dialog === "mirroring") setMirrorAsked(true);
@@ -72,12 +64,8 @@ export function WorktreeDetailInner({
     open: transferDialog,
     setOpen: setTransferDialog,
   };
-  // Always true locally (the local device is granted by contract). The
-  // footer's verbs give way to the read-only note on it, and each
-  // section's controls read the same verdict themselves.
-  // While the verdict is still in flight, assume granted rather than
-  // flashing a read-only page that turns editable a moment later (the
-  // same rule PeerDeviceSettings and VersionSection follow).
+  // While the verdict is in flight, assume granted rather than flash a
+  // read-only page that turns editable a moment later.
   const { canCommand: granted } = useCommandAccess();
   const deviceLabel = useScopedDeviceLabel();
   const { data: runtime } = useRuntimeInfo();
@@ -91,23 +79,14 @@ export function WorktreeDetailInner({
     limboLabel,
   } = useWorktreeDeletionFooter(worktree, siblings);
   const home = runtime?.homedir ?? null;
-  // This page's own delete, or a removal the host announced: the page
-  // goes into limbo either way, instead of standing as an ordinary
-  // worktree until the row vanishes.
   const inLimbo = limboLabel !== null;
 
-  // Banner-only for setup / port-pool provision: those are user scripts
-  // (`pnpm install` etc.) that can run alongside the user opening files
-  // or editors, while the scripts wait for them (useScriptRunner).
-  // Carry-over moves real files into the new worktree, so we lock the
-  // page until it finishes. inLimbo wins, so a
-  // delete-during-setup race shows the destructive banner instead.
+  // Setup scripts can run alongside the user, so they only get a banner. Carry-over
+  // moves real files, so it locks the page.
   const createPhase = useWorktreeCreatePhase(worktree);
   const bannerLabel =
     limboLabel ?? (createPhase ? CREATE_PHASE_LABEL[createPhase] : null);
   const locked = inLimbo || createPhase === "carryOver";
-  // The resident's birthday party, with their face to throw it, and
-  // never over a create or a removal.
   const party =
     resident?.birthday && resident.face !== null && bannerLabel === null
       ? resident
@@ -124,7 +103,6 @@ export function WorktreeDetailInner({
         <>
           <WorktreeActivityIndicator worktree={worktree} />
           <WorktreeKindIcon worktree={worktree} />
-          {/* With the copies' tabs, they name the device. */}
           {!mirrorCopies && <DeviceChip />}
         </>
       }
@@ -160,10 +138,6 @@ export function WorktreeDetailInner({
           state={footerState}
           actions={footerActions}
           readOnlyNote={granted ? undefined : peerReadOnlyNote(deviceLabel)}
-          // The same verbs on either page: Files and the running mirror's
-          // button, then the transfers. A new window on the page and
-          // Transplant, used far less, are rows of the footer's Options
-          // popover.
           leading={
             <>
               <FilesButton worktree={worktree} />

@@ -1,6 +1,3 @@
-// This window's guide as its shell serves it (contracts' modules/guide.ts):
-// read, then kept as the shell pushes each change. Null while no guide
-// drives the window, and on a client with no shell of its own.
 import {
   guideContract,
   type GuideChoices,
@@ -22,9 +19,8 @@ import { clientAtoms, shellState } from "@/lib/runtime/atoms";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 import { useView } from "@/lib/runtime/viewHooks";
 
-// One the shell refused in its own words is not asked again this window
-// (redialing ends it), as the shell answering at all is the window's
-// premise.
+// A refusal is not asked again this window, as the shell answering at all
+// is the window's premise.
 const guideAtom = Atom.keepAlive(
   clientAtoms.atom(
     shellState((api) => ({
@@ -38,10 +34,7 @@ export function useGuide(): GuideState | null {
   return useView(useHasLocalHost() ? guideAtom : null).data ?? null;
 }
 
-// What a guide can open on this machine: those of the guide's harnesses
-// that are set up here, and while the `terminal` setting is the app's
-// own, the terminal apps installed here to ask between. Undefined until
-// read. The harnesses are read once a minute at most.
+// Terminals are offered only while the `terminal` setting is the app's own.
 export function useGuideChoices(): GuideChoices | undefined {
   const api = useApi();
   const hasLocalHost = useHasLocalHost();
@@ -66,8 +59,8 @@ export function useGuideChoices(): GuideChoices | undefined {
   );
   if (terminal !== "app") return { harnesses, terminals: [] };
   if (isPending) return undefined;
-  // One installed (Terminal) leaves nothing to ask, and a failed read
-  // leaves the guide where it opened before.
+  // One installed leaves nothing to ask, and a failed read leaves the guide
+  // where it opened before.
   const terminals = installedTerminals(launchers ?? []);
   return {
     harnesses,
@@ -78,8 +71,6 @@ export function useGuideChoices(): GuideChoices | undefined {
   };
 }
 
-// Opens a harness guiding this window (its shell's guide:start), for
-// the Help menu's items and the sidebar's guide menu alike.
 export function startGuide(api: RendererApi, start: GuideStart): void {
   void api
     .run(api.guide.start(start))

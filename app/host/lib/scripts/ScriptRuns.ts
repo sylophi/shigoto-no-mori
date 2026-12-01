@@ -1,13 +1,6 @@
-// Script runs under a pseudo-terminal (node-pty), each a resource in a
-// scope of its own under the ScriptRuns layer's.
-//
-// Scripts run in a PTY rather than on pipes, so the console behaves
-// like a terminal: programs see a TTY, get a real window size, emit
-// color without coaxing, and can read keystrokes the renderer forwards
-// (interactive prompts, vite's "r"/"q" shortcuts, TUIs). node-pty is not
-// a child_process, so this is the wrapper that gives a PTY child the
-// shape of an effect/process one: acquired in a scope, its release the
-// kill chain (./ProcessTrees.ts), its exit an effect to wait on.
+// A PTY, not pipes, so programs see a TTY with a real size, emit color and read
+// forwarded keystrokes. This wraps node-pty in the shape of an effect/process
+// child: scoped, released by the kill chain, its exit an effect.
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -22,8 +15,6 @@ import * as Shells from "@shigomori/engine/Shells";
 import * as ProcessTrees from "./ProcessTrees";
 import type { Stop } from "./processTrees/tree";
 
-// No process could be started: a missing folder to start in or shell,
-// or a PTY that could not be allocated. The console shows the message.
 export class PtySpawnError extends Schema.TaggedError<PtySpawnError>()(
   "PtySpawnError",
   {
@@ -50,59 +41,47 @@ export type SpawnOptions = {
   readonly env: NodeJS.ProcessEnv;
   readonly cols: number;
   readonly rows: number;
-} &
-  // A command line the shell runs, or null for the shell itself,
-  // interactive (a terminal's).
-  (
-    | { readonly shell: Shells.ShShell; readonly command: string }
-    | { readonly shell: Shells.Shell; readonly command: null }
-  );
+} & (
+  | { readonly shell: Shells.ShShell; readonly command: string }
+  | { readonly shell: Shells.Shell; readonly command: null }
+);
 
-// How a run is stopped. `wait: false` asks it to stop and moves on: an
-// update's installer is waiting on the app to exit. The ask is a stop
-// unless `how` says otherwise: an interactive shell ignores a stop and
-// ends on a hangup, as when its terminal window closes.
+// wait false moves on: an update's installer is waiting on the app to exit. An
+// interactive shell ignores a stop and ends on a hangup.
 export interface Stopping {
   readonly graceMs: number;
   readonly wait: boolean;
   readonly how?: Stop["how"];
 }
 
-// What the layer's close stops a run it finds still open with.
 const DEFAULT_STOPPING: Stopping = { graceMs: 3_000, wait: true };
 
-// How long an ended tree has to go before it is given up on. A delete
-// or a quit must not hang behind one stuck in the kernel's I/O.
+// A delete or a quit must not hang behind a tree stuck in the kernel's I/O.
 export const UNKILLABLE_WAIT_MS = 5_000;
 
 export interface PtyHandle {
-  // 0 until the child exists.
   readonly pid: number;
-  // The child exists, or the run is over: at once where the PTY starts
-  // the child in the spawn, and at its first output on Windows, where
-  // ConPTY starts it once its output reader is up.
+  // On Windows ConPTY starts the child only once its output reader is up, so
+  // this waits for its first output.
   readonly started: Effect.Effect<void>;
   readonly write: (data: string) => void;
   readonly resize: (cols: number, rows: number) => void;
-  // Stops and restarts reading the PTY, so a program writing faster
-  // than its output is taken blocks, as it would in any terminal.
+  // So a program writing faster than its output is taken blocks, as in any
+  // terminal.
   readonly pause: () => void;
   readonly resume: () => void;
   readonly onData: (listener: (data: string) => void) => void;
-  // A read error on the PTY master, other than the EAGAIN and EIO noise
-  // of a PTY closing.
+  // Skips the EAGAIN and EIO noise of a PTY closing.
   readonly onError: (listener: (error: Error) => void) => void;
   readonly onExit: (
     listener: (exit: { exitCode: number; signal?: number | undefined }) => void,
   ) => void;
-  // The child's exit, once it has drained its output.
+  // Once it has drained its output.
   readonly exit: Effect.Effect<unknown>;
 }
 
-// Inherited terminal state that would mislead a program in the new
-// PTY: the app may itself have been launched from a tmux pane or a
-// shell exporting its own size. node-pty strips the same set, but only
-// when handed process.env itself, not a copy with additions.
+// The app may have been launched from a tmux pane or a shell exporting its own
+// size. node-pty strips the same set only when handed process.env itself.
 const STALE_TERMINAL_ENV = new Set([
   "COLUMNS",
   "LINES",
@@ -119,9 +98,7 @@ export const spawn = Effect.fn("Pty.spawn")(function* (
   stopping: () => Stopping,
 ) {
   const { program, args } = opts.shell;
-  // node-pty's helper does the chdir and execs the shell in the child,
-  // and exits 1 without a word if either fails, which would show as a
-  // bare "exit 1".
+  // node-pty's helper exits 1 without a word if the chdir or exec fails.
   const fs = yield* FileSystem.FileSystem;
   const exists = (path: string) =>
     fs.exists(path).pipe(Effect.orElseSucceed(() => false));
@@ -138,8 +115,7 @@ export const spawn = Effect.fn("Pty.spawn")(function* (
       cause: undefined,
     });
   }
-  // node-pty's env is a plain string map, so the undefined entries
-  // NodeJS.ProcessEnv allows are dropped.
+  // node-pty's env is a plain string map.
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries({
     ...opts.env,
@@ -205,9 +181,8 @@ export const spawn = Effect.fn("Pty.spawn")(function* (
       });
     },
   );
-  // node-pty reports exit only after the terminal stream has drained
-  // (or a short grace period when a backgrounded grandchild still holds
-  // the PTY open), so the run's last output never races its exit.
+  // node-pty reports exit only after the stream drains (or a short grace when a
+  // grandchild holds the PTY), so the last output never races the exit.
   child.onExit(({ exitCode, signal }) => {
     Deferred.doneUnsafe(exited, Exit.succeed({ exitCode, signal }));
     Deferred.doneUnsafe(started, Exit.void);
@@ -219,8 +194,7 @@ export const spawn = Effect.fn("Pty.spawn")(function* (
       Deferred.doneUnsafe(started, Exit.void);
     });
   }
-  // node-pty's type leaves the emitter out (the terminal has one of its
-  // own, not node's).
+  // node-pty's type leaves the emitter out.
   const on = (child as IPty & { on: (...args: never[]) => void }).on.bind(
     child,
   ) as (
@@ -237,12 +211,9 @@ export const spawn = Effect.fn("Pty.spawn")(function* (
     pause: () => child.pause(),
     resume: () => child.resume(),
     onData: (listener) => void child.onData(listener),
-    // A read error on the PTY master is rethrown by node-pty unless
-    // someone else listens for it, and an uncaught throw here takes the
-    // whole host process down. This listener sits on the same socket as
-    // node-pty's own, so it sees the EAGAIN/EIO noise that one filters
-    // as part of a normal PTY lifecycle and must skip it too. node-pty
-    // closes the PTY first, so the exit event follows a real error.
+    // node-pty rethrows a PTY read error unless someone else listens, and an
+    // uncaught throw takes the host down. Skip the EAGAIN/EIO noise node-pty
+    // filters. node-pty closes the PTY first, so exit follows a real error.
     onError: (listener) =>
       on("error", (error) => {
         const code = error.code ?? "";
@@ -254,13 +225,9 @@ export const spawn = Effect.fn("Pty.spawn")(function* (
   } satisfies PtyHandle;
 });
 
-// Every run the app spawned, each in a scope under the layer's, so the
-// quit ends whatever the quit's own policy (host/process/layer.ts) left.
 export class ScriptRuns extends Context.Service<
   ScriptRuns,
   {
-    // A PTY run in a scope of its own, and how to close it: the kill
-    // chain under the stopping it is given.
     readonly open: (opts: SpawnOptions) => Effect.Effect<
       {
         readonly pty: PtyHandle;
@@ -277,8 +244,7 @@ const make = Effect.gen(function* () {
   const scope = yield* Effect.scope;
   const open = Effect.fn("ScriptRuns.open")(function* (opts: SpawnOptions) {
     const run = yield* Scope.fork(scope);
-    // Read by the release: the stopping the close was given, or the
-    // default when the layer closes the run.
+    // The default when the layer closes the run.
     let stopping = DEFAULT_STOPPING;
     const handle = yield* spawn(opts, () => stopping).pipe(
       Scope.provide(run),
@@ -286,15 +252,13 @@ const make = Effect.gen(function* () {
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.onError(() => Scope.close(run, Exit.void)),
     );
-    // The stopping is taken when close is called, not when its effect
-    // runs: the layer's own close may come first.
+    // Taken when close is called, not when its effect runs: the layer's own
+    // close may come first.
     const close = (given: Stopping) => {
       stopping = given;
       return Scope.close(run, Exit.void);
     };
-    // A run that is over lets go of its scope, so the layer stops
-    // holding it. The release finds the child exited and only lets go
-    // of its tree.
+    // The release finds the child exited and only lets go of its tree.
     yield* handle.exit.pipe(
       Effect.andThen(() => close({ graceMs: 0, wait: false })),
       Effect.forkIn(scope),

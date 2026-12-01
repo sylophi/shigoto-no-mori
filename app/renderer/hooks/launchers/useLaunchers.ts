@@ -9,9 +9,8 @@ export function useDetectedLaunchers() {
   return useQuery<readonly DetectedLauncher[]>({
     queryKey: keys.detectedLaunchers(),
     queryFn: ({ signal }) => api.run(api.launchers.detect(), { signal }),
-    // Detection spawns ~15 `which` calls, and the answer only changes
-    // when the user installs or removes an app: kept between reads, and
-    // read again each time Settings shows the tools.
+    // Detection spawns ~15 `which` calls and only changes when an app is
+    // installed or removed.
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnMount: "always",
     meta: { errorTitle: "Couldn't detect installed tools" },
@@ -29,9 +28,7 @@ export function useLauncherForProject(projectId: string | null) {
         ? ({ signal }) =>
             api.run(api.launchers.forProject({ projectId }), { signal })
         : skipToken,
-    // The order holds while the user works, and on window focus or
-    // reconnect. A visit after a few minutes reads it again, a tool
-    // installed meanwhile included.
+    // The order holds while the user works, so the list doesn't reshuffle.
     staleTime: LAUNCHER_ROW_STALE_MS,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -45,7 +42,6 @@ interface LaunchInput {
   launcherId: string;
 }
 
-// Shows the terminal in the app an open ran its tool in, if it did.
 export function useShowAppTerminal() {
   const { deviceId } = useHostScope();
   const { toTerminalOn } = useWorktreeNav();
@@ -72,9 +68,7 @@ export function useLaunch() {
   });
 }
 
-// Opens a worktree's file in this machine's editor (the editor
-// setting, or the file's default app), or undefined on a peer's page,
-// whose files are on the peer.
+// Undefined on a peer's page, whose files are on the peer.
 export function useOpenInEditor(worktree: {
   projectId: string;
   id: string;

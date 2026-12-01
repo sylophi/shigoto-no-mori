@@ -3,9 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
-// A terminal as the host last saved it, while it ran or as it closed:
-// its worktree, the folder its shell was in, and the tail of what it
-// showed, which the next start replays above a fresh shell there.
+// The tail of what it showed is replayed above a fresh shell on the next start.
 export type SavedTerminal = {
   readonly terminalId: string;
   readonly projectId: string;
@@ -19,7 +17,6 @@ export type SavedTerminal = {
 export class SavedTerminals extends Context.Service<
   SavedTerminals,
   {
-    // Every saved terminal, oldest first.
     readonly list: Effect.Effect<ReadonlyArray<SavedTerminal>>;
     readonly save: (terminal: SavedTerminal) => Effect.Effect<void>;
     readonly forget: (terminalId: string) => Effect.Effect<void>;

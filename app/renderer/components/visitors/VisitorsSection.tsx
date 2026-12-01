@@ -29,7 +29,6 @@ import {
 const SECTIONS: {
   rarity: VillagerRarity;
   title: string;
-  // Every slot shows, filled or not: few enough to chase.
   allSlots: boolean;
 }[] = [
   { rarity: "legendary", title: "Legends", allSlots: true },
@@ -43,14 +42,10 @@ export function VisitorsSection() {
   const profiles = useVillagerProfiles();
   const visits = useVisitors();
   const [sort, setSort] = useState<VisitorSort>("visits");
-  // The sections showing who hasn't visited too. Each opens and folds
-  // on its own, and the chip above does all of them.
   const [open, setOpen] = useState<ReadonlySet<VillagerRarity>>(new Set());
 
   if (profiles === undefined) return <AlbumSkeletonView />;
   const album = buildAlbum(profiles, visits);
-  // The sections that fold: not every slot shows, and someone is left
-  // to meet.
   const folding = SECTIONS.filter(
     ({ rarity, allSlots }) =>
       !allSlots && album.met[rarity] < album.sections[rarity].length,
@@ -70,8 +65,6 @@ export function VisitorsSection() {
       sections={SECTIONS.map(({ rarity, title }) => {
         const entries = sortAlbum(album.sections[rarity], sort);
         const met = album.met[rarity];
-        // Whether who hasn't visited shows too, or null in a section
-        // that doesn't fold (every slot shows).
         const unfolded = folding.includes(rarity) ? open.has(rarity) : null;
         const shown = unfolded === false ? entries.slice(0, met) : entries;
         return (
@@ -98,8 +91,6 @@ export function VisitorsSection() {
   );
 }
 
-// Clearing the guest book takes a second click: the visits can't be
-// counted again.
 function StartOver() {
   const confirm = useConfirmTwice(CONFIRM_DESTRUCTIVE_MS);
   return (

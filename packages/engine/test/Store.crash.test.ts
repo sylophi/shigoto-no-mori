@@ -1,11 +1,6 @@
-// The import of a 2.x data dir killed at every point of its run: a
-// process opening the store is killed just before one of its events (a
-// statement, a file removal), at a spread of them across a whole run,
-// and the next open of each copy holds exactly what an import that ran
-// whole holds. The migrations commit together, so a kill before the
-// commit leaves nothing and the next open imports. One after it leaves
-// the import, and the v2 files go only as one whole verified import's (any left are the ones `v2_import`
-// names, which the doctor deletes).
+// Kills the import before each of a spread of its events (a statement, a
+// file removal). The next open of each copy must hold exactly what a whole
+// import holds.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import {
@@ -41,7 +36,6 @@ const V2_FILES = [
   "file-sync/mirror-history.json",
 ];
 
-// A 2.x data dir with something in each file the import reads.
 const v2 = join(root, "v2");
 const write = (file: string, value: unknown) => {
   mkdirSync(dirname(join(v2, file)), { recursive: true });
@@ -81,8 +75,8 @@ const configured = (dir: string) =>
     }),
   );
 
-// Every table but the migrator's own (its times) and the record of the
-// files deleted (their paths), as sorted rows.
+// Leaves out the migrator's table (its times) and the deleted files' record
+// (their paths).
 const contents = (dir: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -114,11 +108,6 @@ const contents = (dir: string) =>
     Effect.runPromise,
   );
 
-// The fixture's open of the store in a process of its own, which kills
-// itself just before its `killAt`th event, a statement or a file removal
-// (fixtures/killAt.ts), or none to let it finish. Answers whether it finished,
-// the event its own kill ended it at, and how many events a finished run
-// made.
 const openIn = (dir: string, killAt?: number) =>
   new Promise<{
     readonly finished: boolean;
@@ -181,8 +170,6 @@ it("an import killed anywhere in its run is whole after the next open", async ()
     const after = await contents(dir);
     assert.deepEqual(after.held, reference.held, `killed at event ${killAt}`);
     const left = V2_FILES.filter((file) => existsSync(join(dir, file)));
-    // Either the import never deleted (every file is there) or what is
-    // left is what its verified record names, for the doctor.
     assert.ok(
       left.length === V2_FILES.length ||
         left.every((file) => after.deleted.includes(join(dir, file))),

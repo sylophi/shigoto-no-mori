@@ -1,7 +1,3 @@
-// A worktree's ports in a dialog, for the Live page, which shows many
-// worktrees and has no room for every list. The worktree page shows the
-// same list in its Ports section (PortsSection). In the frame the
-// mirror and transplant dialogs use.
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { ModalShell } from "@shigomori/ui/primitives/modal-shell.tsx";
 import { useCanForwardPorts } from "@/hooks/remote/usePortForwards";

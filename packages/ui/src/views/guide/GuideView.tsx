@@ -1,6 +1,3 @@
-// The guide in a window it drives: a band over the page saying whose
-// agent it is, with Stop, and a ring around what the agent points at with
-// its sentence beside it (GuideBand.tsx and GuideCallout.tsx bind them).
 import { Compass, Square } from "lucide-react";
 import { Button } from "../../primitives/button.tsx";
 import { TONE_FILL, TONE_MARK } from "../../primitives/status-dot.tsx";
@@ -14,8 +11,7 @@ export function GuideBandView({
   onStop: () => void;
 }) {
   return (
-    // At the top of the window, so the title bar drags by it. Its wash
-    // sits on the page's background, not the window's canvas.
+    // At the top of the window, so the title bar drags by it.
     <div className="shrink-0 bg-background" style={dragRegion("drag")}>
       <div
         className={cn(
@@ -45,22 +41,15 @@ export function GuideBandView({
   );
 }
 
-// Where the target is, from the window's corner, its corner's radius,
-// and where its sentence goes: under it, or over it when there is more
-// room above. The view is laid over the whole window (AppShellView's
-// overlays).
 export interface GuideCalloutPlace {
   ring: { x: number; y: number; width: number; height: number };
-  // The target's own (its computed border-radius), so the ring follows
-  // a pill as it does a card.
+  // Its computed border-radius, so the ring follows a pill as it does a card.
   radius: string;
   left: number;
   top?: number;
   bottom?: number;
 }
 
-// The gap between a target and its ring, and how far in from the
-// sentence's corners its tail stays.
 const RING_GAP = 4;
 const TAIL_INSET = 16;
 
@@ -73,7 +62,6 @@ export function GuideCalloutView({
 }) {
   const { ring } = place;
   const below = place.top !== undefined;
-  // The tail under the target's middle, as far as the sentence reaches.
   const tail = Math.max(TAIL_INSET, ring.x + ring.width / 2 - place.left);
   return (
     // Over the menus and dialogs (z-50), which the guide points into.

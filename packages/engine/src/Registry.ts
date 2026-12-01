@@ -24,18 +24,15 @@ import * as WorktreeData from "./WorktreeData.ts";
 import { worktreeIdFromPath } from "./worktreeLayout.ts";
 import { isDirectory } from "./entries.ts";
 
-// A project as the registry holds it.
 export type RegisteredProject = {
   readonly id: string;
   readonly name: string;
   readonly path: string;
 };
 
-// The marks a worktree can carry, keyed by its path-derived id.
 export type WorktreeMark = "shelved" | "autoPull";
 
-// The agent sessions bound to each worktree, by its id, in the order
-// they were bound.
+// In the order they were bound.
 export type BoundSessions = Map<string, Array<AgentSession>>;
 
 export const findBound = (
@@ -60,7 +57,6 @@ export class ProjectAlreadyAdded extends Schema.TaggedError<ProjectAlreadyAdded>
   }
 }
 
-// Another registered project already sits at the path.
 export class ProjectPathTaken extends Schema.TaggedError<ProjectPathTaken>()(
   "ProjectPathTaken",
   { path: Schema.String, name: Schema.String },
@@ -70,7 +66,6 @@ export class ProjectPathTaken extends Schema.TaggedError<ProjectPathTaken>()(
   }
 }
 
-// A listed project: the registry's, or terrier's.
 export type ListedProject = RegisteredProject & {
   readonly source?: "terrier";
 };
@@ -78,40 +73,28 @@ export type ListedProject = RegisteredProject & {
 export class Registry extends Context.Service<
   Registry,
   {
-    // The registered projects, in the order they were added.
     readonly projects: Effect.Effect<ReadonlyArray<RegisteredProject>>;
-    // Every project the device lists, in the manual order: the
-    // registry's, then terrier's while that integration is on.
+    // The registry's, then terrier's while that integration is on.
     readonly listed: Effect.Effect<ReadonlyArray<ListedProject>>;
-    // The same unordered, over a terrier listing the caller also reads
-    // for whether terrier answered.
+    // Unordered, over a terrier listing the caller also reads for whether terrier answered.
     readonly listedOver: (
       listing: Terrier.TerrierListing,
     ) => Effect.Effect<ReadonlyArray<ListedProject>>;
-    // The rows the sidebar shows, in the manual order: each project
-    // with whether its folder is there, its identity and remote, its use
-    // stats and its icon. The hue is always null, kept for the JSON's shape.
-    // `rescanIconMisses` looks again for icons of projects remembered as
-    // having none.
+    // The hue is always null, kept for the JSON's shape.
     readonly rows: (options?: {
       readonly rescanIconMisses?: boolean;
     }) => Effect.Effect<ReadonlyArray<ProjectRow>>;
-    // Adds a project under a new id, or under its terrier id when
-    // terrier lists the path, so its state carries over.
+    // Under its terrier id when terrier lists the path, so its state carries over.
     readonly register: (input: {
       readonly name: string;
       readonly path: string;
     }) => Effect.Effect<RegisteredProject, ProjectAlreadyAdded>;
-    // Drops the project: terrier's entry while the integration lists it,
-    // then its own (a terrier project has none), its settings and its
-    // worktree data.
+    // Terrier's entry first, while the integration lists it.
     readonly unregister: (
       project: ListedProject,
     ) => Effect.Effect<void, UnknownProjectError | Terrier.TerrierRefused>;
-    // Points the project at where its repo is now, under the new folder's
-    // name, keeping its id: a terrier project, which has no entry, gets
-    // one under its id. Its place in the manual order moves with it, and
-    // the icon remembered for the old path goes.
+    // A terrier project, which has no entry, gets one under its id. The icon
+    // remembered for the old path goes.
     readonly relocate: (
       project: ListedProject,
       path: string,
@@ -120,9 +103,8 @@ export class Registry extends Context.Service<
       RegisteredProject,
       UnknownProjectError | ProjectPathTaken
     >;
-    // Stores `listed` (the merged list as it reads now) with `ids` moved
-    // to the front in their order. A stored path the list lacks keeps its
-    // place behind the path it followed. False when nothing changed.
+    // A stored path the list lacks keeps its place behind the path it
+    // followed. False when nothing changed.
     readonly reorder: (
       listed: ReadonlyArray<RegisteredProject>,
       ids: ReadonlyArray<string>,
@@ -134,22 +116,17 @@ export class Registry extends Context.Service<
       on: boolean,
     ) => Effect.Effect<void>;
     readonly agentSessions: Effect.Effect<BoundSessions>;
-    // Binds a session to a worktree, moving it off any other. A session
-    // bound elsewhere keeps its state and waits, and a new one starts as
-    // given, from now.
+    // A session bound elsewhere keeps its state and waits.
     readonly bindAgentSession: (
       session: Omit<AgentSession, "at">,
       worktreeId: string,
     ) => Effect.Effect<void>;
-    // A read-modify-write of every binding in one transaction. `edit`
-    // changes the map in place and says whether it changed anything, so
-    // an unchanged map writes nothing.
+    // `edit` changes the map in place and says whether it changed anything,
+    // so an unchanged map writes nothing.
     readonly updateAgentSessions: (
       edit: (sessions: BoundSessions) => boolean,
     ) => Effect.Effect<void>;
-    // Clears what is kept under an id that is going away.
     readonly forgetWorktree: (worktreeId: string) => Effect.Effect<void>;
-    // The ids each kind of what forgetWorktree clears is kept under.
     readonly keptIds: Effect.Effect<{
       readonly shelved: ReadonlySet<string>;
       readonly autoPull: ReadonlySet<string>;
@@ -157,17 +134,12 @@ export class Registry extends Context.Service<
       readonly snapshots: ReadonlySet<string>;
       readonly unshelved: ReadonlySet<string>;
     }>;
-    // Carries the marks, the unshelve time and the agent sessions of a
-    // moved checkout to its new id. The shelf
-    // snapshot stays behind: a move can give every file a fresh mtime.
+    // The shelf snapshot stays behind: a move can give every file a fresh mtime.
     readonly moveWorktree: (from: string, to: string) => Effect.Effect<void>;
-    // The id this data dir goes by, minted on first ask.
     readonly deviceId: Effect.Effect<string>;
   }
 >()("sm/engine/Registry") {}
 
-// The stored order over a list: the projects it names first, in its
-// order, then the rest in list order.
 function orderProjects<P extends { readonly path: string }>(
   projects: ReadonlyArray<P>,
   order: ReadonlyArray<string>,
@@ -180,8 +152,7 @@ function orderProjects<P extends { readonly path: string }>(
   return projects.toSorted((a, b) => rankOf(a) - rankOf(b));
 }
 
-// The paths `stored` holds and `order` doesn't, each put back behind the
-// path it followed (first when it followed none).
+// Each put back behind the path it followed (first when it followed none).
 function keepUnlisted(
   order: ReadonlyArray<string>,
   stored: ReadonlyArray<string>,
@@ -260,8 +231,7 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       yield* config.forgetProject(project.id);
       yield* worktreeData.forgetProject(project.id);
-      // What is kept by the project's path, which would greet a re-add:
-      // its place in the order, its primary's marks, its icon.
+      // Kept by path, which would greet a re-add.
       yield* sql`DELETE FROM project_order WHERE path = ${project.path}`;
       const primary = worktreeIdFromPath(project.path);
       yield* forgetWorktree(primary);
@@ -269,8 +239,7 @@ const make = Effect.gen(function* () {
       yield* icons.forget(project.path);
     });
 
-  // The project's place in the order, and only its own: `to` may already
-  // hold one (kept for a terrier row, say).
+  // Only its own: `to` may already hold one (kept for a terrier row, say).
   const movePlace = (from: string, to: string) =>
     Effect.gen(function* () {
       const [placed] = yield* sql`
@@ -284,7 +253,7 @@ const make = Effect.gen(function* () {
   const unregister = Effect.fn("Registry.unregister")(function* (
     project: ListedProject,
   ) {
-    // terrier's first: one left behind would keep listing the project.
+    // Terrier's first: one left behind would keep listing the project.
     if ((yield* terrier.listing).paths.includes(project.path)) {
       yield* terrier.remove(project.path);
     }
@@ -299,8 +268,7 @@ const make = Effect.gen(function* () {
             }
             yield* sql`DELETE FROM projects WHERE id = ${project.id}`;
           } else {
-            // No row of its own to delete, so the list's watchers are
-            // told by hand.
+            // No row of its own to delete, so the list's watchers are told by hand.
             yield* sql`UPDATE changes SET version = version + 1 WHERE name = 'projects'`;
           }
           yield* forgetKept(project);
@@ -309,7 +277,6 @@ const make = Effect.gen(function* () {
       .pipe(Effect.catchTags({ SqlError: Effect.die }));
   });
 
-  // The sidebar's manual order, as project paths.
   const order = sql<{ path: string }>`
     SELECT path FROM project_order ORDER BY position`.pipe(
     Effect.map((rows) => rows.map(({ path }) => path)),
@@ -428,8 +395,7 @@ const make = Effect.gen(function* () {
                 WHERE worktree_id = ${worktreeId} AND mark = ${mark}
                 RETURNING worktree_id`;
         if (mark !== "shelved") return;
-        // A fresh shelf starts from a fresh snapshot, and an unshelve
-        // records when it happened (the idle shelf's touch).
+        // A fresh shelf starts from a fresh snapshot.
         yield* sql`DELETE FROM shelf_snapshots WHERE worktree_id = ${worktreeId}`;
         if (on) {
           yield* sql`DELETE FROM unshelved_at WHERE worktree_id = ${worktreeId}`;
@@ -583,8 +549,7 @@ const make = Effect.gen(function* () {
     );
   }, Effect.orDie);
 
-  // A stored id that isn't UUID-shaped is replaced, inside one
-  // transaction so two processes on a fresh data dir settle on one.
+  // In one transaction so two processes on a fresh data dir settle on one id.
   const deviceId = sql
     .withTransaction(
       Effect.gen(function* () {

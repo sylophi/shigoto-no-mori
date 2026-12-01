@@ -19,12 +19,6 @@ type TerminalTabsProps = Parameters<typeof AttachedTerminalTabs>[0];
 
 const TAB_ACTIONS = [...TERMINAL_SCOPE_ACTIONS];
 
-// The tabs while this device may command the scoped one. While it may
-// not (its control turned off, with a terminal open here), the words
-// that say so in their place, and the attached terminal ends with
-// them. The pick is kept by the drawer, so control coming back opens
-// them where they were, or a new terminal if none is left, as the tabs
-// do whenever they mount with none.
 export function TerminalTabs(props: TerminalTabsProps) {
   const { canCommand } = useCommandAccess();
   const deviceLabel = useScopedDeviceLabel();
@@ -46,12 +40,6 @@ export function TerminalTabs(props: TerminalTabsProps) {
   );
 }
 
-// The scoped device's terminals of a worktree, and the script consoles
-// opened beside them, as tabs over the picked one, the newest terminal
-// until another is picked. Only the picked one is attached and drawn.
-// With no tab at all, a terminal is opened as it mounts, and `onEmpty`
-// hears when the last tab goes. Where `onMoved` can follow a terminal
-// to another worktree, the picked one can move there.
 function AttachedTerminalTabs({
   worktree,
   slots,
@@ -63,14 +51,12 @@ function AttachedTerminalTabs({
   ...placement
 }: {
   worktree: Worktree;
-  // The consoles open as tabs, and how one closes.
   slots: readonly ScriptSlot[];
   onCloseScript: (slot: ScriptSlot) => void;
   picked: string | null;
   onPick: (tab: string) => void;
   onEmpty: () => void;
   onMoved?: (worktreeId: string, terminalId: string) => void;
-  // Where the tabs sit and the ways out of it (TerminalTabsView).
   side?: boolean;
   onDock?: () => void;
   onPopOut?: () => void;
@@ -137,9 +123,6 @@ function AttachedTerminalTabs({
     pick(tab.id);
   });
 
-  // Once per mount: the first answer with no tab at all opens a
-  // terminal, and no tab left after some were there is the last one
-  // closing.
   const seen = useRef<"waiting" | "opened" | "had">("waiting");
   const count = terminals === undefined ? undefined : tabs.length;
   useEffect(() => {

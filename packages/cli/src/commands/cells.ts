@@ -1,8 +1,6 @@
-// The cells a worktree's table row, status card and menu share.
 import type * as Worktrees from "@shigomori/engine/Worktrees";
 import type { Styles } from "../output.ts";
 
-// Cut to `max` columns, the last one an ellipsis.
 export const truncate = (text: string, max: number) => {
   const chars = [...text];
   return max < 2 || chars.length <= max
@@ -10,8 +8,6 @@ export const truncate = (text: string, max: number) => {
     : `${chars.slice(0, max - 1).join("")}…`;
 };
 
-// The ↑ahead ↓behind cell, `even` with no divergence. A status card
-// says the same of the upstream and the base.
 export const divergenceCell = (
   paint: Styles,
   ahead: number,
@@ -27,7 +23,7 @@ export const divergenceCell = (
         .filter((part) => part !== "")
         .join(" ");
 
-// A worktree's flags: primary before external, and never both.
+// Primary before external, and never both.
 export const flagNames = (
   row: Pick<
     Worktrees.IdentityRow,
@@ -41,7 +37,6 @@ export const flagNames = (
     row.agentWorking ? "agent working" : "",
   ].filter((flag) => flag !== "");
 
-// A title cut to fit a terminal line.
 export const titleCell = (title: string | undefined) =>
   truncate(title ?? "", 50);
 

@@ -1,8 +1,3 @@
-// The data-folder move's recovery as every engine process runs it:
-// while a move's journal is in the data dir the store refuses every
-// process's writes, and the next engine graph to come up, the
-// terminal's as much as the app's, settles it first, holding the lock
-// alone.
 import assert from "node:assert/strict";
 import {
   existsSync,
@@ -42,8 +37,6 @@ import { type Sandbox, sandbox } from "./lib/sandbox.ts";
 
 let box: Sandbox;
 
-// The settle as a graph runs it coming up: the lock alone, on the
-// sandbox's platform.
 const settleAt = (dir: string) =>
   box.engine(
     Effect.flatMap(DataDirLock.DataDirLock, (lock) =>
@@ -71,8 +64,7 @@ it("refuses a terminal's write while a crashed move's journal is out, and the ne
         { report: () => Effect.void, color: false },
       );
       yield* data.describe(project.id, worktree.id, { title: "Fox" });
-      // A move a crash cut after its re-key: the journal, the store
-      // refusing, what the worktree keeps under its new id.
+      // A move a crash cut after its re-key.
       yield* worktrees.rekey(project, worktree.id, newPath, { expect: null });
       writeFileSync(
         join(dataDir, JOURNAL),
@@ -96,7 +88,6 @@ it("refuses a terminal's write while a crashed move's journal is out, and the ne
     }),
   )) as { projectId: string; worktreeId: string };
 
-  // A terminal already running can't write over what the move owes.
   const refused = (await box.engine(
     Effect.flatMap(WorktreeData.WorktreeData, (data) =>
       data.describe(made.projectId, made.worktreeId, { title: "Edited" }),
@@ -104,7 +95,6 @@ it("refuses a terminal's write while a crashed move's journal is out, and the ne
   )) as Exit.Exit<unknown, unknown>;
   assert.ok(Exit.isFailure(refused));
 
-  // The next process to come up settles the move first.
   await box.start();
   assert.equal(existsSync(join(dataDir, JOURNAL)), false);
   const after = (await box.engine(
@@ -120,8 +110,6 @@ it("refuses a terminal's write while a crashed move's journal is out, and the ne
   assert.deepEqual(after, { title: "Fox", written: "writes again" });
 });
 
-// The lock and the Paths of a process whose home is `home`, with no
-// data dir override.
 const lockAtHome = (home: string) =>
   DataDirLock.layer(openNode).pipe(
     Layer.provideMerge(Paths.layer("dev")),
@@ -131,12 +119,8 @@ const lockAtHome = (home: string) =>
     ),
   );
 
-// A rename a crash cut before its pointer moved: the folder this
-// process found is gone, and the journal at the new place names it. The
-// change is refused, and the pointer committed for the next start.
 it("refuses a change after a rename a crash cut before its pointer moved", async () => {
   const home = mkdtempSync(join(tmpdir(), "engine-lock-"));
-  // The data dir this process found as it started.
   mkdirSync(join(home, flavorNames("dev").dataDir));
   try {
     const result = await Effect.runPromise(
@@ -179,9 +163,6 @@ it("refuses a change after a rename a crash cut before its pointer moved", async
   }
 });
 
-// A store left refusing with no journal (a move that died between its
-// refusal and its journal, or between its journal going and its store
-// writing again) writes again at the next settle.
 it("lets a store a move left refusing with no journal write again", async () => {
   const dataDir = box.side("engine");
   await box.engine(retireStore);
@@ -189,8 +170,6 @@ it("lets a store a move left refusing with no journal write again", async () => 
   assert.equal(await box.engine(retired), false);
 });
 
-// A process whose data dir a move has taken elsewhere leaves the move's
-// journal for the process the pointer leads to.
 it("leaves a move's journal at a folder the data dir has left", async () => {
   await box.engine(Effect.void);
   const old = join(box.home, "old-data");
@@ -208,8 +187,6 @@ it("leaves a move's journal at a folder the data dir has left", async () => {
   assert.ok(existsSync(join(old, JOURNAL)));
 });
 
-// A registered project whose folder is gone has nothing to repair, and
-// keeps no finish from ending.
 it("finishes a move past a registered project whose folder is gone", async () => {
   const dataDir = box.side("engine");
   const gone = box.repo("gone", { "README.md": "hi\n" });
@@ -235,9 +212,7 @@ it("finishes a move past a registered project whose folder is gone", async () =>
   );
 });
 
-// A worktree whose folder was deleted by hand is still in git's list,
-// and `git worktree repair` fails on a path that isn't there: the finish
-// repairs the rest and ends.
+// `git worktree repair` fails on a path that isn't there.
 it("finishes a move past a worktree whose folder is gone", async () => {
   const dataDir = box.side("engine");
   const repo = box.repo("proj", { "README.md": "hi\n" });
@@ -262,9 +237,7 @@ it("finishes a move past a worktree whose folder is gone", async () => {
   assert.equal(await box.engine(retired), false);
 });
 
-// A copy's old tree outlives the move that made it: the first process
-// to open the store at the new place removes it, so a power loss before
-// the copy reached the disk still has it.
+// The old tree stays until the store opens at the new place, so a power loss before the copy reached the disk still has it.
 it("keeps a copied move's old tree until the store is opened at the new place", async () => {
   const dataDir = box.side("engine");
   await box.engine(Effect.void);
@@ -288,9 +261,6 @@ it("keeps a copied move's old tree until the store is opened at the new place", 
   assert.equal(existsSync(old), false, "removed at the new place's open");
 });
 
-// A project git can't list whose folder is still there refuses the move
-// before anything moved, or its worktrees would land with what they
-// keep left under their old ids.
 it("refuses a move past a project git can't list whose folder is there", async () => {
   const dataDir = box.side("engine");
   const repo = box.repo("broken", { "README.md": "hi\n" });
@@ -339,9 +309,6 @@ it("refuses a move past a project git can't list whose folder is there", async (
   assert.equal(existsSync(to), false);
 });
 
-// A project registered inside the data dir would go with it and leave
-// its recorded path behind. One registered as the app's last checks run
-// is refused too, before anything moved.
 it("refuses a move past a project registered inside the data dir", async () => {
   const dataDir = box.side("engine");
   const to = join(box.home, "moved", basename(dataDir));

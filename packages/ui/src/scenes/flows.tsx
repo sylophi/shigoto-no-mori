@@ -1,6 +1,3 @@
-// The transplant and mirror flows over the fixtures: MacBook's
-// gentle-gecko transplanted here, brave-badger mirrored to a peer, the
-// steps either flow goes through, and a running mirror's dialog.
 import type { ReactNode } from "react";
 import { ArrowRight, type LucideIcon, RefreshCw } from "lucide-react";
 import type { MirrorSession } from "@shigomori/contracts/modules/mirror";
@@ -86,7 +83,6 @@ const TRANSPLANT_STEPS = [
 ];
 const MIRROR_STEPS = ["Review", "Mirror", "Live"];
 
-// What the gitignored rule reads off a checkout.
 const IGNORED: {
   data: SyncIgnoredPathsResult;
   isPending: false;
@@ -110,7 +106,6 @@ const IGNORED: {
   isError: false,
 };
 
-// A flow dialog's frame (flow/PullFlowFrameView.tsx) on its surface.
 function FlowDialog({
   stage,
   reviewIcon,
@@ -144,8 +139,6 @@ function FlowDialog({
   );
 }
 
-// MacBook's gentle-gecko, on its way here: its changes travel, the
-// carry-over is this machine's.
 export function TransplantReviewScene() {
   const files = changeEntries(
     createFakeChanges(() => ({ ...GECKO })).status(GECKO.id),
@@ -272,8 +265,6 @@ const peerTarget = (
   };
 };
 
-// brave-badger mirrored to the Mini, which has no checkout of the repo
-// yet and clones it first, bringing one gitignored file along.
 export function MirrorReviewScene() {
   const landing = landsOnPeer(MINI.label);
   const toPeer: DestinationPick = {
@@ -382,9 +373,6 @@ const PLAN = {
   provisionsPorts: true,
 };
 
-// The steps after the review: a transplant mid-transfer, a mirror that
-// stopped, a transplant landed with the source still to settle, and a
-// mirror gone live.
 export function FlowStepsScene() {
   const landed = {
     ...GECKO,
@@ -653,9 +641,6 @@ function manageDialog(
   );
 }
 
-// brave-badger's mirror with MacBook, two paths held still and its
-// rule being changed, and the same mirror paused, its stop asked for
-// before git agreed.
 export function MirrorManageScene() {
   const session = mirrorSessionFixture(BADGER, MACBOOK_ID, GECKO);
   return (
@@ -684,8 +669,6 @@ export function MirrorManageScene() {
   );
 }
 
-// The leave-out picker's rows and the flows' smaller parts in their
-// other states.
 export function FlowPartsScene() {
   const trailing = { action: "Bring", done: "Brought" };
   return (

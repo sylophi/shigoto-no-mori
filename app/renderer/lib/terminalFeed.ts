@@ -1,20 +1,14 @@
-// A terminal's feed (TerminalView): terminals.attach on its device,
-// written into the screen. A link that drops is attached again with the
-// mark of the last chunk the screen has, so it picks up after it with
-// nothing repeated or missed, or, once the host's history no longer
-// reaches back that far, starts over from all of it. A host that
-// restarted runs another incarnation of the shell, so the screen starts
-// over then too.
+// A dropped link is attached again after the screen's last chunk, so
+// nothing repeats or goes missing. A restarted host runs another
+// incarnation of the shell, so the screen starts over then.
 import { isUnknownTerminalError } from "@shigomori/contracts/errors";
 import { backoffDelayMs } from "@shared/remote/ladder";
 import type { TerminalScreen } from "@shigomori/ui/views/terminal/TerminalView.tsx";
 import { terminalsContract } from "@shigomori/contracts/modules/terminals";
 import type { HostApi } from "@/hooks/remote/useHostScope";
 
-// A view not started yet stops nothing.
 const noop = (): void => {};
 
-// The waits between attaches that ended with the link.
 const RETRY_DELAYS_MS: readonly [number, ...number[]] = [
   250, 500, 1_000, 2_000, 5_000,
 ];
@@ -31,8 +25,7 @@ export function attachTerminal(
   let attempt = 0;
   let stop = noop;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // Each attach's own, so one that a later attach replaced writes
-  // nothing more.
+  // So an attach a later one replaced writes nothing more.
   let current = 0;
   const watch = () => {
     current += 1;

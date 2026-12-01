@@ -1,16 +1,6 @@
-// Dev profiles for the launchers: a further dev instance on this
-// machine that is a separate device (shared/packaging/appName.mts
-// explains the app side). Each profile owns one folder under
-// PROFILES_DIR:
-//
-//   <name>/data    the profile's data dir (SHIGOMORI_DATA_DIR)
-//   <name>/repos   the tester's own repos for that forest
-//
-// and its userData nests under the plain dev userData, where main
-// puts it (devProfileUserData). The launchers set both env vars, so
-// the app AND every CLI child it spawns land on the profile's data dir
-// (children inherit the launcher's environment, the app itself never
-// injects SHIGOMORI_DATA_DIR, see shared/paths.ts).
+// Dev profiles: a further dev instance on this machine that is a separate
+// device. The env vars reach every CLI child too, as the app itself never
+// injects SHIGOMORI_DATA_DIR.
 import {
   copyFileSync,
   existsSync,
@@ -51,8 +41,6 @@ export function devProfilePaths(name: string): DevProfile {
   };
 }
 
-// Electron's userData for the plain dev instance: its appData joined
-// with the dev flavor's folder (main/flavor.ts).
 function devUserDataDir(): string {
   const appData = byPlatform({
     darwin: join(homedir(), "Library", "Application Support"),
@@ -62,7 +50,6 @@ function devUserDataDir(): string {
   return join(appData, flavorNames("dev").userDataDir);
 }
 
-// The two env vars that make a launched app run as the profile.
 export function devProfileEnv(profile: DevProfile): Record<string, string> {
   return {
     [DEV_PROFILE_ENV]: profile.name,
@@ -71,19 +58,14 @@ export function devProfileEnv(profile: DevProfile): Record<string, string> {
 }
 
 export type DevProfileArgs = {
-  // --profile <name> / --profile=<name>, null when absent.
   profile: string | null;
-  // --fresh: wipe the profile's folder and userData before launch.
   fresh: boolean;
-  // --clone-login: copy the plain dev instance's Clerk sign-in into
-  // the profile, so it boots signed in and enrolls itself.
+  // Copies the plain dev instance's Clerk sign-in, so it boots signed in.
   cloneLogin: boolean;
-  // Everything else, in order, for the caller to forward or reject.
   rest: string[];
 };
 
-// A launcher's arguments when the profile's name comes first,
-// `<name> [--fresh] [--clone-login]`. Throws on anything else.
+// `<name> [--fresh] [--clone-login]`
 export function parsePositionalDevProfile(argv: string[]): {
   profile: DevProfile;
   args: DevProfileArgs;
@@ -125,10 +107,8 @@ export function parseDevProfileArgs(argv: string[]): DevProfileArgs {
   return out;
 }
 
-// Removes a tree a killed Electron may still be writing into. A wipe
-// usually follows a kill, and a Chromium helper that has not noticed
-// yet can write into userData while the walk is partway through it,
-// which surfaces as ENOTEMPTY. Retrying rides that out.
+// A Chromium helper that has not noticed the kill yet can write into
+// userData mid-walk (ENOTEMPTY), so it retries.
 function rmTree(target: string): void {
   rmSync(target, {
     recursive: true,
@@ -138,13 +118,9 @@ function rmTree(target: string): void {
   });
 }
 
-// Wipes the profile's folder and userData. Local only: a device the
-// profile enrolled stays on the hub (and keeps its tunnel) until it is
-// revoked, so revoking is the tidy way to end a profile, and this is
-// the way to start over after a crash or a hard kill.
+// Local only: an enrolled device stays on the hub until revoked.
 function wipeDevProfile(profile: DevProfile): void {
-  // The Colibrii store (host/lib/PeerDevice.ts) holds an enrollment, or
-  // a removal the service never heard of, and is gone once neither.
+  // Holds an enrollment, or a removal the service never heard of.
   if (existsSync(join(profile.userData, "colibrii.json"))) {
     console.warn(
       `[dev-profile] ${profile.name} may still be enrolled on the device ` +
@@ -155,19 +131,15 @@ function wipeDevProfile(profile: DevProfile): void {
   console.log(`[dev-profile] wiped ${profile.name}`);
 }
 
-// The Clerk bridge's token store (main/electron/ClerkTokens.ts), one
-// file in userData. Dev runs under Chromium's mock keychain on macOS
-// and keeps tokens raw on Linux, so the file is portable between dev
-// instances on one machine. Windows encrypts it with a key kept in
-// userData's `Local State`, which goes along.
+// Dev runs under Chromium's mock keychain on macOS and keeps tokens raw
+// on Linux, so the file is portable between dev instances. Windows
+// encrypts it with a key in `Local State`, which goes along.
 const TOKEN_STORE_FILE = `${CLERK_TOKEN_STORE}.json`;
 const CLONED_FILES = byFamily({
   posix: [TOKEN_STORE_FILE],
   windows: [TOKEN_STORE_FILE, "Local State"],
 });
 
-// Throws, naming what to do, unless the plain dev instance holds a
-// sign-in.
 function requireDevLogin(): void {
   const source = join(devUserDataDir(), TOKEN_STORE_FILE);
   if (!existsSync(source)) {
@@ -178,27 +150,20 @@ function requireDevLogin(): void {
   }
 }
 
-// Copies the plain dev instance's Clerk sign-in into the profile: the
-// profile then boots with a live Clerk session and enrolls itself as
-// a new device of the same account, no browser round trip. Both
-// instances share one Clerk client afterwards, so a Clerk sign-out in
-// either window ends the session for both: end a cloned profile by
-// revoking its device (the account:signOut IPC, or the account page),
-// never with the window's Sign out button.
+// Both instances share one Clerk client afterwards, so a Clerk sign-out in
+// either ends the session for both: end a cloned profile by revoking its
+// device, never with the window's Sign out button.
 function cloneDevLogin(profile: DevProfile): void {
   mkdirSync(profile.userData, { recursive: true });
   for (const file of CLONED_FILES) {
     copyFileSync(join(devUserDataDir(), file), join(profile.userData, file));
   }
-  // The app's sign-out paths read this (account status sharedSignIn):
-  // a Clerk sign-out in a window holding a clone would end the session
-  // for every window that holds it.
+  // The app's sign-out paths read this.
   writeFileSync(join(profile.userData, CLONED_LOGIN_MARKER), "");
   console.log(`[dev-profile] cloned the dev sign-in into ${profile.name}`);
 }
 
-// --fresh and --clone-login, in that order, for both launchers. The
-// clone's precondition is checked before the wipe, so a missing
+// The clone's precondition is checked before the wipe, so a missing
 // sign-in cannot cost a working profile.
 export function applyDevProfileFlags(
   profile: DevProfile,

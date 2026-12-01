@@ -1,6 +1,3 @@
-// The Git page's History tab (HistoryList reads the history): a search
-// field, the branch's whole diff, then its commits, newest first, with
-// the refs that matter drawn as lines across the list where they point.
 import type { ReactNode } from "react";
 import { ChevronRight, Layers, Loader2, Search } from "lucide-react";
 import { Input } from "../../../primitives/input.tsx";
@@ -18,13 +15,10 @@ export function HistoryListView({
   body,
   dialog,
 }: {
-  // `branch` or `commit:<hash>`: what the page shows.
   selected: string | null;
   search: string;
   onSearchChange: (search: string) => void;
-  // The branch's commits, or the search's.
   body: ReactNode;
-  // The reword dialog, while one is open (useCommitActions).
   dialog?: ReactNode;
 }) {
   return (
@@ -57,10 +51,6 @@ export function HistoryListView({
   );
 }
 
-// A ref, drawn as a line across the list at the commit it points to,
-// like a "new messages" line: its name, the rule, and its one move.
-// `picker` takes the name's place where the ref can be changed, the
-// tip then on the icon alone.
 export function RefLineView({
   icon,
   name,
@@ -102,13 +92,10 @@ export function RefLineView({
   );
 }
 
-// A ref's line with nothing to do: the remote has it all.
 export function UpToDateView() {
   return <span className="text-2xs text-muted-foreground">Up to date</span>;
 }
 
-// A split's leading line (its ref line), the two sides to pick between,
-// and the move that brings them together.
 export function SplitHeaderView({
   refLine,
   side,
@@ -122,7 +109,6 @@ export function SplitHeaderView({
   onSide: (side: "here" | "remote") => void;
   hereCount: number;
   remoteLabel: string;
-  // The branch's sync (WorktreeSyncPill).
   pill: ReactNode;
 }) {
   return (
@@ -146,8 +132,6 @@ export function SplitHeaderView({
   );
 }
 
-// The branch's whole diff, picked like a commit. How far the primary
-// branch has moved on since is the footer's to say, beside its sync.
 export function BranchChangesRowView({
   base,
   own,
@@ -184,7 +168,6 @@ export function BranchChangesRowView({
   );
 }
 
-// The fold over the history before the branch.
 export function EarlierToggleView({
   open,
   onToggle,
@@ -208,7 +191,6 @@ export function EarlierToggleView({
   );
 }
 
-// The next page of commits, on request.
 export function ShowMoreView({
   pending,
   onLoad,
@@ -233,7 +215,6 @@ export function NoteView({
   waiting = false,
 }: {
   children: ReactNode;
-  // For a read under way.
   waiting?: boolean;
 }) {
   return (

@@ -1,10 +1,3 @@
-// The desktop window's links: the shell's calls (dialogs, the window,
-// the menu, the account) over the port the preload hands over
-// (shared/ipc/shell.ts), and the host's, every other, over the loopback
-// this machine's host serves its windows (shared/remote/hostLink.ts),
-// dialed at the address the shell answers. A peer's host is reached
-// through the hub bridge (shared/hub/bridgeHandlers.ts), never by
-// swapping these.
 import { isHostSide } from "@shigomori/contracts/link";
 import { callOf, channelOf } from "@shigomori/contracts/contract";
 import {
@@ -41,7 +34,7 @@ export const layer = (bridge: ElectronBridge): Layer.Layer<ClientLinks> =>
       });
       const shell = yield* shellLink(port);
       const runFork = yield* FiberSet.makeRuntime<never>();
-      // The shell is this window's own build.
+      // The shell is this window's own build, so its pushes need no decoding.
       const restarts = followHostRestarts(
         shell.pushes(
           channelOf(callOf(windowContract, "hostRestarted")),

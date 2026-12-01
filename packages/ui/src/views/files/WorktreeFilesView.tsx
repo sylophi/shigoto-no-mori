@@ -8,9 +8,6 @@ import { BottomSheet } from "../../primitives/sheet.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { cn } from "../../lib/utils.ts";
 
-// A worktree's files, browsed read-only (WorktreeFiles.tsx binds it):
-// the folder tree taken over into the app sidebar, the header, the
-// picked file filling the page, and on a phone the tree's sheet.
 export function FilesPageView({
   takeover,
   header,
@@ -32,18 +29,13 @@ export function FilesPageView({
   );
 }
 
-// The page's header: its title and the worktree, and the tree's
-// controls once there are files to show.
 export function FilesHeaderView({
   worktreeName,
   controls,
 }: {
   worktreeName: string;
-  // Absent on a peer that shows no files.
   controls: {
-    // A phone's way to the tree, once a file has the page.
     onBrowse: (() => void) | null;
-    // The hide-ignored switch, when the header holds it (a phone).
     hideIgnored: ReactNode;
     onRefresh: () => void;
   } | null;
@@ -86,8 +78,6 @@ export function FilesHeaderView({
   );
 }
 
-// Whether the tree leaves ignored files out. Beside the tree: the
-// sidebar's back row, or the header on a phone.
 export function HideIgnoredToggleView({
   hidden,
   onToggle,
@@ -108,8 +98,6 @@ export function HideIgnoredToggleView({
   );
 }
 
-// What the page holds in place of a file: a peer's note, or the ask to
-// pick one.
 export function FilesNoteView({ peerNote }: { peerNote: string | null }) {
   return peerNote !== null ? (
     <CenteredMessage className="px-6 text-center">{peerNote}</CenteredMessage>
@@ -120,7 +108,6 @@ export function FilesNoteView({ peerNote }: { peerNote: string | null }) {
   );
 }
 
-// The tree as a phone's bottom sheet, once a file has the page.
 export function FilesTreeSheetView({
   open,
   onOpenChange,

@@ -5,7 +5,6 @@ import {
   useMutation,
 } from "@tanstack/react-query";
 
-// A mutation's input with what stops its run.
 export type Abortable<V> = V & { abort: AbortController };
 
 const start = <V extends object>(input: V): Abortable<V> => ({
@@ -13,10 +12,8 @@ const start = <V extends object>(input: V): Abortable<V> => ({
   abort: new AbortController(),
 });
 
-// useMutation whose runs can be stopped: `mutationFn` is handed its
-// run's signal, and `cancel` stops the latest run, which then fails as
-// React Query's cancel (no toast reports it). A run that finished first
-// lands as it would.
+// A stopped run fails as React Query's cancel, so no toast reports it. A
+// run that finished first lands as it would.
 export function useAbortableMutation<A, V extends object>({
   mutationFn: run,
   ...rest

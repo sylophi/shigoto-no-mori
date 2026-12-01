@@ -3,9 +3,6 @@ import { Radio } from "lucide-react";
 import { PAGE_BODY } from "../shared/PageShellView.tsx";
 import { PageHeaderView } from "../shared/PageHeaderView.tsx";
 
-// Everything running right now, across the account, on one page
-// (LivePage.tsx gathers it): each worktree with something live is a
-// card, filed under its device.
 export function LivePageView({
   eyebrow,
   trailing,
@@ -13,11 +10,9 @@ export function LivePageView({
   children,
 }: {
   eyebrow: string;
-  // Stop all scripts, while there are any to stop.
   trailing: ReactNode;
   // "loading" holds the body empty until every device has answered.
   state: "loading" | "quiet" | "devices";
-  // The devices' sections (LiveDeviceSectionView).
   children: ReactNode;
 }) {
   return (
@@ -39,12 +34,11 @@ export function LivePageView({
   );
 }
 
-// One device's cards, under its heading when there is more than one.
 export function LiveDeviceSectionView({
   heading,
   children,
 }: {
-  // The device's heading (DeviceHeadingView), or null with one device.
+  // Null with one device.
   heading: ReactNode;
   children: ReactNode;
 }) {
@@ -61,7 +55,6 @@ export function LiveDeviceSectionView({
   );
 }
 
-// Nothing live anywhere: say what would show here.
 function Quiet() {
   return (
     <div className="flex flex-col items-center gap-3 py-16 text-center">

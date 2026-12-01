@@ -1,5 +1,3 @@
-// The inbox's row (InboxRow binds it): the tree's row
-// (WorktreeEntryView) with the project and the time over it.
 import type { ComponentProps, ReactNode } from "react";
 import { SimpleTooltip } from "../../../primitives/tooltip.tsx";
 import { RelativeDate } from "../../../primitives/relative-date.tsx";
@@ -27,30 +25,12 @@ export interface InboxRowProps {
   project: Project;
   pr: PullRequest | undefined;
   stack: StackPosition | null;
-  // The peer this worktree lives on, or undefined for this machine's own.
   device: SidebarDeviceBadge | undefined;
   mirror?: SidebarDeviceBadge;
   mirrorWorktreeId?: string;
   shelf: InboxShelf | null;
 }
 
-// The inbox row answers a different question from the tree row. In the
-// tree you already know the project, so its row is this one without
-// the project line. Here every row comes from somewhere else and you're
-// triaging: which repo, which branch, what state it's in, and when it
-// last moved. The row itself is the tree's (WorktreeEntry), with the
-// project and the time over it.
-//
-//   [icon] project                                  14m ago
-//   feat/the-branch
-//   [kind] dirname                             ±3  ↑2  #142
-//
-// Right-click opens the worktree's menu (WorktreeMenuView), led by the
-// way to its project in the tree, where the project's own actions hang
-// off its header. A peer's row wears its device badge beside the
-// project name, opens under that device's route, and scopes the menu to
-// the peer. Asleep, or taking no commands from here, it keeps the row
-// (last known state) and the menu only what reads it.
 export function InboxRowView({
   worktree,
   project,
@@ -64,7 +44,6 @@ export function InboxRowView({
   ...button
 }: Omit<InboxRowProps, "mirrorWorktreeId"> & {
   entry: WorktreeEntry;
-  // The project's icon (ProjectIcon), read off the device it lives on.
   projectIcon: ReactNode;
 } & Omit<ComponentProps<"button">, "children">) {
   const { marks } = entry;
@@ -100,10 +79,6 @@ export function InboxRowView({
   );
 }
 
-// Right end of the context line: normally "when did this last move",
-// which is what the inbox sorts on. A running script or a delete in
-// flight displaces it. Those are happening now, so they outrank a
-// timestamp. The terminals' mark leads either, until a delete.
 function TrailingSlot({
   worktree,
   look,

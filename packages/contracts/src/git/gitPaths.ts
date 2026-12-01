@@ -1,11 +1,6 @@
-// Pure helpers for matching repo-relative paths against git's ignored-path
-// listings. Shared so the renderer's carry-over picker and the host's
-// .worktreeinclude resolution agree on what "gitignored" means.
+// Shared so the carry-over picker and .worktreeinclude resolution agree on what "gitignored" means.
 
-// A path is gitignored if it appears in the leaf list directly, if its
-// directory form (path + "/") does, or if any ancestor folder is a fully
-// ignored directory (entry with trailing slash). Mirrors how `git
-// check-ignore` resolves nested paths against `--directory` output.
+// Mirrors how `git check-ignore` resolves nested paths against `--directory` output.
 export function makeIgnoreMatcher(
   paths: readonly string[],
 ): (relative: string) => boolean {
@@ -22,8 +17,6 @@ export function makeIgnoreMatcher(
   };
 }
 
-// Collapse duplicate separators and trailing slashes before comparing
-// stored entry paths against git output.
 export function normalizeRelPath(p: string): string {
   return p
     .split("/")

@@ -1,8 +1,3 @@
-// The cross-device verbs over Transfer, which the running
-// app carries out: send and bring move a worktree, mirror keeps a copy
-// in step, unmirror stops one, projects clone sets a project up on a
-// device that lacks it, mirrors and devices list. The remote
-// listing (`list --remote`, `--from`) is here too.
 import type { ControlDevice } from "@shigomori/contracts/modules/control";
 import * as Transfer from "../Transfer.ts";
 import * as Effect from "effect/Effect";
@@ -23,7 +18,6 @@ import {
 } from "../here.ts";
 import { emit, note, out, Output, renderTable, styles } from "../output.ts";
 
-// A flag: absent, or given (blank included).
 const raw = (flag: Option.Option<string>) => Option.getOrUndefined(flag);
 
 const transferFlags = {
@@ -39,7 +33,6 @@ const transferFlags = {
 
 type TransferInput = Command.Command.Config.Infer<typeof transferFlags>;
 
-// Each step once on stderr, or every frame as an event under --json.
 const onProgress = Effect.map(
   Effect.service(Output),
   ({ json, stderrColor }): Transfer.OnProgress =>
@@ -51,11 +44,8 @@ const onProgress = Effect.map(
           : note(styles(stderrColor).dim(`  ${line}`)),
 );
 
-// A finished transfer or clone: the story on stderr and the copy's path
-// alone on stdout, as create's, so `cd "$(sm bring <name>)"` works. A
-// copy on another device (`elsewhere`) has no path here, so it is part
-// of the story. It exits 3 with a caveat, which a script mustn't read
-// as a clean run.
+// Only the copy's path goes to stdout, so `cd "$(sm bring <name>)"` works. A caveat exits 3,
+// which a script mustn't read as a clean run.
 const report = (finished: {
   readonly document: { readonly caveats: readonly string[] };
   readonly headline: string;
@@ -246,9 +236,7 @@ export const mirrors = Command.make("mirrors", { rest }, (input) =>
   }),
 );
 
-// What a device's block says in the devices table, beside the host's
-// words for the verb it refuses (host/lib/control/plan.ts BLOCK_REASON):
-// one per reason the contract names.
+// One per reason the contract names, beside the host's BLOCK_REASON words.
 const BLOCKS: Readonly<Record<NonNullable<ControlDevice["block"]>, string>> = {
   offline: "not connected",
   "not-sharing": "doesn't share with other devices",
@@ -302,8 +290,6 @@ export const devices = Command.make("devices", {}, (input) =>
   Command.withSubcommands([...accessSwitches, ...deviceCommands]),
 );
 
-// list --remote [--from <device>]: the project's worktrees on the other
-// devices, the names bring and mirror --from take.
 export const listRemote = (input: {
   readonly project: Option.Option<string>;
   readonly projectId: Option.Option<string>;
@@ -319,8 +305,7 @@ export const listRemote = (input: {
       },
     );
     const { json, stdoutColor, stderrColor } = yield* Effect.service(Output);
-    // In both modes: an empty list mustn't read as nothing there when a
-    // device simply wasn't asked.
+    // In both modes, so an empty list doesn't read as nothing there when a device wasn't asked.
     for (const name of listed.unreachable) {
       yield* note(
         styles(stderrColor).yellow(

@@ -1,18 +1,7 @@
-// Makes the Windows installer and the package its updates install with
-// Velopack's vpk (.config/dotnet-tools.json pins it), from the app
-// `electron-forge package` laid out in out/. Both land in
-// out/make/velopack/: the Setup.exe a person runs and the full .nupkg
-// the updater downloads (packages/engine/src/updater/velopack.ts). The
-// app installs per user into %LOCALAPPDATA%\<package id>
-// (windowsInstall.ts), with shortcuts on the desktop and in a Start
-// menu folder named for the publisher. The shortcuts carry the app user
-// model id Electron gives an app with Update.exe beside its folder, so
-// a pinned shortcut, the running app and its notifications are one
-// app's. SM_FLAVOR makes a test flavor's, as for the app. Updates run
-// the Update.exe an install began with, so a newer vpk's reaches only
-// new installs.
-//
-// Run: pnpm package:windows
+// The shortcuts carry the app user model id Electron gives an app with
+// Update.exe beside its folder, so a pinned shortcut, the running app and
+// its notifications are one app's. Updates run the Update.exe an install
+// began with, so a newer vpk's reaches only new installs.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

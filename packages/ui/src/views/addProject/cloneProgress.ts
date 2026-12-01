@@ -5,9 +5,8 @@ import type {
 import { formatBytes } from "../../lib/formatBytes.ts";
 import { byteRatio } from "../worktreeDetail/flow/pullSteps.ts";
 
-// Each step's share of the bar: the download is most of a clone. The
-// remote counts and then compresses, each from 0 to 100, so its percent
-// moves neither the bar nor the caption.
+// The download is most of a clone. The remote counts and then compresses,
+// each from 0 to 100, so its percent moves neither the bar nor the caption.
 const SPANS: Record<CloneProgress["step"], readonly [number, number]> = {
   remote: [0, 0],
   receiving: [0, 0.85],
@@ -22,7 +21,6 @@ const WORDS: Record<CloneProgress["step"], string> = {
   checkout: "Checking out files",
 };
 
-// A clone's progress as ProgressPanelView draws it.
 export function cloneProgressBar({ step, percent, bytes }: CloneProgress) {
   const [from, to] = SPANS[step];
   return {
@@ -34,8 +32,6 @@ export function cloneProgressBar({ step, percent, bytes }: CloneProgress) {
   };
 }
 
-// A clone of another device's project, the same way: the repo is most of
-// it, and the carry-over files (when it has any) the rest.
 export function cloneFromDeviceProgressBar(progress: CloneFromDeviceProgress) {
   const { step, bytes, totalBytes } = progress;
   const files = step === "files";

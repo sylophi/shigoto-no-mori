@@ -7,7 +7,6 @@ import {
 import { keepTouched } from "../hooks/useDirtyForm.ts";
 import type { ConfigureFormState } from "../views/configure/ConfigureFormView.tsx";
 
-// The Configure form's state for a project's settings, and back.
 export function fromConfig(
   config: ShigomoriConfig | null,
   resolvedDefaultBranch: string,
@@ -58,9 +57,6 @@ export function toConfig(
   };
 }
 
-// The settings this form edits that differ between two of its documents,
-// each as `after` has it, or null for one it left out: what a save
-// changes, and nothing it didn't touch.
 export function patchOf(
   before: ShigomoriConfig,
   after: ShigomoriConfig,
@@ -81,15 +77,9 @@ export function patchOf(
   ) as ProjectSettingsPatch;
 }
 
-// The form's snapshot once a Save of `form` over `saved` landed, `prev`
-// being the snapshot by then: only the fields the Save carried advance,
-// as persisted, not as the raw form had them. toConfig drops
-// half-filled launcher rows and normalizes fields, and snapshotting the
-// raw form would mark those leftovers clean, so the post-save refetch
-// would reseed them away. Both sides are normalized, so a field stored
-// in another shape than the form's (an empty list, a padded branch) is
-// not taken for one the Save carried, and a change made elsewhere while
-// the Save was out stays.
+// Only the fields the Save carried advance, as persisted. Snapshotting the raw form would mark
+// toConfig's dropped leftovers clean, and the refetch would reseed them away.
+// A change made elsewhere while the Save was out stays.
 export function snapshotAfterSave(
   original: ShigomoriConfig | null,
   resolvedDefaultBranch: string,
@@ -110,12 +100,7 @@ const byPath = (entries: readonly CarryOverEntry[]) =>
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-// A Configure draft over a config that changed elsewhere (the terminal,
-// a peer, a worktree create dropping what .worktreeinclude covers): the
-// fields it left alone take the new config, and its carry-over list
-// takes the draft's own adds, removals and mode changes per path over
-// the new list. An entry removed elsewhere stays removed, a mode the
-// draft gave it with it.
+// Carry-overs take the draft's own adds, removals and mode changes per path over the new list.
 export function rebaseConfigureDraft(
   form: ConfigureFormState,
   saved: ConfigureFormState,

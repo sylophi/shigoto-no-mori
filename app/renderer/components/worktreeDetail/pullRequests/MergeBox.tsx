@@ -49,7 +49,6 @@ export function MergeBox({
     runDisableAutoMerge,
   } = useMergeBox({ worktree, pr, repoConfig, lastMergeMethod, stack });
   const canMerge = activeMethod !== null;
-  // A peer that takes no commands from here gets the status alone.
   const { canCommand } = useCommandAccess();
   const rowRef = useRef<HTMLDivElement>(null);
   const verdict = describeMergeVerdict(pr, status, mode === "armed");
@@ -57,10 +56,6 @@ export function MergeBox({
   const compact = useCompactChips(rowRef, reviewsSaid, canMerge && canCommand);
   const [closing, setClosing] = useState(false);
 
-  // The merge box's one status (or why there's no merge button, with
-  // the checks beside it), then the reviews. Items of the row they sit
-  // in, so a chip that doesn't fit wraps beside the buttons rather than
-  // onto a line of its own.
   return (
     <>
       <MergeBoxView
@@ -109,13 +104,9 @@ export function MergeBox({
   );
 }
 
-// Which chips keep their icon alone, their words in the tooltip: when
-// the row can't hold everything on one line with them, the reviews'
-// words go first, then the status's. Each one's width is kept from
-// when it last showed, so the answer doesn't flip back and forth as
-// the words come and go. `reviewsSaid`: the reviews show no words
-// anyway (the status says them), so they make no room. `present`: the
-// row is drawn (the box has a merge button), so there is one to watch.
+// When the row can't hold everything on one line, the reviews' words go
+// first, then the status's. Widths are kept from when each last showed, so
+// the answer doesn't flip back and forth as the words come and go.
 function useCompactChips(
   rowRef: React.RefObject<HTMLElement | null>,
   reviewsSaid: boolean,
@@ -133,7 +124,6 @@ function useCompactChips(
         row.querySelector<HTMLElement>(`[data-${key}-label]`);
       for (const key of ["reviews", "status"] as const) {
         const el = label(key);
-        // The words and the chip's gap before them.
         if (el?.parentElement) {
           widths.current[key] = el.scrollWidth + gapOf(el.parentElement);
         }
@@ -141,7 +131,6 @@ function useCompactChips(
       const reviews = reviewsSaid ? 0 : widths.current.reviews;
       const status = widths.current.status;
       const items = [...row.children] as HTMLElement[];
-      // The row's width as if every word showed.
       const full =
         items.reduce((sum, el) => sum + el.offsetWidth, 0) +
         gapOf(row) * (items.length - 1) +
@@ -158,8 +147,8 @@ function useCompactChips(
       check();
     };
     watch();
-    // A chip that swaps its element (the checks arriving) or its words
-    // resizes nothing already watched, and nor does a font loading.
+    // A chip that swaps its element or its words resizes nothing already
+    // watched, and nor does a font loading.
     const mutations = new MutationObserver(watch);
     mutations.observe(row, {
       childList: true,

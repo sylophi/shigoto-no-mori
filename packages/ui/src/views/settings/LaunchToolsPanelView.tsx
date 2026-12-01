@@ -20,18 +20,10 @@ import { useLauncherListEditor } from "../../hooks/useLauncherListEditor.ts";
 import { DetectedToolsSectionView } from "./DetectedToolsSectionView.tsx";
 import { ToggleRowView } from "../shared/ToggleRowView.tsx";
 
-// The editor setting's value for no editor: a file opens with its
-// default app.
 const DEFAULT_APP = "default";
 
-// The Launch tools tab: what the Launch section on THIS machine offers.
-// The keys it edits (launchers, hiddenLaunchers, launchScripts,
-// terminal, editor) live in this device's config like the per-device toggles
-// do, but launching is local by nature (a tool is detected here and
-// opens here), so the page files them under "Client" and never offers
-// them for a peer.
-// launchScripts also decides the script pills this window shows on a
-// peer's worktree page, still read from this machine's config.
+// Launching is local by nature (a tool is detected and opens here), so these
+// settings are never offered for a peer.
 export function LaunchToolsPanelView({
   form,
   setForm,
@@ -39,13 +31,10 @@ export function LaunchToolsPanelView({
 }: {
   form: DeviceFormState;
   setForm: Dispatch<SetStateAction<DeviceFormState>>;
-  // The tools this machine knows of, installed or not.
   detected: readonly DetectedLauncher[];
 }) {
   const availableTools = detected.filter((d) => d.available);
   const missingTools = detected.filter((d) => !d.available);
-  // The app's own terminal, then the installed terminal apps, in
-  // TERMINAL_IDS order, with the catalog's labels and icons.
   const terminals = [
     {
       value: "app" as const,
@@ -62,8 +51,6 @@ export function LaunchToolsPanelView({
     })),
   ];
 
-  // The installed editors, after the default app that opens a file
-  // while none is picked.
   const editors = [
     { value: DEFAULT_APP, label: "Default app" },
     ...availableTools
@@ -114,8 +101,8 @@ export function LaunchToolsPanelView({
           </SectionIntro>
           <SegmentedControl
             aria-label="Editor"
-            // A picked editor since uninstalled opens files with
-            // the default app, so that's what reads as picked.
+            // A picked editor since uninstalled opens files with the default
+            // app, so that reads as picked.
             value={
               editors.find((e) => e.value === form.editor)?.value ?? DEFAULT_APP
             }
@@ -191,7 +178,6 @@ export function LaunchToolsPanelView({
   );
 }
 
-// A tool's icon and name, as a picker option.
 function ToolLabel({ entry }: { entry: DetectedLauncher }) {
   return (
     <>
@@ -201,8 +187,6 @@ function ToolLabel({ entry }: { entry: DetectedLauncher }) {
   );
 }
 
-// Static pill for a supported-but-not-installed tool. Detected tools are
-// interactive toggles instead. See DetectedToolsSectionView.
 function ToolPill({ entry }: { entry: DetectedLauncher }) {
   return (
     <SimpleTooltip tip="Not installed">

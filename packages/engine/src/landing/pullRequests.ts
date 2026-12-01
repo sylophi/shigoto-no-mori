@@ -1,4 +1,3 @@
-// Landing's pull requests: finding a worktree's, its checks and merge state, and the wait for a merge to go through.
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -44,8 +43,6 @@ export const makePullRequests = Effect.gen(function* () {
       binary,
     });
 
-  // The explicit flag, else the project's last method while still
-  // allowed, else the repo's first.
   const resolveMethod = (
     project: RegisteredProject,
     flag: MergeMethod | undefined,
@@ -72,16 +69,13 @@ export const makePullRequests = Effect.gen(function* () {
       return pickMergeMethod(allowed, settings?.["lastMergeMethod"]) ?? first;
     });
 
-  // Best effort, as the app does it.
   const persistMethod = (project: RegisteredProject, method: MergeMethod) =>
     config
       .set(Config.projectScope(project), "lastMergeMethod", method)
       .pipe(Effect.ignore);
 
-  // A stacked PR refuses the plain merge: only GitHub's own stack merge
-  // lands it, and it lands every open PR under it too. So it is honoured
-  // only for the lowest open PR of its stack. Any other failure is
-  // reported as it came.
+  // A stacked PR refuses the plain merge: GitHub's stack merge lands it and
+  // every open PR under it, so it is honoured only for the lowest open PR.
   const mergeStackedAlone = (
     repo: string,
     number: number,
@@ -105,8 +99,6 @@ export const makePullRequests = Effect.gen(function* () {
       return yield* mergeStackAsync(repo, number, method, reporter);
     });
 
-  // GitHub's own stack merge. Answers whether a merge queue took the
-  // stack instead of landing it, which is said as it happens.
   const mergeStackAsync = (
     repo: string,
     number: number,
@@ -124,12 +116,9 @@ export const makePullRequests = Effect.gen(function* () {
       return true;
     });
 
-  // A merge gh accepted doesn't always end the way it was asked to:
-  // --auto merges at once when the verdict has moved since the lookup,
-  // and on a base branch with a merge queue either merge queues the PR.
-  // So the outcome is read back off the PR rather than assumed. A read
-  // that fails is never taken for a merge: the wait then reads the PR
-  // until GitHub has merged it.
+  // --auto merges at once when the verdict moved since the lookup, and a
+  // merge queue queues either merge, so the outcome is read back. A failed
+  // read is never taken for a merge.
   const readBack = (repo: string, number: number, asked: MergeOutcome) =>
     github.mergeProgress(repo, number).pipe(
       Effect.map((after): MergeOutcome =>
@@ -146,10 +135,6 @@ export const makePullRequests = Effect.gen(function* () {
       ),
     );
 
-  // Waits for a PR that didn't merge on the spot (auto-merge armed, or a
-  // merge queue took it) until GitHub merges it. Every other way out is
-  // an error naming what the PR needs, and the command to run again once
-  // it's dealt with.
   const awaitMerge = (
     repo: string,
     pr: PullRequestSummary,
@@ -225,7 +210,6 @@ export const makePullRequests = Effect.gen(function* () {
       }
     });
 
-  // `gh pr merge`, with the stacked-PR fallback.
   const mergeNow = (
     repo: string,
     number: number,
@@ -246,8 +230,6 @@ export const makePullRequests = Effect.gen(function* () {
       }),
     );
 
-  // The method picked, the PR landed as its verdict allows, the pick
-  // kept for next time.
   const execMerge = (
     project: RegisteredProject,
     pr: PullRequestSummary,
@@ -301,7 +283,6 @@ export const makePullRequests = Effect.gen(function* () {
       return outcome;
     });
 
-  // The PR lookup and the repo's settings are independent round trips.
   const mergeTarget = (
     repo: string,
     find: Effect.Effect<

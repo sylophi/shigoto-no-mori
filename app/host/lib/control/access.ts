@@ -1,8 +1,3 @@
-// This device's switches on the account page, read and set from a
-// terminal (control:access, control:setAccess). Each is kept where the
-// page keeps it: sharing in the device settings, the command switch on
-// the account's record and keeping it reachable with the app, those two
-// by the shell.
 import type { controlContract } from "@shigomori/contracts/modules/control";
 import type { EffectHandlers } from "@shigomori/contracts/types";
 import type { HandlerContext } from "@shared/ipc/transport";
@@ -32,8 +27,8 @@ export const access: Handler["access"] = () =>
     };
   });
 
-// The answer is the switches as set: the shell's report of the command
-// switch can reach the host after it.
+// Answers the switches as set: the shell's report of the command switch can
+// reach the host after it.
 export const setAccess: Handler["setAccess"] = (patch, ctx) =>
   Effect.gen(function* () {
     const { share, control, keepReachable } = patch;

@@ -14,16 +14,12 @@ interface CarryOverPickerModalProps {
   projectId: string;
   projectPath: string;
   selectedPaths: Set<string>;
-  // True when .worktreeinclude already copies the path into every new
-  // worktree, so offering a manual entry would be futile (it gets
-  // auto-removed at the next creation).
+  // A manual entry for a covered path gets auto-removed at the next creation.
   isCovered: (relative: string) => boolean;
   onPick: (entry: CarryOverEntry) => void;
   onClose: () => void;
 }
 
-// The carry-over picker: the shared folder browser over the union of
-// every checkout, each ignored row offering Symlink and Copy.
 export function CarryOverPickerModal({
   projectId,
   projectPath,

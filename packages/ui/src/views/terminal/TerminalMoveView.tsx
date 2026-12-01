@@ -1,5 +1,3 @@
-// The picked terminal's move to another worktree: a button in the tab
-// row that opens a search of the worktrees it can go to.
 import { noMatch } from "@shigomori/contracts/words";
 import { useState } from "react";
 import { Combobox } from "@base-ui/react/combobox";
@@ -13,8 +11,6 @@ import {
 import { IconButton } from "../../primitives/icon-button.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 
-// A worktree the terminal can move to: what its work is called, and its
-// folder's name.
 export type MoveTarget = {
   readonly id: string;
   readonly label: string;

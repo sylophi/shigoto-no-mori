@@ -1,6 +1,3 @@
-// The diff pages over the fixtures: happy-hummingbird's uncommitted
-// changes with the commit box under its list, one of its commits with
-// its moves, and the pages' other pieces.
 import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs";
 import type { ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
@@ -97,18 +94,15 @@ const HUNKS = {
   onDiscard: noop,
 };
 
-// A diff page in the window, one file in the pane.
 function diffPage({
   sidebar,
   header,
   shown,
   hunks,
 }: {
-  // The file list, as the page's sidebar holds it.
   sidebar: ReactNode;
   header: ReactNode;
   shown: FileDiffMetadata | undefined;
-  // The changes page's hunk ticks.
   hunks?: typeof HUNKS;
 }) {
   return (
@@ -153,7 +147,6 @@ function diffPage({
   );
 }
 
-// A changed image's two sides, as its blobs read.
 function SceneMediaDiff({ fileDiff }: { fileDiff: FileDiffMetadata }) {
   const sides = [
     ["old", fileDiff.prevObjectId],
@@ -220,7 +213,6 @@ const branchBar = (
   />
 );
 
-// happy-hummingbird's uncommitted changes, its first file picked.
 export function ChangesPageScene() {
   const last = HUM.recentCommits[0];
   return diffPage({
@@ -282,8 +274,6 @@ export function ChangesPageScene() {
   });
 }
 
-// One of happy-hummingbird's commits: its files in the History tab's
-// place, the first of them shown.
 export function CommitPageScene() {
   const commit = HUM.recentCommits[0];
   const files = filesOf(FAKE_DIFF);
@@ -362,10 +352,6 @@ export function CommitPageScene() {
   });
 }
 
-// The pages' other pieces: their titles, the pane's other states, a
-// hunk's bar, a commit only the remote has, and the phone's file sheet
-// (closed: a sheet opens over the window), and a discard's dialog drawn
-// in place.
 export function DiffPartsScene() {
   const group = HUNKS.changes[0];
   return (

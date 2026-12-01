@@ -3,11 +3,8 @@ import * as Schema from "effect/Schema";
 import { push, defineContract, invoke, view } from "../contract.ts";
 import { VoidSchema } from "../schemas/index.ts";
 
-// Whether this device shares with the account's other devices at all,
-// the switch on its account page (the device setting
-// shareWithDevices). Off, its device link refuses every call a peer
-// makes, reads included, and pushes peers nothing (SharingGate,
-// link.ts), so they see a device with nothing on it.
+// Off, the device link refuses every call a peer makes, reads included, and
+// pushes peers nothing.
 export const sharingContract = defineContract(
   "sharing",
   { scope: "host", version: CORE_VERSION },
@@ -15,8 +12,6 @@ export const sharingContract = defineContract(
   invoke("read", VoidSchema, Schema.Boolean, { remote: false, gated: false }),
   view("watch", VoidSchema, Schema.Boolean, { remote: false, gated: false }),
   invoke("set", Schema.Boolean, VoidSchema, { remote: false, gated: true }),
-  // The switch as it now stands. A peer hears it whether or not this
-  // device shares, beside the welcome's sharesData: it is
-  // how the peer's status follows the switch (HubStatus.peerSharesData).
+  // A peer hears it whether or not this device shares.
   push("changed", Schema.Boolean, { remote: true }),
 );

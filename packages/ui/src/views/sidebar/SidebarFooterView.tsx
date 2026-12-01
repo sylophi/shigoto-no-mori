@@ -1,7 +1,3 @@
-// The sidebar's footer (SidebarFooter binds it): what both views share,
-// the layout toggle and the app-level actions. Anything that only
-// answers a question the project tree asks lives in the toolbar, above
-// the tree. While arranging, the bar holds only the way out of it.
 import type { ReactNode } from "react";
 import {
   CircleQuestionMark,
@@ -46,10 +42,7 @@ export function SidebarFooterView({
   toggle,
   actions,
 }: {
-  // Set while arranging the projects.
   onDoneArranging?: () => void;
-  // The view toggle (SidebarViewToggleView) and the page-nav cluster
-  // (SidebarNavActionsView).
   toggle: ReactNode;
   actions: ReactNode;
 }) {
@@ -88,9 +81,6 @@ const VIEW_OPTIONS = [
   },
 ] as const satisfies ReadonlyArray<SegmentedOption<SidebarView>>;
 
-// The inbox / projects flip. Both shells' footers carry it. The phone
-// layout has the two views as tabs instead. aria-keyshortcuts gives
-// assistive tech the keys that flip it (the keymap's, Tab).
 export function SidebarViewToggleView({
   view,
   onChange,
@@ -117,15 +107,8 @@ export interface LiveActivityMark {
   label: string;
 }
 
-// The footer's page-nav cluster (Live, Projects, Settings). Projects is
-// the home page's grid, where a fresh window opens, and the footer is
-// the one bar both sidebar views show. Devices and tidying are sections
-// of Settings. A hostless client's home is the Devices page, so its
-// Devices button stands where Projects would: always there, since
-// unconfigured or signed out the page itself explains the state.
-// Live wears a dot per kind of thing live, stacked, and its tip opens
-// at once to name them. Settings wears a dot while any device holds an
-// update this window could install.
+// A hostless client's Devices button is always there: unconfigured or
+// signed out, the page itself explains the state.
 export function SidebarNavActionsView({
   hasLocalHost,
   pathname,
@@ -134,7 +117,6 @@ export function SidebarNavActionsView({
   onNavigate,
 }: {
   hasLocalHost: boolean;
-  // The page on screen, whose button lights.
   pathname: string;
   live: readonly LiveActivityMark[];
   updateReady: boolean;
@@ -215,8 +197,6 @@ export function SidebarNavActionsView({
   );
 }
 
-// The guide's menu, opening up from the footer: what the guide is for,
-// and an item for each agent installed here.
 export function SidebarGuideMenuView({
   choices,
   onPick,
@@ -241,7 +221,6 @@ export function SidebarGuideMenuView({
   );
 }
 
-// Each harness asks for a terminal when there are any to ask between.
 export function SidebarGuideMenuItemsView({
   choices: { harnesses, terminals },
   onPick,
@@ -284,9 +263,7 @@ export function SidebarGuideMenuItemsView({
   );
 }
 
-// One shape for the sidebar's route buttons: icon, and the active
-// highlight on the page's own path. The match is exact, so Projects
-// ("/") doesn't light on every page.
+// An exact match, so Projects ("/") doesn't light on every page.
 function NavIconButton({
   active,
   onClick,

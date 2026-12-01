@@ -1,6 +1,4 @@
-// A terrier project's id: UUID-shaped from sha256 of its path,
-// uppercased like every CLI-minted id. Fixed for good: a project's
-// settings and the app's caches are keyed by it.
+// Fixed for good: a project's settings and the app's caches are keyed by it.
 import { createHash } from "node:crypto";
 
 export function terrierProjectId(path: string): string {

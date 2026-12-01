@@ -1,5 +1,4 @@
-// Each crosses every wire as its tag and fields and decodes back into
-// the same class, so callers tell them apart by tag, never by text.
+// Callers tell these apart by tag, never by message text.
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
@@ -7,7 +6,6 @@ export function errorMessageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-// What a wire sends beside the message, so the far side keys on a code.
 export function errorCodeOf(error: unknown): string | undefined {
   return Predicate.hasProperty(error, "code") && typeof error.code === "string"
     ? error.code
@@ -69,7 +67,6 @@ export class NoDirectConnectionError extends Schema.TaggedError<NoDirectConnecti
 
 export const isNoDirectConnectionError = Schema.is(NoDirectConnectionError);
 
-// The convert page forces on the next click.
 export class ConvertRefusedError extends Schema.TaggedError<ConvertRefusedError>()(
   "ConvertRefusedError",
   { refusal: Schema.Literals(["uncommitted-changes", "status-unreadable"]) },
@@ -105,8 +102,7 @@ export class BranchNotMergedError extends Schema.TaggedError<BranchNotMergedErro
 
 export const isBranchNotMergedError = Schema.is(BranchNotMergedError);
 
-// The rebase and the merge both stopped and were aborted, so the
-// worktree is as it was.
+// Both the rebase and the merge were aborted, so the worktree is unchanged.
 export class SyncConflictsError extends Schema.TaggedError<SyncConflictsError>()(
   "SyncConflictsError",
   { ref: Schema.String },
@@ -120,8 +116,7 @@ export const isSyncConflictsError = Schema.is(SyncConflictsError);
 
 export class CommandRefusedError extends Schema.TaggedError<CommandRefusedError>()(
   "CommandRefusedError",
-  // The peer that refused, which the asking client fills in: the
-  // refusing peer sends none.
+  // Filled in by the asker. The refusing peer sends none.
   { deviceId: Schema.optional(Schema.String) },
 ) {
   override get message(): string {
@@ -131,7 +126,6 @@ export class CommandRefusedError extends Schema.TaggedError<CommandRefusedError>
 
 export const isCommandRefusedError = Schema.is(CommandRefusedError);
 
-// A refusal named for the device that refused, where the asker knows it.
 export const refusalNamed = <E>(
   error: E,
   deviceId: string,
@@ -151,12 +145,10 @@ export class NotSharingError extends Schema.TaggedError<NotSharingError>()(
 
 export const isNotSharingError = Schema.is(NotSharingError);
 
-// A device's no to this one: a switch on that device (its command
-// access, its sharing) that may flip back, not a failure.
+// A switch on that device that may flip back, not a failure.
 export const isPeerRefusal = (error: unknown): boolean =>
   isCommandRefusedError(error) || isNotSharingError(error);
 
-// The message is the reason's marker.
 export class ChannelRefusedError extends Schema.TaggedError<ChannelRefusedError>()(
   "ChannelRefusedError",
   {
@@ -174,7 +166,6 @@ export class ChannelRefusedError extends Schema.TaggedError<ChannelRefusedError>
 
 export const isChannelRefusedError = Schema.is(ChannelRefusedError);
 
-// Anything no class above names: the far side's message and errno.
 export class RemoteCallError extends Schema.TaggedError<RemoteCallError>()(
   "RemoteCallError",
   { text: Schema.String, code: Schema.optional(Schema.String) },
@@ -184,8 +175,7 @@ export class RemoteCallError extends Schema.TaggedError<RemoteCallError>()(
   }
 }
 
-// The two builds are on different cores (protocol.ts), so they hold no
-// link. Terminal until one of them updates.
+// Terminal until one side updates.
 export class ProtocolVersionMismatchError extends Schema.TaggedError<ProtocolVersionMismatchError>()(
   "ProtocolVersionMismatchError",
   { hostVersion: Schema.Int, clientVersion: Schema.Int },
@@ -199,15 +189,10 @@ export const isProtocolVersionMismatchError = Schema.is(
   ProtocolVersionMismatchError,
 );
 
-// Which of two devices runs the older build of the app, as one of them
-// reads it: the far end, or this one.
 export const OutdatedSideSchema = Schema.Literals(["peer", "this"]);
 export type OutdatedSide = typeof OutdatedSideSchema.Type;
 
-// A call into a module two devices hold at different versions
-// (link.ts, outdatedModules): the dialing end refuses it before
-// anything is sent. Each device by its id, since the refusal is passed
-// on as it is to a device that is neither.
+// Each device by its id, since the refusal is passed on as is to a third device.
 export class ModuleOutdatedError extends Schema.TaggedError<ModuleOutdatedError>()(
   "ModuleOutdatedError",
   { module: Schema.String, older: Schema.String, newer: Schema.String },
@@ -219,8 +204,7 @@ export class ModuleOutdatedError extends Schema.TaggedError<ModuleOutdatedError>
 
 export const isModuleOutdatedError = Schema.is(ModuleOutdatedError);
 
-// Terminal for the dial: a redial with the same token gets the same
-// answer.
+// Terminal for the dial: a redial with the same token gets the same answer.
 export class LinkRefusedError extends Schema.TaggedError<LinkRefusedError>()(
   "LinkRefusedError",
   {},
@@ -239,12 +223,8 @@ export class LinkUnauthenticatedError extends Schema.TaggedError<LinkUnauthentic
   }
 }
 
-// The hub's rate limiter turned a call away. `retryAfterSeconds` is the
-// hub's Retry-After, which the device list waits out before asking
-// again. Nothing retries it sooner, and a write is not replayed.
-// Raised by the account service, which no peer-served call reaches, so
-// it never crosses a device link to an older build: only the loopback,
-// to the terminal's `sm` of the app's own bundle.
+// Nothing retries it before `retryAfterSeconds`, and a write is not replayed.
+// Only the account service raises it, so it never reaches an older build over a device link.
 export class HubRateLimitedError extends Schema.TaggedError<HubRateLimitedError>()(
   "HubRateLimitedError",
   { retryAfterSeconds: Schema.optional(Schema.Number) },
@@ -257,8 +237,6 @@ export class HubRateLimitedError extends Schema.TaggedError<HubRateLimitedError>
 }
 
 export const isHubRateLimitedError = Schema.is(HubRateLimitedError);
-
-// The hub's refusals of this device.
 
 export class HubCredentialRejectedError extends Schema.TaggedError<HubCredentialRejectedError>()(
   "HubCredentialRejectedError",
@@ -278,7 +256,6 @@ export class HubDeviceRevokedError extends Schema.TaggedError<HubDeviceRevokedEr
   }
 }
 
-// `error` is the hub's own sentence for it.
 export class HubUpdateRequiredError extends Schema.TaggedError<HubUpdateRequiredError>()(
   "HubUpdateRequiredError",
   { floor: Schema.Int, error: Schema.String },
@@ -288,7 +265,7 @@ export class HubUpdateRequiredError extends Schema.TaggedError<HubUpdateRequired
   }
 }
 
-// Terminal until the account changes: a retry can't succeed.
+// Terminal until the account changes.
 export const isHubRefusal = Schema.is(
   Schema.Union([
     HubCredentialRejectedError,
@@ -297,9 +274,6 @@ export const isHubRefusal = Schema.is(
   ]),
 );
 
-// The device hub could not be reached at all: offline, a DNS or TLS
-// failure, or a browser hiding a failed response behind CORS.
-// `detail` is the transport's own words, for the logs.
 export class HubUnreachableError extends Schema.TaggedError<HubUnreachableError>()(
   "HubUnreachableError",
   { detail: Schema.optional(Schema.String) },
@@ -313,8 +287,7 @@ export class HubUnreachableError extends Schema.TaggedError<HubUnreachableError>
 
 export const isHubUnreachableError = Schema.is(HubUnreachableError);
 
-// gh missing or signed out on the host: every ask answers the same until
-// someone installs it or signs in, so nothing asks again on its own.
+// Every ask answers the same until gh is installed or signed in, so nothing retries on its own.
 export class GhUnavailableError extends Schema.TaggedError<GhUnavailableError>()(
   "GhUnavailableError",
   { reason: Schema.Literals(["gh-missing", "gh-signed-out"]) },
@@ -326,9 +299,6 @@ export class GhUnavailableError extends Schema.TaggedError<GhUnavailableError>()
 
 export const isGhUnavailableError = Schema.is(GhUnavailableError);
 
-// A port forward's dial of the host's own port failed (nothing listens
-// there, or it never answered): about the port, not the peer or its
-// grant.
 export class ForwardConnectFailedError extends Schema.TaggedError<ForwardConnectFailedError>()(
   "ForwardConnectFailedError",
   { port: Schema.Int, reason: Schema.String },
@@ -340,8 +310,6 @@ export class ForwardConnectFailedError extends Schema.TaggedError<ForwardConnect
 
 export const isForwardConnectFailedError = Schema.is(ForwardConnectFailedError);
 
-// A worktree mid rebase, merge, cherry-pick, revert or bisect: its git
-// state is not read until the operation finishes.
 export class GitOperationInProgressError extends Schema.TaggedError<GitOperationInProgressError>()(
   "GitOperationInProgressError",
   { operation: Schema.String },
@@ -355,8 +323,7 @@ export const isGitOperationInProgressError = Schema.is(
   GitOperationInProgressError,
 );
 
-// GitHub's hourly limit for unauthenticated calls from this network,
-// which a retry's backoff won't outlast.
+// A retry's backoff won't outlast this hourly limit.
 export class GitHubRateLimitedError extends Schema.TaggedError<GitHubRateLimitedError>()(
   "GitHubRateLimitedError",
   {},
@@ -386,8 +353,6 @@ export const ContractErrorSchema = Schema.Union([
   ChannelRefusedError,
   HubRateLimitedError,
   HubUnreachableError,
-  // The hub's refusals of this device, which a window words apart
-  // (isHubRefusal).
   HubCredentialRejectedError,
   HubDeviceRevokedError,
   HubUpdateRequiredError,

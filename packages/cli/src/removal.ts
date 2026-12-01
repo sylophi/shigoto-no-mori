@@ -1,6 +1,3 @@
-// A worktree's removal as `rm` and `land` take it (the flags) and as
-// they and `done` report it (the word for a shell left standing in a
-// folder gone).
 import * as Effect from "effect/Effect";
 import * as Flag from "effect/cli/Flag";
 import { cwdInside } from "./here.ts";
@@ -15,13 +12,10 @@ export const removeFlags = {
   skipCleanup: Flag.Boolean("skip-cleanup").pipe(Flag.withDefault(false)),
 };
 
-// Where a shell standing in the removed folder goes: the project's
-// primary checkout. Empty when it stands elsewhere.
+// Empty when the shell stands elsewhere.
 export const cdHintFor = (removedPath: string, projectPath: string) =>
   cwdInside(removedPath) ? projectPath : "";
 
-// Where to go when the shell stands in a folder that is gone: "the
-// removed worktree" or "the old location".
 export const cdNote = (what: string, path: string) =>
   Effect.flatMap(Effect.service(Output), ({ stderrColor }) =>
     note(

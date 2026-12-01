@@ -1,9 +1,5 @@
-// The local port a peer's port lands on when forwarded, remembered per
-// (device, remote port) in this app instance's client config (see the
-// forwardLocalPorts note in packages/contracts/src/schemas/config.ts). Client-scoped on
-// purpose: which local ports are free is a fact about THIS machine, not
-// about the worktree being viewed. Absent means the default, the remote
-// port number itself, so a preference equal to it is stored as nothing.
+// Client-scoped on purpose: which local ports are free is a fact about THIS
+// machine. A preference equal to the remote port is stored as nothing.
 import type { ClientConfig } from "@shigomori/contracts/schemas";
 import { useClientConfig } from "@/hooks/config/useClientConfig";
 import { useClientConfigPatch } from "./useClientConfigPatch";
@@ -19,9 +15,7 @@ function withPreference(
   return { forwardLocalPorts: Object.keys(next).length > 0 ? next : undefined };
 }
 
-// The stored override, or the default when none is stored. The rule
-// lives here so the per-row switch and the dialog's bulk forward agree
-// on where a port lands.
+// Shared so the per-row switch and the dialog's bulk forward agree.
 export function preferredLocalPort(
   config: ClientConfig | undefined,
   deviceId: string,

@@ -1,8 +1,5 @@
-// Higher score = better match. 0 = no match. Used to rank substring +
-// subsequence matches for fuzzy pickers (branch combobox, package-script
-// filter, etc.). Empty query returns 1 so unfiltered lists sort stably.
-// A space in the query only separates words as a subsequence, so
-// "fix st" finds fix-stale-locks.
+// Higher is better, 0 is no match. An empty query scores 1 so unfiltered lists sort stably.
+// A space only separates words as a subsequence, so "fix st" finds fix-stale-locks.
 function scoreMatch(query: string, target: string): number {
   if (!query) return 1;
   const q = query.toLowerCase();
@@ -25,11 +22,7 @@ function scoreMatch(query: string, target: string): number {
   return Math.max(1, 80 - gaps);
 }
 
-// The letters of `target` scoreMatch matched, for drawing why a row
-// matched: the substring's run, else the subsequence's first fit.
-// Null when it doesn't match. A query the whole target doesn't take
-// (a "project branch" query drawn over the branch alone) falls back to
-// its words, each shown where it appears as written.
+// A query the whole target doesn't take falls back to its words, each shown where it appears as written.
 export function matchPositions(query: string, target: string): number[] | null {
   const q = query.trim().toLowerCase();
   if (!q) return null;
@@ -55,7 +48,6 @@ export function matchPositions(query: string, target: string): number[] | null {
   return words.size > 0 ? [...words].toSorted((a, b) => a - b) : null;
 }
 
-// scoreMatch over several fields: the best one's.
 export function scoreFields(
   query: string,
   fields: string | readonly string[],
@@ -64,12 +56,7 @@ export function scoreFields(
   return Math.max(0, ...fields.map((field) => scoreMatch(query, field)));
 }
 
-// Filter + rank items by scoreMatch, best match first. An empty query
-// returns the list as-is so callers keep their existing order (matches
-// scoreMatch's "empty query = stable sort" contract). An item offering
-// several fields scores by its best one, and ties keep the list's order.
-// `weight` scales an item's score, to let some sink below matches as
-// good as theirs.
+// `weight` lets some items sink below matches as good as theirs.
 export function rankByScore<T>(
   query: string,
   items: readonly T[],

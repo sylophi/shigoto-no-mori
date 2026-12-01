@@ -1,9 +1,6 @@
-// Installing, removing and reporting the shell hook (shellHook.ts says
-// what it is), for `sm shell` and the app's Settings alike. The rc file
-// a hook goes in depends on the shell's ZDOTDIR and XDG_CONFIG_HOME:
-// the terminal's are its own environment's, and the app passes its
-// interactive shell's, which a Finder launch doesn't inherit. Needs the
-// data dir's names and the platform alone, never the store.
+// The rc file a hook goes in depends on the shell's ZDOTDIR and
+// XDG_CONFIG_HOME. The app passes its interactive shell's, which a Finder
+// launch doesn't inherit.
 import { tildify } from "@shigomori/contracts/projectPaths";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -31,8 +28,7 @@ import {
   withoutHook,
 } from "./shellHook.ts";
 
-// A hook install or uninstall won't touch, or a config file it couldn't
-// read or write. `path` is home-collapsed.
+// `path` is home-collapsed.
 export class HookFileError extends Schema.TaggedError<HookFileError>()(
   "HookFileError",
   {
@@ -46,7 +42,6 @@ export class HookFileError extends Schema.TaggedError<HookFileError>()(
       "left",
     ]),
     path: Schema.String,
-    // The flavor's command and alias, which the messages name.
     binary: Schema.String,
     alias: Schema.String,
     cause: Schema.optional(Schema.Defect()),
@@ -74,18 +69,14 @@ export class HookFileError extends Schema.TaggedError<HookFileError>()(
   }
 }
 
-// The shell a hook is for, by what its config's location depends on.
 // Each one left out is the process's own.
 export type HookShell = {
   readonly zdotdir?: string | undefined;
   readonly configHome?: string | undefined;
-  // The program a terminal runs (Shells' interactive): the login shell,
-  // `/bin/sh` without one, and on Windows the PowerShell whose profile
-  // the hook goes in. "" for none.
+  // On Windows the PowerShell whose profile the hook goes in. "" for none.
   readonly interactiveShell: string;
 };
 
-// The document `shell status --json` prints.
 export type StatusDocument = {
   readonly ok: true;
   readonly interactiveShell: ShellKind | "";
@@ -100,23 +91,18 @@ export type StatusDocument = {
 export class ShellIntegration extends Context.Service<
   ShellIntegration,
   {
-    // The interactive shell's kind, when it is one sm supports, else "".
     readonly shellKind: (shell: HookShell) => Effect.Effect<ShellKind | "">;
-    // The status document, and each shell's config home-collapsed, in
-    // the same order.
+    // Each shell's config in the same order as the document's.
     readonly status: (shell: HookShell) => Effect.Effect<{
       readonly document: StatusDocument;
       readonly shown: ReadonlyArray<string>;
     }>;
-    // Installs the shell's hook, and answers where, home-collapsed.
     readonly install: (
       kind: ShellKind,
       shell: HookShell,
     ) => Effect.Effect<string, HookFileError>;
-    // Removes the hook from every shell's config, as it only removes
-    // what is recognizably ours: covers having switched shells since.
-    // Each shell answers where the hook was (none when there was none),
-    // or why it stayed.
+    // From every shell's config, which covers having switched shells since.
+    // It only removes what is recognizably ours.
     readonly uninstall: (
       shell: HookShell,
     ) => Effect.Effect<
@@ -133,7 +119,6 @@ const make = Effect.gen(function* () {
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
   >();
 
-  // Where the hooks live, and how a path under home is shown.
   const place = (shell: HookShell) =>
     Effect.gen(function* () {
       const { place: at } = yield* hookPlace(paths, {
@@ -179,7 +164,6 @@ const make = Effect.gen(function* () {
         ok: true,
         interactiveShell: yield* shellKind(shell),
         active: (yield* envVar(CD_FILE_ENV)) !== "",
-        // Hands off a file it can't read as off an edited one.
         shells: hooks.map(({ shell: kind, path, state }) => ({
           shell: kind,
           path,
@@ -189,10 +173,8 @@ const make = Effect.gen(function* () {
       return { document, shown: hooks.map(({ path }) => at.collapse(path)) };
     });
 
-  // Replaces the file whole, through a temp sibling, so a failed write
-  // never leaves the user's config cut short. An existing file keeps
-  // its permissions, and a symlinked one (a dotfiles manager's) stays a
-  // link, the file it points at getting the change.
+  // Through a temp sibling, so a failed write never leaves the user's config
+  // cut short. A symlinked one (a dotfiles manager's) stays a link.
   const writeHookFile = (at: Place, file: string, content: ConfigText) =>
     Effect.gen(function* () {
       const target = yield* fs

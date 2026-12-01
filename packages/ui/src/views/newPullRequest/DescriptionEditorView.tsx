@@ -22,11 +22,6 @@ const TABS = [
   { value: "preview", label: "Preview" },
 ] as const;
 
-// The description as GitHub's own form has it: markdown written in one
-// tab and shown in the other, and, where it goes with attachments,
-// images and videos pasted, dropped or picked into it, each landing at
-// the caret as a reference while it uploads to the host beside the list
-// of what's attached.
 export function DescriptionEditorView({
   label = "Description",
   value,
@@ -34,14 +29,12 @@ export function DescriptionEditorView({
   attach,
   disabled,
 }: {
-  // What it writes, said in its field and its tabs.
   label?: string;
   value: string;
   onChange: (next: string) => void;
   attach?: {
     attachments: readonly Attachment[];
-    // Files, and images that came as links, to attach where the
-    // selection is.
+    // Images that came as links too.
     onAttach: (
       incoming: { files: File[]; links: { url: string; alt: string }[] },
       selection: { start: number; end: number },
@@ -65,10 +58,8 @@ export function DescriptionEditorView({
   const attachFiles = (files: File[]) => {
     if (files.length > 0) attach?.onAttach({ files, links: [] }, selection());
   };
-  // Files first. Without any, the images a page handed over as links
-  // (an image dragged off it, or copied with its HTML), as long as
-  // that's all it handed over: pasted text with an image in it pastes
-  // its text, as it would anywhere.
+  // Files first. Otherwise images a page handed over as links, but only
+  // when that's all it handed over: pasted text with an image pastes text.
   const take = (data: DataTransfer, e: { preventDefault: () => void }) => {
     if (!attach) return;
     const files = Array.from(data.files);
@@ -87,8 +78,7 @@ export function DescriptionEditorView({
   };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) =>
     take(e.clipboardData, e);
-  // Files land on the text or on its preview alike, the preview's at
-  // the end of the text, where they then show.
+  // A drop on the preview lands at the end of the text.
   const dropZone = attach && {
     onDragOver: (e: DragEvent<HTMLElement>) => {
       const { types } = e.dataTransfer;
@@ -148,8 +138,7 @@ export function DescriptionEditorView({
           </>
         )}
       </div>
-      {/* What a drag over either says, laid over it without taking
-          the drop. */}
+      {/* A drag's overlay sits over it without taking the drop. */}
       <div className="relative">
         {tab === "write" ? (
           <Textarea

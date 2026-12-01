@@ -1,12 +1,5 @@
-// Signs a dev or test instance in to your account with no one at it:
-// a headless host's or a test install's `login`, or a dev window's
-// sign-in with a code, each of which shows a link to Clerk's page and
-// a code to approve there. This approves it, in a headless Chrome
-// signed in as you for the moment it takes.
-//
-// That browser's sign-in is a one-time Clerk sign-in for you
-// (devSignIn.mts), the same sign-in token a window's code sign-in
-// redeems.
+// Approves a dev or test instance's sign-in code with no one at it, in a
+// headless Chrome briefly signed in through a one-time Clerk token.
 //
 // Run: pnpm sign-in <link>          approve the code behind a link
 //      pnpm sign-in <command...>    run a command that signs in, and
@@ -40,7 +33,6 @@ async function approve(link: string): Promise<void> {
     await page.goto(link);
     await page.getByRole("button", { name: "Approve" }).click();
     await page.getByText("Device approved").waitFor({ timeout: 30_000 });
-    // The session lived for this approval alone.
     await clerkReady();
     await page.evaluate(() => window.Clerk?.signOut());
   } finally {

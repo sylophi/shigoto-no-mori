@@ -26,10 +26,8 @@ export function useSetPullRequestDraft() {
       (prev, { draft }) => ({
         ...prev,
         isDraft: draft,
-        // gh recomputes mergeable state after the flip. We can't
-        // predict it (depends on conflicts, checks, protections), so
-        // mark it UNKNOWN until the refetch settles. The button
-        // becomes inert for the brief window, which is honest.
+        // gh recomputes mergeable state after the flip, which we can't
+        // predict, so it reads UNKNOWN until the refetch settles.
         mergeState: draft ? "DRAFT" : "UNKNOWN",
       }),
     ),

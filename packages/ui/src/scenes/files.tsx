@@ -1,6 +1,3 @@
-// The files page over the fixtures: happy-hummingbird's tree in the
-// sidebar with src open and its index.ts in the pane, and the page's
-// other states.
 import type { ReactNode } from "react";
 import {
   FileTreeNoteView,
@@ -43,7 +40,6 @@ const EXPANDED = new Set(["src"]);
 const LEAF =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#3a9a5b" d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15Z"/></svg>';
 
-// One folder's rows, the open ones' under them, ignored files left out.
 function rows(parent: string, depth: number): ReactNode {
   const entries = (FAKE_TREE[parent] ?? []).filter((e) => !e.ignored);
   return (
@@ -120,7 +116,6 @@ function filesPage(body: ReactNode, tree: boolean) {
   );
 }
 
-// happy-hummingbird's files, src/index.ts open.
 export function FilesPageScene() {
   const file = fakeFile(PICKED);
   return filesPage(
@@ -157,9 +152,6 @@ function Part({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// The page's other states: nothing picked, a peer that shows no files,
-// a file being read, a Markdown file rendered, an image, one the pane
-// has no drawing for, and a folder that couldn't be read.
 export function FilesPartsScene() {
   const file = fakeFile("README.md");
   const readme = file.kind === "text" ? file.contents : "";

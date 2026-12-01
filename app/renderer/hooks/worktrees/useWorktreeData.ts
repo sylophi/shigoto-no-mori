@@ -39,13 +39,11 @@ export function useWorktreeData(
 interface PortsPatchVariables {
   projectId: string;
   worktreeId: string;
-  // Numbers to take away, then entries to set over one on their number.
   remove?: readonly number[];
   put?: readonly CustomPort[];
 }
 
-// Changes a worktree's custom ports by number (worktreeData:patchPorts),
-// so a port another device or the terminal added meanwhile stays.
+// By number, so a port another device or the terminal added meanwhile stays.
 export function useWorktreePortsPatch() {
   const queryClient = useQueryClient();
   const { api, keys } = useHostScope();
@@ -62,8 +60,6 @@ export function useWorktreePortsPatch() {
       return { projectId, worktreeId };
     },
     onSuccess: ({ projectId, worktreeId }) => {
-      // The port list is derived from this file, and its view reads it
-      // again on the write.
       void queryClient.invalidateQueries({
         queryKey: keys.worktreeData(projectId, worktreeId),
       });

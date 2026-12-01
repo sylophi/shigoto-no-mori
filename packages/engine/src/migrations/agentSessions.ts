@@ -4,7 +4,6 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { dropsKeys, registryHint, skip } from "./importJson.ts";
 
-// One session as a 2.x registry.json keeps it.
 const V2SessionSchema = Schema.Struct({
   harness: Schema.String,
   session: Schema.String,
@@ -18,15 +17,7 @@ const V2SessionSchema = Schema.Struct({
 });
 const decodeSession = Schema.decodeUnknownOption(V2SessionSchema);
 
-// The agent sessions bound to worktrees (Agents.ts). A worktree's
-// working session is what the shelf counts as agent work. A session is
-// bound to one worktree at a time, and a worktree lists its sessions in
-// the order they were bound (rowid).
-// `waits` is the JSON array of the permission prompts it waits on. A
-// 2.x registry.json keeps them under `agentSessions`, by the worktree's
-// id, taken from it here: an entry that doesn't parse is skipped, and a
-// session bound twice keeps its first worktree. The move into `wt/`
-// re-keys them with their worktree.
+// A worktree lists its sessions in the order they were bound (rowid).
 export const agentSessions = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`CREATE TABLE agent_sessions (
@@ -47,8 +38,7 @@ export const agentSessions = Effect.gen(function* () {
   for (const [worktree_id, list] of Object.entries(bound)) {
     for (const entry of list) {
       const found = decodeSession(entry);
-      // One that doesn't parse, holds a key this doesn't model, or names
-      // a session already bound is left out.
+      // A session bound twice keeps its first worktree.
       const key = Option.map(found, (s) => `${s.harness}\0${s.session}`);
       if (
         Option.isNone(found) ||

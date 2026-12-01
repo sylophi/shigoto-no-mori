@@ -1,5 +1,3 @@
-// This machine's control switch (AcceptCommandsToggleView), written
-// immediately through the host store.
 import {
   useAcceptsCommands,
   useSetAcceptsCommands,

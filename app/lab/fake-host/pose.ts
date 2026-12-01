@@ -1,17 +1,5 @@
-// URL posing, shared by both fake host entries (main.tsx and
-// web-main.tsx pose identically):
-//   ?theme=light|dark        (default light)
-//   ?doubutsu=0|1            (default 1, matching the product default)
-//   ?light=<id>, ?dark=<id>  the doubutsu palette of each appearance
-//                            (the ids in packages/ui/src/lib/themes.ts, default
-//                            cream and charcoal)
-//   ?updatedFrom=<version>   the build the window last ran (below)
-// The other params are read where they are answered: ?peers by the
-// fixture bridge, ?to by the desktop entry's memory router.
-//
-// Theme must be seeded BEFORE index.css/providers evaluate, mirroring
-// what boot-theme.js does for the persisted keys, so each entry calls
-// this before installing its bridge and importing the app.
+// Theme must be seeded before index.css and the providers evaluate, so each
+// entry calls this before installing its bridge and importing the app.
 import {
   DARK_THEME_IDS,
   type DarkTheme,
@@ -29,8 +17,6 @@ function pickOf<Id extends string>(
   return ids.includes(raw as Id) ? (raw as Id) : fallback;
 }
 
-// The client config the fake host session has saved (bridge.ts's
-// clientConfig channels).
 export function storedClientConfig(): Record<string, unknown> {
   try {
     return JSON.parse(localStorage.getItem("sm.fakeHost.clientConfig") ?? "{}");
@@ -58,9 +44,8 @@ export function applyPose(): void {
   localStorage.setItem("shigomori.doubutsu", String(doubutsu));
   localStorage.setItem("shigomori.lightTheme", light);
   localStorage.setItem("shigomori.darkTheme", dark);
-  // Posed over whatever the fake host session saved, so a reload keeps the
-  // rest of the client config (folds, the sidebar view, quick-create
-  // picks) the way the real store would.
+  // Posed over what the session saved, so a reload keeps the rest of the
+  // client config.
   const stored = storedClientConfig();
   localStorage.setItem(
     "sm.fakeHost.clientConfig",
@@ -72,10 +57,6 @@ export function applyPose(): void {
       darkTheme: dark,
     }),
   );
-  // ?updatedFrom=<version>: the build this window last ran, as if the
-  // fake host's own (FAKE_APP_VERSION) had just updated from it, for the
-  // update toast (components/UpdateNews.tsx). Absent, the record is
-  // left alone, so the fake host's own runs stay quiet.
   const updatedFrom = pose.get("updatedFrom");
   if (updatedFrom !== null) {
     localStorage.setItem("shigomori.lastVersion", updatedFrom);

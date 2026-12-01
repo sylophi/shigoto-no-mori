@@ -1,6 +1,3 @@
-// sm data [move <folder> | reset]: where the data folder lives, and the
-// move Settings' Data location makes, which restarts the host holding
-// it (host/ipc/modules/runtime.ts).
 import { runtimeContract } from "@shigomori/contracts/modules/runtime";
 import { byHostKind } from "@shigomori/engine/platform";
 import * as Effect from "effect/Effect";

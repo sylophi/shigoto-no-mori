@@ -3,14 +3,8 @@ import { Button } from "../../primitives/button.tsx";
 import { ConfirmDestructiveButton } from "../../primitives/confirm-destructive-button.tsx";
 import type { villagerDataView } from "./villagerDataView.ts";
 
-// The villager data, beside the Village life row: download it, follow
-// the download, remove it. This device's copy, in its data dir
-// (host/lib/VillagerData.ts). Village life stays locked until the
-// download is complete.
-//
-// Removing takes a second click, like the app's other removals of
-// something that costs a trip to get back (a project from the list):
-// the data is a download from a community wiki, not a local link.
+// Removing asks twice: the data is a download from a community wiki, not a
+// local link.
 export function VillagerDataControlView({
   view,
   armed,
@@ -19,14 +13,11 @@ export function VillagerDataControlView({
   onRemove,
   onAction,
 }: {
-  // The data's state, as the control shows it (villagerDataView.ts).
   view: ReturnType<typeof villagerDataView>;
-  // The removal asked for once.
   armed: boolean;
   removePending: boolean;
   disabled: boolean;
   onRemove: () => void;
-  // Download, retry or cancel, as `view.action` says.
   onAction: () => void;
 }) {
   const action = view.action === "remove" ? undefined : ACTIONS[view.action];
@@ -79,7 +70,6 @@ export function VillagerDataControlView({
   );
 }
 
-// Every action but Remove, which takes the app's two-click delete.
 const ACTIONS = {
   download: { Icon: Download, label: "Download" },
   retry: { Icon: RefreshCw, label: "Try again" },

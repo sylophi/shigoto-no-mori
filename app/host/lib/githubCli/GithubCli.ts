@@ -1,8 +1,5 @@
-// What the app asks gh before any GitHub feature: is it installed and
-// signed in, which GitHub repo a checkout belongs to, and that repo's
-// merge settings and About text. Every answer is cached, since the
-// sidebar, the open worktree and the repo queries all ask on every
-// worktree open.
+// Every answer is cached: the sidebar, the open worktree and the repo queries
+// all ask on every worktree open.
 import * as Option from "effect/Option";
 import { findExecutable } from "@shigomori/engine/executables";
 import type {
@@ -22,69 +19,53 @@ import * as GitHub from "@shigomori/engine/GitHub";
 import { isCommandError } from "@shigomori/engine/processes";
 import { keptAnswer, keptAnswers } from "@shigomori/engine/keptAnswers";
 
-// A wedged gh (proxy auth, SSO browser prompt) must not hang forever:
-// the readiness probe gates every PR feature, so one stuck spawn would
-// wedge them all. Callers moving real bytes (pr diff) pass a longer
+// A wedged gh (proxy auth, SSO prompt) must not hang the readiness probe, which
+// gates every PR feature. Callers moving real bytes (pr diff) pass a longer
 // timeout.
 export const GH_TIMEOUT_MS = 30_000;
 
-// gh in the repo at `cwd`, at the host's gh deadline.
 export const gh = (cwd: string, args: ReadonlyArray<string>) =>
   Effect.flatMap(GitHub.GitHub, (github) =>
     github.run(cwd, args, { timeout: GH_TIMEOUT_MS }),
   );
 
-// gh installed but not usable, for a read that would rather fail than
-// answer blank.
 export class GithubCli extends Context.Service<
   GithubCli,
   {
-    // What gh can do, and with the integration toggle whether anything
-    // may use it.
     readonly readiness: Effect.Effect<GithubCliReadiness>;
-    // The integration toggle and readiness together, naming which check
-    // failed, or null when gh can be used. Surfaces that explain
-    // themselves (the new-worktree PR mode) read the reason.
+    // Null when gh can be used.
     readonly unavailableReason: Effect.Effect<GhUnavailableReason | null>;
-    // The hosts gh is signed in to, and github.com always.
+    // github.com always counts.
     readonly knownHosts: Effect.Effect<ReadonlySet<string>>;
-    // For a path that just gained its GitHub remote (a publish), so the
-    // next read sees it rather than a cached "not on GitHub".
+    // So the next read sees a remote just gained (a publish) rather than a
+    // cached not on GitHub.
     readonly evictRepo: (cwd: string) => Effect.Effect<void>;
-    // unavailableReason, else whether the repo is on a GitHub remote:
-    // null when gh may be asked about it.
+    // Null when gh may be asked about the repo.
     readonly unavailableFor: (
       cwd: string,
     ) => Effect.Effect<GhUnavailableReason | "no-github-remote" | null>;
-    // Null when gh is not ready or the repo is not on GitHub. A gh call
-    // that fails (the network, an expired token) fails rather than reads
-    // as null, so the renderer asks again instead of keeping "every
-    // method allowed".
+    // A failing gh call fails rather than reads as null, so the renderer asks
+    // again instead of keeping every method allowed.
     readonly mergeConfig: (
       cwd: string,
     ) => Effect.Effect<
       RepoMergeConfig | null,
       GitHub.GitHubCliError | GitHub.GitHubOutputError
     >;
-    // The repo's one-line About, null for none, no GitHub remote or the
-    // integration off. gh missing or signed out fails rather than reads
-    // as null, so the renderer asks again instead of keeping a blank.
+    // gh missing or signed out fails rather than reads as null, so the renderer
+    // asks again instead of keeping a blank.
     readonly description: (
       cwd: string,
     ) => Effect.Effect<
       string | null,
       GhUnavailableError | GitHub.GitHubCliError
     >;
-    // The GitHub user a commit of the repo at `cwd` is by, null when gh
-    // can't be asked, off GitHub, or for a commit GitHub doesn't have
-    // (not pushed) or can't tie to a user.
+    // Null also for a commit GitHub doesn't have or can't tie to a user.
     readonly commitLogin: (
       cwd: string,
       hash: string,
     ) => Effect.Effect<string | null>;
-    // Who and what a new pull request can name: the signed-in user, the
-    // repo's assignable people and its labels. Ungated, for the action
-    // that reads it to gate.
+    // Ungated, for the action that reads it to gate.
     readonly pullRequestOptions: (
       cwd: string,
     ) => Effect.Effect<
@@ -95,27 +76,18 @@ export class GithubCli extends Context.Service<
 >()("sm/host/GithubCli") {}
 
 const READINESS_TTL = Duration.seconds(30);
-// Short, so a gh that comes back is seen soon, but long enough that a
-// stuck one isn't spawned again by every ask.
+// Short so a gh that comes back is seen soon, long enough that a stuck one
+// isn't spawned by every ask.
 const UNANSWERED_PROBE_TTL = Duration.seconds(10);
 const KNOWN_HOSTS_TTL = Duration.hours(1);
-// Short because users do occasionally `git remote add` mid-session, but
-// long enough that one worktree open's queries share one probe. Without
-// it a repo with no GitHub remote spends the full query retry budget on
-// every open, gh failing with "could not determine OWNER, REPO" each
-// time.
+// Users occasionally git remote add mid-session. Without a cache, a repo with
+// no GitHub remote spends the full query retry budget on every open.
 const REPO_TTL = Duration.minutes(5);
-// Merge-button settings barely change within a session.
 const MERGE_CONFIG_TTL = Duration.hours(1);
-// An About is rarely edited, and one that is can wait this long.
 const DESCRIPTION_TTL = Duration.hours(1);
-// A repo's people and labels change rarely, and the create pull request
-// dialog reopens often.
 const PULL_REQUEST_OPTIONS_TTL = Duration.minutes(5);
 
-// One read for the create pull request dialog's pickers, filled in the
-// same way. A list GitHub couldn't resolve an entry of answers a null in
-// its place.
+// A list entry GitHub couldn't resolve answers a null in its place.
 const PULL_REQUEST_OPTIONS_QUERY =
   "query($owner: String!, $name: String!) { viewer { login } " +
   "repository(owner: $owner, name: $name) { " +
@@ -152,26 +124,19 @@ const decodePullRequestOptions = Schema.decodeUnknownEffect(
 );
 
 const make = Effect.gen(function* () {
-  // The device settings, for the integration's switch.
   const engineConfig = yield* EngineConfig.Config;
   const github = yield* GitHub.GitHub;
 
-  // github.com always counts, and alone for this ask when gh's file
-  // can't be read.
+  // github.com always counts, and alone when gh's file can't be read.
   const knownHosts = (yield* keptAnswer(
     github.knownHosts,
     KNOWN_HOSTS_TTL,
   )).pipe(Effect.orElseSucceed(() => new Set(["github.com"])));
 
-  // `gh auth token` exits non-zero when not signed in, and is not asked
-  // when gh is missing. It reads gh's own store, where `gh auth status`
-  // asks GitHub, so a machine offline (or a stale second account) read
-  // as signed out. Asked bare first (gh's own default host, GH_HOST and
-  // the token variables among it), then per host gh's file knows, since
-  // bare it answers for one host alone and an Enterprise login would
-  // read as none. The token itself is dropped unread. A gh that did not
-  // answer (killed, timed out) reads as signed out, asked again after
-  // UNANSWERED_PROBE_TTL.
+  // gh auth token reads gh's own store, where gh auth status asks GitHub, so
+  // being offline doesn't read as signed out. Asked bare first, then per known
+  // host, since bare answers for one host and an Enterprise login would read as
+  // none. The token is dropped unread.
   const probe = (yield* keptAnswer(
     Effect.gen(function* () {
       const installed = Option.isSome(yield* findExecutable("gh"));
@@ -209,7 +174,6 @@ const make = Effect.gen(function* () {
 
   const repos = yield* keptAnswers(github.repoOf, REPO_TTL);
 
-  // The engine's read at the host's gh deadline, kept only when it read.
   const mergeConfigs = yield* keptAnswers(
     (cwd: string) => github.repoMergeConfig(cwd, { timeout: GH_TIMEOUT_MS }),
     MERGE_CONFIG_TTL,
@@ -247,7 +211,7 @@ const make = Effect.gen(function* () {
     PULL_REQUEST_OPTIONS_TTL,
   );
 
-  // Keyed by the repo (host/owner/repo), so clones of one repo share it.
+  // Keyed by repo, so clones of one repo share it.
   const descriptions = yield* keptAnswers(
     (slug: string) =>
       github
@@ -302,7 +266,7 @@ const make = Effect.gen(function* () {
       if ((yield* unavailableFor(cwd)) !== null) return null;
       return yield* mergeConfigs.get(cwd);
     }),
-    // The About of GitHub.repoOf's repo, not gh's base repo (a fork's parent).
+    // GitHub.repoOf's repo, not gh's base repo (a fork's parent).
     description: Effect.fn("GithubCli.description")(function* (cwd) {
       const reason = yield* unavailableReason;
       if (reason === "integration-off") return null;

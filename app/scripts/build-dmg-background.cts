@@ -1,15 +1,5 @@
-// Renders the dmg installer window's background art to PNG: the stable
-// art, and the prerelease art carrying the app's dev-build tell
-// (leaf-green wordmark plus a sticker on the card), each at 1x and 2x.
-//
-//   pnpm dmg:background
-//
-// Painted from scripts/dmg-background.html (lib/artWindow.mts). Re-run
-// this after a doubutsu palette change.
-//
-// Window and icon geometry, and the file names, come from
-// shared/packaging/dmgLayout.mts, which forge.config.ts reads too.
-// Everything else about the composition lives in the html.
+// Renders the dmg installer window's background art (stable and
+// prerelease, 1x and 2x). Re-run after a doubutsu palette change.
 import type { BrowserWindow } from "electron";
 
 const {
@@ -33,9 +23,7 @@ const {
 
 const ROOT = dirname(__dirname);
 
-// One window renders all four images. The art is authored at 1x and
-// the page scales itself, so a capture is: resize, restate which art
-// and the scale, let it paint.
+// The art is authored at 1x and the page scales itself.
 async function render(
   win: BrowserWindow,
   prerelease: boolean,
@@ -54,7 +42,6 @@ async function render(
 }
 
 paintArt("dmg-background.html", DMG_ART, async (win) => {
-  // Geometry is constant across all four captures, so it goes in once.
   await win.webContents.executeJavaScript(`
     (() => {
       const vars = ${JSON.stringify({
@@ -78,9 +65,8 @@ paintArt("dmg-background.html", DMG_ART, async (win) => {
     writeFileSync(file, await render(win, prerelease, scale));
     console.log(`wrote ${file}`);
   };
-  // The stable and the prerelease art every run, so a design change
-  // can't land on one and miss the other. appdmg finds each @2x twin
-  // itself, by name.
+  // Both arts every run, so a design change can't land on one and miss the
+  // other. appdmg finds each @2x twin itself, by name.
   await write(false, 1);
   await write(false, 2);
   await write(true, 1);

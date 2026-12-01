@@ -1,4 +1,3 @@
-// The doctor's project checks: each project's repo, worktrees, scripts, launchers and ports.
 import { plural, pluralize } from "@shigomori/contracts/words";
 import { tildify } from "@shigomori/contracts/projectPaths";
 import * as Clock from "effect/Clock";
@@ -70,8 +69,6 @@ export const makeProjectChecks = ({
     const unregisterHint = (project: ListedProject) =>
       `\`${binaryName} projects unregister ${project.name}\``;
 
-    // Whether the project's path is a working repo, which every other
-    // check needs: its common dir when it is, what is wrong when it isn't.
     const checkProjectRepo = (project: ListedProject) =>
       Effect.gen(function* () {
         const registry = yield* Registry.Registry;
@@ -109,8 +106,7 @@ export const makeProjectChecks = ({
         }
         const repo = yield* git.locate(project.path);
         if (Option.isNone(repo)) {
-          // A bare repo has no work tree to find, and no primary to compare
-          // against. Its linked worktrees are checked like any others.
+          // A bare repo has no work tree and no primary to compare against.
           const bare = yield* git
             .run(project.path, ["rev-parse", "--is-bare-repository"])
             .pipe(
@@ -141,8 +137,7 @@ export const makeProjectChecks = ({
         );
       });
 
-    // Where git last saw the linked checkout now at `dir`: its admin dir's
-    // gitdir file records "<checkout>/.git".
+    // The admin dir's gitdir file records "<checkout>/.git".
     const recordedWorktreePath = (dir: string) =>
       Effect.gen(function* () {
         const admin = yield* git.adminDirOf(dir);
@@ -150,7 +145,7 @@ export const makeProjectChecks = ({
         const raw = yield* readText(path.join(admin.value, "gitdir"));
         const recorded = canonicalPath(Option.getOrElse(raw, () => "").trim());
         if (recorded === "") return "";
-        // worktree.useRelativePaths
+        // worktree.useRelativePaths records it relative to the admin dir.
         return path.dirname(
           path.isAbsolute(recorded)
             ? recorded
@@ -158,7 +153,6 @@ export const makeProjectChecks = ({
         );
       });
 
-    // Folders in the managed layout git has no record of, sorted.
     const strayDirs = (
       project: RegisteredProject,
       bases: ReadonlyArray<string>,
@@ -200,10 +194,6 @@ export const makeProjectChecks = ({
         return strays.toSorted();
       });
 
-    // How git's worktree metadata and the disk disagree: checkouts git
-    // lists whose folder is gone (a locked one is kept on purpose), ones
-    // moved by hand (old path to new), and folders in the managed layout
-    // git has no record of.
     const findDrift = (
       project: RegisteredProject,
       identities: ReadonlyArray<WorktreeIdentity>,
@@ -233,10 +223,8 @@ export const makeProjectChecks = ({
         };
       });
 
-    // `git worktree prune`, checked again when it runs: a moved worktree
-    // still waiting to be re-linked would be severed by it. What sm keeps
-    // per worktree goes with each pruned one, as with `sm rm`, all but a
-    // pending dirty capture, which may hold the only copy of some work.
+    // Checked again when it runs: a moved worktree still waiting to be
+    // re-linked would be severed by it. A pending dirty capture is kept, as it may hold the only copy of some work.
     const prune = (project: ListedProject) =>
       Effect.gen(function* () {
         const worktrees = yield* Worktrees.Worktrees;
@@ -340,8 +328,6 @@ export const makeProjectChecks = ({
         return entries;
       });
 
-    // The folders port-pool holds leases for, each also as resolved,
-    // none when it couldn't say (the ports check reports why).
     const allocationsOf = Effect.fnUntraced(function* (
       listing: PortPoolListing,
     ) {
@@ -355,9 +341,6 @@ export const makeProjectChecks = ({
       return Option.some(leased as ReadonlySet<string>);
     });
 
-    // The worktrees port-pool covers (managed, with a port-pool config)
-    // that hold no lease: one a move's re-lease failed for, or whose
-    // provision did. The fix asks port-pool for one, at its path.
     const checkLeases = (
       project: ListedProject,
       identities: ReadonlyArray<WorktreeIdentity>,
@@ -422,8 +405,6 @@ export const makeProjectChecks = ({
         ];
       });
 
-    // The v2 worktrees the v3 migration couldn't move into `wt/`, each
-    // with why, and the move tried again.
     const checkWtMoves = (project: ListedProject) =>
       Effect.gen(function* () {
         const folder = yield* WtFolder.WtFolder;
@@ -465,9 +446,6 @@ export const makeProjectChecks = ({
         ];
       });
 
-    // The moves a crash or an interrupt cut short, whose process is gone:
-    // finished or undone by where git lists the checkout. The app's start
-    // does the same.
     const checkInterruptedMoves = (project: ListedProject) =>
       Effect.gen(function* () {
         const worktrees = yield* Worktrees.Worktrees;
@@ -509,9 +487,6 @@ export const makeProjectChecks = ({
         ];
       });
 
-    // Lifecycle scripts fail late and loudly, mid-create. A script naming
-    // a file that isn't in the repo is the common cause, and checkable
-    // without running anything.
     const checkProjectScripts = (
       project: ListedProject,
       settings: ConfigDoc | null,
@@ -537,9 +512,6 @@ export const makeProjectChecks = ({
         return entries;
       });
 
-    // .worktreeinclude drives carry-over into every new worktree. A broken
-    // one doesn't fail create: it degrades to nothing carried over, which
-    // looks like the feature is off.
     const checkWorktreeInclude = (
       project: ListedProject,
       settings: ConfigDoc | null,
@@ -600,8 +572,6 @@ export const makeProjectChecks = ({
         ];
       });
 
-    // A carry-over entry no checkout has fails every create after the
-    // worktree already exists.
     const checkCarryOver = (
       project: ListedProject,
       settings: ConfigDoc | null,
@@ -630,9 +600,8 @@ export const makeProjectChecks = ({
         ];
       });
 
-    // Landing refs older than an hour. A ref has no timestamp, so its age
-    // is the loose ref file's mtime. A packed one has been through a gc
-    // and is old by definition. One in neither (reftable) is left alone.
+    // A ref's age is its loose file's mtime. A packed one is old by
+    // definition. One in neither (reftable) is left alone.
     const staleIncomingRefs = (repo: string, commonDir: string) =>
       Effect.gen(function* () {
         const listed = yield* git
@@ -658,9 +627,6 @@ export const makeProjectChecks = ({
         return stale;
       });
 
-    // refs/shigomori/incoming/<branch> is where a transfer lands a branch
-    // before making the worktree, swept straight after. One that outlives
-    // its landing blocks every later branch nested under its name.
     const checkIncomingRefs = (project: ListedProject, commonDir: string) =>
       Effect.gen(function* () {
         const stale = yield* staleIncomingRefs(project.path, commonDir);
@@ -693,9 +659,6 @@ export const makeProjectChecks = ({
         ];
       });
 
-    // Only problems, none for a healthy project, and its checkouts.
-    // `fileLine` is what reading its project.json found, when the store
-    // couldn't import it.
     const checkOneProject = (
       project: ListedProject,
       fileLine: Option.Option<Entry>,
@@ -703,7 +666,6 @@ export const makeProjectChecks = ({
     ) =>
       Effect.gen(function* () {
         const repo = yield* checkProjectRepo(project);
-        // Every check below needs a working repo.
         if (Result.isFailure(repo)) {
           return {
             entries: [repo.failure],
@@ -720,8 +682,6 @@ export const makeProjectChecks = ({
           .pipe(Effect.result);
         const bases = yield* layout.managedBases(project);
         const entries: Entry<StoreServices>[] = [];
-        // The app and every command read a stored document with no default
-        // branch as none, so its scripts and layout stop applying.
         if (Option.isSome(fileLine)) {
           entries.push(fileLine.value);
         } else if (stored !== null && settings === null) {
@@ -776,16 +736,13 @@ export const makeProjectChecks = ({
         } satisfies ProjectChecked;
       });
 
-    // One line per healthy project and one per problem otherwise, so a
-    // dozen projects don't bury the findings under green ticks. A terrier
-    // project gets the same checks, all but the unregister repair.
+    // One line per healthy project, so a dozen projects don't bury the findings.
     const checkProjects = (
       projects: ReadonlyArray<ListedProject>,
       projectFiles: ReadonlyMap<string, Entry>,
       portPool: Effect.Effect<PortPoolListing>,
     ) =>
       Effect.gen(function* () {
-        // port-pool's leases, listed once for every project's check.
         const allocations = yield* Effect.cached(
           Effect.flatMap(portPool, allocationsOf),
         );

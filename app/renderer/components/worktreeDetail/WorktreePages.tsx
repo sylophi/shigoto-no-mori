@@ -6,8 +6,7 @@ import { useDrawerSide } from "@/store/terminalDrawer";
 import { worktreeKey } from "@/store/worktreeState";
 import { WorktreePagesView } from "@shigomori/ui/views/worktreeDetail/WorktreePagesView.tsx";
 
-// The layout of a worktree's pages, which keeps its terminal drawer
-// mounted while they change, so its shells stay attached.
+// Keeps the terminal drawer mounted while the pages change, so its shells stay attached.
 export function WorktreePages() {
   const { deviceId } = useHostScope();
   const { projectId, worktreeId, worktree } = useRouteWorktree();

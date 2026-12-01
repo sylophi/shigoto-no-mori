@@ -1,18 +1,6 @@
-// One dev window as a device of its own, for weblab to start and
-// attach to (lab/devices.md):
-//
+// One dev window as a device of its own, for weblab (lab/devices.md):
 //   pnpm device <profile> [--fresh] [--clone-login]
-//
-// The window runs as the dev profile <profile> (scripts/lib/devProfile.mts)
-// with Chromium's debugging port open on SHIGOMORI_DEBUG_PORT. The first
-// window of a worktree is the primary (`pnpm start`: the build, the
-// renderer's vite server, deep links). A window launched while that vite
-// server answers is a peer on the primary's build (scripts/dev-peer.mts).
-// Without port-pool the renderer has no fixed port to probe, so every
-// window starts as a primary. On macOS and Linux, SIGINT and SIGTERM go
-// to the window's tree, which is how weblab stops it when the last
-// session on it ends. Windows delivers no SIGTERM, and Ctrl+C reaches
-// every process on the console already: weblab ends the tree itself.
+// A window launched while the primary's vite server answers is a peer.
 import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { errorMessageOf } from "@shigomori/contracts/errors";
@@ -28,8 +16,7 @@ const forwarded = byFamily({
   windows: [],
 });
 
-// The launch and everything under it: pnpm does not forward a signal
-// to its children.
+// pnpm does not forward a signal to its children.
 function signalPidTree(root: number, signal: NodeJS.Signals): void {
   const table =
     spawnSync("ps", ["-A", "-o", "pid=,ppid="], {
@@ -57,8 +44,8 @@ try {
 
 const debugPort = process.env.SHIGOMORI_DEBUG_PORT;
 
-// The probe below reads the renderer's port from .env.ports, which an
-// older checkout may not hold yet (`pnpm start` runs this too).
+// The probe reads the renderer's port from .env.ports, which an older
+// checkout may not hold yet.
 spawnSync(process.execPath, [join(appRoot, "scripts", "ensure-ports.mts")], {
   cwd: appRoot,
   stdio: "inherit",
@@ -70,11 +57,10 @@ console.log(
     (debugPort ? `, debugging port ${debugPort}` : ""),
 );
 if (asPeer) {
-  // Same process: dev-peer reads these arguments and supervises Electron.
+  // Same process: dev-peer reads these arguments.
   await import("./dev-peer.mts");
 } else {
-  // `pnpm start` is a shell chain, which passes no signal on to the
-  // step that is running, so a stop goes to the whole tree under pnpm.
+  // `pnpm start` is a shell chain, which passes no signal on.
   const start = pnpm(["start", "--profile", ...argv]);
   const child = spawn(start.command, start.args, {
     cwd: appRoot,

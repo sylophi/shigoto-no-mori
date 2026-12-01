@@ -6,9 +6,7 @@ import { HexId32Schema } from "../schemas/hexId.ts";
 import { VoidSchema } from "../schemas/void.ts";
 import { strict } from "../schemas/strict.ts";
 
-// A link between devices is Colibrii's (@colibrii/sdk), which proves
-// both ends and carries the greeting below before the link opens. The
-// loopback's opens with link:hello and the host's token instead.
+// The loopback's link opens with link:hello and the host's token.
 
 const AppVersionSchema = Schema.String.check(Schema.isMaxLength(64));
 
@@ -22,7 +20,6 @@ const HelloSchema = strict(
     deviceKind: DeviceKindSchema,
     connectionId: HexId32Schema,
     appVersion: AppVersionSchema,
-    // The core's (protocol.ts).
     protocolVersion: Schema.Int,
     token: Schema.optional(Schema.String.check(Schema.isMaxLength(64))),
   }),
@@ -33,15 +30,13 @@ const HelloSchema = strict(
 const WelcomeSchema = Schema.Struct({
   deviceId: DeviceIdSchema,
   appVersion: AppVersionSchema,
-  // The version of each module the host serves on this link, by name
-  // (../link.ts, versionsOf).
+  // The version of each module the host serves on this link.
   versions: Schema.Record(Schema.String, Schema.Int),
 });
 export type Welcome = typeof WelcomeSchema.Type;
 
-// A peer link's greeting, as Colibrii's app hello, welcome and refusal
-// carry it. JSON, and plain, so a build on another core reads enough of
-// it to refuse, or to show why it was refused.
+// JSON, and plain, so a build on another core reads enough of it to refuse,
+// or to show why it was refused.
 export const PeerHelloSchema = Schema.Struct({
   appVersion: AppVersionSchema,
   coreVersion: Schema.Int,
@@ -57,7 +52,6 @@ export const PeerWelcomeSchema = Schema.Struct({
 });
 export type PeerWelcome = typeof PeerWelcomeSchema.Type;
 
-// The refusal of a dialer on another core.
 export const PeerRefusalSchema = Schema.Struct({
   hostVersion: Schema.Int,
   clientVersion: Schema.Int,
@@ -71,10 +65,8 @@ const ChannelSchema = strict(Schema.Struct({ channelId: HexId32Schema }));
 export const CHANNEL_MAX_WRITE_BYTES = 32 * 1024;
 export const CHANNEL_MAX_READ_BYTES = 32 * 1024;
 
-// Calls are numbered per channel and direction, at most this many in
-// flight (a 2 MiB window), answered in order. One further ahead is
-// refused. A peer holds a bounded number per channel, so these hold no
-// place in the link's gate (rpcTransport.ts).
+// At most this many in flight per channel and direction (a 2 MiB window),
+// answered in order. Being bounded, they hold no place in the link's gate.
 export const CHANNEL_CALLS_IN_FLIGHT = 64;
 
 // Plain, not strict: the binary layout carries only declared fields, and

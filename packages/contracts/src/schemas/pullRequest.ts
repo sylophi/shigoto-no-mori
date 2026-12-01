@@ -40,7 +40,6 @@ export const PullRequestSchema = Schema.Struct({
   isDraft: Schema.Boolean,
   // On the slim shape because stacks are read off the project's map.
   baseRefName: Schema.String,
-  // The number of GitHub's stack holding it, none outside one.
   stack: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0))),
   isCrossRepository: Schema.optional(Schema.Boolean),
   // A fork's PR a branch here was checked out from, which makes it the
@@ -57,9 +56,8 @@ export function isFromThisRepository(
   return pr.isCrossRepository !== true;
 }
 
-// A pull request found by its branch's name is the branch's own when it
-// is from this repository, or the fork's the branch was checked out from
-// (`checkedOut`, the number its merge ref names).
+// Also the branch's own when it is the fork's PR the branch was checked out
+// from (`checkedOut`, the number its merge ref names).
 export function isBranchsOwn(
   pr: { readonly number: number; readonly isCrossRepository?: boolean },
   checkedOut: number | null | undefined,
@@ -88,7 +86,6 @@ export function pullRequestsEqual(a: PullRequest, b: PullRequest): boolean {
   return PULL_REQUEST_KEYS.every((key) => a[key] === b[key]);
 }
 
-// `pr` null: the branch has none.
 export function matchesMapEntry(
   pr: PullRequest | null,
   entry: PullRequest | undefined,
@@ -230,7 +227,6 @@ export type MergePullRequestResult = typeof MergePullRequestResultSchema.Type;
 // The signed-in user first, then their organizations.
 export const GithubOwnerListSchema = Schema.Array(Schema.String);
 
-// `owner/repo`.
 export const GithubRepoListSchema = Schema.Array(Schema.String);
 
 // As `owner/<folder name>`. No owner is gh's signed-in user.
@@ -267,7 +263,6 @@ const GhUnavailableReasonSchema = Schema.Literals([
 ]);
 export type GhUnavailableReason = typeof GhUnavailableReasonSchema.Type;
 
-// unavailable: null when anything may use it.
 export const GithubCliReadinessSchema = Schema.Struct({
   installed: Schema.Boolean,
   authed: Schema.Boolean,
@@ -303,7 +298,6 @@ export const ResolvePullRequestCheckoutPayloadSchema = Schema.Struct({
 });
 
 export const PullRequestCheckoutRefSchema = Schema.Struct({
-  // For worktrees.create's `base`, with `checkout: true`.
   branch: Schema.NonEmptyString,
 });
 export type PullRequestCheckoutRef = typeof PullRequestCheckoutRefSchema.Type;
@@ -449,7 +443,6 @@ export const CreatePullRequestPayloadSchema = Schema.Struct({
 export type CreatePullRequestPayload =
   typeof CreatePullRequestPayloadSchema.Type;
 
-// warning: what went wrong after the PR was made.
 export const CreatePullRequestResultSchema = Schema.Struct({
   url: UrlSchema,
   warning: Schema.NullOr(Schema.String),

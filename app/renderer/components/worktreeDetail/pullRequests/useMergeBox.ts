@@ -34,18 +34,12 @@ interface UseMergeBoxArgs {
   stack: PullRequestStack | null;
 }
 
-// What the merge button lands. In a stack that is never this PR alone
-// into the branch below it (a fold nobody wants from here, and one
-// GitHub refuses on its own stacks): it is the open PRs from the
-// bottom up to the reach, so the PR being asked for is the top of
-// that set.
+// In a stack the merge is never this PR alone into the branch below (GitHub
+// refuses that on its own stacks). It lands the open PRs from the bottom up to
+// the reach, asked for by the top of that set.
 interface MergePlan {
-  // The PR number the merge is asked for: this PR, or the top of the
-  // reach in a stack.
   number: number;
-  // How many PRs land.
   count: number;
-  // Why the button is disabled, or null when it is live.
   blocked: string | null;
 }
 
@@ -102,17 +96,13 @@ export function useMergeBox({
   );
   const status =
     armedWith !== null ? describeArmedAutoMerge(armedWith) : mergeState;
-  // The dropdown swaps the active method. Null means "stick with whatever
-  // the repo + saved preference resolve to". Kept local so picking a
-  // method on one worktree doesn't bleed into another.
+  // Kept local so picking a method on one worktree doesn't bleed into another.
   const [pickedMethod, setPickedMethod] = useState<MergeMethod | null>(null);
-  // Up to here by default: landing more than the page you are on says
-  // is the surprise to avoid. On the stack's top both reaches agree,
-  // so the toggle stays hidden and the reach reads as the whole stack.
+  // Up to here by default: landing more than the page says is the surprise
+  // to avoid.
   const [pickedReach, setReach] = useState<StackReach>("upTo");
 
   const atTop = stack !== null && stack.index === stack.entries.length - 1;
-  // Armed, the box has no merge to reach with or pick a method for.
   const showReach = stack !== null && !atTop && mode !== "armed";
   const reach: StackReach = atTop ? "stack" : pickedReach;
   const plan = planFor(stack, pr, reach);
@@ -136,9 +126,8 @@ export function useMergeBox({
     );
   };
 
-  // Picking from the dropdown only swaps which method the main button
-  // would run. It must NOT merge directly, or the two-step confirm guard
-  // would only apply to one of the three methods. Same for the reach.
+  // Picking only swaps what the main button would run. Merging directly would
+  // skip the two-step confirm.
   const pickMethod = (method: MergeMethod) => {
     if (armed) reset();
     setPickedMethod(method);
@@ -182,7 +171,6 @@ export function useMergeBox({
         ? autoMergeButtonLabel(activeMethod)
         : mergeLabel(activeMethod, reach, plan.count)
       : "",
-    // More than this PR lands: the label says so, and the icon marks it.
     landsStack: plan.count > 1,
     pendingLabel:
       mode === "arm"
@@ -200,9 +188,6 @@ export function useMergeBox({
   };
 }
 
-// "Squash and merge", then what it reaches when that is more than
-// this PR: "stack (3)" or "up to here (2)". A count of one is this PR
-// alone, which the method label already says.
 function mergeLabel(
   method: MergeMethod,
   reach: StackReach,

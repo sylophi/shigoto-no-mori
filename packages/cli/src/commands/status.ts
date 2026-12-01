@@ -1,5 +1,3 @@
-// sm [worktrees] status [<worktree>] [--no-pr]: one worktree's card,
-// its git state, ports, scripts and pull request.
 import { tildify } from "@shigomori/contracts/projectPaths";
 import * as Paths from "@shigomori/engine/Paths";
 import * as Worktrees from "@shigomori/engine/Worktrees";
@@ -22,15 +20,11 @@ import { divergenceCell, flagNames, truncate } from "./cells.ts";
 
 type Card = Worktrees.StatusCard;
 
-// The label column with its gutter, and the room the rows that append
-// something after their value need for it: the divergence on branch,
-// the age on commit, the checks on pr.
 const LABEL_WIDTH = 12;
 const SYNC_SUFFIX = 12;
 const AGE_SUFFIX = 20;
 const CHECKS_SUFFIX = 24;
 
-// How long before `now` an ISO time was, in the coarsest unit that fits.
 const relativeAge = (iso: string, now: number) => {
   const parsed = DateTime.make(iso);
   if (Option.isNone(parsed)) return "";
@@ -48,8 +42,6 @@ const relativeAge = (iso: string, now: number) => {
   return `${Math.floor(since / (365 * day))}y ago`;
 };
 
-// Whether the branch is the base branch: "main" against "main" or
-// "origin/main".
 const onBaseBranch = (branch: string, ref: string) =>
   branch !== "" && (ref === branch || ref.endsWith(`/${branch}`));
 
@@ -92,8 +84,6 @@ const prLine = (paint: Styles, pr: NonNullable<Card["pr"]>, width: number) => {
   return `${paint.cyan(`#${pr.number}`)} ${label}  ${truncate(pr.title, width)}${checks}`;
 };
 
-// The header, then an aligned block of label and value, each value
-// painted once its width is fixed.
 const card = (
   paint: Styles,
   status: Card,
@@ -116,7 +106,6 @@ const card = (
   const row = (label: string, value: string) => {
     if (value !== "") rows.push([paint.dim(label), value]);
   };
-  // The worktree's own title, until a pull request takes it over.
   if (status.pr === null) {
     row("title", truncate(status.title ?? "", width));
   }

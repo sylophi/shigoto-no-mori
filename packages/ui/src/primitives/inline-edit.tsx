@@ -6,9 +6,7 @@ import { Button } from "./button.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { Input } from "./input.tsx";
 
-// The field is as tall as the line it stands in for. A title's and a
-// subtitle's are pulled back by their padding and border so the text
-// stays put: starting an edit doesn't move the page.
+// Pulled back by padding and border so starting an edit doesn't move the text.
 const SIZES = {
   title: {
     input: "-ml-2.25 h-8 px-2 py-0 text-2xl font-medium tracking-tight",
@@ -27,11 +25,8 @@ const SIZES = {
   },
 } as const;
 
-// A value edited in place. Enter saves, Esc cancels, and clicking away
-// saves too. A blank or unchanged draft closes instead of saving, and
-// the caller closes a save once it lands. `icons` sits beside the text
-// it replaces with ✓ and ✕. `text` wears Save and Cancel, for a field
-// with no obvious edges.
+// Clicking away saves. A blank or unchanged draft closes instead, and the
+// caller closes a save once it lands.
 export function InlineEdit({
   value,
   label,
@@ -45,29 +40,22 @@ export function InlineEdit({
   error,
   inputClassName,
 }: {
-  // The stored value, the draft's start.
   value: string;
-  // The field's accessible name.
   label: string;
   pending: boolean;
   onSave: (next: string) => void;
   onCancel: () => void;
   variant: "icons" | "text";
   size?: keyof typeof SIZES;
-  // Applied to every keystroke.
   sanitize?: (draft: string) => string;
-  // Saves a blank draft rather than closing.
   allowBlank?: boolean;
-  // Under the field, the save's failure.
   error?: ReactNode;
   inputClassName?: string;
 }) {
   const [draft, setDraft] = useState(value);
   const [seededFrom, setSeededFrom] = useState(value);
 
-  // An untouched draft follows the stored value when it changes
-  // underneath (another window, the save settling). One being typed in
-  // stays the person's.
+  // An untouched draft follows the stored value. One being typed in stays.
   if (value !== seededFrom) {
     setSeededFrom(value);
     if (draft === seededFrom) setDraft(value);
@@ -143,7 +131,6 @@ export function InlineEdit({
   }
 
   return (
-    // Grows to the room it's given, where a row has more beside it.
     <span
       ref={editor}
       className="flex min-w-0 grow flex-wrap items-center gap-2"

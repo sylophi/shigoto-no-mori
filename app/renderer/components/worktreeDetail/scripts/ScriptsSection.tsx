@@ -16,8 +16,7 @@ interface ScriptsSectionProps {
 }
 
 export function ScriptsSection({ worktree }: ScriptsSectionProps) {
-  // The rows run on whichever device the scope names (see
-  // useScriptRunner). Only the local-page CTA below gates on the scope.
+  // Only the local-page CTA gates on the scope.
   const { remote } = useHostScope();
   const { toProjectPage } = useProjectNav();
   const { data: config, isLoading: configLoading } = useShigomoriConfig(

@@ -1,8 +1,3 @@
-// The engine's layer graph, which each process that runs the engine
-// builds once: its store over the process's SQLite driver, its flavor,
-// where the filesystem helper (nativefs) is, and the terminal `sm` the agent
-// hooks run. The updater talks HTTP through
-// fetch, the one client Node and Bun both have.
 import * as DataDirLock from "./DataDirLock.ts";
 import * as DataDirMove from "./dataDirMove.ts";
 import * as Agents from "./Agents.ts";
@@ -52,14 +47,11 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 type EngineOptions = {
   readonly flavor: Flavor;
   readonly store: ReturnType<typeof Store.layer>;
-  // The driver's open, which the data-folder lock's database takes too.
   readonly open: Store.OpenDatabase;
   readonly nativefs: string;
   readonly sm: string;
 };
 
-// The services over the store, which the engine's graph and the
-// doctor's checks share.
 const storeServices = <E, R>(store: Layer.Layer<SqlClient.SqlClient, E, R>) =>
   WtFolder.layer.pipe(
     Layer.provideMerge(Worktrees.layer),
@@ -94,7 +86,6 @@ const storeServices = <E, R>(store: Layer.Layer<SqlClient.SqlClient, E, R>) =>
     Layer.provideMerge(store),
   );
 
-// Every service but Paths, which is built once beside them.
 const services = (options: EngineOptions) =>
   Agents.layer(options.sm).pipe(
     Layer.provideMerge(
@@ -134,26 +125,19 @@ const services = (options: EngineOptions) =>
     Layer.provideMerge(childDefaults),
   );
 
-// A data-folder move's journal settled as the graph comes up, before
-// anything reads a worktree by its id (DataDirMove.settleLayer). Paths
-// is the caller's, as the terminal reads the data dir with it before it
-// picks the store.
+// A data-folder move's journal is settled before anything reads a worktree
+// by its id. Paths is the caller's, as the terminal reads the data dir with
+// it before it picks the store.
 export const engineServices = (options: EngineOptions) =>
   DataDirMove.settleLayer.pipe(Layer.provideMerge(services(options)));
 
 const engineLayer = (options: EngineOptions) =>
   engineServices(options).pipe(Layer.provideMerge(Paths.layer(options.flavor)));
 
-// The engine of the process that migrates a 2.x data dir, the app's:
-// its moves into `wt/` made before anything else runs. Every other
-// process leaves them to it (`Store.importOwed`).
+// Every other process leaves the 2.x moves to it (`Store.importOwed`).
 export const migratingEngineLayer = (options: EngineOptions) =>
   WtFolder.drained.pipe(Layer.provideMerge(engineLayer(options)));
 
-// The terminal's `sm doctor`, which answers when the store can't open:
-// the store is opened inside each run (`Doctor.standalone`), with a
-// migration of its own that nothing shows. Paths comes along for the
-// checklist's header.
 export const doctorLayer = (options: {
   readonly flavor: Flavor;
   readonly open: Store.OpenDatabase;

@@ -1,7 +1,3 @@
-// A project's pages over the fixtures: shigoto-no-mori's Configure
-// page and its shared settings, its branches, its worktree location and
-// the conversion of its external worktrees, the Tidy page across the
-// forest, and the home page's tiles.
 import { FramedList } from "../primitives/framed-list.tsx";
 import { EditorFooterView } from "../views/shared/EditorFooterView.tsx";
 import { BranchComboboxView } from "../views/shared/BranchComboboxView.tsx";
@@ -98,7 +94,6 @@ const icon = (name: string) => (
   <ProjectIconView src={null} name={name} className="size-3" />
 );
 
-// shigoto-no-mori's Configure page on this machine.
 export function ConfigureScene() {
   return shigotoProjectPage({
     title: "Configure",
@@ -192,8 +187,6 @@ export function ConfigureScene() {
   });
 }
 
-// The project's other pages: its shared settings, branches, worktree
-// location and external worktrees, and their states.
 export function ProjectPagesPartsScene() {
   const mini = deviceById(MINI_ID);
   const macbook = deviceById(MACBOOK_ID);
@@ -424,8 +417,6 @@ export function ProjectPagesPartsScene() {
   );
 }
 
-// The forest's worktrees as the Tidy page judges them, with the
-// merged one ticked.
 function tidyForest() {
   const projects = forests[LOCAL_DEVICE_ID]?.projects ?? [];
   const byProject = new Map(
@@ -454,8 +445,6 @@ function tidyForest() {
   };
 }
 
-// The forest's worktrees, measured and judged: the merged ones ticked
-// to remove, sorted by project.
 export function TidyScene() {
   const { entries, safe, selected } = tidyForest();
   const groups = groupByProject(sortTidyEntries(entries, "project"));
@@ -538,7 +527,6 @@ export function TidyScene() {
   );
 }
 
-// The home page's tiles, the projects on this machine and its peers.
 export function HomeScene() {
   const { sections, work } = sceneGrid();
   return (
@@ -588,7 +576,6 @@ export function HomeScene() {
   );
 }
 
-// The home page with nothing on the picked device.
 export function HomeEmptyScene() {
   return (
     <div className="h-full bg-background text-foreground">

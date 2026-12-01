@@ -1,5 +1,3 @@
-// sm [worktrees] base [<branch> | --clear] [<worktree>]: what the
-// worktree's branch is measured against, set, cleared, or shown.
 import { baseRefOf } from "@shigomori/contracts/schemas";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import * as Effect from "effect/Effect";

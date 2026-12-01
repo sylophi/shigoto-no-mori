@@ -1,46 +1,15 @@
 /*
- * The phone layout's sizing, in one place. The components are written
- * at desktop density (12px text, 24-32px controls, a cursor's
- * precision), and a phone needs roughly 16px body text and 44px touch
- * targets. Rather than a `phone:` size on every call site, this file
- * resizes the vocabulary the call sites are already written in, the
- * way doubutsu.css recolors it. Active inside the web app's root while
- * it is narrower than 48rem, a container query on the `web` container
- * (index.css): a phone-width tab or a phone-width frame takes it, the
- * desktop window and a wide tab never do.
- *
- * Four layers, broadest first:
- *
- * 1. Scale tokens. Tailwind's text-* and spacing utilities read
- *    --text-* and --spacing, so remapping those resizes every existing
- *    and future utility at once. This only reaches sizes that come
- *    from the scale: write `text-2xs`, never `text-[11px]`, and `h-7`,
- *    never `h-[28px]` (index.css names the steps under text-xs).
- * 2. Control minimums, hooked on the primitives' data-slot and the
- *    button's data-size (the kind of hook doubutsu.css uses). Real
- *    layout size: these are the controls a thumb aims for.
- * 3. A hit-area safety net for every other interactive element, by
- *    tag and role, so a bare <button> wrapping an icon still takes a
- *    44px tap without its drawn size changing.
- * 4. Not a size: a resting fill for the buttons that only show one on
- *    hover, which a phone never does.
- *
- * The `phone:` variant (index.css) remains for what a scale cannot
- * express: a different layout. DESIGN.md ("Sizing") has the rules for
- * component code.
+ * Phone sizing, active while the web container is under 48rem. It resizes
+ * the scale the call sites are written in, so it reaches only sizes from
+ * the scale: write `text-2xs`, never `text-[11px]`.
  */
 
-/* ---- 1. Scale tokens ---------------------------------------------- */
-
 /* On the root's children, as a container query cannot style the
-   container itself: everything inside the window, portaled overlays
-   included, sits under one of them and inherits these. */
+   container itself. */
 @container web (width < 48rem) {
   [data-shell] > * {
-    /* Type: the steps up to text-sm move up about two pixels, which puts
-     the app's two working sizes (text-xs, text-sm) at 14 and 16px. The
-     steps above stay put: a heading that grew in proportion would wrap
-     on a 390px screen. */
+    /* The steps above text-sm stay put: a heading that grew would wrap on
+     a 390px screen. */
     --text-4xs: 0.6875rem;
     --text-3xs: 0.75rem;
     --text-2xs: 0.8125rem;
@@ -50,30 +19,18 @@
     --text-sm: 1rem;
     --text-sm--line-height: calc(1.5 / 1);
 
-    /* Space: paddings, gaps, heights and icon sizes all multiply this,
-     so one step up keeps the components' proportions while the type
-     above grows by about the same factor. */
     --spacing: 0.2875rem;
 
-    /* The sizes layers 2 and 3 build on. 2.75rem is the 44px minimum of
-     Apple's guidelines and WCAG 2.5.5. The two smaller steps are for
-     the button's sm and xs, which sit inline with text and would crowd
-     a row out at full height. The safety net still gives them the full
-     target to tap. */
+    /* 44px, the minimum of Apple's guidelines and WCAG 2.5.5. The smaller
+     steps are for the inline sm and xs buttons. */
     --touch-target: 2.75rem;
     --touch-target-sm: 2.5rem;
     --touch-target-xs: 2.25rem;
   }
 
-  /* ---- 2. Control minimums ------------------------------------------ */
-
-  /* min-* rather than a height: it outranks the primitive's own h-*
-   without a specificity fight and still lets a wrapping label grow.
-   Hooked on data-size alone, which primitives/button.tsx sets (and a
-   project header's bare pair borrows, below): a Button rendered as a
-   menu trigger has its data-slot overwritten by the trigger's, and
-   must not fall out of these rules for it. The size ladder is written
-   once, as --control, and an icon button is that square. */
+  /* min-* outranks the primitive's own h-* without a specificity fight.
+   Hooked on data-size alone: a Button rendered as a menu trigger has its
+   data-slot overwritten by the trigger's. */
   [data-shell] [data-size] {
     --control: var(--touch-target);
     min-height: var(--control);
@@ -84,11 +41,8 @@
   [data-shell] [data-size$="xs"] {
     --control: var(--touch-target-xs);
   }
-  /* An icon control also keeps its desktop shape at its new size. The
-   corner radii are fixed lengths, so a 24px button that doubutsu's
-   radius rounds into a circle would come out a rounded square at 40px.
-   One step up the radius scale grows the corner with the box: a circle
-   again in doubutsu, and the plain-mode rounded square in proportion. */
+  /* The radii are fixed lengths, so one step up the scale keeps a round
+   icon button round at its new size. */
   [data-shell] [data-size^="icon"] {
     min-width: var(--control);
     border-radius: var(--radius-xl);
@@ -107,10 +61,8 @@
     justify-content: center;
   }
 
-  /* A bare icon button on the ladder (a project header's `+` and `…`,
-   which sit side by side and so need a real size): unlike the
-   primitive it has no centering or icon size of its own to grow into
-   the box, and the pair wants a thumb's gap between them. */
+  /* Unlike the primitive, a bare icon button has no centering or icon size
+   of its own. */
   [data-shell] [data-icon-button][data-size] {
     display: inline-flex;
     align-items: center;
@@ -124,13 +76,8 @@
     margin-inline-start: calc(var(--spacing) * 1.5);
   }
 
-  /* What stacks edge to edge, or sits in a scrolling strip, is sized for
-   real: an expanded hit area there would reach into the neighbouring
-   row (where the later row wins the overlap) or add scroll range to
-   the strip. Menu and picker rows by role, which reaches Base UI's
-   menus and cmdk's lists alike, and tabs and the files page's tree
-   rows the same way. The forest's rows and the diff's file list go by
-   slot. */
+  /* Rows that stack edge to edge or scroll are sized for real: a hit area
+   would reach into the next row or add scroll range to the strip. */
   [data-shell]
     :is(
       [role="menuitem"],
@@ -144,18 +91,14 @@
     ) {
     min-height: var(--touch-target);
   }
-  /* A footer verb whose label gave way (the worktree page's footer,
-   footerFit.ts) is a bare icon packed beside its neighbours, so it gets
-   a full target's width for real: a hit area reaching past it would
-   read to the fit as overflow, and fold every other label too. */
+  /* Sized for real: a hit area reaching past a collapsed footer verb would
+   read to footerFit.ts as overflow and fold every other label. */
   [data-shell] footer [data-size]:has(> [data-collapsed]) {
     min-width: var(--touch-target);
     justify-content: center;
   }
 
-  /* The forest's row is a wrapper around its controls, so it is the
-   wrapper that grows, with the controls centered in it at their drawn
-   size: their hit areas then fill the row and stop at its edges. */
+  /* The row grows, not its controls, so their hit areas stop at its edges. */
   [data-shell] [data-slot="sidebar-row"] {
     display: flex;
     flex-direction: column;
@@ -163,27 +106,11 @@
   }
 }
 
-/* ---- 3. Hit-area safety net --------------------------------------- */
-
-/* Every interactive element gets an invisible ::after that is at least
-   --touch-target in each direction, centered on it. An element already
-   that large gets one exactly its own size (the min() clamps the
-   outset at zero), which changes nothing. Percentages in an inset
-   resolve against the element's own box, so no size is assumed.
-
-   In the base layer so a positioning utility on the element (absolute,
-   fixed, sticky) still wins over the `relative` here. The element
-   isolates and the ::after sits at z-index -1 inside it: under the
-   element's own content, so a control nested in a tappable row keeps
-   its taps. An element that clips (truncate, overflow-hidden) clips
-   its ::after too and simply stays its drawn size.
-
-   The area can reach over a neighbour, and between two controls the
-   later one in the document wins the overlap, so this is for controls
-   with some room around them. Where they pack tight, layer 2 sizes
-   them instead. Left out: data-no-hit-area (a link in running text,
-   whose area would cover the lines around it) and sonner's toast
-   buttons, which hang off the toast's corner over the page. */
+/* An invisible ::after of at least --touch-target each way. In the base
+   layer so a positioning utility still beats `relative`. At z-index -1 so
+   a control nested in a tappable row keeps its taps. Left out: inline
+   links (data-no-hit-area) and sonner's toast buttons, which hang over the
+   page. */
 @layer base {
   @container web (width < 48rem) {
     [data-shell]
@@ -211,16 +138,8 @@
   }
 }
 
-/* ---- 4. Resting surfaces ------------------------------------------ */
-
-/* The fill, by the surface the button sits on. The canvas by default.
-   doubutsu's header band, its card-coloured panels and its floating
-   surfaces are the card colour themselves, so a button on one steps
-   down to the muted fill its chips wear (the plain-mode surfaces are all one
-   white, and the hairline does the work there). A page's footer bar
-   keeps its buttons bare: a bar along the screen's edge already reads
-   as controls, and a fill on each only crowds it. A dialog's footer is
-   not that bar, and its buttons keep the dialog's fill. */
+/* A button on a card-coloured doubutsu surface steps down to the muted
+   fill. A page's footer bar keeps its buttons bare. */
 @container web (width < 48rem) {
   [data-shell] > * {
     --resting-fill: var(--card);
@@ -241,16 +160,9 @@
   }
 }
 
-/* A ghost button is bare text or a bare icon until the pointer finds
-   it, and a finger never hovers, so on a phone nothing says it can be
-   tapped. The same goes for the bare icon buttons written outside the
-   primitive (primitives/icon-button.tsx and its kin), which mark themselves
-   with data-icon-button. Both rest on a fill here, with the hairline
-   the plain-mode outline buttons wear (doubutsu zeroes --border, and its cream
-   card already stands off the patterned canvas). The back button opts
-   out: an arrow in the top corner needs no more. In the base layer so
-   the variant's own state fills (aria-expanded, aria-pressed) and a
-   caller's bg-* still win. */
+/* A finger never hovers, so a ghost or bare icon button rests on a fill to
+   show it can be tapped. In the base layer so state fills and a caller's
+   bg-* still win. */
 @layer base {
   @container web (width < 48rem) {
     [data-shell]
@@ -265,11 +177,8 @@
   }
 }
 
-/* doubutsu paints the inbox's New worktree button and the device
-   filter's unpicked pills the canvas colour, which reads on the
-   desktop's mint rail. On a phone they sit on the patterned canvas
-   itself and vanish into it, so they take the resting fill too.
-   Unlayered like the doubutsu rules it outranks, by one attribute. */
+/* On a phone these sit on the patterned canvas and would vanish into it.
+   Unlayered like the doubutsu rules they outrank. */
 @container web (width < 48rem) {
   .doubutsu[data-shell]
     :is([data-slot="sidebar-inbox-create"], [data-slot="sidebar-device-filter"])
@@ -278,12 +187,7 @@
   }
 }
 
-/* ---- Browser behaviour -------------------------------------------- */
-
-/* iOS Safari zooms the page into a focused field set under 16px, which
-   on an app shell reads as a broken layout. (The rubber-band bounce at
-   the top of a fixed shell reads the same way, and AppShell turns it
-   off on the page, which no rule here reaches.) */
+/* iOS Safari zooms into a focused field set under 16px. */
 @container web (width < 48rem) {
   [data-shell] :is(input, textarea, select) {
     font-size: 16px;

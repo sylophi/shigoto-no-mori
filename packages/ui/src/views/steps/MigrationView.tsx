@@ -1,9 +1,3 @@
-// The v3 migration, on the page a window shows in place of the app
-// while it runs: the store's import, the move into `wt/` with its count
-// and the worktree on the move. A stuck move can be tried again once
-// what held it is closed, and says when a retry left it stuck. With
-// every step done the app opens by itself. Past a stuck step, Continue
-// opens it.
 import type { MigrationProgress } from "@shigomori/contracts/schemas/migration";
 import { migrationEnded } from "./migrationEnded.ts";
 import {
@@ -25,11 +19,8 @@ export function MigrationView({
 }: {
   migration: MigrationProgress;
   onContinue: () => void;
-  // The stuck import or moves tried again, and whether that is under
-  // way.
   onRetry: () => void;
   retrying: boolean;
-  // Whether a retry has run, so a move still stuck says so.
   retried: boolean;
 }) {
   const { import: imported, worktrees } = migration;

@@ -1,6 +1,3 @@
-// The guide's side of the agents (Agents.guide): what the harness is
-// told, the folder it starts in, and the command line that opens it on
-// a guide session with `sm guide mcp` as its tools.
 import type { GuideHarness } from "@shigomori/contracts/modules/guide";
 import type { ShellSyntax } from "@shigomori/contracts/schemas";
 import { typedLines } from "@shigomori/contracts/typedLines";
@@ -11,51 +8,34 @@ import * as Path from "effect/Path";
 import { linkFolder, mtimeOf } from "./entries.ts";
 import { APP_REPO } from "./flavor.ts";
 
-// Each harness's tool in the launcher catalog, which says whether its
-// CLI is installed.
 export const GUIDE_LAUNCHERS: Record<GuideHarness, string> = {
   claude: "claude-code",
   codex: "codex-cli",
 };
 
-// The MCP server's name in the harness, which its tools are named under.
+// The harness names the MCP tools under it.
 const SERVER = "shigomori";
 
-// The app's source on GitHub.
 const SOURCE_URL = `https://github.com/${APP_REPO}`;
 
-// Where the terminal `sm` looks for its data dir first.
 const DATA_DIR_ENV = "SHIGOMORI_DATA_DIR";
 
-// A TOML basic string, which a JSON string is.
 const toml = (text: string) => JSON.stringify(text);
 
-// A TOML literal string, which takes no escapes. Text with three quotes
-// in a row has no such form.
+// Takes no escapes. Text with three quotes in a row has no such form.
 const tomlLiteral = (text: string) =>
   text.includes("'") ? `'''${text}'''` : `'${text}'`;
 
-// What the guide's line does differently in each syntax a terminal's
-// shell reads. The differences are the PowerShell program's, and syntax
-// stands in for it: PowerShell before 7.3 (Windows PowerShell 5.1
-// among them), and any PowerShell handing arguments to a batch file,
-// drops the `"` inside a program's argument, and Windows PowerShell has
-// no `&&` and finds no relative path under a folder whose name has
-// brackets.
+// PowerShell before 7.3, or any PowerShell handing arguments to a batch file,
+// drops the `"` inside a program's argument. Windows PowerShell has no `&&`
+// and finds no relative path under a folder whose name has brackets.
 const BY_SYNTAX: Readonly<
   Record<
     ShellSyntax,
     {
-      // A TOML string as codex's `-c` takes it.
       readonly tomlString: (text: string) => string;
-      // Whether claude's MCP config goes in a file in the guide's
-      // folder, which the line names, rather than in the line.
       readonly configInFile: boolean;
-      // Whether the engine, rather than the line, looks for `source`
-      // and clears `source.partial` before the clone.
       readonly checksSource: boolean;
-      // The line that runs `clone` into `source.partial` in `folder`,
-      // and makes it `source`.
       readonly clone: (clone: string, folder: string) => string;
     }
   >
@@ -76,17 +56,12 @@ const BY_SYNTAX: Readonly<
   },
 };
 
-// The files in the guide's folder a line gives claude its MCP config in
-// (configInFile), read as claude starts. One per session, so two guides
-// started together each read their own.
+// One per session, so two guides started together each read their own.
 const GUIDE_MCP_CONFIG_FILE = /^mcp-.+\.json$/;
 
-// A day is long past any claude's start, and leaves the folder a day's
-// configs at most.
+// A day is long past any claude's start.
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// The agent's role, as each harness's system-level instructions: it
-// starts idle, and the person types their question.
 const GUIDE_SYSTEM_PROMPT =
   "You are helping someone with a question about Shigoto no Mori, the app whose source and documentation are in `source/` here. Answer from the source, `skills/` and the READMEs, and say when the answer is not there. Offer a walkthrough only if asked.";
 
@@ -98,9 +73,7 @@ type GuideServer = {
 
 const serverArgs = (session: string) => ["guide", "mcp", "--session", session];
 
-// claude's MCP config: the server `sm guide mcp` on `session`, told the
-// app's data dir, where it finds the app, whatever the terminal's
-// environment says.
+// Told the app's data dir, whatever the terminal's environment says.
 const guideMcpConfig = ({ sm, dataDir, session }: GuideServer) =>
   JSON.stringify({
     mcpServers: {
@@ -112,10 +85,7 @@ const guideMcpConfig = ({ sm, dataDir, session }: GuideServer) =>
     },
   });
 
-// The harness with the guide's role, its tools `sm guide mcp` on
-// `session`, allowed without asking each time: the app turns away what
-// the user must do themselves. `configFile` is the file in the guide's
-// folder the line reads.
+// Allowed without asking each time: the app turns away what the user must do themselves.
 const guideArgs = (
   syntax: ShellSyntax,
   input: GuideServer & { readonly harness: GuideHarness },
@@ -159,8 +129,6 @@ const guideArgs = (
   }
 };
 
-// The harness's arguments, the line typing them (a word of letters,
-// digits, `_` and `-` left bare), and the file it reads, if any.
 export const guideCommand = (
   syntax: ShellSyntax,
   input: GuideServer & { readonly harness: GuideHarness },
@@ -175,17 +143,12 @@ export const guideCommand = (
   };
 };
 
-// Where the agent a guide opens reads the app's source: a release's tag,
-// cloned from GitHub, or a dev build's own checkout.
 export type GuideSource =
   | { readonly tag: string }
   | { readonly checkout: string };
 
-// Lays out the guide's folder: its instructions, `source` as the guide
-// wants it, and the line's config file, if any. Answers what the
-// terminal runs before the harness: the release's clone into `source`
-// unless it is there, in the terminal where its progress shows. The
-// agent starts either way.
+// Answers what the terminal runs before the harness: the release's clone,
+// in the terminal where its progress shows.
 export const writeGuideFolder = Effect.fnUntraced(function* (input: {
   readonly folder: string;
   readonly syntax: ShellSyntax;
@@ -198,8 +161,6 @@ export const writeGuideFolder = Effect.fnUntraced(function* (input: {
   const path = yield* Path.Path;
   const { folder, syntax, configFile } = input;
   const source = path.join(folder, "source");
-  // What `source` is to hold, and where the agent reads it when it
-  // doesn't.
   const { wanted, sourceUrl, link } =
     "tag" in input.source
       ? {
@@ -218,7 +179,6 @@ export const writeGuideFolder = Effect.fnUntraced(function* (input: {
     guideInstructions(sourceUrl),
   );
   yield* fs.writeFileString(path.join(folder, "CLAUDE.md"), "@AGENTS.md\n");
-  // `source-tag` names the tag `source` holds.
   const tagFile = path.join(folder, "source-tag");
   const held = yield* fs
     .readFileString(tagFile)
@@ -264,8 +224,7 @@ export const writeGuideFolder = Effect.fnUntraced(function* (input: {
   )}; `;
 });
 
-// The guide folder's AGENTS.md (Codex reads it, and Claude Code through
-// a CLAUDE.md naming it).
+// Codex reads AGENTS.md, and Claude Code through a CLAUDE.md naming it.
 const guideInstructions = (
   sourceUrl: string,
 ) => `# Answering a question about Shigoto no Mori

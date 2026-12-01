@@ -1,10 +1,3 @@
-// The lifecycle scripts a worktree runs as it is made and removed: the
-// project's setup and teardown, and port-pool's provision and release.
-// Each runs to its end in the script shell (Shells.ts), in the
-// worktree, with the SHIGOMORI_* variables (packages/contracts
-// scriptEnv) and the unattended-run settings, and every step is
-// reported as the document `sm --json` prints for it, so the terminal
-// and the host relay the same events.
 import { scriptEnvOf, UNATTENDED_ENV } from "@shigomori/contracts/scriptEnv";
 import {
   lifecycleScriptName,
@@ -28,24 +21,20 @@ import { readDescendants } from "./processTable/ps.ts";
 import * as Shells from "./Shells.ts";
 import { scriptOutputDir, scriptOutputPath } from "./scriptOutput.ts";
 
-// Where a lifecycle step stands, as `sm --json` reports it.
 export type Phase = "carryOver" | "setup" | "portPoolProvision" | "idle";
 
-// One event of a lifecycle run, as the document `sm --json` prints.
 export type LifecycleEvent =
   | { readonly event: "phase"; readonly phase: Phase }
   | ({ readonly event: "script" } & ScriptEvent);
 
 type Report = (event: LifecycleEvent) => Effect.Effect<void>;
 
-// A script that didn't finish cleanly: its step and exit code, null
-// when it never ran or died to a signal.
+// exitCode is null when the script never ran or died to a signal.
 export type ScriptFailure = {
   readonly step: string;
   readonly exitCode: number | null;
 };
 
-// What a script is told about the worktree it runs in.
 export type ScriptContext = {
   readonly project: {
     readonly id: string;
@@ -59,17 +48,14 @@ export type ScriptContext = {
     readonly path: string;
     readonly isExternal: boolean;
   };
-  // The primary checkout's branch, empty for a bare repo.
+  // Empty for a bare repo.
   readonly projectBranch: string;
-  // The project's primary ref.
   readonly defaultBranch: string;
-  // What `sm describe` set, as stored.
   readonly title: string;
   readonly description: string;
 };
 
-// One script to run in a worktree. `color` asks for truecolor output,
-// for a run the app's console shows.
+// `color` asks for truecolor output, for a run the app's console shows.
 type RunInput = {
   readonly command: string;
   readonly slot: LifecycleSlot;
@@ -81,8 +67,6 @@ type RunInput = {
 export class Lifecycle extends Context.Service<
   Lifecycle,
   {
-    // Runs one script to its end, reporting it, and answers its exit
-    // code (null when it never ran or died to a signal) and its run id.
     readonly run: (input: RunInput) => Effect.Effect<{
       readonly code: number | null;
       readonly runId: string;
@@ -97,11 +81,9 @@ const make = Effect.gen(function* () {
   const paths = yield* Paths.Paths;
   const shells = yield* Shells.Shells;
 
-  // An interrupt (a cancelled create, a teardown out of time) ends the
-  // shell through the spawner, which reaches only its pid, as it leads
-  // no group. What the shell started goes with it, read before the
-  // shell dies and leaves them to init. Windows's taskkill ends the
-  // whole tree already.
+  // The spawner reaches only the shell's pid, as it leads no group, so what
+  // the shell started is read before it dies and ended too. Windows's
+  // taskkill ends the whole tree already.
   const endDescendants = (pid: number) =>
     byFamily({
       posix: readDescendants(pid).pipe(
@@ -132,10 +114,8 @@ const make = Effect.gen(function* () {
       });
     const exit = (code: number | null) =>
       script({ runId, kind: "exit", code }).pipe(Effect.as({ code, runId }));
-    // The run's output goes to a file, the worktree's last of this
-    // script, not to pipes: a child the script leaves in the background
-    // keeps writing there, findable after, and holds nothing of this
-    // process's (the terminal's `sm` waited on its pipes for good).
+    // Output goes to a file, not pipes: a child the script leaves in the
+    // background keeps writing there and holds none of this process's pipes.
     const output = scriptOutputPath(
       paths.dataDir,
       context.worktree.id,
@@ -143,9 +123,8 @@ const make = Effect.gen(function* () {
     );
     const spawned = Effect.gen(function* () {
       const scriptShell = yield* shells.script;
-      // A POSIX shell opens the file and becomes the script shell with
-      // it as stdout and stderr, whatever shell that is. The script
-      // shell takes its arguments as they are, so sh.env is left out.
+      // The script shell takes its arguments as they are, so sh.env is left
+      // out.
       const sh = yield* shells.containedSh('exec "$@" >>"$0" 2>&1', [
         output,
         ...scriptShell.runCommand(input.command),
@@ -161,9 +140,8 @@ const make = Effect.gen(function* () {
       return yield* spawner.spawn(
         ChildProcess.make(sh.program, sh.args, {
           cwd: context.worktree.path,
-          // In this process's group, as a terminal runs it: Ctrl-C
-          // reaches the whole tree, and what the script leaves running
-          // in the background (a dev database) outlives it.
+          // Ctrl-C reaches the whole tree, and what the script leaves
+          // running in the background (a dev database) outlives it.
           detached: false,
           extendEnv: true,
           env: {
@@ -200,15 +178,12 @@ const make = Effect.gen(function* () {
         );
         // Started before any output is read, so it comes first.
         yield* started(handle.success.pid);
-        // One decoder for the run, so a character split across two reads
-        // comes out whole.
         const decoder = new TextDecoder();
         // A signal death is no exit code, like a run that never started.
         const exitCode = handle.success.exitCode.pipe(
           Effect.map(Number),
           Effect.orElseSucceed(() => null),
         );
-        // The shell's exit ends the run.
         const code = yield* fileUntilExit(output, exitCode, (chunk) =>
           script({
             runId,

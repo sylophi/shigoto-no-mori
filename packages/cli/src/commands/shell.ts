@@ -1,7 +1,3 @@
-// sm shell <install|uninstall|status|init>: shell integration, so cd
-// moves the calling shell instead of nesting a subshell (the engine's
-// shellHook says how). And sm cd, which enters a worktree through the
-// wrapper's directive file, or in a subshell without one.
 import { shellName } from "@shigomori/contracts/shellName";
 import { envVar } from "@shigomori/engine/environment";
 import * as Paths from "@shigomori/engine/Paths";
@@ -31,8 +27,6 @@ import { handOver } from "../handOver.ts";
 import { childEnv } from "@shigomori/engine/processes";
 import { pickProject, pickWorktree } from "../pickers.ts";
 
-// The terminal's shell: its own ZDOTDIR and XDG_CONFIG_HOME, and the
-// interactive shell a terminal runs.
 const interactiveShell = Effect.gen(function* () {
   const { program } = yield* (yield* Shells.Shells).interactive;
   return { interactiveShell: program };
@@ -51,7 +45,6 @@ const init = Command.make(
           problem: `Unsupported shell ${JSON.stringify(shell)}. Usage: ${binaryName} shell init <${shellChoice}>`,
         });
       }
-      // The snippet ends its own last line.
       const names = hookNames(yield* Paths.Paths);
       yield* out(wrapperSnippet(names, shell).replace(/\n$/, ""));
     }),
@@ -92,8 +85,7 @@ const installCommand = Command.make(
     }),
 );
 
-// Every shell's config, as it only removes what is recognizably ours:
-// covers having switched shells since.
+// Every shell's config, to cover having switched shells since.
 const uninstallCommand = Command.make("uninstall", {}, () =>
   Effect.gen(function* () {
     const { json, stderrColor } = yield* Effect.service(Output);
@@ -123,7 +115,6 @@ const uninstallCommand = Command.make("uninstall", {}, () =>
         dim("Shells already running keep the wrapper until they restart."),
       );
     }
-    // Each failure is reported above.
     if (failed) return yield* new ExitCode({ code: 1 });
   }),
 );
@@ -168,8 +159,7 @@ const statusCommand = Command.make("status", {}, () =>
   }),
 );
 
-// Needs Paths, the interactive shell and the platform alone, never the
-// store: init runs in every new shell.
+// Needs no store: init runs in every new shell.
 export const shellCommand = Command.make("shell").pipe(
   Command.withSubcommands([
     installCommand,
@@ -179,11 +169,6 @@ export const shellCommand = Command.make("shell").pipe(
   ]),
 );
 
-// --- sm cd ---
-
-// Moves the user's shell into a worktree: through the wrapper's
-// directive file when it gave one, else by starting the interactive shell
-// there, whose exit sm passes on.
 export const enter = (name: string, target: string, cdFile: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -205,9 +190,7 @@ export const enter = (name: string, target: string, cdFile: string) =>
     });
   });
 
-// Bare `sm cd` goes anywhere: the project menu first, the current
-// project highlighted, unless -p names one or there is only one. Bare
-// `sm worktrees switch` stays in the current project.
+// Bare `sm worktrees switch` stays in the current project.
 const menuProject = (
   at: Worktrees.Here,
   project: string | undefined,
@@ -229,9 +212,7 @@ const enterCommand = (name: "cd" | "switch", acrossProjects: boolean) =>
       Effect.gen(function* () {
         const { json, binaryName, stderrColor } = yield* Effect.service(Output);
         const cdFile = yield* envVar(CD_FILE_ENV);
-        // A wrapper's directive file with a name needs no terminal. --json
-        // is refused outright: a cd that moves the caller's shell and
-        // prints no document would break every NDJSON reader.
+        // --json is refused: a cd that prints no document would break every NDJSON reader.
         if (
           json ||
           (!(yield* interactive) &&
@@ -250,7 +231,6 @@ const enterCommand = (name: "cd" | "switch", acrossProjects: boolean) =>
               at,
               yield* menuProject(at, project, acrossProjects),
               {
-                // Entering where you stand isn't a destination.
                 excludeId: at.current?.worktree.id,
                 primaryOk: true,
               },

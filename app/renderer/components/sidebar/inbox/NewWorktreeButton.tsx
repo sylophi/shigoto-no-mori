@@ -31,20 +31,11 @@ import {
 } from "@shigomori/ui/views/sidebar/inbox/NewWorktreeButtonView.tsx";
 
 interface NewWorktreeButtonProps {
-  // Every device's projects, so a project that lives only on another
-  // machine (or on this one and others) can be created into from here.
   items: readonly ForestItem[];
   order: ProjectGroupOrder;
   byOwner: boolean;
 }
 
-// The inbox view's create affordance. Classic view hangs a + off each
-// project header. The inbox has none, so the project has to be picked
-// here: one project means there's nothing to pick and the button
-// creates outright, several open a searchable list of them, a repo on
-// several devices listed once like the tree's header. A pick lands
-// where that header's + would (useGroupCreator), and the form a
-// modified pick opens can move it to another device.
 export function NewWorktreeButton({
   items,
   order,
@@ -59,8 +50,6 @@ export function NewWorktreeButton({
   });
   const targets = sections.flatMap((section) => section.rows);
 
-  // Nothing to pick between: create outright, or sit disabled with no
-  // menu behind it when there's nowhere to create at all.
   const [only] = targets;
   if (only === undefined) {
     return (
@@ -79,10 +68,6 @@ export function NewWorktreeButton({
   return <CreateMenu sections={sections} targets={targets} />;
 }
 
-// The project's checkouts as the header's actions see them, the one a
-// create lands on (useGroupCreator), and whose icon the project wears
-// (useProjectGroup). What's inside runs under the creator's scope, so
-// the create hook there lands on its device.
 function CreatorScope({
   target,
   children,
@@ -134,16 +119,12 @@ function CreateMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  // The row whose create is under way. Every row waits for it, so a
-  // second pick can't start another before its page is up. The ref
-  // holds the lock, since keys pressed before the next render all see
-  // the state as it was.
+  // The ref holds the lock, since keys pressed before the next render all
+  // see the state as it was.
   const [creating, setCreating] = useState<string | null>(null);
   const lockedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Whether the ↩ or click that picks a row held a modifier, which
-  // opens the form rather than creating outright. cmdk's onSelect
-  // carries no event, so the root notes it on the way down.
+  // cmdk's onSelect carries no event, so the root notes the modifier on the way down.
   const modifiedRef = useRef(false);
   const noteModifier = (event: React.KeyboardEvent | React.MouseEvent) => {
     if ("key" in event && event.key !== "Enter") return;
@@ -162,8 +143,6 @@ function CreateMenu({
       setOpen(false);
       return;
     }
-    // Open until the new worktree's page is up, so the wait shows on
-    // the row picked.
     lockedRef.current = true;
     setCreating(key);
     void create().then((created) => {
@@ -172,8 +151,8 @@ function CreateMenu({
       if (created) setOpen(false);
     });
   };
-  // A search is one list, best match first: kept under the owners, a
-  // weaker match in an earlier owner would take the highlight.
+  // One list when searching: kept under the owners, a weaker match in an
+  // earlier owner would take the highlight.
   const search = query.trim();
   const shown: readonly ProjectSection[] = search
     ? [
@@ -238,13 +217,9 @@ function TargetItem({
     form: () => void,
   ) => void;
 }) {
-  // Bound to the creator's scope (CreatorScope), so the create and the
-  // form land on its device.
   const { quickCreate, openCreateForm } = useQuickCreateWorktree();
   const { project } = creator;
   const busy = creating === target.key;
-  // Where it lands, when that's a peer: this machine's goes unsaid, as
-  // on every row.
   const badge = creator.isThisDevice
     ? undefined
     : target.devices.find((device) => device.deviceId === creator.deviceId);

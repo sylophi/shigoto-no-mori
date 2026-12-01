@@ -1,9 +1,4 @@
-// The app's root layout, drawn (AppShell feeds it the sidebar, the
-// routed page and the layout): the sidebar beside the page in a
-// doubutsu "main" zone on a wide viewport, on the side of the window's
-// own buttons (lib/platform.ts), and on a phone the page over a bottom
-// tab bar, with a back bar over a page stacked on the forest. The
-// sidebar comes first in the document on either side, so keyboard
+// The sidebar comes first in the document on either side, so keyboard
 // focus starts in it.
 import type { MouseEvent, ReactNode } from "react";
 import { BackButton } from "../primitives/back-button.tsx";
@@ -14,35 +9,20 @@ export const SIDEBAR_MAX = 400;
 export const SIDEBAR_DEFAULT = 240;
 
 interface AppShellViewProps {
-  // The phone layout (usePhoneLayout), which mounts a different shell,
-  // so the caller decides it rather than a stylesheet.
   phone: boolean;
-  // The desktop window, which has a title bar to drag by.
   hasLocalHost: boolean;
-  // The sidebar, beside the page on a wide viewport. The phone layout
-  // has none: the forest is a page there (ForestPageView). Null for a
-  // page in place of the app, which takes the whole window.
+  // Null for a page in place of the app, which takes the whole window.
   sidebar?: ReactNode;
   sidebarWidth?: number;
-  // The resize handle's drag (startSidebarResize).
   onResizeStart?: (event: MouseEvent<HTMLDivElement>) => void;
-  // The phone's back bar over a page stacked on the forest
-  // (PhoneBackBarView), and its tab bar (PhoneTabBarView).
   backBar?: ReactNode;
   tabBar?: ReactNode;
-  // The strip Safari on iOS tints its status bar from: a fixed element
-  // on top along the top edge, at least about 6px tall, else the body,
-  // the card a stacked page's back bar wants. A tab page gives it the
-  // canvas it opens on (doubutsu.css: a page header's band). A picture
-  // of a window has no status bar to tint.
+  // iOS Safari tints its status bar from a fixed element along the top
+  // edge, at least about 6px tall, else from the body.
   statusBarEdge?: boolean;
-  // Mounted between the sidebar and the page (the update toast) and
-  // after the page (the app-wide overlays, laid over the whole window).
   toasts?: ReactNode;
   overlays?: ReactNode;
-  // Over the page, the guide's band while one drives the window.
   band?: ReactNode;
-  // The routed page.
   children: ReactNode;
 }
 
@@ -103,12 +83,8 @@ export function AppShellView({
           data-doubutsu-zone="main"
           className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-background"
         >
-          {/* The window's title-bar drag strip over the page. Only
-              where there is a title bar: in a browser the strip would
-              be an invisible layer swallowing taps along the top. The
-              drag region is the OS's, so the page's own hit testing
-              passes through to a no-drag control under it (the device
-              tabs, which sit on the traffic-light line). */}
+          {/* Only with a title bar: in a browser the strip would be an
+              invisible layer swallowing taps along the top. */}
           {hasLocalHost && (
             <div
               aria-hidden
@@ -126,15 +102,12 @@ export function AppShellView({
   );
 }
 
-// A page stacked over the forest on a phone: the way back to it, where
-// a wide viewport keeps the sidebar. Its full touch height is drawn,
-// not left to the hit-area net: the page body under the bar is later
-// in the document and would win the overhang.
+// Its full touch height is drawn, not left to the hit-area net: the page
+// body under the bar is later in the document and would win the overhang.
 export function PhoneBackBarView({
   label,
   onBack,
 }: {
-  // The forest tab it returns to.
   label: string;
   onBack: () => void;
 }) {

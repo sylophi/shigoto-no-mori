@@ -1,6 +1,3 @@
-// The device chip (DeviceChipView) for the page's host scope, rendered
-// only under a remote one. The local pages stay chipless, since this
-// machine is the default, not a state worth announcing.
 import { DeviceChipView } from "@shigomori/ui/views/shared/DeviceChipView.tsx";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { useDevice } from "@/hooks/remote/useDevices";

@@ -1,11 +1,5 @@
-// The merged layers' worktrees of a stack on every device holding the
-// repo, for the closed-PR box's stack cleanup. A stack's layers can
-// sit on different machines (one worktree here, the next on the
-// laptop), and each machine's host removes its own through
-// `sm rm --stack`, so the cleanup is one call per device. The devices
-// are the repo's holders (deviceTargets), their rows the views the
-// sidebar already streams, so this costs no extra fetch. A device is asked only while it can be commanded from
-// here, which its holder entry already says.
+// A stack's layers can sit on different machines, and each host removes its
+// own through `sm rm --stack`, so the cleanup is one call per device.
 import {
   type PullRequestStack,
   stackCleanupFor,
@@ -24,15 +18,13 @@ import { useViews } from "@/lib/runtime/viewHooks";
 interface StackCleanupDevice {
   deviceId: string;
   label: string;
-  // The page's own device: its removal navigates the page on.
+  // Its removal navigates the page on.
   isScoped: boolean;
-  // That device's checkout of the repo, and its worktrees that go.
   projectId: string;
   worktrees: readonly Worktree[];
-  // The one of them the host runs the removal from.
   target: Worktree;
-  // The api to ask it through, undefined while it can't be commanded
-  // (asleep, or not granting this device), with the reason.
+  // Undefined while it can't be commanded (asleep, or not granting this
+  // device).
   api: HostApi | undefined;
   block: "offline" | "no-grant" | undefined;
 }
@@ -42,7 +34,6 @@ export type ReadyStackCleanupDevice = StackCleanupDevice & { api: HostApi };
 export interface StackCleanup {
   ready: ReadyStackCleanupDevice[];
   blocked: StackCleanupDevice[];
-  // The worktrees the ready devices remove between them.
   count: number;
 }
 
@@ -56,8 +47,7 @@ export function useStackCleanup(
   const holders = useDeviceTargets(stack ? project : undefined).filter(
     isHolder,
   );
-  // A device asleep now still says what it held when last seen, so the
-  // box can say how many more it would take.
+  // A device asleep now still says what it held when last seen.
   const wanted = useViewsWanted(holders.map((holder) => holder.deviceId));
   const listings = useViews(
     someWorktreesAtom,

@@ -1,12 +1,8 @@
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-// The tables a view is read from. The two caches (icon_cache,
-// clone_verified) are left out: nothing shows them, and a clone checkout
-// writes a row per file. So are the saved terminals, the running
-// scripts and the mirrors' agreements and history, which only the host
-// reads, and the scan into wt/ still owed (wt_move_scan), which only
-// the move into wt/ reads.
+// No views show the rest, and a clone checkout writes a row per file into
+// clone_verified.
 const firstTables = [
   "projects",
   "project_order",
@@ -29,10 +25,8 @@ export const watchedTables = [
   "wt_moves",
 ] as const;
 
-// A version per watched table, which a trigger moves on every row any
-// connection writes, so a reader learns which tables changed by reading
-// one small table (StoreChanges.ts). A table added later adds itself
-// here in its own migration.
+// Triggers bump a table's version on every row any connection writes, so a
+// reader learns which tables changed from one small table.
 export const changes = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`CREATE TABLE changes (
@@ -42,7 +36,6 @@ export const changes = Effect.gen(function* () {
   for (const table of firstTables) yield* watchTable(table);
 });
 
-// The version row and triggers of one table.
 export const watchTable = (table: (typeof watchedTables)[number]) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

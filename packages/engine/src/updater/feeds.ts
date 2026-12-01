@@ -1,4 +1,3 @@
-// The updater's feeds: the release list and the update feed, and the release this build is offered.
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -61,9 +60,7 @@ export const makeFeeds = ({
 }) =>
   Effect.gen(function* () {
     const http = yield* HttpClient.HttpClient;
-    // Whether a run may ask for updates at all: prod, or a test flavor
-    // given a stand-in list (the lab's), never a dev build or a test
-    // flavor on the real endpoints.
+    // Never a dev build, or a test flavor on the real endpoints.
     const updates = (endpoints: {
       readonly feedUrl?: string;
       readonly releasesUrl?: string;
@@ -74,9 +71,7 @@ export const makeFeeds = ({
 
     const releaseListPath = files.at.releaseList;
     const { readShared, writeShared } = files;
-    // A request's answer, or why there is none: `unreachable` for anything
-    // but a URL no request can be made to. It carries feedRequest's
-    // headers and no trace ids, since it leaves for GitHub.
+    // No trace ids, since it leaves for GitHub.
     const send = <E>(
       request: HttpClientRequest.HttpClientRequest,
       deadline: number,
@@ -97,9 +92,7 @@ export const makeFeeds = ({
         ),
       );
 
-    // The update server compares versions and answers 204 when nothing is
-    // newer. This build's version is in the URL, so any other answer but
-    // 200 means a broken feed, not a missing update.
+    // 204 is nothing newer. Any answer but 200 or 204 means a broken feed.
     const queryUpdateServer = Effect.fn("Updater.queryUpdateServer")(function* (
       input: UpdateInput,
     ) {
@@ -137,7 +130,6 @@ export const makeFeeds = ({
       } satisfies ReleaseInfo;
     });
 
-    // The kept copy of the release list, when it came from `url`.
     const readReleaseListCache = (url: string) =>
       readShared(releaseListPath, (value): Option.Option<Kept> => {
         const cache = Schema.decodeUnknownOption(ReleaseListCache)(value);
@@ -156,8 +148,7 @@ export const makeFeeds = ({
             });
       });
 
-    // Best effort: a copy that can't be written only costs the next check
-    // a full request.
+    // Best effort: a missing copy only costs the next check a full request.
     const keepReleaseList = (kept: Kept, pid: number) =>
       writeShared(
         releaseListPath,
@@ -175,13 +166,8 @@ export const makeFeeds = ({
         pid,
       ).pipe(Effect.ignore);
 
-    // The release list, and whether the API confirmed it this run rather
-    // than the kept copy answering. Within RELEASE_LIST_MAX_AGE the copy
-    // answers on its own, unless the run asks past it (`unkept`). After
-    // that the request carries its ETag (a 304 is free of the rate
-    // limit). While the API says the hourly budget is spent, the copy
-    // answers until the reset, stale by at most an hour, rather than an
-    // error in Settings.
+    // A 304 is free of the rate limit, hence the ETag. While rate-limited, the
+    // stale copy answers rather than an error in Settings.
     const fetchReleaseList = Effect.fn("Updater.fetchReleaseList")(function* (
       input: UpdateInput,
     ) {
@@ -190,9 +176,8 @@ export const makeFeeds = ({
       const failed = feedFailed("release-list");
       const cached = Option.getOrUndefined(yield* readReleaseListCache(url));
       const now = yield* Clock.currentTimeMillis;
-      // Each instant on its own: a fetch "later" than now, or a backoff
-      // further out than any limit is waited, is from before the clock
-      // stepped back, and answers for nothing.
+      // A fetch "later" than now, or a backoff past any limit, is from before
+      // the clock stepped back, and answers for nothing.
       const fresh =
         input.unkept !== true &&
         cached !== undefined &&
@@ -268,17 +253,10 @@ export const makeFeeds = ({
       return { releases, confirmed: true };
     });
 
-    // The release to move to (undefined: nothing newer), and whether the
-    // answer came from the network this run. An answer from the kept
-    // release list is unconfirmed: it can lag a release an earlier run
-    // already staged, so it never counts as "up to date" for anything
-    // destructive. The release list is ranked against this build's
-    // version (the release workflow stamps the tag into the build, so
-    // v2.0.0-beta.2 runs as "2.0.0-beta.2"). When GitHub can't answer,
-    // the update server compares instead, but its "nothing newer" can't
-    // speak for a prerelease build, since it hides prereleases, so for
-    // one it is unconfirmed too. When both fail, the release list's error is the
-    // one reported.
+    // The kept release list can lag a release an earlier run already staged,
+    // so its answer never counts as "up to date" for anything destructive.
+    // Neither does the update server's for a prerelease build, as it hides
+    // prereleases.
     const queryFeed = Effect.fn("Updater.queryFeed")(function* (
       input: UpdateInput,
     ) {

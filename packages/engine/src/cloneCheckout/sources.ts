@@ -1,4 +1,3 @@
-// Which checkout a new worktree clones from, if any.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -21,9 +20,8 @@ export const makeSources = ({
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
 
-    // Whether the project's checkouts can't be cloned from: a sparse
-    // checkout's new worktree is sparse too, which only git lays out, and a
-    // split index keeps entries whose raciness cutoff isn't the index's own.
+    // A sparse checkout's new worktree is sparse too, which only git lays out,
+    // and a split index keeps entries whose raciness cutoff isn't the index's own.
     const sparseOrSplit = Effect.fnUntraced(function* (checkout: string) {
       return (
         (yield* configBool(checkout, "core.sparseCheckout")) ||
@@ -33,8 +31,8 @@ export const makeSources = ({
 
     const projectBlocked = Effect.fnUntraced(function* (repo: string) {
       if (yield* sparseOrSplit(repo)) return true;
-      // Replacement objects change what a blob reads as, so the source's
-      // files needn't hold what a checkout writes now.
+      // Replacement objects change what a blob reads as, so the source's files
+      // needn't hold what a checkout writes now.
       if ((yield* envVar("GIT_NO_REPLACE_OBJECTS")) !== "") return false;
       const useReplace = yield* configValue(repo, [
         "--bool",
@@ -52,8 +50,6 @@ export const makeSources = ({
       return !Option.contains(useReplace, "false") && refs.trim() !== "";
     });
 
-    // Whether a checkout can be cloned from into `destination`: on the
-    // same volume, one that can clone, neither sparse nor split.
     const sourceUsable = Effect.fnUntraced(function* (
       source: string,
       destination: string,
@@ -86,8 +82,7 @@ export const makeSources = ({
       readonly baseBranch: string;
     }) {
       if (yield* projectBlocked(input.repo)) return Option.none<Source>();
-      // In carry-over's order: the checkout on the base branch, the
-      // primary, then the rest by name.
+      // In carry-over's order.
       const ordered = orderSources(
         input.checkouts,
         input.destination,

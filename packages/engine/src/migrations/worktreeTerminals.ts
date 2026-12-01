@@ -1,10 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-// Each saved terminal names its worktree in columns of its own
-// (SavedTerminals.ts). A row whose owner is not a worktree's (a device
-// terminal's) is not carried, nor is the table of the folder a device
-// terminal last used.
+// Device terminals' rows and last folder are not carried.
 export const worktreeTerminals = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`CREATE TABLE worktree_terminals (

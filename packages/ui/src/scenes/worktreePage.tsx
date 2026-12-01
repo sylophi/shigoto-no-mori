@@ -1,6 +1,3 @@
-// A worktree's page over the fixtures: happy-hummingbird with its PR
-// open, in a window beside the sidebar, and the states its footer and
-// header go through.
 import { peerReadOnlyNote } from "../lib/commandAccessCopy.ts";
 import { defaultBinding } from "../lib/keymap.ts";
 import { WorktreeKindIconView } from "../views/shared/WorktreeKindIconView.tsx";
@@ -152,9 +149,7 @@ function footer(state: WorktreeFooterState, worktree = HUMMINGBIRD) {
   );
 }
 
-// happy-hummingbird's page: its PR open, named by the PR, launching, as
-// the fake host serves it (the marketing site's hero, whose live window
-// opens on this page).
+// The marketing site's hero opens its live window on this page.
 export function WorktreePageScene() {
   return (
     <SceneWindowFrame
@@ -270,9 +265,6 @@ export function WorktreePageScene() {
   );
 }
 
-// The page's parts in their other states: untitled work under its
-// branch, a rename, removal and its failures, a page locked by a
-// create, the tools' empty states, and the menus drawn open.
 export function WorktreePagePartsScene() {
   return (
     <div className="grid h-full grid-cols-2 gap-6 overflow-hidden bg-background p-6 text-foreground">

@@ -1,6 +1,5 @@
-// A push is a streaming Rpc with no payload, whose chunks are its
-// payloads. A view is a streaming Rpc with a payload (VoidSchema when it
-// takes nothing): what a query answers, then again each time it changes.
+// A push is a streaming Rpc with no payload. A view is a streaming Rpc with a payload
+// that answers a query, then again each time it changes.
 import type { ChangeKind } from "./modules/session.ts";
 import * as Context from "effect/Context";
 import * as Rpc from "effect/rpc/Rpc";
@@ -11,12 +10,9 @@ import * as SchemaAST from "effect/SchemaAST";
 import { CallFailureSchema } from "./errors.ts";
 import type { GrantId } from "./grants.ts";
 
-// A schema a call carries. Its decoded value serializes to the JSON it
-// decodes from, so the wires send values as they are and only decode.
+// Decoded values serialize to the JSON they decode from, so wires only decode.
 export type ContractSchema = Schema.Codec<unknown, unknown>;
 
-// "host": the process that owns the projects, this machine's or a
-// peer's. "client": the machine the window runs on.
 export type ContractScope = "host" | "client";
 
 const ModuleName = Context.Service<"sm/contracts/ModuleName", string>(
@@ -26,23 +22,18 @@ const Scope = Context.Service<"sm/contracts/Scope", ContractScope>(
   "sm/contracts/Scope",
 );
 
-// Only calls annotated exactly true reach a peer. A host invoke must
-// say, so a new call never joins the remote surface by a default.
+// Only calls annotated exactly true reach a peer, so a new call never goes remote by default.
 export const Remote = Context.Service<"sm/contracts/Remote", boolean>(
   "sm/contracts/Remote",
 );
 
-// Served to another device only while the command switch is on: every
-// call that changes what the user owns, and the reads kept behind it for
-// what they disclose (arbitrary host paths, this host's bytes). A call
-// that only refreshes a cache the host keeps for itself is ungated,
-// though it spawns a process. A remote gated call names its Grant.
+// Served to another device only while the command switch is on: calls that change what
+// the user owns, and reads that disclose host paths or bytes. A call that only refreshes
+// the host's own cache is ungated, though it spawns a process.
 export const Gated = Context.Service<"sm/contracts/Gated", boolean>(
   "sm/contracts/Gated",
 );
 
-// A successful call counts as using the payload's `projectId` (the
-// usage sorts).
 export const TracksProjectUsage = Context.Service<
   "sm/contracts/TracksProjectUsage",
   boolean
@@ -52,17 +43,12 @@ const Grant = Context.Service<"sm/contracts/Grant", GrantId>(
   "sm/contracts/Grant",
 );
 
-// The module's version (protocol.ts), on each of its calls.
 const Version = Context.Service<"sm/contracts/Version", number>(
   "sm/contracts/Version",
 );
 
-// What a quit waits on the call for while it runs (the host's
-// `changing`): the git work a person starts. One that ends in moments,
-// or that nobody pressed, has none: a page's refresh as it opens
-// (git:refreshProject) is not the refresh its button asks for
-// (git:fetchProject), and a mirror's push into this repo
-// (sync:receiveBundle) is its follower's.
+// What a quit waits on while the call runs: git work a person starts. Calls that end in
+// moments or that nobody pressed have none.
 export const Busy = Context.Service<"sm/contracts/Busy", ChangeKind>(
   "sm/contracts/Busy",
 );
@@ -150,8 +136,7 @@ export const view = <
     RpcSchema.Stream<O, typeof CallFailureSchema>
   >;
 
-// Read through its requests, so any module is one (RpcGroup itself is
-// invariant).
+// Read through its requests because RpcGroup itself is invariant.
 export type ContractModule = RpcGroup.Any & {
   readonly requests: ReadonlyMap<string, Rpc.AnyWithProps>;
   readonly annotations: Context.Context<never>;
@@ -166,9 +151,6 @@ export type Contract<
   readonly "~contract"?: { readonly name: Name; readonly scope: S };
 };
 
-// Fails closed on a host call that never classified itself: a host
-// invoke or view must say whether it is remote, a remote one whether it
-// is gated, and a remote gated one which consent line covers it.
 function classificationGap(
   channel: string,
   rpc: Rpc.AnyWithProps,
@@ -182,8 +164,6 @@ function classificationGap(
   if (gated === undefined) {
     return `${channel} is remote but does not say whether it is gated`;
   }
-  // A grant names what the switch hands to other devices, so exactly
-  // the remote gated calls carry one.
   const grant = annotation(rpc, Grant);
   if (remote && gated && grant === undefined) {
     return `${channel} is remote and gated but names no grant`;
@@ -194,9 +174,6 @@ function classificationGap(
   return null;
 }
 
-// `remote: false` keeps every call of a host module off the device link
-// (the loopback's own modules). `version` is for a module a build of
-// another release calls, a peer's or the terminal `sm`'s (versionOf).
 export const defineContract = <
   const Name extends string,
   const S extends ContractScope,
@@ -212,8 +189,7 @@ export const defineContract = <
       },
   ...rpcs: Rpcs
 ): Contract<Name, S, Rpc.Prefixed<Rpcs[number], `${Name}:`>> => {
-  // The group keys by tag, so a second call under one name would
-  // silently replace the first.
+  // The group keys by tag, so a duplicate name would silently replace the first call.
   const keys = rpcs.map((rpc) => rpc["_tag"]);
   const twice = keys.find((key, i) => keys.indexOf(key) !== i);
   if (twice !== undefined) throw new Error(`${name}:${twice} is defined twice`);
@@ -238,15 +214,11 @@ export const defineContract = <
       if (gap !== null) throw new Error(gap);
     }
   }
-  // Fails closed on a module a peer reaches (reachesPeer) that never
-  // versioned itself.
   if (version === undefined && callsOf(module).some(reachesPeer)) {
     throw new Error(`${name} reaches another device but names no version`);
   }
   return module;
 };
-
-// ---- Reading a module ----
 
 export type ContractCall = Rpc.AnyWithProps;
 
@@ -337,9 +309,7 @@ export function moduleOf(call: ContractCall): string {
   return channel.slice(0, channel.indexOf(":"));
 }
 
-// Undefined for a call only one build's own processes exchange: a
-// module with no version, and in a versioned client module every call
-// but the remote ones, which a window and its own shell exchange.
+// Undefined for a call only one build's own processes exchange.
 export function versionOf(call: ContractCall): number | undefined {
   return annotation(call, Scope) === "client" &&
     annotation(call, Remote) !== true
@@ -347,9 +317,6 @@ export function versionOf(call: ContractCall): number | undefined {
     : annotation(call, Version);
 }
 
-// What the device link carries (link.ts): every remote call and every
-// host push. A host push not annotated `remote` reaches a peer only as
-// its own call's push, never as a fan-out.
 export function reachesPeer(call: ContractCall): boolean {
   return (
     annotation(call, Remote) === true ||
@@ -357,8 +324,7 @@ export function reachesPeer(call: ContractCall): boolean {
   );
 }
 
-// Read off the AST's tag, not by identity: the renderer's bundle can
-// hold two copies of effect, and each has its own Schema.Void.
+// By the AST's tag, not identity: the renderer can bundle two copies of effect.
 export function isPush(call: ContractCall): boolean {
   return (
     RpcSchema.isStreamSchema(call.successSchema) &&

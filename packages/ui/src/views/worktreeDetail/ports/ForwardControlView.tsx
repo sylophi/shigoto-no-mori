@@ -1,15 +1,6 @@
-// The forward band under a remote port's header: on the left the
-// mapping as a form, `<device>:<remote port> -> localhost:<field>`. On
-// the right the switch with its state spelled out, and Open once the
-// forward is up. The switch does not wait for a server: a forward to a
-// port with nothing listening stays on and reaches the server once one
-// comes up, and the state word says it is waiting. The field is the
-// local end. While the forward is off it shows the remembered
-// preference (default: the same number as the remote port, the least
-// surprising place for it to land). While it is on it shows where the
-// listener actually bound, and committing a new number moves the
-// listener there. Failures land under the band rather than in a toast,
-// since the fix (pick another local port) is right here.
+// The switch doesn't wait for a server: a forward to an idle port stays on
+// and reaches the server once one comes up. Failures land under the band, not
+// in a toast, since the fix (another local port) is right here.
 import { useRef, useState } from "react";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { digitsOnly, parsePortNumber } from "@shigomori/contracts/schemas";
@@ -41,29 +32,20 @@ export function ForwardControlView({
   // while off.
   localPort: number;
   live: boolean;
-  // What is under way: a start, a stop, or a live forward moving to
-  // another local port.
   pending: "start" | "stop" | "move" | null;
-  // The forward's open conns, while live.
   connCount: number;
-  // Whether a server is behind the port over there right now.
   listening: boolean;
-  // Whether this device may drive verbs on the peer. A live forward can
-  // always be switched off (that is a local act), but switching one on
-  // opens a grant-gated conn over there.
+  // A live forward can always be switched off (a local act), but switching
+  // one on opens a grant-gated conn over there.
   granted: boolean;
   error: string | null;
-  // A new local port committed in the field.
   onLocalPort: (port: number) => void;
   onToggle: (on: boolean) => void;
-  // The band's frame and inset, which the row decides (PortRowView).
   className?: string;
 }) {
-  // The field's uncommitted text, null while not editing.
   const [draft, setDraft] = useState<string | null>(null);
-  // Escape blurs the field to leave it, and that blur fires commit
-  // synchronously, before the state reset lands: the flag is what
-  // tells that blur to drop the draft rather than apply it.
+  // Escape's blur fires commit synchronously, before the state reset lands:
+  // this flag tells that blur to drop the draft.
   const abandoning = useRef(false);
   const shown = draft ?? String(localPort);
 
@@ -77,7 +59,6 @@ export function ForwardControlView({
     onLocalPort(next);
   };
 
-  // Why it can't be turned on, when it can't.
   const switchTip = live || granted ? undefined : peerReadOnlyNote(deviceLabel);
 
   const state = describeState(
@@ -129,8 +110,8 @@ export function ForwardControlView({
         >
           {state.word}
         </span>
-        {/* A fixed-width slot so the spinner standing in for the switch
-            does not shift the Open button beside it. */}
+        {/* Fixed width, so the spinner standing in for the switch doesn't
+            shift Open. */}
         <span className="flex w-8 shrink-0 items-center justify-center">
           {pending !== null ? (
             <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
@@ -160,8 +141,6 @@ export function ForwardControlView({
   );
 }
 
-// The word beside the switch, and whether it reads as up (a settled
-// forward with a server behind it).
 function describeState(
   pending: "start" | "stop" | "move" | null,
   forward: { connCount: number } | undefined,
@@ -171,9 +150,8 @@ function describeState(
   if (pending === "stop") return { word: "Stopping", serving: false };
   if (pending === "move") return { word: "Moving", serving: false };
   if (forward === undefined) return { word: "Off", serving: false };
-  // Open conns outrank the liveness poll, which lags a server that
-  // just came up. The engine counts a conn only once its far end
-  // opened, so a dial to a dead port never reads as one.
+  // Open conns outrank the liveness poll, which lags a server that just came
+  // up. The engine counts a conn only once its far end opened.
   if (!listening && forward.connCount === 0) {
     return { word: "Waiting for a server", serving: false };
   }

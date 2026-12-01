@@ -13,15 +13,12 @@ const StateJson = Schema.fromJsonString(GitStateCoreSchema);
 const decodeState = Schema.decodeUnknownOption(StateJson);
 const encodeState = Schema.encodeSync(StateJson);
 
-// The git state each mirror session's two sides last agreed on, which
-// the host's git follower reads at start and writes as it changes, so a
-// restart resumes the follow rule rather than falling back to ancestry.
+// So a restart resumes the follow rule rather than falling back to ancestry.
 export class MirrorAgreements extends Context.Service<
   MirrorAgreements,
   {
     // By session id. A row this build can't read is left out.
     readonly load: Effect.Effect<Record<string, GitStateCore>>;
-    // Replaces every agreement with `agreed`.
     readonly save: (
       agreed: Record<string, GitStateCore>,
     ) => Effect.Effect<void>;

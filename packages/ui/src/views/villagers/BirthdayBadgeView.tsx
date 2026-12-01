@@ -3,11 +3,6 @@ import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import type { Resident } from "../../lib/villagerVoice.ts";
 import { BirthdayFaceView } from "./BirthdayFaceView.tsx";
 
-// The cake a worktree row wears on its villager's birthday, with their
-// party-hatted face in the tooltip. Nothing on any other day, or for any
-// other name, whichever device the worktree lives on. The row already
-// holds its resident (useResident), so it hands it over rather than
-// have the badge look them up again.
 export function BirthdayBadgeView({ resident }: { resident: Resident | null }) {
   if (!resident?.birthday) return null;
   const tip = `${resident.profile.name}'s birthday today`;

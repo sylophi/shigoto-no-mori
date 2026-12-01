@@ -1,6 +1,3 @@
-// The folders the list of projects gathers projects into, inside their
-// owner (groupSections, listRows): a folder's header and its
-// right-click, a project's pick of folder, and the dialog naming one.
 import { KEYS } from "../../lib/keys.ts";
 import { ChevronDown } from "lucide-react";
 import {
@@ -33,8 +30,6 @@ export function ProjectFolderHeaderView({
   onRename,
   onUngroup,
 }: {
-  // A drop target for a project dragged on the list, and whether one
-  // over it would land.
   dropRef?: (node: HTMLElement | null) => void;
   dropping?: boolean;
   name: string;
@@ -42,14 +37,11 @@ export function ProjectFolderHeaderView({
   expanded: boolean;
   onToggle: () => void;
   onRename: () => void;
-  // Takes every project out of it, back into their owner's list.
   onUngroup: () => void;
 }) {
   return (
     <ContextMenu>
       <ContextMenuTrigger>
-        {/* A row of the list like a project's, its projects set in
-            under it, so it reads as one more thing in its owner. */}
         <button
           ref={dropRef}
           type="button"
@@ -86,8 +78,6 @@ export function ProjectFolderHeaderView({
   );
 }
 
-// A project's menu's pick: no folder, one of the folders of its owner,
-// or a new one.
 export function ProjectFolderSubmenuView({
   folder,
   folders,
@@ -122,7 +112,6 @@ export function ProjectFolderSubmenuView({
   );
 }
 
-// The dialog's content (FolderNameDialog puts it in a ModalShell).
 export function FolderNameDialogView({
   title,
   verb,

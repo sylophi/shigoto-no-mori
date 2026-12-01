@@ -26,8 +26,6 @@ export function isCloneSource(source: string): boolean {
   return isCloneableRemote(cloneUrlOf(source));
 }
 
-// The repo's page, for a normalized remote on a GitHub host
-// (github.com or an Enterprise Server's).
 export function githubPageOf(remote: string | null | undefined): string | null {
   const host = remote?.split("/")[0];
   return host?.includes("github") ? `https://${remote}` : null;
@@ -45,8 +43,6 @@ export type GithubRepo = {
   readonly repo: string;
 };
 
-// The repo a remote names, or a page on its host does (a pull request's
-// URL): the path's first two segments.
 export function githubRepoOf(url: string): GithubRepo | null {
   const remote = parseRemoteUrl(url);
   const [owner, repo] = remote?.path.split("/") ?? [];
@@ -55,9 +51,7 @@ export function githubRepoOf(url: string): GithubRepo | null {
 
 type Remote = { readonly host: string; readonly path: string };
 
-// A remote's host and the path on it, or null for anything machine-local.
-// scp-style without a user (`github.com:owner/repo`) is valid git syntax
-// too.
+// scp-style without a user (`github.com:owner/repo`) is valid git syntax too.
 export function parseRemoteUrl(url: string): Remote | null {
   const raw = url.trim();
   if (raw.length === 0) return null;

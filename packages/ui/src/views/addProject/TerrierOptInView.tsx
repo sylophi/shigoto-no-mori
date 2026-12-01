@@ -1,9 +1,8 @@
 import { useRef } from "react";
 import { Checkbox } from "../../primitives/checkbox.tsx";
 
-// The add-project dialog's box: the project goes into terrier too. A
-// click on it (or on its label, which focuses the box) hands focus back
-// to what had it, so the keys that submit still reach the form.
+// A click hands focus back to what had it, so the keys that submit still
+// reach the form.
 export function TerrierOptInView({
   checked,
   onCheckedChange,

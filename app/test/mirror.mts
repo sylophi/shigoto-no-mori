@@ -1,52 +1,5 @@
-// Durable proof that continuous worktree mirroring (file-sync/,
-// host/mirror/*, mirror:openStream) never deletes or overwrites what
-// isn't its own, through the whole production chain. The dialer runs
-// the REAL mirror daemon (a freshly built file-sync engine, Mutagen
-// inside) behind the REAL gateway (host/mirror/MirrorGateway.ts). The
-// gateway dials the listener's REAL mirror:openStream over the REAL
-// link server, on an in-memory link where Colibrii would carry it
-// (test/lib/directBoot.mts), and the listener's handler spawns a REAL
-// `file-sync serve` for a REAL registered worktree. Bytes cross on a
-// byte channel of the link (shared/remote/channels.ts, bridged by
-// host/portForward/bridge.ts). The sm CLI is built too, only
-// to register the fixture project the way the app would. Asserts:
-//   - a create converges seeded content both ways and holds each side's
-//     .git pointer file back,
-//   - a path under the create's ignores stays on its side.
-// Then the git follower (host/mirror/gitFollow.ts), driven against the
-// same wire with the dialer's worktree a real clone of the listener's repository:
-//   - commits on both sides since they agreed report diverged and move
-//     nothing,
-//   - a checkout on the listener to a branch another worktree on the
-//     dialer holds is refused, and nothing moves,
-//   - a merge in progress on the listener, or a rebase on the dialer,
-//     moves nothing until it finishes,
-//   - the dialer's primary checkout (the original, on the device running the
-//     session) mirrored to a mirror/main worktree on the listener carries commits
-//     both ways, the listener's own main never moves, and a stray branch
-//     on the copy is never followed,
-//   - its apply (host/mirror/gitState.ts) to a checkout moved since its
-//     read, onto another branch at the same tip or detached there, is
-//     refused, the checkout left where it was,
-//   - a copy that follows a switch drops the branch it leaves if the
-//     mirror made it there, and keeps one that was there before.
-// Then:
-//   - terminating a session leaves both copies as they are,
-//   - a one-shot pull never writes the dialer's files onto the listener,
-//     and a replica pass never writes onto the original nor deletes what
-//     its rule leaves out,
-//   - a one-shot that couldn't write a file, either way, hasn't
-//     crossed, and a stop refuses removing a copy holding a file the
-//     original couldn't write or the copy couldn't read,
-//   - a moved worktree re-opens only its own mirrors, at its new path,
-//   - a stop refuses removing a copy unforced while a conflict or git
-//     not in step (or not checked in time) may leave it the only
-//     version, and an original gone, found by a stop or by the
-//     bookkeeping, never takes its copy.
-//
-// Both "devices" share one node process and one sandboxed
-// SHIGOMORI_DATA_DIR. What separates them is the direct wire between them,
-// which is exactly the surface this proof pins. Run: pnpm test mirror.
+// Both "devices" share one node process and one sandboxed data dir. What
+// separates them is the direct wire, which is the surface this proof pins.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import {
@@ -129,27 +82,19 @@ import {
 const execFileP = promisify(execFile);
 const fileSyncDir = join(repoRoot, "file-sync");
 
-// Sandbox: everything (data dir, repos, the built binary, the
-// daemon's data) under one temp tree, with process.env scrubbed and
-// the fixture identity set for the commits below (cliSandbox). The
-// document-run seam there is what the registered projects need (sm
-// projects add).
-
-// The bookkeeping, on the sandbox's engine.
 const settleBookkeeping = () =>
   runHost(
     Effect.flatMap(MirrorLedger, (ledger) => ledger.settleMirrorBookkeeping),
   );
 
-// Whether this host serves no mirror stream.
 const servesNothing = () =>
   runHost(
     Effect.map(MirrorLedger, (ledger) => ledger.listServing().length === 0),
   );
 
 const fixture = cliSandbox("sm-mirror-check-", {
-  // The fsevents binding's deprecation warning would otherwise land in
-  // the build output on macOS 13+ (see scripts/build-cli.mts).
+  // The fsevents binding's deprecation warning would otherwise land in the
+  // build output on macOS 13+.
   CGO_CFLAGS: "-Wno-deprecated-declarations",
 });
 const { sandbox, smEnv, git, gitOut, addWorktree } = fixture;
@@ -158,7 +103,6 @@ const fileSyncDataDir = join(sandbox, "file-sync-data");
 
 const read = (path: string) => readFileSync(path, "utf8");
 
-// Where the gateway listens, once it has bound.
 const gatewayAddress = async () => {
   const listening = await gateway.runPromise(
     MirrorGateway.MirrorGateway.use((gw) => gw.listening),
@@ -167,11 +111,8 @@ const gatewayAddress = async () => {
   return listening.value.address;
 };
 
-// The dialer's daemon and the listener's serve children, on the freshly built binary
-// (built in beforeAll).
 const fileSync = FileSync.layer(() => fileSyncBinary);
 
-// The dialer's daemon, the way host/process/handlers.ts reads it.
 const daemon = {
   status: () => runtime.runSync(MirrorDaemon.MirrorDaemon.use((d) => d.status)),
   sessions: () =>
@@ -182,7 +123,6 @@ const daemon = {
     runtime.runPromise(MirrorDaemon.MirrorDaemon.use((d) => d.terminate(id))),
 };
 
-// The dialer's daemon as the mirror impl reads it (host/process/handlers.ts).
 const onDaemon = <A,>(
   f: (
     d: MirrorDaemon.MirrorDaemon["Service"],
@@ -196,8 +136,6 @@ const onDaemon = <A,>(
         Effect.mapError((error) => new MirrorError({ reason: error.message })),
       ),
   );
-// The impl over the dialer's daemon, the rest of it inert. Each check
-// below replaces what it is about.
 const inertImpl = () =>
   inertMirrorImpl({
     status: Effect.sync(() => daemon.status()),
@@ -208,8 +146,6 @@ const inertImpl = () =>
     resume: (id) => Effect.asVoid(onDaemon((d) => d.resume(id))),
   });
 
-// mirror:stop called the way a caller on this device would, its
-// context unread by the handler.
 const stop = (input: Parameters<typeof mirrorHandlers.stop>[0]) =>
   runHost(mirrorHandlers.stop(input));
 
@@ -234,8 +170,6 @@ let followerScope: Scope.Closeable;
 
 const { track, teardown } = makeTracker();
 
-// Every daemon snapshot reaches the git follower while it runs, as
-// host/process/handlers.ts wires it.
 let onSnapshot: (() => void) | null = null;
 
 const gitStatus = () => follower.statusOf(session);
@@ -245,11 +179,9 @@ const waitGit = (status: MirrorGitStatus["status"], what: string) =>
   waitFor(() => gitStatus()?.status === status, what, 30_000);
 
 beforeAll(async () => {
-  // ---- Fixtures: build the CLI, seed the listener's repo and worktree, the dialer's dir ----
   await Promise.all([
     fixture.buildSm(),
-    // No VCS stamp, whose git would refuse a checkout another account
-    // owns.
+    // No VCS stamp, whose git would refuse a checkout another account owns.
     execFileP("go", ["build", "-buildvcs=false", "-o", fileSyncBinary, "."], {
       cwd: fileSyncDir,
       env: smEnv,
@@ -259,9 +191,7 @@ beforeAll(async () => {
   listenerRepo = await fixture.initRepo("listener-repo");
   await fixture.commitFile(listenerRepo, "readme.txt", "base\n", "base");
   listenerWorktree = await addWorktree(listenerRepo, "listener-wt", "feature");
-  // The content that must cross on the first cycle: a tracked file, a
-  // nested one, a gitignored-looking one. And the .git POINTER FILE of
-  // a linked worktree, which must never cross.
+  // The .git pointer file of a linked worktree must never cross.
   writeFileSync(join(listenerWorktree, "src.txt"), "from the listener\n");
   mkdirSync(join(listenerWorktree, "deep", "er"), { recursive: true });
   writeFileSync(join(listenerWorktree, "deep", "er", "leaf.txt"), "leaf\n");
@@ -273,10 +203,8 @@ beforeAll(async () => {
   );
   listenerWorktreeId = worktreeIdFromPath(listenerWorktree);
 
-  // The dialer's side is a REAL worktree of a clone of the listener's repository, on the
-  // same branch at the same tip: the state a mirror start leaves behind
-  // (the original here on the dialer, which runs the session, the copy on the listener),
-  // and what the git follower needs to have something to follow.
+  // The state a mirror start leaves behind, which the git follower needs to
+  // have something to follow.
   dialerRepo = await fixture.cloneRepo(listenerRepo, "dialer-repo");
   dialerRoot = join(sandbox, "dialer-wt");
   await git(dialerRepo, [
@@ -295,28 +223,18 @@ beforeAll(async () => {
   listenerProjectId = await fixture.projectIdOf(listenerRepo);
   dialerProjectId = await fixture.projectIdOf(dialerRepo);
 
-  // ---- The direct wire: the listener serves the byte wire and its worktree list,
-  // the dialer dials through the real bridge cache. ----
   ({ listener, toListener } = await bootDirectWire(track, {
     provide: fileSync.pipe(Layer.provide(NodeServices.layer)),
     contracts: [
       [forwardContract, forwardHandlers],
       [worktreesContract, worktreesHandlers],
-      // The git follower's peer half: the transfer verbs (both
-      // directions) and the mirror's git state pair.
       [syncContract, syncHandlers],
       [mirrorContract, mirrorHandlers],
     ],
   }));
-  // Every peer reach of the dialer's host code (the follower's sync and mirror
-  // calls, its source links) rides the same session.
   standInPeers(toListener);
   standInDeviceId(DIALER);
 
-  // The dialer's half: the real gateway over the real peer client, the real
-  // daemon on the freshly built binary, on a device whose switches let a
-  // peer mirror into it.
-  // The host's own ledger, whose transfers the gateway tells the peer.
   const ledger = await runHost(Effect.service(MirrorLedger));
   gateway = ManagedRuntime.make(
     MirrorGateway.layer.pipe(
@@ -348,7 +266,6 @@ beforeAll(async () => {
     ),
   );
 
-  // The dialer's daemon, behind the gateway once it has bound.
   await gatewayAddress();
   runtime = ManagedRuntime.make(
     MirrorDaemon.layer({ dataDir: () => fileSyncDataDir }).pipe(
@@ -382,8 +299,6 @@ afterAll(async () => {
 it("granted create: seeded files converge both ways, .git pointer held back", async () => {
   listener.setAccepts(true);
 
-  // The session comes up, seeded content crosses both ways on the
-  // first cycle, the .git pointer stays on each side.
   session = await daemon.create({
     localRoot: dialerRoot,
     deviceId: LISTENER,
@@ -393,7 +308,6 @@ it("granted create: seeded files converge both ways, .git pointer held back", as
     name: "feature",
     localWorktreeId: dialerWorktreeId,
     labels: { localProjectId: dialerProjectId },
-    // A build folder held back by the create's own ignores.
     ignores: ["/dist"],
   });
   await waitFor(
@@ -405,8 +319,6 @@ it("granted create: seeded files converge both ways, .git pointer held back", as
     "the seeded content to converge both ways",
     60_000,
   );
-  // Each side keeps its OWN .git pointer: the listener's names listener-repo's gitdir,
-  // the dialer's names dialer-repo's, and neither crossed.
   assert.match(
     read(join(dialerRoot, ".git")),
     /dialer-repo/,
@@ -420,8 +332,6 @@ it("granted create: seeded files converge both ways, .git pointer held back", as
 });
 
 it("the create's ignores hold: /dist stays on the listener while its sibling crosses", async () => {
-  // The ignore held: a file under it on the listener never reached the dialer while the
-  // sibling beside it did.
   mkdirSync(join(listenerWorktree, "dist"), { recursive: true });
   writeFileSync(join(listenerWorktree, "dist", "bundle.js"), "built\n");
   writeFileSync(join(listenerWorktree, "beside-dist.txt"), "crosses\n");
@@ -437,7 +347,6 @@ it("the create's ignores hold: /dist stays on the listener while its sibling cro
 });
 
 it("git: commits on both sides report diverged and move nothing", async () => {
-  // ---- The git follower, against the same wire ----
   followerScope = Scope.makeUnsafe();
   track(stopFollower);
   follower = await runHost(
@@ -448,9 +357,7 @@ it("git: commits on both sides report diverged and move nothing", async () => {
     }).pipe(Scope.provide(followerScope)),
   );
   onSnapshot = () => follower.sessionsChanged();
-  // Both sides agree from the start.
   await waitGit("synced", "the follower to report synced");
-  // Commits on both sides since they agreed: diverged, nothing moves.
   writeFileSync(join(listenerWorktree, "a-only.txt"), "a\n");
   await waitFor(
     () => fileEquals(join(dialerRoot, "a-only.txt"), "a\n"),
@@ -477,9 +384,8 @@ it("git: commits on both sides report diverged and move nothing", async () => {
     listenerTip,
   );
   assert.equal(await gitOut(dialerRoot, "rev-parse", "HEAD"), dialerTip);
-  // Resolved on the dialer for what follows, by dropping its own
-  // commit: only the listener has moved since they agreed, so the
-  // follower carries the listener's commit over.
+  // Only the listener has moved since they agreed, so the follower carries
+  // its commit over.
   await git(dialerRoot, ["reset", "-q", "--hard", "HEAD~1"]);
   follower.onLocalProjectChanged(dialerProjectId);
   await waitFor(
@@ -499,17 +405,13 @@ it("git: a checkout on the listener to a branch held by another worktree on the 
     await gitOut(dialerRoot, "symbolic-ref", "HEAD"),
     "refs/heads/feature",
   );
-  // Back on its branch for what follows.
   await git(listenerWorktree, ["checkout", "-q", "feature"]);
   follower.onPeerProjectChanged(LISTENER, listenerProjectId);
   await waitGit("synced", "synced after the listener checks back");
 });
 
 it("git: a merge on the listener or a rebase on the dialer moves nothing until it finishes", async () => {
-  // A git operation in progress on either side blocks the follow, and
-  // nothing moves until it finishes.
-  // A merge stopped before its commit on the listener (a no-ff merge of a commit
-  // with the same tree, so no file changes):
+  // A no-ff merge of a commit with the same tree, so no file changes.
   const sideTip = await gitOut(
     listenerWorktree,
     "commit-tree",
@@ -540,8 +442,8 @@ it("git: a merge on the listener or a rebase on the dialer moves nothing until i
     30_000,
   );
   await waitGit("synced", "synced after the listener's merge finished");
-  // A rebase stopped on the dialer (an exec that fails leaves it mid-way, on a
-  // detached HEAD), which must not reach the listener as a detached HEAD:
+  // An exec that fails leaves the rebase mid-way on a detached HEAD, which
+  // must not reach the listener.
   await assert.rejects(() =>
     git(dialerRoot, ["rebase", "--exec", "false", "HEAD~1"]),
   );
@@ -557,12 +459,7 @@ it("git: a merge on the listener or a rebase on the dialer moves nothing until i
 });
 
 it("git: a primary mirrored to a mirror/main worktree carries commits both ways with the copy's own main untouched, and a stray branch on the copy is never followed", async () => {
-  // A primary checkout's mirror: the dialer's repo itself, the
-  // original on the device running the session, mirrored to the listener as a
-  // worktree on mirror/main (the session's mirrorBranch label),
-  // beside the listener's own primary on main. The follower reads the two names
-  // as one: a commit on the dialer's main lands on the listener's mirror/main, one there
-  // lands on the dialer's main, and the listener's own main never moves.
+  // The follower reads mirror/main and main as one name.
   const listenerRoot2 = join(sandbox, "wt-a-mirror");
   await git(listenerRepo, [
     "worktree",
@@ -590,9 +487,8 @@ it("git: a primary mirrored to a mirror/main worktree carries commits both ways 
     },
     ignores: [],
   });
-  // The daemon's snapshot names the session a moment after the
-  // create answers. In the app every snapshot pokes the follower, but
-  // here the poke is by hand once the session is on the list.
+  // In the app every snapshot pokes the follower. Here the poke is by hand
+  // once the session is on the list.
   await waitFor(
     () => daemon.sessions().some((s) => s.session === session2),
     "the primary's session to reach the state stream",
@@ -648,8 +544,6 @@ it("git: a primary mirrored to a mirror/main worktree carries commits both ways 
     mainBefore,
     "the listener's own primary must not move",
   );
-  // The copy leaving the mirror/ rule is not followed: the dialer's
-  // primary stays on main until the copy is back on a mirror/ branch.
   await git(listenerRoot2, ["checkout", "-q", "-b", "stray"]);
   follower.onPeerProjectChanged(LISTENER, listenerProjectId);
   await waitGit2("blocked", "the follower to report the stray branch");
@@ -680,8 +574,7 @@ for (const [name, moved, move] of [
   ],
 ] as const) {
   it(`git: an apply to a checkout moved ${moved} since its read is refused, its HEAD kept`, async () => {
-    // The state an apply would carry stages one edit, and the index is
-    // put back to HEAD, so the apply has something to move.
+    // Gives the apply something to move.
     const repo = await fixture.initRepo(name);
     await fixture.commitFile(repo, "a.txt", "a\n", "a");
     writeFileSync(join(repo, "a.txt"), "staged\n");
@@ -733,18 +626,15 @@ it("git: a copy that follows a switch drops the branch it leaves if the mirror m
       { applied: true },
     );
   };
-  // Only a landing marks a worktree as a mirror's copy.
   await follow("started", true);
   assert.equal(await runHost(isMirrorCopy(repo)), false);
   await runHost(markMirrorMade(repo, "started"));
-  // Onto one it makes, then one that was there, then one more.
   await follow("next", true);
   assert.deepEqual(await branches(), ["before", "next"]);
   await follow("before", true);
   assert.deepEqual(await branches(), ["before"]);
   await follow("last", true);
   assert.deepEqual(await branches(), ["before", "last"]);
-  // The original's side keeps every branch it leaves.
   await follow("before", false);
   assert.deepEqual(await branches(), ["before", "last"]);
 });
@@ -753,8 +643,6 @@ it("terminate leaves both copies intact", async () => {
   onSnapshot = null;
   await stopFollower();
 
-  // The session is gone, the listener's stream dropped, and the files
-  // stay put on both sides.
   await daemon.terminate(session);
   await waitFor(
     () => daemon.sessions().every((s) => s.session !== session),
@@ -766,18 +654,11 @@ it("terminate leaves both copies intact", async () => {
 });
 
 it("one-shot transfer: the admitted file crosses, the rule holds, nothing flows back", async () => {
-  // A transplant's files step (host/mirror/oneShot.ts): the same
-  // daemon run once with the leave-out rule's patterns, settled on
-  // its first cycle and ended by itself. A path under the rule stays
-  // on the listener, one beside it crosses, and nothing of the
-  // dialer's reaches the listener. Only the daemon slot's
-  // create/sessions/terminate/status are in play. The rest of the impl
-  // is inert here.
+  // Only the daemon slot's create/sessions/terminate/status are in play.
   standInMirror(inertImpl());
   mkdirSync(join(listenerWorktree, "skip"), { recursive: true });
   writeFileSync(join(listenerWorktree, "skip", "me.txt"), "stays\n");
   writeFileSync(join(listenerWorktree, "once.txt"), "once\n");
-  // Only on the dialer: a pull is one way, so it must never reach the listener.
   writeFileSync(join(dialerRoot, "local-only.txt"), "mine\n");
   const once = await runHost(
     transferFilesOnce(
@@ -818,12 +699,8 @@ it("one-shot transfer: the admitted file crosses, the rule holds, nothing flows 
 });
 
 it("replica pass: the copy takes the original's version of a clash and loses what only it held, while the original and what the rule leaves out are untouched", async () => {
-  // A mirror start's first pass (mirror:startTo): the copy (the listener)
-  // made an exact copy of the original (the dialer) before the two-way session
-  // opens. A path both hold differently (what a carry-over or a setup
-  // script wrote on the copy) takes the original's version instead of
-  // standing as a conflict, what only the copy holds goes, the original
-  // keeps its own, and a path under the rule is left alone on the copy.
+  // A path both hold differently takes the original's version instead of
+  // standing as a conflict.
   writeFileSync(join(dialerRoot, "clash.txt"), "the original's\n");
   writeFileSync(join(listenerWorktree, "clash.txt"), "the copy's create\n");
   writeFileSync(join(listenerWorktree, "stray.txt"), "only on the copy\n");
@@ -854,8 +731,6 @@ it("replica pass: the copy takes the original's version of a clash and loses wha
   );
 });
 
-// A folder `held` on `root` that can't be added to, and in the one on
-// `from` a file for it. Answers its release.
 const holdFolder = (root: string, from: string, file: string) => {
   mkdirSync(join(root, "held"));
   mkdirSync(join(from, "held"));
@@ -869,9 +744,8 @@ const clearHeld = () => {
 };
 
 it("one-shot transfer: a file the receiving side couldn't write keeps the files from counting as crossed, either way, while a replica still crosses", async () => {
-  // A folder each side can't add to, with a file for it on the other.
-  // What a move brought and couldn't write is still only on its source,
-  // so its teardown must not count it across.
+  // What a move couldn't write is still only on its source, so its teardown
+  // must not count it across.
   standInMirror(inertImpl());
   const transfer = (direction: "pull" | "push" | "replica") =>
     runHost(
@@ -912,7 +786,6 @@ it("one-shot transfer: a file the receiving side couldn't write keeps the files 
       conflicts: 0,
       error: unheld,
     });
-    // A mirror's first pass: the mirror goes on to show the problem.
     assert.deepEqual(await transfer("replica"), {
       crossed: true,
       conflicts: 0,
@@ -929,11 +802,8 @@ it("one-shot transfer: a file the receiving side couldn't write keeps the files 
 });
 
 it("a move's files step carries only the source's ignored files: a tracked file a Windows checkout writes with CRLF is no conflict, and ignored paths past the cap keep the files from counting as crossed", async () => {
-  // The listener is the Windows source (core.autocrlf), the dialer the
-  // Mac destination: the tracked readme.txt differs only in line
-  // endings. The ignored node_modules crosses. Of 300 ignored logs,
-  // what the engine's cap on patterns leaves out stays on the source,
-  // and the outcome says so, so a teardown keeps it.
+  // Of 300 ignored logs, what the engine's cap on patterns leaves out stays
+  // on the source, and the outcome says so, so a teardown keeps it.
   listener.setAccepts(true);
   standInMirror(inertImpl());
   rmSync(join(listenerWorktree, "readme.txt"));
@@ -1012,11 +882,8 @@ it("a move's files step carries only the source's ignored files: a tracked file 
 });
 
 it("a move's files step that carries a repository nested in an ignored folder doesn't count as crossed, since its history stays behind, and one the rule leaves out is no matter", async () => {
-  // The listener is the source. Its ignored vendor/ holds tool/, a
-  // repository with a commit of its own. Its files cross without its
-  // .git, so a teardown of the source would take the history: the
-  // outcome keeps it. Left out by the rule, it stays on the source as
-  // the rule says, and the rest crosses as usual.
+  // vendor/tool's files cross without its .git, so a teardown of the source
+  // would take the history. The outcome keeps it.
   listener.setAccepts(true);
   standInMirror(inertImpl());
   const tool = join(listenerWorktree, "vendor", "tool");
@@ -1094,10 +961,7 @@ it("a move's files step that carries a repository nested in an ignored folder do
 });
 
 it("a move's files step that finds an ignored file already on the copy with other content doesn't count as crossed, since the source holds the only copy of its own, while one the same on both sides is no conflict", async () => {
-  // The listener is the source, with the user's real .env. The dialer
-  // is the copy, whose setup script wrote a template .env and the same
-  // node_modules the source has. The copy keeps its .env, so the
-  // outcome keeps the source.
+  // The copy keeps its .env, so the outcome keeps the source.
   listener.setAccepts(true);
   standInMirror(inertImpl());
   writeFileSync(
@@ -1159,9 +1023,7 @@ it("a move's files step that finds an ignored file already on the copy with othe
   );
 });
 
-// A mirror from the dialer to the listener whose `side` reports a problem
-// with `path`, a file only on the copy: the stop is refused and the copy
-// keeps it. The session ends before `release`, so the file stays put.
+// The session ends before `release`, so the file stays put.
 const refusedStop = async (
   side: "local" | "remote",
   path: string,
@@ -1208,21 +1070,18 @@ it("stop: a file only on the copy that the original couldn't write, or the copy 
     ...inertImpl(),
     refreshGit: () => Effect.succeed({ status: "synced", detail: "" }),
   });
-  // Written on the copy into a folder the original can't add to.
   await refusedStop(
     "local",
     "held/only-on-the-copy.txt",
     holdFolder(dialerRoot, listenerWorktree, "only-on-the-copy.txt"),
   );
   clearHeld();
-  // Only on the copy, which can't read it (held open elsewhere, say).
   const unread = join(listenerWorktree, "unread.txt");
   writeFileSync(unread, "only here\n");
   await refusedStop("remote", "unread.txt", unreadable(unread));
   rmSync(unread);
 });
 
-// A mirror of `original` into the copy `worktreeId` on `deviceId`.
 const into = (
   id: string,
   deviceId: string,
@@ -1241,9 +1100,8 @@ const into = (
   });
 
 it("a moved worktree re-opens only its own mirrors, on the new path under the new id", async () => {
-  // A worktree here re-keyed by a move (host/lib/worktrees/moving.ts):
-  // each session on it re-opens at the new path, and the new session
-  // runs on the new id, which the engine echoes back from then on.
+  // The new session runs on the new id, which the engine echoes back from
+  // then on.
   const live = [
     into("s-moved", LISTENER, "wt-copy", "wt-old"),
     into("s-other", LISTENER, "wt-copy-2", "wt-kept"),
@@ -1279,10 +1137,6 @@ it("a moved worktree re-opens only its own mirrors, on the new path under the ne
 });
 
 it("stop: a conflict or git not in step refuses removing the copy unforced, and an original gone never takes its copy, found by a stop or by the bookkeeping, whatever the engine calls it", async () => {
-  // The stop's safety and its keep-the-copy, and the original gone
-  // behind the app's back. Against a recording daemon and a recording
-  // peer: what is pinned is which session ends and which copy the peer
-  // is asked to delete.
   {
     const settled: Partial<MirrorSessionRaw> = {
       status: "watching",
@@ -1324,12 +1178,9 @@ it("stop: a conflict or git not in step refuses removing the copy unforced, and 
       noteEvent: (worktreeId, kind, detail) =>
         noted.push([worktreeId, kind, detail]),
     });
-    // The peer's list never answers, which the copy-gone probe reads
-    // as no answer (the copy may well be there), so no refusal is
-    // waved through as a copy already gone.
+    // The copy-gone probe reads no answer as the copy may be there, so no
+    // refusal is waved through as a copy already gone.
     standInPeers({
-      // The peer's own serving side, as far as this check asks it: the
-      // copy's delete. Everything else refuses.
       invoke: (_, channel, input) =>
         channel === "worktrees:delete"
           ? Effect.sync(() => {
@@ -1342,9 +1193,7 @@ it("stop: a conflict or git not in step refuses removing the copy unforced, and 
     });
     standInDeviceId(DIALER);
 
-    // Git in step but a file held still as a conflict: the copy may
-    // hold the only version of it, so the unforced stop refuses, and
-    // nothing is removed.
+    // The copy may hold the only version of a conflicted file.
     put(
       sessionOf("conflicted", {
         conflicts: [{ root: "notes.md", localChanges: [], remoteChanges: [] }],
@@ -1356,25 +1205,21 @@ it("stop: a conflict or git not in step refuses removing the copy unforced, and 
     );
     assert.ok(live.has("conflicted"));
     assert.deepEqual(deleted, []);
-    // Removing it anyway is the user's call, made after being told.
     await stop({ session: "conflicted", force: true });
     assert.ok(!live.has("conflicted"));
     assert.deepEqual(deleted, ["wt-conflicted"]);
 
-    // Files settled but git not: the fresh verdict is what decides.
     put(sessionOf("ahead"));
     verdict = { status: "following", detail: "to the other device" };
     await assert.rejects(stop({ session: "ahead" }), isMirrorStopUnconfirmed);
     verdict = { status: "synced", detail: "" };
-    // A look at git that ran out of time is no verdict.
     timedOut = true;
     await assert.rejects(stop({ session: "ahead" }), isMirrorStopUnconfirmed);
     timedOut = false;
     await stop({ session: "ahead" });
     assert.deepEqual(deleted, ["wt-conflicted", "wt-ahead"]);
 
-    // The original removed outside the app: the copy is the only one
-    // left, so even a forced stop keeps it.
+    // The copy is the only one left, so even a forced stop keeps it.
     put(sessionOf("orphan", { localRoot: goneRoot }));
     assert.deepEqual(await stop({ session: "orphan", force: true }), {
       removedCopy: false,
@@ -1382,10 +1227,7 @@ it("stop: a conflict or git not in step refuses removing the copy unforced, and 
     assert.ok(!live.has("orphan"));
     assert.deepEqual(deleted, ["wt-conflicted", "wt-ahead"]);
 
-    // The same, found by the bookkeeping on a halted session, and on a
-    // session whose root goes after it was seen in place: the next
-    // snapshot ends it, whatever the engine says about it (here a
-    // conflict at the root, the copy having changed too).
+    // The next snapshot ends it, whatever the engine says about it.
     put(
       sessionOf("halted", {
         localRoot: goneRoot,

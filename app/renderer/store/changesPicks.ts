@@ -8,9 +8,7 @@ import {
   type WorktreeRef,
 } from "./worktreeState";
 
-// What the changes page has ticked (changesPicks), held for the session
-// per worktree, so leaving the page and coming back keeps it. A reload
-// starts over at everything.
+// For the session, so leaving the page keeps it. A reload starts over.
 const picks = createWorktreeStore<ChangesPicks>({
   empty: ALL_TICKED,
   moves: false,

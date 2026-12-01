@@ -1,6 +1,4 @@
-// The page the window shows in place of the app while the v3 migration
-// gets it ready: its rows, the progress line and the button. No words
-// but the step names: the marks and the counts say the rest.
+// No words but the step names: the marks and the counts say the rest.
 import { Children, type ReactNode } from "react";
 import { AlertTriangle, Check, TreeDeciduous } from "lucide-react";
 import { Button } from "../../primitives/button.tsx";
@@ -27,10 +25,7 @@ export function StepsPageView({
   footer,
 }: {
   title: string;
-  // The rows.
   children: ReactNode;
-  // What ends the page by hand (the migration's Continue past a stuck
-  // step).
   footer?: ReactNode;
 }) {
   return (
@@ -57,9 +52,7 @@ export function StepRowView({
 }: {
   label: string;
   state: StepState;
-  // At the row's end: a count, or the button a step waits on.
   trailing?: ReactNode;
-  // Under the row: the progress line, what is stuck, a picker.
   children?: ReactNode;
 }) {
   return (
@@ -126,7 +119,6 @@ function StepMarkView({ state }: { state: StepState }) {
   );
 }
 
-// A step's count, at the row's end.
 export function StepCountView({
   done,
   total,
@@ -141,7 +133,6 @@ export function StepCountView({
   );
 }
 
-// How far a step is, and what it is on now.
 export function StepProgressView({
   done,
   total,
@@ -171,7 +162,6 @@ export function StepProgressView({
   );
 }
 
-// What a step couldn't do, one line each: the item, and why.
 export function StepStuckView({
   items,
 }: {
@@ -201,7 +191,6 @@ export function StepReasonView({ text }: { text: string }) {
   );
 }
 
-// The button a step waits on, or the page's own.
 export function StepActionView({
   label,
   variant = "default",
@@ -209,7 +198,6 @@ export function StepActionView({
   onClick,
 }: {
   label: string;
-  // A second action beside the page's own takes the outline.
   variant?: "default" | "outline";
   pending?: boolean;
   onClick: () => void;

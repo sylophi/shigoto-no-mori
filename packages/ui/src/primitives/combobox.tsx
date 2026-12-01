@@ -5,9 +5,6 @@ import { cn } from "../lib/utils.ts";
 import { useThemeRoot } from "../root.tsx";
 import type { WithoutTitle } from "./tooltip.tsx";
 
-// The popup a searchable Base UI combobox opens: a search row over its
-// list, mounted in the theme root. The view keeps its own trigger and
-// rows (ComboboxItem, ComboboxEmpty), and sets the width.
 function ComboboxPopup({
   placeholder,
   mono = false,
@@ -19,9 +16,7 @@ function ComboboxPopup({
   children,
 }: {
   placeholder: string;
-  // What is typed is a name in code (a branch), and reads in mono.
   mono?: boolean;
-  // Names what the list waits on, with a spinner, while it waits.
   busy?: string;
   anchor?: Combobox.Positioner.Props["anchor"];
   sideOffset?: number;
@@ -87,7 +82,6 @@ function ComboboxItem(
   );
 }
 
-// The list's line when no row shows.
 function ComboboxEmpty({ children }: { children: ReactNode }) {
   return (
     <div className="px-2 py-3 text-center text-xs text-muted-foreground">

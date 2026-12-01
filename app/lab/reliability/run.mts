@@ -1,10 +1,6 @@
 // pnpm reliability [--clients web,desktop,tunnel,terminal]
 //   [--scenarios a,b] [--soak <duration>] [--gap <min>-<max>] [--seed <n>]
 //   [--headed] [--keep] [--revoke-host]
-//
-// The clients' reliability scenarios against the Colibrii instance, once each
-// or looped for a soak, with a report of every recovery and failure and
-// the trace each one left (README.md beside this file).
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -21,8 +17,6 @@ import {
 } from "./scenarios.mts";
 import { sleep, within, type TraceLine } from "./util.mts";
 
-// The seed repositories' git and the apps' own off this repository and
-// this machine's config (../../../test/gitIsolation.ts).
 isolateGit();
 
 const { values } = parseArgs({
@@ -45,7 +39,7 @@ function durationMs(text: string): number {
   return Number(match[1]) * unit;
 }
 
-// A small seeded generator, so a soak's order and gaps can be replayed.
+// Seeded, so a soak's order and gaps can be replayed.
 function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -197,8 +191,6 @@ async function runOne(scenario: Scenario): Promise<void> {
   let failure: string | null = null;
   try {
     const ended = await scenario.run(lab, random);
-    // A destructive scenario holds its own bound, and its trace says
-    // how long it took.
     recoveryMs = scenario.destructive
       ? 0
       : await recovered(lab, ended, scenario.boundMs);
@@ -241,9 +233,8 @@ async function runOne(scenario: Scenario): Promise<void> {
   writeReport();
 }
 
-// After a failure, puts the lab back the way a scenario expects it: the
-// network up, every app going and its host running, one awake tab on
-// the host's project.
+// Puts the lab back the way a scenario expects it: the network up, every
+// app and its host running, one awake tab on the host's project.
 async function heal(): Promise<void> {
   lab.network.restore({ cut: true });
   for (const app of [lab.hostApp, lab.desk, lab.remote]) {

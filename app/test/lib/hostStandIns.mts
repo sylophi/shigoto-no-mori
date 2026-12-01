@@ -1,8 +1,4 @@
-// The services the host's root provides from its own wiring
-// (host/process/handlers.ts rootServices, host/process/host.ts), stood
-// in for the proofs: no shell, no peers, a mirror engine with nothing
-// behind it, a signed-out account, and the device the store names. Each
-// answers through what a proof last stood in, so a proof swaps a peer
+// Each answers through what a proof last stood in, so a proof swaps a peer
 // or the engine between its checks.
 import { join } from "@shigomori/engine/canonicalPath";
 import * as Effect from "effect/Effect";
@@ -27,7 +23,6 @@ let peers = PeerReach.make({
   onPush: () => () => {},
   channelsFor: () => notHere,
 });
-// The peers a proof reaches, over its own transport.
 export const standInPeers = (
   reach: Parameters<typeof PeerReach.make>[0],
 ): void => {
@@ -50,8 +45,6 @@ export const standInAccount = (
 };
 
 let deviceId: string | undefined;
-// This device as a proof names it (the direct sandbox's DIALER), in
-// place of the id the store minted.
 export const standInDeviceId = (id: string): void => {
   deviceId = id;
 };
@@ -150,5 +143,4 @@ const standIns = Layer.mergeAll(
   Layer.succeed(DataDirHolders, DataDirHolders.of({ release: Effect.void })),
 );
 
-// The forwards are the real engine's, over the stood-in peers.
 export const layer = PortForwards.layer.pipe(Layer.provideMerge(standIns));

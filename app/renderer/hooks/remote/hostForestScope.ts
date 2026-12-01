@@ -1,7 +1,4 @@
-// Which device a request reads, and over which api, for the queries a
-// scoped caller (a useHostScope consumer, the sidebar's remote fan-out)
-// runs on any device. A peer's data caches under its own id, and an api
-// of undefined means "this device has no connection": nothing is asked.
+// An api of undefined means this device has no connection: nothing is asked.
 import { LINK_CALLS_IN_FLIGHT } from "@shared/remote/rpcTransport";
 import type { HostApi } from "@/hooks/remote/useHostScope";
 
@@ -10,15 +7,10 @@ export type HostForestScope = {
   readonly api: HostApi | undefined;
 };
 
-// How many of the per-project reads (a project's pull requests, its
-// config, its icon, its GitHub description) go to one device at once.
-// The sidebar and the projects page ask them of every project, four
-// calls a project, and turning terrier on lists every repo the person
-// has in one go. The link lets LINK_CALLS_IN_FLIGHT out at once and
-// queues the rest in order (shared/remote/rpcTransport.ts), so a burst
-// of these alone would put the page's own calls behind hundreds of
-// them: held to a third of the link's places, they leave the rest to
-// the page.
+// The link queues calls past LINK_CALLS_IN_FLIGHT in order, so a burst of
+// per-project reads (four a project, or every repo when terrier is on) would
+// put the page's own calls behind hundreds. A third of the link is left to
+// these.
 const FOREST_READS_PER_DEVICE = LINK_CALLS_IN_FLIGHT / 3;
 
 const forestQueues = new Map<
@@ -26,8 +18,6 @@ const forestQueues = new Map<
   { active: number; waiting: (() => void)[] }
 >();
 
-// Runs a per-project read for `deviceId` once fewer than
-// FOREST_READS_PER_DEVICE of them are out, first come first served.
 export async function forestRead<A>(
   deviceId: string,
   read: () => Promise<A>,
@@ -45,18 +35,14 @@ export async function forestRead<A>(
   try {
     return await read();
   } finally {
-    // The slot passes straight to the next read, or frees.
     const next = queue.waiting.shift();
     if (next === undefined) queue.active -= 1;
     else next();
   }
 }
 
-// A fan-out's results as the fields consumers read, through
-// useQueries' combine. Without one, useQueries hands back a fresh
-// array of fresh objects every render, so nothing downstream can stay
-// memoized; projecting routes it through replaceEqualDeep, which keeps
-// identity when nothing changed.
+// Without a combine, useQueries hands back fresh objects every render. Going
+// through one keeps identity when nothing changed.
 export function combineFanOut<T>(
   results: readonly {
     data: T | undefined;

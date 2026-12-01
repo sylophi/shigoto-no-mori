@@ -17,20 +17,11 @@ import { listed, plural, pluralize } from "@shigomori/contracts/words";
 interface TidyConfirmProps {
   summary: TidySummary;
   deleteBranches: boolean;
-  // Each project's icon (ProjectIcon), by its id.
   icons: ReadonlyMap<string, ReactNode>;
   onCancel: () => void;
-  // With the risky worktrees the user acknowledged losing.
   onConfirm: (acknowledged: Acknowledged) => void;
 }
 
-// The last thing between a click and an irreversible removal. Everything
-// that is about to happen is spelled out here by name: which worktrees,
-// why each one was picked, and how much comes back. When the selection
-// includes anything the page would not have ticked itself, the confirm
-// button stays disabled behind an explicit acknowledgement of those
-// worktrees by name.
-// The dialog's content (TidyConfirm puts it in a ModalShell).
 export function TidyConfirmView({
   summary,
   deleteBranches,
@@ -51,8 +42,7 @@ export function TidyConfirmView({
       title={
         <>
           Delete {pluralize(count, "worktree")}
-          {/* Named up front: a selection reaching into several repos is a
-                bigger act than tidying the one you were looking at. */}
+          {/* Named up front: a selection across several repos is a bigger act. */}
           {projectCount > 1 && ` across ${projectCount} projects`}?
         </>
       }

@@ -9,7 +9,6 @@ export interface SortableEntry {
   command: string;
 }
 
-// Most-used first by one usage figure, ties by name.
 const byUsage =
   (
     field: "lastUsed" | "recentCount",
@@ -34,8 +33,7 @@ export function sortEntries(
     case "manifest":
       return mapped;
     case "manual": {
-      // Named scripts in their stored places, then the rest (added since
-      // the last arrange, or never arranged) in file order.
+      // Stored places first, then the rest (added since, or never arranged) in file order.
       const rank = new Map(order.map((name, i) => [name, i]));
       const unranked = order.length;
       return mapped.toSorted(
@@ -54,9 +52,7 @@ export function sortEntries(
   }
 }
 
-// The scripts pinned to the launch row, in list order. Pins only count
-// under the "manual" sort, and null means there are none here (or only
-// another branch's), which leaves the row to show as many as fit.
+// Pins only count under the "manual" sort. Null leaves the row to show as many as fit.
 export function pinnedEntries(
   sorted: SortableEntry[],
   mode: PackageScriptSortMode,

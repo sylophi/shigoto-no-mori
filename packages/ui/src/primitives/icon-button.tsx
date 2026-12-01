@@ -10,22 +10,15 @@ const TONE_CLASS = {
 
 const SIZE_CLASS = {
   default: "p-1",
-  // A diff's file header and index, where the row is barely taller.
   xs: "inline-flex size-5 shrink-0 items-center justify-center rounded-sm",
 };
 
-// Hidden until its row is hovered or it takes focus: the caller adds
-// the row's group-hover. Always shown in the phone layout, where
-// nothing hovers.
+// The caller adds the row's group-hover.
 const REVEAL_CLASS =
   "shrink-0 text-muted-foreground/50 opacity-0 transition-opacity focus-visible:opacity-100 phone:opacity-100";
 
-// The bare icon button a row wears (rename, remove, back): quieter and
-// smaller than primitives/button.tsx's icon sizes, with a fill only on hover.
-// data-icon-button is the phone layout's hook for a resting fill, since
-// nothing hovers there (phone.css). An attribute of its own rather than
-// a data-slot, which a menu trigger rendering this would overwrite.
-// As a toggle (aria-pressed), the on state keeps the fill at rest.
+// data-icon-button, not a data-slot, which a menu trigger rendering this
+// would overwrite.
 export function IconButton({
   tone = "default",
   size = "default",

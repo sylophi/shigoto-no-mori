@@ -1,8 +1,5 @@
-// The app's changelog, read from its GitHub releases: the notes each
-// release was published with are the changelog, so there is no second
-// copy to keep in step. Pure, over an injected fetch, so the desktop
-// binding (main, node's fetch) and the web one (the page's) serve the
-// same answer, and a check can drive it with a stub.
+// The notes each GitHub release was published with are the changelog, so
+// there is no second copy to keep in step.
 import { GitHubRateLimitedError } from "@shigomori/contracts/errors";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";

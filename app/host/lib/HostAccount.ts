@@ -1,8 +1,5 @@
-// The account as the host knows it: the one its Colibrii device is
-// enrolled under (PeerDevice.ts), with the command switch the shell
-// keeps for it. Null is signed out, or a build with no account service.
-// Until the device's first report the account is unknown, not signed
-// out: a host started again may still be on one.
+// Null is signed out, or a build with no account service. Until the device's
+// first report the account is unknown, not signed out.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -25,9 +22,7 @@ export class HostAccount extends Context.Service<
   HostAccount,
   {
     readonly current: Effect.Effect<Account>;
-    // The account, then each time it is set.
     readonly changes: Stream.Stream<Account>;
-    // Replaces the facts, answering the account they replaced.
     readonly set: (next: AccountFacts | null) => Effect.Effect<Account>;
   }
 >()("sm/host/HostAccount") {}

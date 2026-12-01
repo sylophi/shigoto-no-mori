@@ -1,6 +1,3 @@
-// The parts every page shares: a project page's frame with its device
-// tabs, the marks for devices, projects, worktrees, villagers and
-// tools, and the two folder pickers.
 import { devicePaths } from "../lib/devicePaths.ts";
 import { defaultBinding } from "../lib/keymap.ts";
 import type { ReactNode } from "react";
@@ -59,8 +56,6 @@ const MINUTE = 60_000;
 
 const SM = projectNamed(LOCAL_DEVICE_ID, "shigoto-no-mori");
 
-// A page of shigoto-no-mori, held on three devices: its tabs lead the
-// header, this device picked.
 export function shigotoProjectPage({
   title,
   body,
@@ -94,7 +89,6 @@ export function shigotoProjectPage({
   );
 }
 
-// shigoto-no-mori's Configure page over a form of the shared parts.
 export function ProjectPageScene() {
   return shigotoProjectPage({
     title: "Configure",
@@ -141,9 +135,6 @@ export function ProjectPageScene() {
   });
 }
 
-// A peer's project page with no tabs to pick: the chip names the peer,
-// the eyebrow links back to the page this one is under, and the peer
-// won't run commands from here.
 export function PeerProjectPageScene() {
   const macbook = deviceById(MACBOOK_ID);
   return (
@@ -176,7 +167,6 @@ export function PeerProjectPageScene() {
   );
 }
 
-// A page of its own (PageShellView) for a worktree that's gone.
 export function MissingWorktreeScene() {
   return (
     <SceneWindowFrame sidebar={<SceneSidebar view="projects" open />}>
@@ -209,7 +199,6 @@ const KINDS: Record<string, Partial<Worktree>> = {
   shelved: { shelved: true },
 };
 
-// Every mark, side by side.
 export function MarksScene() {
   const worktree = worktreeNamed(SM, "happy-hummingbird");
   return (
@@ -312,7 +301,6 @@ export function MarksScene() {
 
 const FOLDERS = ["app", "cli", "docs", "hub", "marketing", "packages"];
 
-// The folder picker, browsing a checkout's parent.
 export function FolderPickerScene() {
   const query = "~/dev/";
   return (
@@ -364,7 +352,6 @@ const ENTRIES = [
   { name: "package.json", isDirectory: false, ignored: false },
 ];
 
-// The carry-over picker's folder browser, one folder in.
 export function PathPickerScene() {
   return (
     <SceneWindowFrame

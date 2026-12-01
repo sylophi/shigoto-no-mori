@@ -3,7 +3,6 @@ import { cn } from "../../lib/utils.ts";
 
 interface ProjectDragPreviewProps {
   project: Project;
-  // Filing into a folder: just the name, as wide as it.
   chip?: boolean;
 }
 

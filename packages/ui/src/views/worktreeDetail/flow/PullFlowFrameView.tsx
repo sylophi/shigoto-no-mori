@@ -1,6 +1,3 @@
-// The flow dialogs' frame, drawn (PullFlow.tsx PullFlowFrame binds it
-// and puts it in a ModalShell): the head in the stage's look, the
-// dialog's own words under its title, the step rail, and the step.
 import type { ReactNode } from "react";
 import { Ban, Check, Loader2, X, type LucideIcon } from "lucide-react";
 import { TONE_PILL } from "../../../primitives/status-dot.tsx";
@@ -16,8 +13,6 @@ const STAGE_STEP: Record<FlowStage, number> = {
   done: 2,
 };
 
-// The tints are the flow's, so the two dialogs read as one family. A
-// dialog brings its own review icon and its five titles.
 const STAGE_LOOK: Record<
   Exclude<FlowStage, "review">,
   { tint: string; icon: LucideIcon; spin: boolean }
@@ -28,7 +23,6 @@ const STAGE_LOOK: Record<
   done: { tint: TONE_PILL.emerald, icon: Check, spin: false },
 };
 
-// The rail's step a stage sits on: the review, the pull, the last.
 export function stageStep(stage: FlowStage): number {
   return STAGE_STEP[stage];
 }
@@ -47,9 +41,8 @@ export function PullFlowFrameView({
   stage: FlowStage;
   reviewIcon: LucideIcon;
   title: string;
-  // How long the pull has run, in ms.
+  // In ms.
   elapsed: number;
-  // The line under the title, the dialog's own words for this stage.
   headline: ReactNode;
   steps: readonly string[];
   stepsLabel: string;

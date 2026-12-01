@@ -4,14 +4,8 @@ import { plainMousePress } from "./pointerIntent.ts";
 const ROW = "[data-tick-drag]";
 const BOX = '[data-slot="checkbox"]';
 
-// Press on a checkbox row and drag over the rows beside it to set them
-// all the way the pressed one goes. A list puts this on its
-// onPointerDown, and each row marks the element a click toggles with
-// data-tick-drag. Rows are set by clicking them, so each keeps its own
-// handler. A row is found in the pressed one's column at the pointer's
-// height, so the drag can wander off to the side, and the rows between
-// two moves are set too, for a drag fast enough to skip some. Touch is
-// left to scroll.
+// Rows are set by clicking the element marked data-tick-drag, so each keeps its own handler.
+// Rows between two moves are set too, for a drag fast enough to skip some. Touch is left to scroll.
 export function startTickDrag(event: ReactPointerEvent<HTMLElement>) {
   if (!plainMousePress(event)) return;
   const list = event.currentTarget;
@@ -52,7 +46,6 @@ export function startTickDrag(event: ReactPointerEvent<HTMLElement>) {
     last = row;
   };
   const up = () => {
-    // Only a drag that left the pressed row has set any.
     if (set.size) {
       window.addEventListener("click", swallow, true);
       setTimeout(() => window.removeEventListener("click", swallow, true));

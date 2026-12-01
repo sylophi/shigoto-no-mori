@@ -1,5 +1,3 @@
-// The branch picker (BranchComboboxView) over a project's branches,
-// listed afresh each time it opens.
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BranchComboboxView,

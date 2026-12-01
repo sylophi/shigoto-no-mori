@@ -1,15 +1,5 @@
-// sm nuke: everything of this build off the machine, Settings' Danger
-// zone with no window. The app this command came with runs "Nuke
-// everything" itself (--sm-nuke, the Danger zone's halves and the start
-// that deletes the files), as only it can revoke the device and turn
-// its login item off: a Mac's bundle, a Windows install's version, or a
-// Linux install's host, its unit taken out first. Then what a start
-// can't take, as something of the app's is still running through it:
-// the app's own folder (a Linux install's, the install with it), its
-// logs and preferences, the data-folder lock, the config folder once
-// empty, and a Mac's bundle or a Windows install (--keep-app keeps it).
-// A kept app whose start couldn't delete a file keeps its own folder
-// too, the nuke's marker in it, for its next start to finish.
+// The bundled app runs the nuke itself (--sm-nuke), since only it can revoke the device
+// and turn its login item off. This then removes what the app can't while it still runs.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, realpathSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -48,8 +38,6 @@ import { note, out } from "../output.ts";
 const QUIT_WITHIN_MS = 30_000;
 const GONE_WITHIN_MS = 60_000;
 
-// Whether `done` came to hold within `ms` of awake time, looked at every
-// quarter second.
 const until = <R>(done: Effect.Effect<boolean, never, R>, ms: number) =>
   done.pipe(
     Effect.repeat({
@@ -62,22 +50,16 @@ const until = <R>(done: Effect.Effect<boolean, never, R>, ms: number) =>
     ),
   );
 
-// The app this command came with, as the nuke drives it, or null for a
-// dev build's command.
 type NukedApp = {
-  // What starts it to nuke.
   readonly start: readonly [string, ...string[]];
-  // It quit, and whether it did.
   readonly quit: Effect.Effect<
     boolean,
     Effect.Error<Unit>,
     Effect.Services<Unit> | ProcessTable.ProcessTable
   >;
-  // Its helpers gone, which go a moment after it.
+  // Its helpers exit a moment after it.
   readonly gone: Effect.Effect<void, never, ProcessTable.ProcessTable>;
-  // The app's own deletion, last but for --keep-app, and where it is: a
-  // Mac's bundle, or a Windows install. A Linux install is in the app's
-  // own folder, so it has none.
+  // A Linux install lives in the app's own folder, so it has none.
   readonly removal: {
     readonly place: string;
     readonly remove: Effect.Effect<void>;
@@ -85,8 +67,6 @@ type NukedApp = {
 };
 type Unit = ReturnType<typeof HostUnit.uninstallUnit>;
 
-// A Mac's bundle, <bundle>/Contents/Resources/<name>, its app quit as
-// any other.
 const macApp = (appName: string): NukedApp | null => {
   const resources = dirname(realpathSync(process.execPath));
   const contents = dirname(resources);
@@ -99,7 +79,6 @@ const macApp = (appName: string): NukedApp | null => {
     return null;
   }
   const executable = join(bundle, "Contents", "MacOS", appName);
-  // The processes running the app's executable.
   const runningFrom = (): number[] =>
     execFileSync("ps", ["-axo", "pid=,command="], { encoding: "utf8" })
       .split("\n")
@@ -110,7 +89,7 @@ const macApp = (appName: string): NukedApp | null => {
   return {
     start: [executable],
     quit: Effect.suspend(() => {
-      // Its window's own nuke would ask: this one quits it.
+      // Its window's own nuke would ask, so this quits it.
       const open = runningFrom();
       for (const pid of open) process.kill(pid, "SIGTERM");
       return open.length === 0
@@ -121,7 +100,6 @@ const macApp = (appName: string): NukedApp | null => {
     removal: {
       place: bundle,
       remove: Effect.sync(() => {
-        // The URL scheme it registered goes with it.
         spawnSync(
           "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
           ["-u", bundle],
@@ -133,8 +111,6 @@ const macApp = (appName: string): NukedApp | null => {
   };
 };
 
-// A Linux install's version, versions/<version>/<name>, its host
-// stopped for good with its unit.
 const linuxApp = (
   flavor: Flavor,
   paths: Paths.Paths["Service"],
@@ -151,8 +127,6 @@ const linuxApp = (
   };
 };
 
-// A Windows install's app, <root>\current\resources\<name>, quit as its
-// windows' close buttons quit it.
 const windowsApp = (appName: string): NukedApp | null => {
   const resources = dirname(realpathSync(process.execPath));
   const updateExe = windowsUpdateExe(resources);
@@ -162,8 +136,7 @@ const windowsApp = (appName: string): NukedApp | null => {
     Effect.map(table.running(program), (running) => !running),
   );
   return {
-    // The app's own exe, as the install's stub doesn't wait for what it
-    // starts.
+    // The app's own exe, as the install's stub doesn't wait for what it starts.
     start: [join(dirname(resources), program)],
     quit: Effect.suspend(() => {
       spawnSync("taskkill", ["/IM", program], { stdio: "ignore" });
@@ -172,10 +145,7 @@ const windowsApp = (appName: string): NukedApp | null => {
     gone: until(closed, GONE_WITHIN_MS).pipe(Effect.asVoid),
     removal: {
       place: windowsInstallRoot(resources),
-      // Velopack's uninstall, as Apps & features starts it but with no
-      // dialogs: the app's own (main/electron/install.ts), then the
-      // shortcuts and the install's folder. It stops what runs from the
-      // install, this command among it, so it runs detached.
+      // Velopack's uninstall stops what runs from the install, this command included, so it runs detached.
       remove: Effect.sync(() =>
         spawn(updateExe, ["uninstall", "--silent"], {
           detached: true,
@@ -267,8 +237,6 @@ export const nuke = Command.make(
       }
       yield* nuked.gone;
 
-      // What the app's start couldn't delete, this can't either: said
-      // as the app says it.
       for (const { path, why } of removeLeftovers(
         paths.flavor,
         paths,

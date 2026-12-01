@@ -32,16 +32,13 @@ export function CarryOverSection({
   const selectedPaths = new Set(entries.map((e) => e.path));
   const { data: status } = useWorktreeIncludeStatus(projectId);
 
-  // matchedPaths keep git's raw shape (directories keep their trailing
-  // slash), the same input creation-time reconciliation matches against,
-  // so the covered badge and the actual auto-removal always agree.
+  // Git's raw shape (directories keep their trailing slash), the same input
+  // creation-time reconciliation matches, so the badge and the removal agree.
   const isCovered =
     useWorktreeInclude && status?.fileExists
       ? makeIgnoreMatcher(status.matchedPaths)
       : () => false;
 
-  // .worktreeinclude matches render as read-only rows in the same list as
-  // manual entries.
   const includePaths = worktreeIncludeExtras(
     entries,
     useWorktreeInclude,

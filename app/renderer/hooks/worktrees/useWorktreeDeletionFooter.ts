@@ -14,14 +14,9 @@ import { useIsDeletingWorktree } from "@/hooks/worktrees/useWorktreeMutations";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import { scriptKey, type ScriptSlot } from "@/store/scriptSlot";
 
-// A cleanup script still in flight.
 const live = (state: ScriptRunState) =>
   state.status === "running" || state.status === "starting";
 
-// The worktree page's delete as its footer draws it: the delete itself
-// (useDeleteAndNavigate), the cleanup scripts it runs on the way, and
-// the banner the page shows while the worktree is going (null while it
-// isn't).
 export function useWorktreeDeletionFooter(
   worktree: Worktree,
   siblings: readonly Worktree[],
@@ -54,10 +49,8 @@ export function useWorktreeDeletionFooter(
   const releaseState = useScriptRunState(releaseKey);
 
   const cleanupRunning = live(teardownState) || live(releaseState);
-  // This page's own delete, or a removal the host announced (a mirror
-  // stop takes the copy with it, a peer's transplant tears its source
-  // down here): the page goes into limbo either way, instead of
-  // standing as an ordinary worktree until the row vanishes.
+  // A removal the host announced (a mirror stop, a peer's transplant) puts
+  // the page into limbo too, instead of standing until the row vanishes.
   const busy = useIsDeletingWorktree(worktree.id);
   const cleanupCancelling = teardownState.cancelling || releaseState.cancelling;
 
@@ -78,7 +71,6 @@ export function useWorktreeDeletionFooter(
     toScript(worktree.projectId, worktree.id, slot);
   };
 
-  // A stalled delete overrides the running/normal views.
   const state: WorktreeFooterState =
     stall?.kind === "cleanupFailed"
       ? { kind: "cleanupError", error: stall.error }
@@ -115,7 +107,6 @@ export function useWorktreeDeletionFooter(
   };
 }
 
-// Release runs before teardown, then the actual git remove.
 function limboLabel(
   teardownState: ScriptRunState,
   releaseState: ScriptRunState,

@@ -1,7 +1,3 @@
-// The v3 migration's move of v2's worktrees into `wt/`: the ones git
-// can move go with their ids carried over, a locked one or one a
-// process works in stays, and the doctor's fix moves it once it can
-// (real git on a sandbox data dir).
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -23,8 +19,6 @@ beforeEach(() => {
 });
 afterEach(() => box.remove());
 
-// A project "repo" with worktrees a, b and a locked c under the v2
-// managed root, a's auto-pull mark kept under its v2 id.
 const v2Project = () => {
   const repo = box.repo("repo", { "README.md": "hi\n" });
   const dataDir = join(box.home, "engine");
@@ -83,8 +77,6 @@ it("moves v2 worktrees into wt at the first start, and keeps a locked one where 
   assert.match(unmoved[0]?.error ?? "", /locked/);
 });
 
-// Two projects of one folder name, whose worktrees v2 kept in one
-// managed root.
 const namesakes = () => {
   mkdirSync(join(box.home, "work"));
   mkdirSync(join(box.home, "personal"));
@@ -123,8 +115,7 @@ it("hands a v2 worktree an earlier scan left under its namesake to its own proje
   const { personal, v2, wt } = namesakes();
   await state();
   box.git(personal, "worktree", "add", "-q", "-b", "b", join(v2, "b"));
-  // What a scan before migration 18 recorded: under the project listed
-  // first, whose git doesn't list it.
+  // What a scan before migration 18 recorded.
   await box.engine(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

@@ -1,9 +1,5 @@
-// The projects folded on the sidebar's inline list, by group key
-// (projectGroupKey in ui's lib/forest.ts), local and peer-only alike.
-// A preference of the window, kept in its client config like the
-// sidebar view: a peer has no say in how this machine's tree is
-// folded, and a hostless client folds the same way. Absence ==
-// expanded, and an empty list is stored as nothing.
+// Kept in the window's client config: a peer has no say in how this
+// machine's tree is folded.
 import type { ClientConfig } from "@shigomori/contracts/schemas";
 import { useClientConfig } from "@/hooks/config/useClientConfig";
 import { useClientConfigPatch } from "@/hooks/config/useClientConfigPatch";
@@ -24,8 +20,7 @@ export function useCollapsedProjects(): {
   toggleCollapsed: (groupKey: string) => void;
 } {
   const { data: config } = useClientConfig();
-  // A per-key toggle computed off the doc as it is at the click, so two
-  // quick toggles compose instead of the second replaying a stale list.
+  // Computed off the doc at the click, so two quick toggles compose.
   const { mutate } = useClientConfigPatch<string>(
     (groupKey, current) => withToggledKey(current, groupKey),
     "Couldn't save collapsed projects",

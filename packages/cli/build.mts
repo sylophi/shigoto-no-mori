@@ -1,9 +1,5 @@
-// Builds the terminal binary:
-// `node build.mts [outfile] [--flavor=prod|dev|<test word>] [--version=<v>] [--arch=<x64|arm64>]`,
-// dev without a flavor, the version a release stamps ("dev" without
-// one), and for this machine's arch without one.
-// Bun compiles it to bytecode, which starts faster, and on macOS the
-// binary is signed ad hoc, which macOS requires to run it.
+// `node build.mts [outfile] [--flavor=prod|dev|<test word>] [--version=<v>] [--arch=<x64|arm64>]`
+// macOS requires the binary to be signed, ad hoc at least, to run it.
 import { execFileSync } from "node:child_process";
 import { flavorNames, isFlavor } from "@shigomori/engine/flavor";
 

@@ -1,12 +1,5 @@
-// Packages the app for Linux: the host with no shell around it
-// (headless/), the node it runs on, node-pty and the binaries it and the
-// terminal run, in one folder, tarred as the release's Linux asset in
-// out/make/. The folder is what an install keeps under versions/
-// (packages/engine/src/linuxInstall.ts). Linux x64 alone, built on it,
-// since node-pty's addon is compiled at install (prepare-node-pty.mts).
-// SM_FLAVOR makes a test flavor's, as for the app.
-//
-// Run: node scripts/package-linux.mts
+// Linux x64 alone, built on it, since node-pty's addon is compiled at
+// install.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -71,14 +64,12 @@ ship(
   join(CLOUDFLARED_DIST_DIR, CLOUDFLARED_BINARY_NAME),
   CLOUDFLARED_BINARY_NAME,
 );
-// node-pty as the host requires it: its manifest, its JS and the addon.
 ship(
   join(NODE_PTY_PACKAGE, "package.json"),
   join(NODE_PTY_PACKAGE, "package.json"),
 );
 ship(join(NODE_PTY_PACKAGE, "lib"), join(NODE_PTY_PACKAGE, "lib"));
 ship(NODE_PTY_BUILT_ADDON, NODE_PTY_BUILT_ADDON);
-// The notices of what this package ships, and node's own.
 runScript(
   "generate-third-party-licenses.mts",
   "--out",

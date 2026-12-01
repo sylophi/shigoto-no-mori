@@ -34,7 +34,6 @@ it("takes a 2.x data dir's agreements from git-follow.json once, skipping an ent
     JSON.stringify({ agreed: { s1: onMain, s2: { head: "nowhere" } } }),
   );
   assert.deepEqual(await run(load), { s1: onMain });
-  // The file stays, and is not read again.
   writeFileSync(
     join(dataDir(), "file-sync", "git-follow.json"),
     JSON.stringify({ agreed: { s3: onMain } }),

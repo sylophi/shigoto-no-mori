@@ -1,5 +1,3 @@
-// The agent sessions bound to the worktree (AgentSessionsMenuView),
-// each row's actions on the worktree's host.
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import {
   useIdleAgents,
@@ -20,7 +18,6 @@ export function AgentSessionsMenu({
 }: {
   worktree: Worktree;
   sessions: readonly AgentSession[];
-  // A delete is under way: the sessions are about to go with it.
   busy: boolean;
 }) {
   const idle = useIdleAgents();

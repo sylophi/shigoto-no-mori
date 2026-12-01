@@ -6,7 +6,6 @@ import type {
 } from "@shigomori/ui/views/tidy/tidyModel.ts";
 import { TidyConfirmView } from "@shigomori/ui/views/tidy/TidyConfirmView.tsx";
 
-// The removal's confirm (TidyConfirmView), each project with its icon.
 export function TidyConfirm({
   summary,
   deleteBranches,

@@ -1,9 +1,5 @@
-// The Configure page's "All devices" sections: the project's shared
-// settings, the ones that are about the repo across every device that
-// holds it rather than any one device's project file. They apply the
-// moment they are picked (no Save, unlike the device tabs' form) and
-// travel straight between the devices, so a device that is off takes
-// them up when it is next online with another.
+// Shared settings apply at once (no Save) and travel between devices, so a
+// device that is off takes them up when next online with another.
 import type { Project } from "@shigomori/contracts/schemas";
 import {
   useProjectSettingsSync,

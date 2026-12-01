@@ -1,6 +1,3 @@
-// The account page over the fixtures: Studio Mac signed in with its
-// three peers, one forwarding a port and one asleep, and the page's
-// other states, with a peer's pages when it cannot be reached.
 import type { ReactNode } from "react";
 import type { DeviceInfo } from "@shigomori/contracts/hubProtocol";
 import {
@@ -56,7 +53,6 @@ const ACCOUNT_ID = "user_2rin8xk3";
 const GRANTED = { granted: true, isLoading: false, canCommand: true };
 const REFUSED = { granted: false, isLoading: false, canCommand: false };
 
-// A device's projects as the row's chips, each with its icon.
 function hostChips(deviceId: string) {
   const forest = forests[deviceId];
   return (forest?.projects ?? []).map((project) => ({
@@ -84,8 +80,6 @@ function row(
   } = {},
 ) {
   const isThisDevice = device.deviceId === LOCAL_DEVICE_ID;
-  // The registry's own reading: this machine's socket, a peer's
-  // session, or when it was last seen.
   const status =
     !isThisDevice && device.online
       ? deviceById(device.deviceId).status
@@ -152,7 +146,6 @@ function row(
 
 const [HERE, MACBOOK, MINI, WORK_IMAC] = accountDevices;
 
-// The MacBook's dev server, forwarded here.
 const FORWARD = {
   forwardId: "fwd_1",
   deviceId: MACBOOK_ID,
@@ -189,8 +182,6 @@ const signIn = (
   <SignInButtonView retry={false} pending={false} onClick={noop} />
 );
 
-// The account page, signed in: this machine sharing and taking control
-// from the others, the MacBook with a forward open, the Mini asleep.
 export function DevicesPageScene() {
   return (
     <SceneWindowFrame sidebar={<SceneSidebar view="inbox" />}>
@@ -241,10 +232,6 @@ export function DevicesPageScene() {
   );
 }
 
-// The page's other states: before sign-in, a build with no account
-// service, a removed device signing back in, a rename and a removal
-// under way, this machine not taking control, and a peer that cannot
-// be reached.
 export function DevicesPartsScene() {
   const mini = deviceById(MINI?.deviceId ?? "");
   return (

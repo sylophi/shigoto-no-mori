@@ -3,18 +3,13 @@ import { useEffect, useState } from "react";
 import { useClientConfig } from "../config/useClientConfig";
 import { useWindowRoot } from "@/lib/themeRoot";
 
-// Whether this browser can tell battery from AC. Gates both the pause
-// itself and the Settings toggle for it, so the two cannot disagree.
+// Gates both the pause and its Settings toggle, so the two cannot disagree.
 export const batterySupported =
   typeof navigator !== "undefined" && navigator.getBattery !== undefined;
 
-// Keeps `.battery-pause` on the theme root while this machine runs on battery
-// and the user has not switched the pause off. doubutsu.css pauses the
-// wallpaper drift under it the same way it does under `.unfocused`
-// (boot.tsx): the drift asks the compositor for a frame every vsync,
-// which is most of the app's energy use while it otherwise sits still.
-// Only the wallpaper: the spinners and pulses are someone's progress,
-// and a frozen one in a window being looked at reads as a hang.
+// The wallpaper drift asks the compositor for a frame every vsync, most of
+// the app's energy use while idle. Only the wallpaper pauses: a frozen
+// spinner in a window being looked at reads as a hang.
 export function usePauseAnimationsOnBattery(): void {
   const { data: config } = useClientConfig();
   const enabled = clientSetting(config ?? {}, "pauseAnimationsOnBattery");
@@ -27,9 +22,8 @@ export function usePauseAnimationsOnBattery(): void {
   }, [root, enabled, onBattery]);
 }
 
-// `charging` means plugged in (also when the battery is full), and a
-// machine without a battery reports true, so only a real battery ever
-// reads as on battery. A browser without the API never does either.
+// `charging` is true when full, and a machine without a battery reports
+// true, so only a real battery reads as on battery.
 function useOnBattery(): boolean {
   const [onBattery, setOnBattery] = useState(false);
   useEffect(() => {
@@ -45,7 +39,7 @@ function useOnBattery(): boolean {
         sync();
         b.addEventListener("chargingchange", sync);
       })
-      // A permissions policy can refuse it: stay running, as on AC.
+      // A permissions policy can refuse it. Stay running, as on AC.
       .catch(() => undefined);
     return () => {
       live = false;

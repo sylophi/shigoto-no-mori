@@ -1,5 +1,3 @@
-// How Open runs a program, and opens what it names on this machine's
-// screen.
 import { errorMessageOf } from "@shigomori/contracts/errors";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -16,7 +14,6 @@ export const makeCommands = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const shells = yield* Shells.Shells;
 
-  // Runs a program to its exit: its exit code, and what it printed.
   const ran = (program: string, args: ReadonlyArray<string>) =>
     exec(program, args, { all: true, anyExit: true }).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
@@ -26,10 +23,9 @@ export const makeCommands = Effect.gen(function* () {
       ),
     );
 
-  // An app's command line tool run to its exit, by its exit code. The
-  // app it starts keeps running, even as the tool's own child (Unity's
-  // starts it that way). On POSIX that takes the tool's output in files,
-  // since `exec` ends what a program leaves in its process group.
+  // The app it starts keeps running, even as the tool's own child (Unity's).
+  // On POSIX that takes the output in files, since `exec` ends what a program
+  // leaves in its process group.
   const launched = (program: string, args: ReadonlyArray<string>) =>
     byFamily({
       posix: captureToFiles(spawner, program, args, { all: true }).pipe(
@@ -41,7 +37,6 @@ export const makeCommands = Effect.gen(function* () {
       windows: Effect.map(ran(program, args), ({ code }) => code),
     });
 
-  // `open` and the like: done once it exits 0.
   const run = (label: string, program: string, args: ReadonlyArray<string>) =>
     Effect.flatMap(ran(program, args), ({ code, output }) =>
       code === 0
@@ -54,7 +49,6 @@ export const makeCommands = Effect.gen(function* () {
           ),
     );
 
-  // What `args` name, opened on this machine's screen.
   const onScreen = (label: string, args: ReadonlyArray<string>) =>
     Effect.flatMap(
       screenOpener,

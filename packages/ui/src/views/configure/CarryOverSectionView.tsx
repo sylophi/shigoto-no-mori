@@ -26,12 +26,10 @@ export function CarryOverSectionView({
   picker,
 }: {
   entries: readonly CarryOverEntry[];
-  // .worktreeinclude matches, read-only rows in the same list as the
-  // manual entries.
+  // Read-only rows in the same list as the manual entries.
   includePaths: readonly string[];
-  // Each path's size and kind, as far as measured.
   stats: Readonly<Record<string, CarryOverStat>> | undefined;
-  // .worktreeinclude already copies the path into every new worktree.
+  // Already copied by .worktreeinclude.
   isCovered: (relative: string) => boolean;
   // The repo has a .worktreeinclude, matching none of the ignored
   // files.
@@ -41,7 +39,7 @@ export function CarryOverSectionView({
   onToggleUseWorktreeInclude: (enabled: boolean) => void;
   onChangeMode: (path: string, mode: CarryOverEntry["mode"]) => void;
   onRemove: (path: string) => void;
-  // Opens the picker, drawn in `picker` while it is up.
+  // Drawn in `picker` while it is up.
   onPickPath: () => void;
   picker: ReactNode;
 }) {

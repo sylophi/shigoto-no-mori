@@ -1,7 +1,5 @@
-// One run of `effect` at a time, shared: a caller arriving while one runs
-// waits on it, and the first after it settles starts another. Nothing is
-// kept and no clock read, where an `Effect.cachedWithTTL` of zero reads
-// the wall clock to tell its run settled.
+// No clock read, where an `Effect.cachedWithTTL` of zero reads the wall
+// clock to tell its run settled.
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 

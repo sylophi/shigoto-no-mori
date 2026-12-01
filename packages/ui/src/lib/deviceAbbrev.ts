@@ -1,10 +1,5 @@
-// "Studio Mac" -> SM, "MacBook" -> MA, "Work iMac" -> WI. Word initials
-// when there are two words, else the first two letters. Enough to tell
-// an account's handful of machines apart, with the full name on hover.
-// One rule for every mark that stands in for a device (the sidebar's
-// badges, the account page's avatar), so two surfaces can never
-// abbreviate the same machine differently. Only letters and digits
-// count, so "Mac (work)" reads MW rather than "M(".
+// "Studio Mac" -> SM, "MacBook" -> MA, "Work iMac" -> WI, "Mac (work)" -> MW.
+// One rule for every device mark, so two surfaces never abbreviate a machine differently.
 export function deviceAbbrev(label: string): string {
   const words = label
     .split(/\s+/)

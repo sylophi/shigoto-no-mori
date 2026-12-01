@@ -8,9 +8,7 @@ import { queryKeysFor } from "@/lib/queryKeys";
 
 const DESCRIPTION_STALE_MS = 60 * 60_000;
 
-// A project's GitHub About text, scoped to (device, project). An answer
-// stands as long as the host keeps it (GithubCli's DESCRIPTION_TTL); a
-// failed read (gh signed out, the network) is asked again.
+// Fresh as long as the host keeps it (GithubCli's DESCRIPTION_TTL).
 function repoDescriptionQueryOptions(
   projectId: string,
   scope: HostForestScope,
@@ -31,10 +29,8 @@ function repoDescriptionQueryOptions(
   });
 }
 
-// The About text, null when the repo has none (or isn't on GitHub),
-// undefined until that's known. Not asked while `enabled` is false: a
-// project missing on disk would read as having none, and keep that
-// for the launch after it comes back.
+// Not asked while `enabled` is false: a project missing on disk would read
+// as having none, and keep that for the launch after it comes back.
 export function useRepoDescription(
   projectId: string,
   deviceId: string | undefined,

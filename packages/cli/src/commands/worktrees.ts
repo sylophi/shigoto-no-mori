@@ -1,5 +1,3 @@
-// sm [worktrees] <list|path|link>: the worktrees, where one is, and a
-// link that opens one in the app.
 import { worktreePage } from "@shigomori/contracts/worktreePage";
 import { messageOf } from "@shigomori/engine/errorDocument";
 import { flavorNames } from "@shigomori/engine/flavor";
@@ -54,8 +52,6 @@ class NoProjects extends Schema.TaggedError<NoProjects>()("NoProjects", {}) {
   }
 }
 
-// The projects a listing covers: the one --project-id or -p names, the
-// one at the cwd, or with --all (or outside any) every project.
 const scopeOf = (input: {
   readonly project: Option.Option<string>;
   readonly projectId: Option.Option<string>;
@@ -86,7 +82,6 @@ const scopeOf = (input: {
     return { at, scope: at.projects };
   });
 
-// A project the listing couldn't read, said and skipped.
 const warnSkipped = (skipped: Worktrees.Listing<unknown>["skipped"]) =>
   Effect.forEach(skipped, ({ project, error }) =>
     note(`warning: skipping ${project.name}: ${messageOf(error)}`),
@@ -101,7 +96,6 @@ const list = Command.make(
     primaryRef: Flag.Boolean("primary-ref").pipe(Flag.withDefault(false)),
     remote: Flag.Boolean("remote").pipe(Flag.withDefault(false)),
     from: Flag.String("from").pipe(Flag.optional),
-    // Positionals are let be.
     rest,
   },
   (input) =>
@@ -117,7 +111,7 @@ const list = Command.make(
       const paint = styles(stdoutColor);
       const options = { primaryRef: input.primaryRef };
 
-      // One worktree, by its ids. Its full row has no marker column.
+      // Its full row has no marker column.
       if (Option.isSome(given(input.worktreeId))) {
         const { at, located } = yield* resolveWorktree(input);
         if (input.identities) {
@@ -136,8 +130,7 @@ const list = Command.make(
           : rowTable(paint, [row], { multi: false });
       }
 
-      // The project's worktrees on the other devices. A blank --from is
-      // refused before anything else is asked.
+      // A blank --from is refused before anything else is asked.
       if (input.remote || Option.isSome(input.from)) {
         const blank = Option.exists(input.from, (from) => from.trim() === "");
         if (!blank && input.identities) {
@@ -157,7 +150,6 @@ const list = Command.make(
 
       const { at, scope } = yield* scopeOf(input);
       const current = at.current?.worktree.id ?? "";
-      // A project column once more than one project listed.
       const listed = (skipped: Worktrees.Listing<unknown>["skipped"]) =>
         scope.length - skipped.length > 1;
       if (input.identities) {
@@ -180,8 +172,6 @@ const list = Command.make(
     }),
 );
 
-// The full table: sync, changes, flags and title, with the marker
-// column (`@` at the cwd's worktree) when there is a cwd to mark.
 const rowTable = (
   paint: Styles,
   rows: ReadonlyArray<Worktrees.WorktreeRow>,
@@ -218,7 +208,6 @@ const rowTable = (
     );
   });
 
-// The --identities table: NAME, BRANCH and the flags.
 const identityTable = (
   paint: Styles,
   rows: ReadonlyArray<Worktrees.IdentityRow>,
@@ -263,9 +252,8 @@ const path = Command.make("path", worktreeArgs, (input) =>
   }),
 );
 
-// The deep link that opens a worktree's page in the app. It names this
-// data dir's device, so a link printed on another machine (over ssh, by
-// an agent there) opens that machine's worktree wherever it's clicked.
+// It names this data dir's device, so a link printed on another machine opens that
+// machine's worktree wherever it's clicked.
 export const link = Command.make("link", worktreeArgs, (input) =>
   Effect.gen(function* () {
     const { worktree, project } = (yield* resolveWorktree(input)).located;
@@ -281,7 +269,6 @@ export const link = Command.make("link", worktreeArgs, (input) =>
   }),
 );
 
-// The verbs stand at the top level and under `sm worktrees`.
 export { list, path };
 
 export const worktreesCommand = Command.make("worktrees").pipe(

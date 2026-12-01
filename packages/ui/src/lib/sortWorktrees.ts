@@ -5,11 +5,7 @@ import {
   worktreeLastActivityAt,
 } from "@shigomori/contracts/schemas";
 
-// Orders an open project's worktrees for the tree, every device's
-// together: a worktree on another machine sorts among this one's, not
-// after them. The primary checkouts lead whatever the mode, the way
-// the CLI lists them, in the order given: this machine's first. Other
-// ties fall to the name, then to the order given.
+// The primary checkouts lead whatever the mode, as the CLI lists them, this machine's first.
 export function sortWorktrees<T>(
   items: readonly T[],
   mode: WorktreeSortMode,
@@ -27,8 +23,6 @@ export function sortWorktrees<T>(
   });
 }
 
-// Newest first. The name order has no key of its own and falls
-// straight through to the tie-break.
 function sortKey(mode: WorktreeSortMode): (worktree: Worktree) => number {
   switch (mode) {
     case "name":

@@ -29,28 +29,20 @@ import {
   type StackReach,
 } from "./mergeReach.ts";
 
-// The box's merge controls, while there is a merge method and this
-// device may command the worktree's host (MergeBox reads useMergeBox).
 export interface MergeControls {
   // "arm" enables auto-merge, "armed" has it enabled.
   mode: MergeBoxMode;
   label: string;
   pendingLabel: string;
-  // More than this PR lands.
   landsStack: boolean;
-  // Why the merge waits, for its tooltip.
   blocked: string | null;
   disabled: boolean;
   pending: boolean;
-  // The two-step confirm's first click landed.
   armed: boolean;
   onMerge: () => void;
-  // The other merge methods, in the button's menu.
   others: readonly MergeMethod[];
   onPickMethod: (method: MergeMethod) => void;
-  // Below the methods in the same menu: opens the close dialog.
   onClosePullRequest: () => void;
-  // How far up the stack to merge, when the PR sits in one.
   reach?: { value: StackReach; onPick: (reach: StackReach) => void };
   draftPending: boolean;
   onToggleDraft: () => void;
@@ -70,15 +62,11 @@ export function MergeBoxView({
   merge,
 }: {
   pr: PullRequestDetail;
-  // The repo has a merge method enabled, without which the box says so.
   hasMethod: boolean;
-  // The status the box leads with (describeMergeVerdict).
   verdict: ReturnType<typeof describeMergeVerdict>;
-  // Which chips keep their icon alone (MergeBox measures the row).
   compact: { reviews: boolean; status: boolean };
   rowRef?: Ref<HTMLDivElement>;
-  // Null without a merge method, or on a peer that takes no commands
-  // from here: the status alone.
+  // Null without a merge method, or on a peer that takes no commands from here.
   merge: MergeControls | null;
 }): ReactNode {
   const canMerge = hasMethod;
@@ -109,9 +97,7 @@ export function MergeBoxView({
     );
   }
 
-  // Auto-merge is armed: GitHub merges the PR the moment its
-  // requirements are met, so the one thing left to offer is calling
-  // that off. Reversible, so no two-step confirm.
+  // Auto-merge is armed. Calling it off is reversible, so no two-step confirm.
   const disableButton = (
     <Button
       type="button"
@@ -160,9 +146,7 @@ export function MergeBoxView({
     <div className="space-y-2">
       <div ref={rowRef} className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {statusItems}
-        {/* Wraps on a narrow pane, staying at the row's end. The merge
-            button and its method menu are one item, so they wrap
-            together. */}
+        {/* The merge button and its method menu are one item, so they wrap together. */}
         <div className="ml-auto inline-flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"

@@ -1,10 +1,4 @@
-// Where a project's icon is, as the files and sources it looks at:
-// every package root (the repo's top level, then each folder holding a
-// package.json, shallowest first) is probed for the conventional icon
-// files, then for a <link rel="icon"> href in the usual source files.
-
 export const ICON_CANDIDATES = [
-  // The root, the universal favicon convention.
   "favicon.svg",
   "favicon.ico",
   "favicon.png",
@@ -95,8 +89,7 @@ export function iconHref(source: string): string | undefined {
 
 const depth = (dir: string) => dir.split("/").length - (dir === "" ? 1 : 0);
 
-// The repo root ("") and every folder holding a package.json, by depth
-// then name, so the root and the top-level packages win.
+// By depth then name, so the root and the top-level packages win.
 export function packageRoots(files: ReadonlyArray<string>): string[] {
   const roots = new Set([""]);
   for (const file of files) {
@@ -110,8 +103,8 @@ export function packageRoots(files: ReadonlyArray<string>): string[] {
   );
 }
 
-// A relative path joined and cleaned as Go's path.Join does: `.` and
-// empty segments dropped, `..` folded, no leading slash kept.
+// As Go's path.Join: `.` and empty segments dropped, `..` folded, no
+// leading slash kept.
 export function joinRelative(...parts: ReadonlyArray<string>): string {
   const out: string[] = [];
   for (const segment of parts.join("/").split("/")) {

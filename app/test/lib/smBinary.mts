@@ -1,10 +1,5 @@
-// The terminal sm the proofs share, and the engine the host runs on.
-// A proof that drives a host module drives the engine in-process, on
-// its sandbox's data dir, and reaches the same store from the terminal
-// binary where it sets things up or reads them back, as an agent in a
-// terminal beside the app would. The binary is the prod flavor's, built
-// once per state of its sources (packages/cli/test/lib/binary.ts), so
-// the proofs after the first in a run skip the build.
+// Built once per state of its sources, so the proofs after the first in a
+// run skip the build.
 import * as Schema from "effect/Schema";
 import assert from "node:assert/strict";
 import * as NodeServices from "@shared/nodeServices";
@@ -26,9 +21,6 @@ export const smBinaryPath = () => binaryPath("prod");
 
 export const builtSm = () => builtBinary("prod");
 
-// The host pointed at `dataDir` with the engine up on it, as the app's
-// graph does at launch, until `close`. `nativefs` only matters to a proof
-// that reaches the filesystem helper.
 export async function hostEngine(dataDir: string, nativefs = "nativefs") {
   const { initDataDirAt } = await import("@shared/paths");
   const Engine = await import("@host/lib/Engine");
@@ -49,8 +41,6 @@ export async function hostEngine(dataDir: string, nativefs = "nativefs") {
   };
 }
 
-// Registers a repo as a project through the terminal binary (`sm` is a
-// runner's), answering its project document, parsed.
 export async function addProject(
   sm: CliRunner["sm"],
   path: string,

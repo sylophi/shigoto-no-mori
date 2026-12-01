@@ -1,6 +1,3 @@
-// sm [worktrees] shelve|unshelve [<worktree>]: the app's "out of focus"
-// flag. sm autopull [on|off] [<worktree>]: the app's auto-pull mark,
-// shown without on or off.
 import * as Registry from "@shigomori/engine/Registry";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import * as Effect from "effect/Effect";
@@ -31,7 +28,6 @@ const shelf = (name: "shelve" | "unshelve") =>
 export const shelve = shelf("shelve");
 export const unshelve = shelf("unshelve");
 
-// The auto-pull mark: set with on or off, shown without.
 const name = "autopull";
 const label = "auto-pull";
 

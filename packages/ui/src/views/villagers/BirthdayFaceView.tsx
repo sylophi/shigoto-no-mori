@@ -3,8 +3,6 @@ import { cn } from "../../lib/utils.ts";
 import type { VillagerRarity } from "../../lib/villagers/rarity.ts";
 import { ConfettiView } from "./CelebrationView.tsx";
 
-// A paper party hat, tipped on its side: a striped cone with a pom on
-// top, drawn flat in the palette doubutsu remaps.
 function PartyHat({ className }: { className?: string }) {
   return (
     <svg
@@ -20,7 +18,6 @@ function PartyHat({ className }: { className?: string }) {
   );
 }
 
-// A villager's face on their birthday: the usual face, in a party hat.
 // Size it with `className` (a size-* utility): the hat follows.
 export function BirthdayFaceView({
   face,
@@ -37,8 +34,6 @@ export function BirthdayFaceView({
   );
 }
 
-// Their face on the day throwing confetti, as the worktree page's header
-// shows it (a bigger burst for a legend). Size it with `className`.
 export function PartyFaceView({
   face,
   rarity,

@@ -1,5 +1,3 @@
-// The operation the worktree is stopped in (OperationBannerView), with
-// its abort and continue.
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import {
   useAbortOperation,

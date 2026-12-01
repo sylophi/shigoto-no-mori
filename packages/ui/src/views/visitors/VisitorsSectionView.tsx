@@ -22,11 +22,6 @@ const SORT_OPTIONS = [
   { value: "name", label: "Name" },
 ] as const satisfies readonly { value: VisitorSort; label: string }[];
 
-// Who has visited: every villager whose home a worktree has been, on
-// any device this app shows, collected like stickers in an album
-// (lib/villagers/visitLog.ts, kept by this app alone). A section of
-// Settings while the window's Village life shows (settingsNav.ts): it
-// needs the villager data for the faces.
 export function VisitorsSectionView({
   metTotal,
   guestBook,
@@ -38,19 +33,13 @@ export function VisitorsSectionView({
   sections,
   startOver,
 }: {
-  // How many have visited, in every section.
   metTotal: number;
-  // The guest book (GuestBook), or Isabelle when nobody has signed it.
   guestBook: ReactNode;
   sort: VisitorSort;
   onSort: (sort: VisitorSort) => void;
-  // Some section folds: not every slot shows, and someone is left to
-  // meet.
   folding: boolean;
-  // Every folding section shows who hasn't visited.
   everyone: boolean;
   onToggleEveryone: () => void;
-  // The album's sections (AlbumSectionView).
   sections: ReactNode;
   startOver: ReactNode;
 }) {
@@ -86,8 +75,7 @@ export function VisitorsSectionView({
   );
 }
 
-// Clearing the guest book takes a second click: the visits can't be
-// counted again.
+// Takes a second click: the visits can't be counted again.
 export function StartOverView({
   armed,
   onReset,
@@ -124,22 +112,17 @@ export function AlbumSectionView({
   slots,
 }: {
   title: string;
-  // How many the section holds, `met` of them visited.
   total: number;
   met: number;
-  // Whether who hasn't visited shows too, or null in a section that
-  // doesn't fold (every slot shows).
+  // Null in a section that doesn't fold.
   open: boolean | null;
   onOpen: (open: boolean) => void;
-  // The slots showing (VisitorSlot): visited first (sortAlbum), and
-  // folded, those alone.
   slots: ReactNode[];
 }) {
   const heading = useRef<HTMLDivElement>(null);
   if (total === 0) return null;
   const unmet = total - met;
-  // Folded from the foot of a long section, the page would be left
-  // somewhere past it: bring its heading back into view.
+  // Folded from the foot of a long section, the page would be left past it.
   const fold = () => {
     onOpen(false);
     requestAnimationFrame(() => {
@@ -198,9 +181,8 @@ export function AlbumSectionView({
   );
 }
 
-// Scrolls the nearest ancestor that scrolls alone (not scrollIntoView,
-// which would pull every one, the settings page's own frame too) until
-// `element` is no longer above its top.
+// Not scrollIntoView, which would scroll every ancestor, the settings page's
+// own frame too.
 function revealAbove(element: HTMLElement) {
   let pane = element.parentElement;
   while (
@@ -220,7 +202,6 @@ function revealAbove(element: HTMLElement) {
   if (gap < top) pane.scrollTop -= top - gap;
 }
 
-// An empty guest book: Isabelle explains, in her dialogue box.
 const NOBODY_YET =
   "Nobody has signed the guest book yet! Make a worktree named after a villager, and they'll come by to visit.";
 

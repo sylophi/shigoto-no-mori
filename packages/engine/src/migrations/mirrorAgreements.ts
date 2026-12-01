@@ -6,10 +6,6 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { countDropped, fileSyncDocument } from "./fileSyncFile.ts";
 
-// The git state each mirror session's two sides last agreed on
-// (MirrorAgreements.ts), by session id, as the JSON of a GitStateCore.
-// A 2.x data dir keeps them in file-sync/git-follow.json, taken from it
-// here: an entry that doesn't parse is skipped.
 const decodeAgreed = Schema.decodeUnknownOption(GitStateCoreSchema);
 
 export const mirrorAgreements = Effect.gen(function* () {

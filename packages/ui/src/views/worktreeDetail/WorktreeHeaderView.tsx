@@ -1,17 +1,3 @@
-// The worktree page's header for work with a title of its own
-// (WorktreeHeader binds it, and UntitledHeaderView draws untitled work):
-// what the work is called (useWorktreeTitle), then one line with its
-// branch (renamed, switched and copied from it). While a PR names the
-// work, the page names it once and the PR fills in the same two lines:
-// its number and state beside the title, and on the branch's line
-// where it lands, who opened it, where it sits in a stack (its list in
-// a popover), and its diff, with the repo's GitHub link before the
-// diff. That line never wraps: the author gives way first, then the
-// base, then the branch. The title is edited in place
-// (EditableTitleView), the PR's while it is open. What the work is and
-// what to do about its PR follow under the header. The project map's
-// slim PR draws all of it but the author and the diff at once, so the
-// header doesn't grow when the lookup answers.
 import type { ReactNode, Ref } from "react";
 import { ArrowLeft, Layers2 } from "lucide-react";
 import { IconButton } from "../../primitives/icon-button.tsx";
@@ -38,52 +24,38 @@ export function WorktreeHeaderView({
   showBase = true,
 }: {
   title: string;
-  // Editing the title: the work's own, or its open PR's.
   titleEdit?: TitleEdit;
-  // The PR that names the work: its number linked (PullRequestTitleLinkView),
-  // its state (PullRequestStateLabelView), and the base it lands on.
   pr?: {
     titleLink: ReactNode;
     stateLabel: ReactNode;
     base: string;
     mergeVerb: string;
-    // Who opened it, once the lookup answers.
     author?: string;
   };
-  // The branch's line (BranchTitle).
   branchTitle: ReactNode;
-  // The repo's page on GitHub (GithubLinkView).
   github?: ReactNode;
-  // Where the PR sits in a stack, and the stack's list (StackListView).
   stack?: { name: string; list: ReactNode };
-  // The PR's diff, once its lookup answers.
   diff?: {
     changedFiles: number;
     additions: number;
     deletions: number;
     onClick: () => void;
   };
-  // The branch's line, measured whether the base fits (WorktreeHeader).
   lineRef?: Ref<HTMLDivElement>;
   branchRef?: Ref<HTMLDivElement>;
   showBase?: boolean;
 }) {
   return (
     <>
-      {/* One line too: the title truncates beside its number, and the
-          state keeps its place at the end. */}
       <div className="mb-1 flex min-w-0 items-center gap-3">
         <EditableTitleView title={title} edit={titleEdit}>
           {pr?.titleLink}
         </EditableTitleView>
         {pr && (
-          // At the row's end, where a status sits.
           <span className="ml-auto inline-flex shrink-0">{pr.stateLabel}</span>
         )}
       </div>
-      {/* One line however narrow. The author gives way first, then the
-          base, which goes altogether before the branch would have to,
-          then the branch. The stack and the diff keep their place. */}
+      {/* Never wraps: the author gives way first, then the base, then the branch. */}
       <div className="flex min-w-0 items-center justify-between gap-3">
         <div
           ref={lineRef}
@@ -105,10 +77,8 @@ export function WorktreeHeaderView({
               />
             </>
           )}
-          {/* Room to the diff, so the rename field isn't squeezed to
-              the name's width. Whole while the base shows: the base
-              takes all the squeeze (a fraction of a pixel shared would
-              cut the branch). */}
+          {/* Whole while the base shows: a fraction of a pixel shared would
+              cut the branch. */}
           <div
             ref={branchRef}
             className={cn("flex min-w-0 grow", pr && showBase && "shrink-0")}
@@ -154,8 +124,6 @@ export function WorktreeHeaderView({
   );
 }
 
-// Untitled work's header: its branch's line alone, and the repo's
-// GitHub link.
 export function UntitledHeaderView({
   branchTitle,
   github,

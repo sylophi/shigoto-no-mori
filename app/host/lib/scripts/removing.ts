@@ -1,7 +1,3 @@
-// What a worktree or a project going takes with it: the tombstone
-// protocol an in-app delete or move runs under, the reap of scripts whose
-// worktree was removed from outside the app, and the reap of a project's
-// scripts and terminals once it is gone.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -29,23 +25,13 @@ export const makeRemoving = ({
     const registry = yield* Registry.Registry;
     const terrier = yield* Terrier.Terrier;
     const ledger = yield* MirrorLedger;
-    // Where each project came from as the last list read said, for a
-    // project gone from one terrier couldn't answer for.
+    // For a project gone from a list terrier couldn't answer for.
     let sources = sourcesOf(yield* registry.listed);
 
-    // The protocol over the worktrees one mutation removes or moves (a
-    // stack cleanup removes several): refuse a concurrent mutation of any
-    // of them or one still being created (in `mark.busy`'s words; a
-    // removal that must happen, with none, overlaps one under way), mark
-    // them with what the mutation does to them, stop their scripts
-    // before the mutation (a dev server would otherwise outlive its
-    // worktree or keep running in the old path), deal with their mirrors
-    // after it, and always clear the marks. A delete's mirrors stop
-    // right before its files go, once the engine has passed its checks
-    // (mirror/onDelete.ts), so a refused delete leaves them running.
-    // `mirrorsAfter` deals with the rest: the mirrors of a move's
-    // teardown or of a removal that must happen ended, or a moved
-    // worktree's carried to its path.
+    // Scripts stop before the mutation, or a dev server outlives its worktree
+    // or keeps running in the old path. A delete's mirrors stop right before
+    // its files go (mirror/onDelete.ts), so a refused delete leaves them
+    // running.
     const withDeletesInflight = Effect.fn("Scripts.withDeletesInflight")(
       function* <A, E, R, E2, R2>(
         worktreeIds: readonly string[],
@@ -58,9 +44,8 @@ export const makeRemoving = ({
           for (const id of worktreeIds) yield* marks.assertMutable(id, busy);
         }
         yield* marks.deleting(worktreeIds, mark.kind);
-        // The roots vanish under the mutation: the mirror bookkeeping
-        // leaves them to `mirrorsAfter` rather than read a move as a
-        // removal.
+        // The roots vanish under the mutation, so mirror bookkeeping must not
+        // read a move as a removal.
         yield* Effect.acquireRelease(
           Effect.sync(() => ledger.holdRootChecks(worktreeIds)),
           (releaseRoots) => Effect.sync(releaseRoots),
@@ -70,8 +55,7 @@ export const makeRemoving = ({
           discard: true,
         });
         const result = yield* run;
-        // A project gone has its terminals closed as its removal is
-        // reaped (reapRemovedProjects).
+        // A gone project's terminals close as its removal is reaped.
         yield* terminals.closeMissing(() => false);
         yield* mirrorsAfter(result);
         return result;
@@ -79,19 +63,14 @@ export const makeRemoving = ({
       Effect.scoped,
     );
 
-    // Worktrees a reap pass is investigating or killing. A kill takes
-    // seconds in the worst case, and the git enumeration alone can
-    // overlap the next watcher event, so a candidate is held for the
-    // whole pass: two overlapping passes would otherwise both reap and
-    // report the same worktree.
+    // Held for the whole pass: a kill can take seconds and git enumeration can
+    // overlap the next watcher event, so two passes would both reap the same
+    // worktree.
     const reaping = new Set<string>();
 
-    // Killing a dev server the user is still using is worse than leaving
-    // a stray one running, so a worktree only counts as removed when git
-    // no longer lists it for the project and its checkout is no longer on
-    // disk. A listing that succeeds while the checkout's volume is
-    // offline still reports the worktree, so an unplugged drive reads as
-    // "still there".
+    // Killing a dev server the user still uses is worse than leaving a stray
+    // one, so a worktree counts as removed only when git no longer lists it and
+    // its checkout is gone from disk. An unplugged drive reads as still there.
     const findRemoved = (
       project: Project,
       candidates: readonly RunningScriptWorktree[],
@@ -99,10 +78,8 @@ export const makeRemoving = ({
       worktrees.identityList([project], { primaryRef: false }).pipe(
         Effect.flatMap(({ rows }) => {
           const liveIds = new Set(rows.map((identity) => identity.id));
-          // A repo git can read always lists at least its primary
-          // checkout. An empty result means the read went missing (an
-          // unreachable repo, a mid-rebase index lock), not the
-          // worktrees.
+          // A readable repo always lists its primary checkout. Empty means the
+          // read failed (an unreachable repo, an index lock).
           if (liveIds.size === 0) return Effect.succeed([]);
           return Effect.filter(candidates, (candidate) =>
             liveIds.has(candidate.worktreeId)
@@ -115,12 +92,9 @@ export const makeRemoving = ({
         }),
       );
 
-    // An `sm rm` run in a terminal leaves a dev server the app started
-    // running in a deleted cwd, holding its port: the store's change
-    // (host/process/layer.ts) is where the app finds out. The running
-    // scripts are the "worktrees that existed" side, since a script only
-    // runs in a worktree that was there when it started. Answers the
-    // worktrees reaped, and asks git nothing when nothing runs.
+    // An sm rm in a terminal leaves a dev server running in a deleted cwd,
+    // holding its port. A script only runs in a worktree that existed when it
+    // started, so asks git nothing when nothing runs.
     const reapRemoved = Effect.gen(function* () {
       // An in-app delete or move already stopped its scripts under the
       // tombstone.
@@ -145,14 +119,12 @@ export const makeRemoving = ({
           byProject,
           ([projectId, group]) => {
             const project = projects.find((p) => p.id === projectId);
-            // An unregistered project's scripts are reaped by its removal.
             return project ? findRemoved(project, group) : Effect.succeed([]);
           },
           { concurrency: "unbounded" },
         )).flat();
         const removedIds = new Set(removed.map((w) => w.worktreeId));
-        // The ones still there are released now, so a later, genuine
-        // removal isn't held behind this pass.
+        // Released now, so a later genuine removal isn't held behind this pass.
         for (const { worktreeId } of candidates) {
           if (!removedIds.has(worktreeId)) reaping.delete(worktreeId);
         }
@@ -170,14 +142,10 @@ export const makeRemoving = ({
       );
     }).pipe(Effect.withSpan("Scripts.reapRemoved"));
 
-    // A project gone takes its scripts and terminals, whoever removed it:
-    // the app (projects.remove), the doctor's repair, or a terminal's `sm
-    // projects unregister`, which the store's change tells
-    // (host/process/layer.ts). Gone is what a fresh list no longer names,
-    // but for a terrier project missing from a list terrier couldn't
-    // answer for (it lists none then). The runs are the ones there before
-    // the list was read, so a project added again meanwhile keeps a run
-    // started since.
+    // Gone is what a fresh list no longer names, except a terrier project
+    // missing from a list terrier couldn't answer for. Only runs from before
+    // the list read, so a project added again meanwhile keeps a run started
+    // since.
     const reapRemovedProjects = Effect.gen(function* () {
       const runsBefore = runs.list().filter(({ interactive }) => interactive);
       const listing = yield* terrier.listing;

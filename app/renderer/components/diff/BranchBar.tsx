@@ -6,14 +6,9 @@ import {
   type Worktree,
 } from "@shigomori/contracts/schemas";
 
-// Where a commit from this page lands, and what the remote is owed:
-// the branch on the left, the push (or publish, or pull) on the right.
-// It stays up on a clean tree too, since that is exactly when a fresh
-// commit is waiting to go out, so the page never has to be left to
-// push what it just made.
+// It stays up on a clean tree, since that is when a fresh commit waits to go out.
 export function BranchBar({ worktree }: { worktree: Worktree }) {
-  // Mid-rebase, git holds HEAD detached, but the branch is still the
-  // one being replayed, and the banner above says the rest.
+  // Mid-rebase git holds HEAD detached, but the branch is still the one replayed.
   const { data: operation } = useWorktreeOperation(worktree);
   const rebasing = worktree.detached ? (operation?.rebasing ?? null) : null;
   const detached = worktree.detached && rebasing === null;

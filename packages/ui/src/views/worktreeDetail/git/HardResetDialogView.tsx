@@ -1,5 +1,3 @@
-// The hard reset dialog's content (HardResetDialog puts it in a
-// ModalShell).
 import type { ReactNode } from "react";
 import { Button } from "../../../primitives/button.tsx";
 import { DialogFrame } from "../../../primitives/dialog.tsx";
@@ -9,9 +7,6 @@ import { Warning } from "../../../primitives/warning.tsx";
 import { plural, pluralize } from "@shigomori/contracts/words";
 import type { MergePreview } from "@shigomori/contracts/schemas";
 
-// `git reset --hard` to any branch or commit, saying first what the
-// branch loses and gains. What it throws away, commits and uncommitted
-// files alike, comes back with the toast's Undo.
 export function HardResetDialogView({
   branch,
   target,
@@ -26,18 +21,13 @@ export function HardResetDialogView({
   onSubmit,
   onCancel,
 }: {
-  // The branch moved, and where to.
   branch: string;
   target: string;
-  // The pick of where to (BranchCombobox).
   to: ReactNode;
-  // Whether the worktree has uncommitted changes the reset throws away.
   dirty: boolean;
-  // How far apart the two are, read once a target is picked.
   preview: MergePreview | undefined;
   previewError: Error | null;
   resetError: string | undefined;
-  // Why nothing can reset right now.
   blocked: string | null;
   pending: boolean;
   ready: boolean;
@@ -93,7 +83,6 @@ export function HardResetDialogView({
   );
 }
 
-// Where the branch goes, in a line, and what it leaves behind.
 function Outcome({
   branch,
   ref_: ref,
@@ -134,8 +123,6 @@ function Outcome({
   );
 }
 
-// Which of the commits a hard reset drops no remote has, which the
-// toast's Undo is then the only easy way back to.
 function notOnARemote({ own, pushed }: MergePreview): string | null {
   const unpushed = own - pushed;
   if (unpushed === 0) return null;

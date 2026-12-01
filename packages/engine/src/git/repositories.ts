@@ -1,5 +1,3 @@
-// Git's repositories: finding the one a folder is in, where a new one
-// may land, a clone, and a fresh one.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -15,10 +13,8 @@ import {
 } from "./documents.ts";
 import type { RunningArea } from "./running.ts";
 
-// One of the progress lines git writes with --progress, as "Receiving
-// objects:  45% (556/1234), 12.34 MiB | 5.00 MiB/s": the step, its
-// percent, and while it downloads, the size so far in git's units. A
-// line from the remote's side is that side packing.
+// A --progress line, as "Receiving objects:  45% (556/1234), 12.34 MiB | 5.00 MiB/s".
+// A "remote: " line is that side packing.
 const PROGRESS_LINE =
   /^(remote: )?([A-Za-z ]+):\s+(\d+)% \(\d+\/\d+\)(?:, ([\d.]+) (bytes|KiB|MiB|GiB))?/;
 const PROGRESS_STEPS = new Map<string, CloneProgress["step"]>([
@@ -48,8 +44,7 @@ const cloneProgressOf = (line: string): CloneProgress | undefined => {
   };
 };
 
-// Git's stderr as it comes, to each step and percent it reaches: the
-// last whole line of a read is where it is now.
+// The last whole line of a read is where it is now.
 const progressReader = (
   onProgress: (progress: CloneProgress) => Effect.Effect<void>,
 ) => {
@@ -66,8 +61,7 @@ const progressReader = (
     });
 };
 
-// What git said about a failed clone without the progress it wrote on
-// the way: a line per step, redrawn after each \r.
+// A progress line, redrawn after each \r, left out of a failed clone's message.
 const PROGRESS_SEGMENT = /^(remote: )?[A-Za-z ]+:\s+(\d+% \(|\d+, done\.)/;
 const withoutProgress = (stderr: string) =>
   stderr
@@ -113,9 +107,8 @@ export const makeRepositories = ({
       ),
     );
 
-    // `parentDir/name`, with the parent a folder and the destination
-    // not there yet. Both checks are for the message: git would refuse
-    // either, in words about its own argv.
+    // Both checks are for the message: git would refuse either, in words
+    // about its own argv.
     const checkDestination = Effect.fn("Git.checkDestination")(function* (
       parentDir: string,
       name: string,
@@ -155,14 +148,11 @@ export const makeRepositories = ({
     }) {
       const dest = yield* checkDestination(input.parentDir, input.name);
       const { onProgress } = input;
-      // Nobody may be at a terminal to answer a credential prompt (least
-      // of all for a clone asked for from another device), so git's own
-      // is off and an unauthenticated remote fails rather than waits.
-      // `config` is written into the new checkout's config too.
-      // Interrupted (a caller's cancel), the runner ends git and waits
-      // for it. Git keeps the folder once its checkout starts, so it is
-      // removed here: made here first, git clones into it empty, and a
-      // concurrent clone to the same place is refused before it starts.
+      // Nobody may be at a terminal to answer a credential prompt, so git's
+      // is off and an unauthenticated remote fails rather than waits. Git
+      // keeps the folder once its checkout starts, so it is made here first
+      // and removed on interrupt, and a concurrent clone to the same place
+      // is refused before it starts.
       yield* fs.makeDirectory(dest);
       yield* run(
         input.parentDir,
@@ -203,10 +193,8 @@ export const makeRepositories = ({
       return dest;
     });
 
-    // A repository at `parentDir/name`, with an empty first commit: a
-    // worktree branches off the default branch, and an unborn one has
-    // nothing to branch off. A start that fails or is interrupted (the
-    // add-project dialog's Cancel) leaves nothing behind.
+    // An empty first commit, since a worktree branches off the default branch
+    // and an unborn one has nothing to branch off.
     const createRepository = Effect.fn("Git.createRepository")(function* (
       parentDir: string,
       name: string,
@@ -214,9 +202,8 @@ export const makeRepositories = ({
       const dest = yield* checkDestination(parentDir, name);
       yield* fs.makeDirectory(dest);
       yield* Effect.gen(function* () {
-        // git's own default is still master. Unless the user
-        // configured theirs, a new repo starts on main, as one made on
-        // GitHub does.
+        // git's own default is still master. Unless the user configured
+        // theirs, a new repo starts on main, as one made on GitHub does.
         const configured = (yield* run(dest, [
           "config",
           "--get",

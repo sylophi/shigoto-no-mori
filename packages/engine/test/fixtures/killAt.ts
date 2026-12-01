@@ -1,9 +1,6 @@
-// The store's open as a run of events, counted: each SQLite statement and
-// each file removal. With SHIGOMORI_KILL_AT=n the process says so and
-// SIGKILLs itself just before the nth, so a kill lands where it means to
-// under any load.
-// SHIGOMORI_COUNT_EVENTS prints how many a whole run made. Called before
-// the platform is imported, which binds `fs.rm` as it loads.
+// SHIGOMORI_KILL_AT=n SIGKILLs the process just before the nth SQLite statement or file removal,
+// so a kill lands where it means to under any load. SHIGOMORI_COUNT_EVENTS prints the total.
+// Called before the platform is imported, which binds `fs.rm` as it loads.
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { DatabaseSync, StatementSync } from "node:sqlite";

@@ -1,4 +1,3 @@
-// What the Worktrees service's areas (../Worktrees.ts) share.
 import { listed, plural, pluralize } from "@shigomori/contracts/words";
 import {
   type ScriptEvent,
@@ -12,7 +11,6 @@ import type * as Scripts from "../Scripts";
 const counted = (n: number, noun: string) =>
   n === 0 ? [] : [pluralize(n, noun)];
 
-// The scripts and terminals running in a worktree hold its folder.
 export class RunningWorkError extends Schema.TaggedError<RunningWorkError>()(
   "RunningWorkError",
   {
@@ -32,9 +30,8 @@ export class RunningWorkError extends Schema.TaggedError<RunningWorkError>()(
   }
 }
 
-// A mirror's copy stays where its mirror put it: the session on the
-// other device holds it by its path-derived id, which a move would hand
-// to whatever is made at the old folder next.
+// The session on the other device holds a mirror's copy by its path-derived
+// id, which a move would hand to whatever is made at the old folder next.
 export class MirroredCopyError extends Schema.TaggedError<MirroredCopyError>()(
   "MirroredCopyError",
   { verb: Schema.Literals(["move", "rename"]) },
@@ -44,8 +41,6 @@ export class MirroredCopyError extends Schema.TaggedError<MirroredCopyError>()(
   }
 }
 
-// The transplant's teardown refused: scripts run in the worktree. Said
-// as the reason a kept source gives, mid-sentence.
 export class ScriptsRunningError extends Schema.TaggedError<ScriptsRunningError>()(
   "ScriptsRunningError",
   { scripts: Schema.Natural },
@@ -55,9 +50,6 @@ export class ScriptsRunningError extends Schema.TaggedError<ScriptsRunningError>
   }
 }
 
-// A mirror's forced stop refused: no mirror landed the worktree its
-// delete found, which is one made at the folder the copy was renamed
-// out of. Said as the reason a kept copy gives.
 export class NotMirrorCopyError extends Schema.TaggedError<NotMirrorCopyError>()(
   "NotMirrorCopyError",
   { path: Schema.String },
@@ -69,8 +61,6 @@ export class NotMirrorCopyError extends Schema.TaggedError<NotMirrorCopyError>()
 
 const decodeScriptEvent = Schema.decodeUnknownSync(ScriptEventSchema);
 
-// A "script" event of an engine run, as the script event it carries (the
-// event tag itself is the reporter's, not the payload's).
 export function scriptEventOf(
   event: Extract<EngineWorktrees.WorktreeEvent, { event: "script" }>,
 ): ScriptEvent {
@@ -78,9 +68,6 @@ export function scriptEventOf(
   return decodeScriptEvent(scriptEvent);
 }
 
-// `use` given a reporter that books the lifecycle scripts an engine run
-// reports (Scripts.lifecycleRuns), their events to `notify`, and
-// forwards nothing else.
 export const bookingScripts = <A, E, R>(
   scripts: Scripts.Scripts["Service"],
   notify: Scripts.NotifyScriptEvent,

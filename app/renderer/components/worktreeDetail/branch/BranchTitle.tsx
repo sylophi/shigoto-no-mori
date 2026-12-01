@@ -1,5 +1,3 @@
-// The branch's title (BranchTitleView), renamed in place, with its
-// buttons and the switcher beside it.
 import { useRef, useState } from "react";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useRenameBranch } from "@/hooks/worktrees/useWorktreeBranchOps";
@@ -23,7 +21,6 @@ export function BranchTitle({
   const { canCommand } = useCommandAccess();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
-  // A detached head has no branch to rename, but can switch onto one.
   const canRename = canCommand && !worktree.detached;
 
   const begin = () => {

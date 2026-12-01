@@ -1,5 +1,3 @@
-// The worktree verbs that change things: create, adopt and setup (each
-// waits for the lifecycle scripts), rm, move and rename.
 import { cdHintFor, cdNote, removeFlags } from "../removal.ts";
 import { envVar } from "@shigomori/engine/environment";
 import { errorDocument } from "@shigomori/engine/errorDocument";
@@ -34,7 +32,6 @@ import { reporter } from "../reporter.ts";
 import { removeStack } from "./landing.ts";
 import { enter } from "./shell.ts";
 
-// A setup script failed, which its own lines said.
 class SetupFailed extends Schema.TaggedError<SetupFailed>()("SetupFailed", {
   name: Schema.String,
 }) {
@@ -45,9 +42,7 @@ class SetupFailed extends Schema.TaggedError<SetupFailed>()("SetupFailed", {
 
 const flag = (name: string) => Flag.Boolean(name).pipe(Flag.withDefault(false));
 
-// A new worktree's last word: the failed scripts as warnings and the
-// path as the result, or the closing document. Exit 3 when a script
-// failed, the worktree being there all the same.
+// Exit 3 when a script failed, the worktree being there all the same.
 const finish = (created: Worktrees.Created) =>
   Effect.gen(function* () {
     const { json, stderrColor } = yield* Effect.service(Output);
@@ -95,14 +90,12 @@ export const create = Command.make(
       const project = yield* resolveProject(input);
       const { json, stderrColor } = yield* Effect.service(Output);
       const { cyan } = styles(stderrColor);
-      // An agent session that creates a worktree works in it.
       const agents = yield* Agents.Agents;
       const caller = yield* agents.caller;
       const agentSession = Option.isSome(caller)
         ? yield* agents.starting(caller.value)
         : undefined;
-      // The change alone holds the data-folder lock, not the shell
-      // after it.
+      // The change alone holds the data-folder lock, not the shell after it.
       const lock = yield* DataDirLock.DataDirLock;
       const { created, code } = yield* lock.guard(
         Effect.gen(function* () {
@@ -125,9 +118,7 @@ export const create = Command.make(
           return { created: made, code: yield* finish(made) };
         }),
       );
-      // Into the new worktree, as `sm cd` goes: a subshell, or the
-      // caller's own shell through the hook. A failed script's 3 wins
-      // over how that shell ends.
+      // A failed script's 3 wins over how that shell ends.
       const cdFile = yield* envVar(CD_FILE_ENV);
       if (!input.noCd && !json && ((yield* interactive) || cdFile !== "")) {
         const { name, path } = created.worktree;
@@ -230,7 +221,6 @@ export const rm = Command.make(
       const removed = yield* (yield* Worktrees.Worktrees)
         .remove(located, options, yield* reporter())
         .pipe(
-          // The document names which cleanup step failed.
           Effect.catchTag(
             "CleanupFailed",
             (
@@ -248,7 +238,6 @@ export const rm = Command.make(
                 : Effect.fail(failed),
           ),
         );
-      // A shell left standing in the removed folder is told where to go.
       const hint = cdHintFor(removed.path, located.project.path);
       if (json) {
         return yield* emit({
@@ -264,8 +253,7 @@ export const rm = Command.make(
     }),
 ).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
 
-// A move or a rename made, printed, with a note for a shell that stood
-// in the old folder (looked at before the move).
+// The old folder is looked at before the move.
 const reportMoved = <E, R>(
   located: Worktrees.Located,
   move: Effect.Effect<
@@ -291,7 +279,6 @@ export const move = Command.make(
   (input) =>
     Effect.gen(function* () {
       const { binaryName } = yield* Effect.service(Output);
-      // The last positional is where it goes, a name before it.
       const most = Option.isSome(given(input.worktreeId)) ? 0 : 1;
       const count = input.args.length;
       if (count === 0 || count - 1 > most) {
@@ -317,7 +304,6 @@ export const rename = Command.make(
   (input) =>
     Effect.gen(function* () {
       const { binaryName } = yield* Effect.service(Output);
-      // The last positional is the new name, the worktree's before it.
       const most = Option.isSome(given(input.worktreeId)) ? 0 : 1;
       const count = input.args.length;
       if (count === 0 || count - 1 > most) {

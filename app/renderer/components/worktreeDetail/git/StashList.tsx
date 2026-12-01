@@ -9,7 +9,6 @@ import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { StashListView } from "@shigomori/ui/views/worktreeDetail/git/StashListView.tsx";
 
-// The Git page's Stashes tab (StashListView), and the stash it makes.
 export function StashList({
   worktree,
   selected,
@@ -24,8 +23,7 @@ export function StashList({
   const stashChanges = useStashChanges();
   const { canCommand } = useCommandAccess();
   const [message, setMessage] = useState("");
-  // The stashes the branch had as a stash was made, until the list
-  // shows the new one, which then opens. Another branch forgets it.
+  // The stashes before one was made, until the list shows the new one, which then opens.
   const [before, setBefore] = useState<{
     readonly branch: string;
     readonly hashes: ReadonlySet<string>;

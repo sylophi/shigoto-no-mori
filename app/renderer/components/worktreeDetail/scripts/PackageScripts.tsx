@@ -1,5 +1,3 @@
-// The worktree's scripts (PackageScriptsView), grouped by the file they
-// come from, sorted and arranged on the worktree's host.
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import {
   useSetLaunchRowScript,

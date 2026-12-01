@@ -1,20 +1,6 @@
-// Dev entry: on macOS, builds a per-worktree dev app bundle
-// (scripts/lib/devBundle.mts explains why), then spawns
-// `electron-forge start` with ELECTRON_OVERRIDE_DIST_PATH pointing at
-// it, so the dev process runs from a real, LaunchServices-registered
-// .app.
-//
-// This MUST be a separate wrapper process, not a forge preStart hook:
-// node_modules/electron/index.js computes the executable path once at
-// first require, and forge's tooling requires it before any hook
-// runs, so the override has to be in the environment when the forge
-// process starts. A hook would launch the stock Electron.app: it boots
-// identically, but deep links never arrive and every keychain read
-// prompts.
-//
-// `pnpm start --profile <name> [--fresh] [--clone-login]`
-// runs the app as a dev profile (scripts/lib/devProfile.mts). The
-// other flags go to forge.
+// A wrapper process, not a forge preStart hook: electron/index.js computes
+// the executable path at first require, before any hook runs, so the
+// bundle override must be in forge's environment from the start.
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,18 +39,15 @@ try {
   process.exit(1);
 }
 
-// A stale override (a leftover export, a nested dev shell) would both
-// poison the bundle's srcApp resolution (lib/devBundle.mts) and leak
-// into the child. Ours is set
-// fresh below when the bundle builds.
+// A stale override would poison the bundle's srcApp resolution and leak
+// into the child.
 delete process.env.ELECTRON_OVERRIDE_DIST_PATH;
 
 if (process.platform === "darwin") {
   try {
     process.env.ELECTRON_OVERRIDE_DIST_PATH = ensureDevBundle();
   } catch (error) {
-    // A broken bundle build degrades to the stock Electron binary (dev
-    // runs, social sign-in doesn't) rather than blocking dev.
+    // Degrades to the stock Electron binary: dev runs, social sign-in doesn't.
     console.warn(
       `[dev-electron] dev app bundle failed, launching unbundled: ${error}`,
     );
@@ -75,9 +58,7 @@ if (process.platform === "darwin") {
 // from node_modules (its helper isn't root's), and it aborts at start.
 if (process.platform === "linux") process.env.ELECTRON_DISABLE_SANDBOX = "1";
 
-// The app asks for a relaunch (a data folder move) by touching this
-// file before it quits (main/electron/relaunch.ts). Forge exits with
-// Electron, so the relaunch is ours: start forge again, vite and all.
+// Forge exits with Electron, so a relaunch the app asks for is ours.
 const relaunchMarker = join(tmpdir(), `shigomori-dev-relaunch-${process.pid}`);
 process.env[DEV_RELAUNCH_FILE_ENV] = relaunchMarker;
 process.on("exit", () => rmSync(relaunchMarker, { force: true }));

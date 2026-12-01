@@ -1,18 +1,12 @@
 import { ArchiveRestore, Trash2 } from "lucide-react";
 import { Button } from "../../../primitives/button.tsx";
 
-// Under a stash's title on the Stashes tab: put it back (and drop it,
-// or keep it), or drop it. A restore lands on the changes it went back
-// into. A drop moves on to the next stash, or to the tab's empty state
-// once none is left. None on a peer that takes no commands from here
-// (StashMoves binds them).
 export function StashMovesView({
   busy,
   onRestore,
   onRestoreAndKeep,
   onDrop,
 }: {
-  // A restore or a drop is under way.
   busy: boolean;
   onRestore: () => void;
   onRestoreAndKeep: () => void;

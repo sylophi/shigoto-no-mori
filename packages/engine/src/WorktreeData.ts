@@ -1,7 +1,3 @@
-// What the engine keeps about one worktree beyond git: the title and
-// description `sm describe` set, and the ports the user added. Keyed by
-// the project and the worktree's path-derived id, so a move re-keys it
-// and a removal drops it.
 import {
   type CustomPort,
   CustomPortSchema,
@@ -17,17 +13,14 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
-// A worktree's title and description, empty when unset. `describedAt`
-// (0 for never) orders describes rather than dating them: on the
-// epoch's scale, but past any stamp this copy holds, so a mirror's two
-// sides keep the later pair even when one's clock is behind.
+// `describedAt` (0 for never) orders describes rather than dating them: past
+// any stamp this copy holds, so a mirror keeps the later pair even when one's clock is behind.
 export type Description = {
   readonly title: string;
   readonly description: string;
   readonly describedAt: number;
 };
 
-// A change to the custom ports that would leave more than the app keeps.
 export class TooManyPorts extends Schema.TaggedError<TooManyPorts>()(
   "TooManyPorts",
   { max: Schema.Int },
@@ -44,39 +37,30 @@ export class WorktreeData extends Context.Service<
       projectId: string,
       worktreeId: string,
     ) => Effect.Effect<Description>;
-    // The ports and the pair as one document, each field there only
-    // when set, null when nothing is: the contract's worktree data.
     readonly document: (
       projectId: string,
       worktreeId: string,
     ) => Effect.Effect<ShigomoriWorktreeData | null>;
-    // Sets what `change` names from the pair as stored when the write
-    // lands, so a describe in between isn't undone, and stamps it.
-    // An empty value clears its field. Answers what it wrote.
+    // Over the pair as stored when the write lands, so a describe in between
+    // isn't undone. An empty value clears its field.
     readonly describe: (
       projectId: string,
       worktreeId: string,
       change: { readonly title?: string; readonly description?: string },
     ) => Effect.Effect<Description>;
-    // A pair described elsewhere (the worktree's copy on another
-    // device), stored with its own time when it was described after the
-    // pair stored here, so a carry that read a stale side can't undo a
-    // newer describe. Answers whether it landed.
+    // Stored only when described after the pair here, so a carry that read a
+    // stale side can't undo a newer describe.
     readonly carry: (
       projectId: string,
       worktreeId: string,
       described: Description,
     ) => Effect.Effect<boolean>;
-    // Replaces the ports the user added beside port-pool's, the title and
-    // description kept, as the transport decoded them (labels trimmed).
     readonly setPorts: (
       projectId: string,
       worktreeId: string,
       ports: ReadonlyArray<CustomPort>,
     ) => Effect.Effect<void>;
-    // A change to the custom ports, each by its number, in one
-    // transaction: `remove` takes those numbers away, then `put` sets
-    // each entry over one on its number. The rest stay as stored.
+    // `remove` goes first, then each `put` entry replaces one on its number.
     readonly patchPorts: (
       projectId: string,
       worktreeId: string,
@@ -85,21 +69,16 @@ export class WorktreeData extends Context.Service<
         readonly put?: ReadonlyArray<CustomPort> | undefined;
       },
     ) => Effect.Effect<void, TooManyPorts>;
-    // Carries what is kept under one id to another, the checkout having
-    // moved. Whatever the new id held is replaced.
     readonly move: (
       projectId: string,
       from: string,
       to: string,
     ) => Effect.Effect<void>;
-    // Drops what is kept under an id that is going away.
     readonly forget: (
       projectId: string,
       worktreeId: string,
     ) => Effect.Effect<void>;
-    // Drops what is kept for every worktree of a project.
     readonly forgetProject: (projectId: string) => Effect.Effect<void>;
-    // Every project and worktree id something is kept under.
     readonly kept: Effect.Effect<
       ReadonlyArray<{ readonly projectId: string; readonly worktreeId: string }>
     >;
@@ -201,8 +180,7 @@ const make = Effect.gen(function* () {
     );
   }, Effect.orDie);
 
-  // A column that doesn't parse reads as none, as a data file that
-  // didn't did.
+  // A column that doesn't parse reads as none.
   const ports = Effect.fn("WorktreeData.ports")(function* (
     projectId: string,
     worktreeId: string,
@@ -258,8 +236,7 @@ const make = Effect.gen(function* () {
   ) {
     yield* sql.withTransaction(
       Effect.all([
-        // What `to` held goes only for what `from` brings: a move of
-        // nothing moves nothing, so a move undone twice keeps its data.
+        // Only what `from` brings replaces `to`'s, so a move undone twice keeps its data.
         sql`DELETE FROM worktree_data
             WHERE project_id = ${projectId} AND worktree_id = ${to}
             AND EXISTS (SELECT 1 FROM worktree_data

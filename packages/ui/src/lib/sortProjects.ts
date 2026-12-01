@@ -1,10 +1,7 @@
 import { assertNever } from "./utils.ts";
 import type { Project, ProjectSortMode } from "@shigomori/contracts/schemas";
 
-// Orders the sidebar project list for display. `manual` preserves the
-// stored (drag-arranged) order, and the usage sorts read the `lastUsed`
-// and `recentCount` fields populated by the projects:list handler.
-// Mirrors the package.json scripts sort in sortPackageScripts.ts.
+// `manual` preserves the stored, drag-arranged order.
 export function sortProjects(
   projects: readonly Project[],
   mode: ProjectSortMode,
@@ -12,9 +9,6 @@ export function sortProjects(
   return sortByProject(projects, mode, (project) => project);
 }
 
-// The same orders over anything that stands for a project, so the tree
-// can sort its groups (a peer-only project among the local ones) by
-// the one rule.
 export function sortByProject<T>(
   items: readonly T[],
   mode: ProjectSortMode,

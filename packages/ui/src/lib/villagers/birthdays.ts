@@ -1,11 +1,5 @@
-// Villager birthdays, on the local calendar. A worktree named after a
-// villager celebrates their birthday (Village life), read off the
-// profiles the villager data download holds. The date is always passed
-// in, so every rule here holds on any day of the year.
-
 const pad = (n: number) => String(n).padStart(2, "0");
 
-// The local calendar day as the profiles spell birthdays, "MM-DD".
 function monthDayOf(date: Date): string {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
@@ -38,8 +32,6 @@ const BIRTHDAY = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
 });
 
-// A "MM-DD" birthday the way the guest book writes a date ("Sep 25"),
-// or null without one.
 export function birthdayLabel(birthday: string | undefined): string | null {
   const [month, day] = birthday?.split("-").map(Number) ?? [];
   if (month === undefined || day === undefined) return null;

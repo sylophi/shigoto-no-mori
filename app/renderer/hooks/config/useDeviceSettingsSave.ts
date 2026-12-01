@@ -3,8 +3,7 @@ import { useHostScope } from "@/hooks/remote/useHostScope";
 import { changedKeys } from "@shigomori/ui/hooks/useDirtyForm.ts";
 import type { DeviceFormState } from "@shigomori/ui/lib/settingsForm.ts";
 
-// A form as the device stores it. A launcher row persists only once
-// both halves are filled in. Half-typed rows live purely in form state.
+// A launcher row persists only once both halves are filled in.
 export function storedDeviceSettings(state: DeviceFormState): DeviceFormState {
   return {
     ...state,
@@ -14,14 +13,9 @@ export function storedDeviceSettings(state: DeviceFormState): DeviceFormState {
   };
 }
 
-// Save for whichever device the surrounding HostScope names, this
-// machine's or a peer's: a patch of the keys the form changed from what
-// it last saved, so a key the device's own user changed meanwhile is
-// never written back. The host applies it as absent-means-keep, so a
-// changed key carries its value explicitly, default included (the host
-// then stores it by omission). A refused save (the host revoked command
-// access mid-edit) surfaces through the central CommandRefusedError
-// toast.
+// Only the changed keys, so a key the device's own user changed meanwhile is
+// never written back. The host treats absent as keep, so a changed key
+// carries its value explicitly, default included.
 export function useDeviceSettingsSave() {
   const { api } = useHostScope();
   return useMutation({

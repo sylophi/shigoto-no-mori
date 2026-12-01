@@ -1,8 +1,5 @@
-// The platform's Path and FileSystem as every runtime takes them (the
-// app's processes, the terminal `sm`, the tests): on Windows, each path
-// they answer is canonical (canonicalPath.ts), since Node's and Bun's
-// answer with backslashes. On macOS and Linux they are the platform's
-// own.
+// On Windows each path the services answer is made canonical, since Node's
+// and Bun's answer with backslashes.
 import { realpath } from "node:fs/promises";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -17,10 +14,8 @@ import { reasonOf } from "./platformErrors.ts";
 const canonicalPaths = (paths: ReadonlyArray<string>) =>
   paths.map(canonicalPath);
 
-// The OS's own real path, the folder's true spelling as git prints it:
-// its letter case, long names for 8.3 short ones, junctions resolved.
-// Node's and Bun's realPath work it out a part at a time, keeping the
-// case and short names they were given.
+// The folder's true spelling as git prints it. Node's and Bun's realPath work
+// it out a part at a time, keeping the case and 8.3 short names they were given.
 const trueRealPath = (path: string) =>
   Effect.tryPromise({
     try: () => realpath(path),
@@ -87,8 +82,6 @@ const windows = Layer.merge(
   ),
 );
 
-// `platform` (NodeServices, BunServices) with its Path and FileSystem
-// made canonical.
 export const canonicalPlatform = <A, E, R>(
   platform: Layer.Layer<A | Path.Path | FileSystem.FileSystem, E, R>,
 ): Layer.Layer<A | Path.Path | FileSystem.FileSystem, E, R> =>

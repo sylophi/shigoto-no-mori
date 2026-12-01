@@ -1,11 +1,6 @@
-// Script slot codec + key builder. Lives here so a console's tab and the
-// store's keys agree on one shape: a slot as a param and back
-// (slotToParam, paramToSlot), and a sidebar/store key (scriptKey).
-
 import type { ScriptRunSlot } from "@shigomori/contracts/schemas";
 import { assertNever } from "@shigomori/ui/lib/utils.ts";
 
-// The slot a run takes on its worktree, as the host lists it too.
 export type ScriptSlot = ScriptRunSlot;
 
 export type ScriptKey = string;
@@ -24,8 +19,8 @@ export function scriptKey(
   return `${projectId} ${worktreeId} ${slot.kind}`;
 }
 
-// URL-safe encoding for router params. `pkg.` prefix + encoded name
-// keeps package script names with slashes/dots intact through routing.
+// The `pkg.` prefix keeps script names with slashes and dots intact
+// through routing.
 export function slotToParam(slot: ScriptSlot): string {
   if (slot.kind === "package") {
     return `pkg.${encodeURIComponent(slot.name)}`;

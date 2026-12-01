@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/utils.ts";
 
-// The terminals' own theme root (DESIGN.md, "Theming"), box-less unless
-// it is given a frame's classes.
 export function TerminalScopeView({
   palette,
   dark,

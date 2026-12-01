@@ -5,9 +5,6 @@ import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { SYNC_PILL_SHAPE } from "../worktreeDetail/SyncActionButtonView.tsx";
 import { cn } from "../../lib/utils.ts";
 
-// Where a commit from this page lands, and what the remote is owed:
-// the branch on the left, the push (or publish, or pull) on the right
-// (BranchBar.tsx reads both off the worktree).
 export function BranchBarView({
   branch,
   detached,
@@ -17,7 +14,6 @@ export function BranchBarView({
   branch: string;
   detached: boolean;
   rebasing: boolean;
-  // The remote's move, or null when the branch is up to date.
   syncPill: ReactNode;
 }) {
   const Icon = detached ? TriangleAlert : GitBranch;

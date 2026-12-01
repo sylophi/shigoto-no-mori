@@ -13,16 +13,13 @@ export const gitContract = defineContract(
     VoidSchema,
     gatedBy("changeCode"),
   ),
-  // refreshProject a person asked for (the page's refresh), which a quit
-  // waits on as it does on any git work someone started.
+  // A quit waits on it as it does on any git work someone started.
   invoke("fetchProject", ProjectScopedPayloadSchema, VoidSchema, {
     ...gatedBy("changeCode"),
     busy: "fetch",
   }),
-  // A peer looking at this host: runs the background sweep if stale and
-  // keeps it ticking for the returned lease. Read-class: a request only
-  // decides when the host's own pass runs, never more often than its
-  // interval.
+  // Read-class: a request only decides when the host's own pass runs, never
+  // more often than its interval.
   invoke(
     "sweep",
     Schema.Struct({ renewal: Schema.Boolean }),

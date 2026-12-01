@@ -4,11 +4,8 @@ import { useToday } from "@shigomori/ui/hooks/useToday.ts";
 import { residentOf, type Resident } from "@shigomori/ui/lib/villagerVoice.ts";
 import { useVillagerFace, useVillagerProfiles } from "./useVillagers";
 
-// A worktree's resident, or null. For the worktree page and the
-// sidebar's rows, which show their face every day. Under this window's
-// Village life, like every villager extra. Re-renders at midnight, so a
-// window left open all night brings the party out, and puts it away, on
-// the right day.
+// Re-renders at midnight, so a window left open all night shows the right
+// day's party.
 export function useResident(
   worktree: Pick<Worktree, "name" | "isPrimary">,
 ): Resident | null {

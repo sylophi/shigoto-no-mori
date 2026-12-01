@@ -1,17 +1,5 @@
-// The footer's mirror button on a worktree that is part of a mirror,
-// on either side of it: the original a session runs on (on the device
-// holding it), and the copy at the far end, served to that device. One
-// button per mirror, its icon in the mirror's status tone and its label
-// the status itself once the mirror is anything but live or syncing,
-// opening the dialog with the running mirror's status, history and
-// controls. The dialog mounts under the RUNNER's scope, so its reads
-// and controls go to the device running the session whichever page this
-// is: the local page, a peer's page viewed from here, or the far end's
-// own page.
-// Nothing rendered on a worktree that is not mirrored, or for a mirror
-// whose session is not in hand. A runner with no session up leaves the
-// button disabled, saying so: nothing to drive the mirror through, but
-// the worktree is still mirrored.
+// The dialog mounts under the runner's scope, so its reads and controls go to
+// the device running the session whichever page this is.
 import { useEffect, useState, useEffectEvent } from "react";
 import { RefreshCw } from "lucide-react";
 import type { MirrorSession } from "@shigomori/contracts/modules/mirror";
@@ -35,8 +23,6 @@ export function MirrorAction({
   onOpened,
 }: {
   worktree: Worktree;
-  // The page was asked to open the running mirror's dialog (the
-  // sidebar's worktree menu), which the first one it can drive takes.
   asked: boolean;
   onOpened: () => void;
 }) {
@@ -73,24 +59,19 @@ function MirrorLinkAction({
 }) {
   const { deviceId: pageDeviceId } = useHostScope();
   const nav = useWorktreeNav();
-  // Open for this link, whatever its session id: an ignore change
-  // re-opens the session under a new one, and the dialog stays. A stop
-  // ends with the link leaving the page and the dialog with it.
+  // Open for this link, whatever its session id: an ignore change re-opens the
+  // session under a new one, and the dialog stays.
   const [open, setOpen] = useState(false);
-  // Once per ask.
   const opened = useEffectEvent(onOpened);
   useEffect(() => {
     if (!asked) return;
     setOpen(true);
     opened();
   }, [asked]);
-  // A runner that went away takes the dialog with it, and it stays
-  // closed when the runner is back.
+  // Closed rather than derived, so it stays closed when the runner is back.
   if (open && link.runnerApi === undefined) setOpen(false);
   const mirror = useMirrorView(link, session);
   const { view, names } = mirror;
-  // A stop that removed the copy this page is on (the session's remote
-  // side) leaves it the way a delete does. The original's page stays.
   const pageIsCopy =
     session.deviceId === pageDeviceId && session.worktreeId === worktree.id;
   const runnerApi = link.runnerApi;

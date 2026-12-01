@@ -1,7 +1,3 @@
-// The footer's Terminal button: shows or hides the worktree's terminal
-// drawer, its keys named in its tip (TerminalDrawer binds them). A
-// peer's terminals ride its command grant, so a read-only peer's footer
-// leaves it out.
 import { SquareTerminal } from "lucide-react";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useHostScope } from "@/hooks/remote/useHostScope";

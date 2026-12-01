@@ -1,9 +1,3 @@
-// How a failed command reports and exits: a usage error exits 2, an
-// `ExitCode` its own code, a program handed the terminal that a signal
-// killed 128+n, and anything else 1. `ExitCode` and a killed program
-// say nothing more. Any other failure is, under --json, the engine's
-// error document with `ok: false`, and to a person `sm: <message>` on
-// stderr.
 import { constants } from "node:os";
 import {
   type ErrorDocument,
@@ -19,7 +13,6 @@ import * as CliError from "effect/cli/CliError";
 import * as Schema from "effect/Schema";
 import { emit, note, Output, styles } from "./output.ts";
 
-// A command used the wrong way, caught by the terminal itself.
 export class UsageError extends Schema.TaggedError<UsageError>()("UsageError", {
   problem: Schema.String,
 }) {
@@ -32,12 +25,10 @@ export class UsageError extends Schema.TaggedError<UsageError>()("UsageError", {
   }
 }
 
-// A command that has said all it has to and ends with `code`.
 export class ExitCode extends Schema.TaggedError<ExitCode>()("ExitCode", {
   code: Schema.Int,
 }) {}
 
-// The signals a program crashes with.
 const CRASHES = new Set([
   "SIGSEGV",
   "SIGBUS",
@@ -48,11 +39,8 @@ const CRASHES = new Set([
   "SIGSYS",
 ]);
 
-// A command whose program was killed by `signal`. sm dies of the same
-// signal (main.ts), so whoever started it sees what running the program
-// themselves would have shown, a shell's 128+n among it. A crash signal
-// is only reported as 128+n: raising it on sm would read as sm crashing,
-// with a crash report of its own.
+// sm dies of the same signal (main.ts), so the caller sees a shell's 128+n. A crash signal
+// is only reported, since raising it on sm would read as sm crashing.
 export class Killed extends Schema.TaggedError<Killed>()("Killed", {
   signal: Schema.String,
 }) {
@@ -61,9 +49,7 @@ export class Killed extends Schema.TaggedError<Killed>()("Killed", {
   }
 }
 
-// `effect`, left undone where it would write to a 2.x data dir the app
-// has yet to migrate (engine.ts): what a hook or a command's
-// bookkeeping does on the side, which v2's files don't take.
+// v2's files don't take a hook's or a command's side bookkeeping.
 export const unlessUnmigrated = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.asVoid,
@@ -73,7 +59,6 @@ export const unlessUnmigrated = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     ),
   );
 
-// A person answered no.
 export class Cancelled extends Schema.TaggedError<Cancelled>()(
   "Cancelled",
   {},
@@ -83,8 +68,6 @@ export class Cancelled extends Schema.TaggedError<Cancelled>()(
   }
 }
 
-// The subcommands a namespace takes, which an unknown one is told, as
-// the help documents them.
 const NAMESPACE_USAGE: Readonly<Record<string, string>> = {
   projects:
     "projects <list|icon|add|clone|unregister|delete|relocate|config> [args]",
@@ -102,8 +85,6 @@ const NAMESPACE_USAGE: Readonly<Record<string, string>> = {
     "agents <install|uninstall|status|bind|unbind|idle|resume|event> [args]",
 };
 
-// A word that names no command where one was due. `path` is the
-// namespace's names after the binary's.
 export const unknownCommand = (
   path: ReadonlyArray<string>,
   word: string,
@@ -115,8 +96,6 @@ export const unknownCommand = (
     : `Unknown subcommand "${word}". Usage: ${binaryName} ${usage}`;
 };
 
-// Reports the failure and answers the exit code. `usageOf` is a
-// command's usage line, for a command line the parser refused.
 export const report = (
   error: unknown,
   usageOf: (path: ReadonlyArray<string>) => string | undefined,

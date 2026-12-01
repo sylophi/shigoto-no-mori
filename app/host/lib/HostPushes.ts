@@ -1,6 +1,3 @@
-// Every push the host makes (a contract's streaming Rpc with no
-// payload), as one stream: the host's view streams re-read off it, and
-// the device link and the loopback serve it.
 import {
   callOf,
   channelOf,
@@ -20,9 +17,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 export type Push = {
-  // The push's Rpc tag, `<module>:<key>`.
   readonly channel: string;
-  // Checked against the push's schema already.
   readonly payload: unknown;
 };
 
@@ -35,17 +30,12 @@ type Publish<R> = <M extends ContractModule, K extends PushKeys<M>>(
 export class HostPushes extends Context.Service<
   HostPushes,
   {
-    // To every window and process on the loopback and, when annotated
-    // `remote`, to the device link's peers. The payload is checked
-    // against its schema here, so a producer bug surfaces at its source.
+    // The payload is checked against its schema here, so a producer bug
+    // surfaces at its source.
     readonly publish: Publish<Effect.Effect<void>>;
-    // The same, for a callback outside any effect.
     readonly publishUnsafe: Publish<void>;
-    // Every push from the moment this returns, for as long as the scope
-    // is open: a view subscribes before it reads, so a push in between
-    // isn't lost.
+    // A view subscribes before it reads, so a push in between isn't lost.
     readonly subscribe: Effect.Effect<Stream.Stream<Push>, never, Scope.Scope>;
-    // One channel's payloads, from the moment the stream is run.
     readonly stream: (channel: string) => Stream.Stream<unknown>;
   }
 >()("sm/host/HostPushes") {}
@@ -83,8 +73,6 @@ export const push: Publish<Effect.Effect<void, never, HostPushes>> = (
 ) =>
   Effect.flatMap(HostPushes, (pushes) => pushes.publish(module, key, payload));
 
-// One push's payloads, from the moment this returns, for as long as the
-// scope is open.
 export const payloads = <M extends ContractModule, K extends PushKeys<M>>(
   module: M,
   key: K,
@@ -95,7 +83,6 @@ export const payloads = <M extends ContractModule, K extends PushKeys<M>>(
     (pushes) =>
       pushes.pipe(
         Stream.filter((each) => each.channel === channel),
-        // Decoded with this push's schema as it was published.
         Stream.map((each) => each.payload as PushPayload<M, K>),
       ),
   );

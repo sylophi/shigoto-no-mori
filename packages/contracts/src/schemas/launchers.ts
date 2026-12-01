@@ -1,15 +1,11 @@
 import * as Schema from "effect/Schema";
 import { WorktreeScopedPayloadSchema } from "./payloads.ts";
 
-// Detected apps + custom commands from the per-project config, ready for
-// the renderer to display in a single launcher row.
-
 export const DetectedLauncherSchema = Schema.Struct({
   kind: Schema.Literal("detected"),
   id: Schema.String,
   label: Schema.String,
   available: Schema.Boolean,
-  // A tool the editor setting can name (catalog entries only).
   editor: Schema.optional(Schema.Boolean),
 });
 export type DetectedLauncher = typeof DetectedLauncherSchema.Type;
@@ -20,9 +16,7 @@ const CustomLauncherSchema = Schema.Struct({
   label: Schema.String,
 });
 
-// A launcher id is "<kind>:<id>". Builder and parser live together so
-// the prefixes exist once, rather than being decoded by hand-counted
-// slices at each call site.
+// A launcher id is "<kind>:<id>".
 export type LauncherKind = "app" | "custom";
 
 function launcherIdFor(kind: LauncherKind, id: string): string {
@@ -39,8 +33,7 @@ export function parseLauncherId(
   return { kind, id: launcherId.slice(separator + 1) };
 }
 
-// The terminal apps terminal tools can open in, as launcher catalog ids,
-// in the order Settings lists them.
+// In the order Settings lists them.
 const TERMINAL_IDS = [
   "terminal",
   "iterm",
@@ -50,14 +43,10 @@ const TERMINAL_IDS = [
   "powershell",
 ] as const;
 
-// The device setting `terminal`: the worktree's terminal drawer in the
-// app, or one of the terminal apps.
 export const TERMINAL_CHOICES = ["app", ...TERMINAL_IDS] as const;
 export const TerminalIdSchema = Schema.Literals(TERMINAL_IDS);
 export type TerminalId = typeof TerminalIdSchema.Type;
 
-// The terminal apps installed here, in TERMINAL_IDS order, with their
-// detected entries.
 export const installedTerminals = (
   detected: readonly DetectedLauncher[],
 ): { id: TerminalId; entry: DetectedLauncher }[] =>
@@ -79,14 +68,12 @@ export const LaunchPayloadSchema = Schema.Struct({
   launcherId: Schema.NonEmptyString,
 });
 
-// The app terminal a launch or an opened file runs in, when the
-// `terminal` setting picks the app's.
 export const LaunchedSchema = Schema.Struct({
   terminalId: Schema.optional(Schema.String),
 });
 export type Launched = typeof LaunchedSchema.Type;
 
-// A file to open in the editor, relative to the worktree's root.
+// Relative to the worktree's root.
 export const OpenFilePayloadSchema = Schema.Struct({
   ...WorktreeScopedPayloadSchema.fields,
   path: Schema.NonEmptyString,
@@ -105,9 +92,7 @@ export const SetLaunchToolsEnabledPayloadSchema = Schema.Struct({
   entries: Schema.optional(Schema.Array(LaunchToolMenuEntrySchema)),
 });
 
-// The keys of the menu's actions (newWindow, addProject, settings,
-// launchTool1..9) as the calling window binds them, as Electron
-// accelerators. An action left out has none.
+// As Electron accelerators. An action left out has none.
 export const SetMenuChordsPayloadSchema = Schema.Struct({
   chords: Schema.Record(Schema.String, Schema.String),
 });

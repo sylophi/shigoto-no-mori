@@ -1,10 +1,7 @@
 import { cn } from "../../lib/utils.ts";
 
-// The little arrow Animal Crossing bobs under a finished line, waiting
-// on a press of A: here, the sign that village news goes at a click
-// (VillageToaster). It fades in when `shown`, bobbing. Place and color
-// it with `className`. A screen reader hears how to send the news away
-// instead, since the card has no close button to find.
+// A screen reader hears how to send the news away instead, since the card
+// has no close button to find.
 export function NextArrowView({
   shown = true,
   className,

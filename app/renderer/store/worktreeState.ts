@@ -1,12 +1,8 @@
-// What the window keeps about each worktree outside React. Every store
-// made here is forgotten once the worktree's id is gone, and one that
-// `moves` follows the worktree to its new id (useWorktreeMutations).
 import { useSyncExternalStore } from "react";
 import { readStoredJson, removeStored, writeStored } from "@/lib/localStorage";
 
-// By device too: the ids can be paths' (a terrier project's, every
-// worktree's), so two devices with the same layout share them, and a
-// worktree removed on one keeps the other's state.
+// By device too: ids can be paths, so two devices with the same layout
+// share them.
 export interface WorktreeRef {
   readonly deviceId: string;
   readonly projectId: string;
@@ -21,8 +17,7 @@ export const worktreeKey = ({
 
 export interface WorktreeStore<T> {
   get: (ref: WorktreeRef) => T;
-  // From the value as it is now rather than what a render saw, so two
-  // changes before a re-render both land.
+  // From the value as it is now, so two changes before a re-render both land.
   update: (ref: WorktreeRef, change: (current: T) => T) => void;
   forget: (ref: WorktreeRef) => void;
   subscribe: (listener: () => void) => () => void;
@@ -38,18 +33,16 @@ export function createWorktreeStore<T>({
   persist,
   moves,
 }: {
-  // What a worktree holding nothing reads. Set back to it, a persisted
-  // value leaves storage.
+  // Set back to it, a persisted value leaves storage.
   empty: T;
-  // Kept across launches.
   persist?: {
     key: (ref: WorktreeRef) => string;
     parse: (stored: Record<string, unknown>) => T;
   };
   moves: boolean;
 }): WorktreeStore<T> {
-  // By the storage key when persisted, so another window's write finds
-  // what it replaces.
+  // By the storage key when persisted, so another window's write finds what
+  // it replaces.
   const values = new Map<string, T>();
   const keyOf = persist ? persist.key : worktreeKey;
   const listeners = new Set<() => void>();
@@ -58,8 +51,7 @@ export function createWorktreeStore<T>({
   };
 
   if (persist) {
-    // Read again on the next get. Another window writes storage but not
-    // this window's copy.
+    // Another window writes storage but not this window's copy.
     window.addEventListener("storage", ({ key }) => {
       if (key === null) values.clear();
       else if (!values.delete(key)) return;
@@ -133,8 +125,6 @@ export function forgetWorktreeStores(ref: WorktreeRef): void {
   for (const store of stores) store.forget(ref);
 }
 
-// The stores that move take their value along. The rest are left for
-// the old id's forget.
 export function moveWorktreeStores(from: WorktreeRef, to: WorktreeRef): void {
   for (const store of stores) store.move(from, to);
 }

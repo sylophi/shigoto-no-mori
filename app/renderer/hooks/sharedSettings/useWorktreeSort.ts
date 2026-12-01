@@ -1,8 +1,5 @@
-// How the tree orders a project's worktrees. A shared setting by the
-// project's group key (projectGroupKey), so the pick made on one device
-// holds on all of them, like the merged group it orders. Unset, or
-// written by a build with a mode this one doesn't know, reads as the
-// name order.
+// Keyed by the project's group key so the pick holds on every device. A mode
+// this build doesn't know reads as name order.
 import * as Schema from "effect/Schema";
 import {
   type SharedSettingsDoc,
@@ -18,8 +15,7 @@ import {
   useSharedSettingsView,
 } from "./useSharedSettings";
 
-// The sorts out of the document, by group key, the unknown ones left
-// out. Only the sorts, so a move of any other setting re-renders nobody.
+// Only the sorts, so a move of any other setting re-renders nobody.
 const isWorktreeSortMode = Schema.is(WorktreeSortModeSchema);
 function sortModes(doc: SharedSettingsDoc): Record<string, WorktreeSortMode> {
   const modes: Record<string, WorktreeSortMode> = {};
@@ -29,8 +25,6 @@ function sortModes(doc: SharedSettingsDoc): Record<string, WorktreeSortMode> {
   return modes;
 }
 
-// Every project's sort, by group key: the open project's, or on the
-// inline list every project's.
 export function useWorktreeSorts(): (groupKey: string) => WorktreeSortMode {
   const sorts = useSharedSettingsView(sortModes);
   return (groupKey) => sorts?.[groupKey] ?? "name";

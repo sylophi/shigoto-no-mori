@@ -1,6 +1,3 @@
-// How this host makes and registers projects: an existing checkout
-// added, a clone, a new repository, a removal and a move in the order.
-// The handlers (ipc/modules/projects.ts) decode and call these.
 import { cloneFolderName } from "@shared/cloneUrl";
 import { expandHome } from "@shared/paths";
 import { reorderProjects } from "@shared/reorder";
@@ -27,9 +24,8 @@ import * as Scripts from "@host/lib/Scripts";
 import { bookingScripts } from "@host/lib/worktrees/documents";
 import { addProject, findProject, listedProjects } from "./index";
 
-// Moves run one at a time: each writes the whole order, so a second
-// drag computed before the first's write landed would put the first
-// one's project back.
+// One at a time: each writes the whole order, so a second drag computed before
+// the first's write landed would undo it.
 const reorders = Semaphore.makeUnsafe(1);
 
 class NotGitRepositoryError extends Schema.TaggedError<NotGitRepositoryError>()(
@@ -50,8 +46,6 @@ class NotGitRemoteError extends Schema.TaggedError<NotGitRemoteError>()(
   }
 }
 
-// A checkout the app made that could not be added as a project, which
-// stays where it is.
 class CheckoutUnregisteredError extends Schema.TaggedError<CheckoutUnregisteredError>()(
   "CheckoutUnregisteredError",
   {
@@ -66,12 +60,9 @@ class CheckoutUnregisteredError extends Schema.TaggedError<CheckoutUnregisteredE
   }
 }
 
-// Registers a checkout the app just made (a clone, a new repository).
-// The checkout stays if registering fails, so the error says where it
-// is: a retry would only find the folder taken. Uninterruptible: once
-// the checkout exists, a Cancel or a caller gone would leave it
-// unregistered, so it is registered whatever the caller did and shows
-// up through the projects watch.
+// The error says where the checkout is, since a retry would only find the
+// folder taken. Uninterruptible: once the checkout exists, a cancel would leave
+// it unregistered.
 const registerNewCheckout = (
   path: string,
   terrier: boolean | undefined,
@@ -90,11 +81,9 @@ const registerNewCheckout = (
     ),
   );
 
-// Over https to a GitHub host, with the device's gh signed in, gh is
-// git's credential helper for a clone, so a private repository clones
-// without `gh auth setup-git` having been run. Written into the clone's
-// config too, scoped to that host the way setup-git scopes it, so the
-// app's later fetches and pushes sign in the same way.
+// So a private repository clones without gh auth setup-git. Also written into
+// the clone's config, scoped to that host as setup-git does, for later fetches
+// and pushes.
 const ghCredentials = Effect.fnUntraced(function* (url: string) {
   if (!/^https:\/\//i.test(url)) return [];
   const cli = yield* GithubCli;
@@ -108,7 +97,6 @@ const ghCredentials = Effect.fnUntraced(function* (url: string) {
   ] as const;
 });
 
-// An existing checkout, refused unless git reads a repository there.
 export const addCheckout = Effect.fn("projects.add")(function* (
   rawPath: string,
   terrier: boolean | undefined,
@@ -125,8 +113,7 @@ export const cloneProject = Effect.fn("projects.clone")(function* (
   notify: (push: CloneProgressPush) => void,
 ) {
   const folder = input.name ?? cloneFolderName(input.url);
-  // The payload schema has held the URL to a clone source already.
-  // Not echoed: it may carry a token.
+  // Not echoed: the URL may carry a token.
   if (folder === null) return yield* new NotGitRemoteError();
   const source = cloneUrlOf(input.url);
   const path = yield* (yield* Git.Git).clone({
@@ -152,11 +139,8 @@ export const createProject = Effect.fn("projects.create")(function* (
   return yield* registerNewCheckout(path, input.terrier, "Created");
 });
 
-// The mark blocks a renderer script run from spawning into the project
-// for the whole removal, so the reap after it snapshots a set nothing
-// can add to. Registry drop and per-project state deletion (the icon
-// cache entry included) run in the engine, as `sm projects unregister`
-// runs them.
+// The mark blocks script runs for the whole removal, so the reap after
+// snapshots a set nothing can add to.
 const removing = Effect.fnUntraced(function* <E, R>(
   id: string,
   removal: (scripts: Scripts.Scripts["Service"]) => Effect.Effect<void, E, R>,
@@ -182,9 +166,6 @@ export const removeProject = Effect.fn("projects.remove")((id: string) =>
   ),
 );
 
-// Its scripts are stopped once nothing refuses the delete, as a
-// worktree's removal stops them, and the worktrees' teardowns are told
-// to `notify`.
 export const deleteProject = Effect.fn("projects.delete")(
   (id: string, notify: Scripts.NotifyScriptEvent) =>
     removing(id, (scripts) =>
@@ -200,10 +181,8 @@ export const deleteProject = Effect.fn("projects.delete")(
     ),
 );
 
-// Over the whole list, terrier-only projects included: the engine stores
-// the order apart from the registry entries, so any project can hold
-// any place. Each move goes over the list as the previous one left it
-// (see reorders).
+// Over the whole list, terrier-only projects included: the engine stores the
+// order apart from the registry entries.
 export const reorderProject = Effect.fn("projects.reorder")(function* (
   input: ReorderProjectsPayload,
 ) {

@@ -1,10 +1,6 @@
-// The terminal drawer of a worktree's pages, this window's. For each
-// worktree it keeps whether it is open (so its pages come back as they
-// were left, and visiting one opens no shell there), the script
-// consoles opened in it as tabs, and the tab picked. Every drawer
-// shares the edge it is docked to (a store of its own, which the pages
-// read) and its size (layout.ts). A tab is named by a terminal's id, or
-// `script:` and its slot's param.
+// Whether a worktree's drawer is open is kept so visiting its pages
+// opens no shell there. A tab is named by a terminal's id, or `script:`
+// and its slot's param.
 import {
   createExternalStore,
   useExternalStore,
@@ -19,7 +15,7 @@ import {
 
 type Drawer = {
   readonly open: boolean;
-  // The scripts' slots, as params, in the order they were opened.
+  // In the order they were opened.
   readonly scripts: readonly string[];
   readonly picked: string | null;
 };
@@ -31,18 +27,15 @@ const drawers = createWorktreeStore<Drawer>({ empty: CLOSED, moves: false });
 export const useDrawer = (ref: WorktreeRef): Drawer =>
   useWorktreeStore(drawers, ref);
 
-// Docked at the side rather than the bottom, kept across launches.
 const SIDE_KEY = "terminalDrawer.side";
 const sideStore = createExternalStore(readStored(SIDE_KEY) === "true");
 
 export const useDrawerSide = () => useExternalStore(sideStore);
 
-// The tab a script's console is.
 export const scriptTabId = (slot: ScriptSlot): string =>
   `script:${slotToParam(slot)}`;
 
-// A terminal's tab, named for its place among its worktree's terminals
-// (oldest first, as its host lists them).
+// Oldest first, as its host lists them.
 export const terminalTabLabel = (index: number): string =>
   `Terminal ${index + 1}`;
 
@@ -51,8 +44,8 @@ export function setDrawerOpen(ref: WorktreeRef, open: boolean): void {
 }
 
 // A worktree's last terminal closed away from its drawer (on Live): with
-// no console in it either, the drawer hides as it does when its own
-// last tab closes, so the next visit opens no shell.
+// no console in it either, the drawer hides so the next visit opens no
+// shell.
 export function hideEmptyDrawer(ref: WorktreeRef): void {
   const drawer = drawers.get(ref);
   if (drawer.open && drawer.scripts.length === 0) setDrawerOpen(ref, false);
@@ -62,7 +55,6 @@ export function pickDrawerTab(ref: WorktreeRef, tab: string): void {
   drawers.update(ref, (drawer) => ({ ...drawer, picked: tab }));
 }
 
-// Opens the drawer on a terminal's tab.
 export function openTerminalTab(ref: WorktreeRef, terminalId: string): void {
   drawers.update(ref, (drawer) => ({
     ...drawer,
@@ -71,7 +63,6 @@ export function openTerminalTab(ref: WorktreeRef, terminalId: string): void {
   }));
 }
 
-// Opens the drawer on a script's console, its tab added if it has none.
 export function openScriptTab(ref: WorktreeRef, slot: ScriptSlot): void {
   const param = slotToParam(slot);
   drawers.update(ref, (drawer) => ({

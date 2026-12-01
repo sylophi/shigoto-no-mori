@@ -1,16 +1,9 @@
-// The villagers the fixtures know without the downloaded villager
-// data (villager-data/, gitignored): the visits the fake host poses,
-// and a few profiles, enough for a picture of the album with no
-// download behind it (../scenes).
 import type {
   VillagerProfile,
   VillagerProfiles,
 } from "@shigomori/contracts/schemas";
 
-// A spread of visits for the Visitors album: slug, times, and the days
-// ago of the first and last.
-// Frillard and Lloid carry the longest species and a wiki-flavored one,
-// for the back of a card.
+// Frillard and Lloid carry the longest species and a wiki-flavored one, for the back of a card.
 export const DAY = 24 * 60 * 60_000;
 export const FAKE_VISITS: [string, number, number, number][] = [
   ["raymond", 17, 200, 1],
@@ -114,8 +107,6 @@ export const FAKE_VILLAGER_PROFILES: VillagerProfiles = {
   blathers: profile("Blathers", { kind: "special", species: "Owl" }),
 };
 
-// The visits as the album counts them, by slug: how many, and the
-// first and last, in epoch ms.
 export function fakeVisitTally(
   now = Date.now(),
 ): Map<string, { count: number; first: number; last: number }> {

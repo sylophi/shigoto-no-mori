@@ -3,9 +3,8 @@ import type { RuntimeInfo } from "@shigomori/contracts/schemas";
 import { type HostScope, useHostScope } from "@/hooks/remote/useHostScope";
 import { queryKeysFor } from "@/lib/queryKeys";
 
-// Single source of truth for a host's runtime info, so a read of this
-// machine's from under a peer's scope (the pull dialogs' clone section)
-// shares the cache entry with the scoped hook below.
+// Shared so a read of this machine's from under a peer's scope uses the
+// same cache entry.
 export function runtimeInfoQueryOptions(
   scope: Pick<HostScope, "deviceId" | "api">,
   enabled = true,

@@ -13,14 +13,8 @@ import type {
 const CLI_ABOUT =
   "The Shigoto no Mori CLI lets you (or a coding agent) create, list, merge, and delete this app's worktrees from any shell.";
 
-// Install/uninstall of the CLI lives here, not in a launch prompt: the
-// app runs its bundled binary directly and never needs the command on
-// PATH, so this is purely "do you want the command in your shell".
-//
-// Host-scoped: the command and rc files belong to whichever device the
-// section is mounted for, so a peer's section installs on the peer. A
-// peer refuses the status read without the command grant, and the
-// section then renders nothing rather than toasting a permission state.
+// A peer refuses the status read without the command grant, and the section
+// then renders nothing rather than toasting a permission state.
 export function CliSectionView({
   status,
   home,
@@ -30,14 +24,10 @@ export function CliSectionView({
   shell,
 }: {
   status: CliStatus;
-  // The device's home, for the paths.
   home: string | null;
   busy: boolean;
-  // Installs the command, replacing what is there when `force`.
   onInstall: (force: boolean) => void;
   onUninstall: () => void;
-  // Shell integration (ShellIntegrationBlock), offered once the
-  // command is installed and on PATH.
   shell: ReactNode;
 }) {
   const { name, state, onPath, foreignPaths } = status;
@@ -150,19 +140,13 @@ export function CliSectionView({
         </p>
       )}
 
-      {/* onPath gates it: the hook's `command -v` guard can never fire
-          while the bin dir is off PATH, so offering Enable would
-          install something inert and report it green. */}
+      {/* The hook's `command -v` guard never fires while the bin dir is off
+          PATH, so Enable would install something inert. */}
       {state === "installed" && onPath && shell}
     </section>
   );
 }
 
-// Shell integration, the optional second step after the link install:
-// a hook in the user's shell config that makes cd/create move the
-// calling shell instead of opening a nested subshell. All rc-file
-// mechanics live in the CLI (`sm shell ...`), so the app only triggers
-// them, so a terminal user and this section always agree.
 export function ShellIntegrationView({
   name,
   status,
@@ -178,7 +162,6 @@ export function ShellIntegrationView({
   busy: boolean;
   onEnable: () => void;
   onRemove: () => void;
-  // Enabled or removed from here: open terminals keep the old behavior.
   changed: boolean;
 }) {
   const interactive = status.shells.find(

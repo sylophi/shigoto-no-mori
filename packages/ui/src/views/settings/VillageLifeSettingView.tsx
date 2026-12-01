@@ -5,16 +5,8 @@ import type { ReactNode } from "react";
 import acNotice from "../../lib/acNotice.json";
 import type { villageLifeRow } from "./villagerDataView.ts";
 
-// Shown on hover beside the label, since this is the setting that
-// brings Animal Crossing's villagers along. The name pool's entry in
-// the bundled third-party licenses opens with the same text.
 const AC_NOTICE = acNotice.notice;
 
-// The Village life row with the villager data it needs beside it, in
-// Appearance. The data lives in this device's data dir
-// (host/lib/VillagerData.ts), so only the desktop mounts this: a web
-// client, which has no device of its own, has no Village life. What
-// the setting gates reads useVillageLife, never this field.
 export function VillageLifeSettingView({
   view,
   shows,
@@ -23,16 +15,12 @@ export function VillageLifeSettingView({
   onVillageNewsChange,
   dataControl,
 }: {
-  // The row as the villager data leaves it (villagerDataView.ts).
   view: ReturnType<typeof villageLifeRow>;
-  // The row opens once the villager data is here, all of it. Locked,
-  // it reads off, which is what the window shows whatever the stored
-  // value (villageLifeShows, the rule every extra follows).
+  // Locked, the row reads off whatever the stored value (villageLifeShows).
   shows: boolean;
   onVillageLifeChange: (next: boolean) => void;
   villageNews: boolean;
   onVillageNewsChange: (next: boolean) => void;
-  // The villager data's download, beside the switches.
   dataControl: ReactNode;
 }) {
   return (
@@ -46,8 +34,7 @@ export function VillageLifeSettingView({
             <span className="inline-flex items-center gap-1.5">
               Village life
               {/* A button, so the icon is focusable and a click on it
-                  (preventDefault) doesn't flip the row's switch. No
-                  hover delay: the icon is only there to show this. */}
+                  doesn't flip the row's switch. */}
               <SimpleTooltip tip={AC_NOTICE} delay={0}>
                 <button
                   type="button"

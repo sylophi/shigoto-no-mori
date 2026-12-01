@@ -1,5 +1,3 @@
-// The band over the page while this machine's host is away (the shell
-// starting it again), and for a moment after, saying why the shell did.
 import { LoaderCircle, RotateCcw } from "lucide-react";
 import type { HostRestartReasonSchema } from "@shigomori/contracts/modules/window";
 import { pluralize } from "@shigomori/contracts/words";

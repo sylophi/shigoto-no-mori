@@ -1,15 +1,8 @@
-// Consoles and process handles, on Windows, which has no process groups
-// and no signal a process can catch. A PTY run's tree is attached to a
-// pseudoconsole. A stop is the Ctrl+C typed into it, which every process
-// on the console hears, and closing it is the hangup, which ends what is
-// still attached. A tree is its root and everything on the root's
-// console, with all they started: what Git Bash forks and execs runs
-// with its parent gone, on the console all the same. A lifecycle script's
-// root is the helper that holds it in a job (nativefs job), whose end
-// ends everything in the job. One on the host's own console is only its
-// root and what that started. What escaped the console, and a tree with
-// none (an orphan whose PTY went with its host), is ended through the
-// helper.
+// Windows has no process groups and no catchable signal. A stop is the Ctrl+C
+// typed into the pseudoconsole, and closing it is the hangup. A tree is its
+// root and everything on the root's console: what Git Bash forks runs with its
+// parent gone, on the console all the same. What escaped the console is ended
+// through the helper.
 import * as Effect from "effect/Effect";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { readProcesses } from "@shigomori/engine/processTable/nativefs";
@@ -23,9 +16,8 @@ export const makeConsoles = (nativefs: string) =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
-    // The tree under `pid` as it is now, each process with its birth.
-    // Read before the console closes, while the shell that holds it
-    // together still runs.
+    // Read before the console closes, while the shell that holds it together
+    // still runs.
     const members = (pid: number) =>
       readProcesses(nativefs).pipe(
         Effect.map((table) => {
@@ -62,7 +54,6 @@ export const makeConsoles = (nativefs: string) =>
             ...found.map((member) => `${member.pid}:${member.birth}`),
           ]).pipe(Effect.ignore);
 
-    // Closes the console and ends the rest of the tree.
     const endTree = (tree: Tree) =>
       Effect.gen(function* () {
         const found = yield* members(tree.pid);
@@ -72,7 +63,6 @@ export const makeConsoles = (nativefs: string) =>
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       );
 
-    // The same once the console is closed.
     const endAgain = (tree: Tree) =>
       members(tree.pid).pipe(
         Effect.flatMap(end),
@@ -90,8 +80,8 @@ export const makeConsoles = (nativefs: string) =>
         }
         yield* endTree(tree);
         if (yield* exitedWithin(stop.exited, stop.graceMs)) return true;
-        // The first end may not have finished the tree: a table read that
-        // failed finds nothing, and an end that failed says nothing.
+        // A failed table read finds nothing and a failed end says nothing, so
+        // the first end may not have finished the tree.
         yield* endAgain(tree);
         if (yield* exitedWithin(stop.exited, stop.endMs)) return true;
         yield* Effect.logWarning(
@@ -99,14 +89,12 @@ export const makeConsoles = (nativefs: string) =>
         );
         return false;
       }),
-      // A PTY run's console closes without reading the table: what
-      // escaped the console goes on, as a process that left its group
-      // does elsewhere.
+      // What escaped the console goes on, as a process that left its group does
+      // elsewhere.
       stopNow: Effect.fn("ProcessTrees.stopNow")((tree: Tree) =>
         tree.terminal === undefined ? endTree(tree) : close(tree),
       ),
-      // The console outlives its shell (the node-pty patch), and closing
-      // it ends what is still attached.
+      // The console outlives its shell (the node-pty patch).
       release: Effect.fn("ProcessTrees.release")(close),
     };
   });

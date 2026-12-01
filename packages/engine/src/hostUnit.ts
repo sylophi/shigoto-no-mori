@@ -1,6 +1,3 @@
-// The systemd user unit a Linux install runs its host under
-// (linuxInstall.ts): its state, and it written, started, stopped and
-// taken out, through the user's own service manager.
 import { userInfo } from "node:os";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -10,7 +7,6 @@ import type { Flavor } from "./flavor.ts";
 import { type LinuxInstall, unitText } from "./linuxInstall.ts";
 import { exec } from "./processes.ts";
 
-// The service manager refused, in its own words.
 class UnitFailed extends Schema.TaggedError<UnitFailed>()("UnitFailed", {
   command: Schema.String,
   output: Schema.String,
@@ -43,12 +39,9 @@ const systemctl = (...args: ReadonlyArray<string>) =>
   run("systemctl", ["--user", ...args]);
 
 type UnitState = {
-  // Its file is written.
   readonly installed: boolean;
-  // It starts with the user's service manager.
   readonly enabled: boolean;
   readonly running: boolean;
-  // The host's pid, 0 when it isn't running.
   readonly pid: number;
 };
 
@@ -71,9 +64,7 @@ export const unitState = (install: LinuxInstall) =>
     } satisfies UnitState;
   });
 
-// Whether the user's service manager runs from boot rather than from
-// their first login to their last logout. A user logind doesn't know
-// yet (no session, as under `su`) isn't lingering.
+// A user logind doesn't know yet (no session, as under `su`) isn't lingering.
 export const lingering = Effect.suspend(() =>
   run("loginctl", [
     "show-user",
@@ -87,10 +78,8 @@ export const lingering = Effect.suspend(() =>
   Effect.orElseSucceed(() => false),
 );
 
-// The unit written as this build writes it and (re)started, so a host
-// already running moves to the version `current` now names, and
-// lingering asked for, which a user may turn on for themselves where
-// polkit lets them. Its answer is whether lingering is on.
+// (Re)started, so a host already running moves to the version `current` now
+// names. A user may turn lingering on for themselves where polkit lets them.
 export const installUnit = (flavor: Flavor, install: LinuxInstall) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -105,7 +94,7 @@ export const installUnit = (flavor: Flavor, install: LinuxInstall) =>
     return yield* lingering;
   });
 
-// Stopped, and its file gone. None is no failure.
+// No unit is no failure.
 export const uninstallUnit = (install: LinuxInstall) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

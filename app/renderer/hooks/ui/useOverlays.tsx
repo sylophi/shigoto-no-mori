@@ -1,7 +1,6 @@
 import { createContext, use, useState, type ReactNode } from "react";
 
 interface OverlaysState {
-  // The ⌘K worktree palette.
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean) => void;
   addProjectOpen: boolean;
@@ -20,8 +19,7 @@ export function OverlaysProvider({ children }: { children: ReactNode }) {
     setPaletteOpen,
     addProjectOpen,
     setAddProjectOpen,
-    // Closing the palette first keeps Add project sane while it is open. The
-    // modal shouldn't stack on top of it.
+    // Closing the palette first, so the modal doesn't stack on top of it.
     openAddProject: () => {
       setPaletteOpen(false);
       setAddProjectOpen(true);

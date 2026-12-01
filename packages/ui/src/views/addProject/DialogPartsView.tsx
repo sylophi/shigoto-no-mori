@@ -8,9 +8,7 @@ import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { FooterRow } from "../../primitives/footer-row.tsx";
 import { ProgressBar } from "../../primitives/progress-bar.tsx";
 
-// The clone's and the new repository's top row: what to make, which ↩
-// makes. Inside a cmdk Command (`combobox`), the input is the list's,
-// and ↑↓ move through it.
+// Inside a cmdk Command, the input is the list's, and ↑↓ move through it.
 export function ActionInputRowView({
   value,
   onChange,
@@ -68,9 +66,6 @@ export function ActionInputRowView({
   );
 }
 
-// Where a new checkout lands, and the way to put it somewhere else.
-// The folder opens on where the device already keeps its repos
-// (cloneDestination.ts), so the common case needs no pick.
 export function DestinationRowView({
   dest,
   onChangeParent,
@@ -100,7 +95,6 @@ export function DestinationRowView({
   );
 }
 
-// The clone's and the new repository's footer: the button that makes it.
 export function FormFooterView({
   icon,
   label,
@@ -127,9 +121,6 @@ export function FormFooterView({
   );
 }
 
-// The dialog while a clone or a new repository is under way, which
-// holds it open until the work is done. What can run long (a clone, a
-// publish to GitHub) offers Cancel. A new repository is made at once.
 export function ProgressPanelView({
   icon,
   title,
@@ -144,7 +135,6 @@ export function ProgressPanelView({
   status: string;
   // Already tildified by the caller.
   dest: string;
-  // How far it has got, once that is known.
   progress?: { ratio: number; caption: string };
   onCancel?: () => void;
   cancelling?: boolean;

@@ -8,16 +8,10 @@ import { pluralize } from "@shigomori/contracts/words";
 interface TidyGroupHeadingProps {
   project: Project;
   count: number;
-  // Measured bytes across the group. Climbs as the walks land, same as
-  // the headline figure.
   bytes: number;
-  // Its icon (ProjectIcon).
   icon: ReactNode;
 }
 
-// Label above one project's block of rows in the "Project" sort. Carries
-// the group's total so a project can be dismissed as not worth opening
-// without reading every row under it.
 export function TidyGroupHeadingView({
   project,
   count,

@@ -1,7 +1,5 @@
-// The engine (packages/engine) in the host: the same services the
-// terminal `sm` runs on, over one store per process opened with
-// node:sqlite. The terminal opens the same database file with Bun's
-// driver, and SQLite serializes the two processes' writes.
+// The terminal opens the same database file with Bun's driver, and SQLite
+// serializes the two processes' writes.
 import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import * as DataDirLock from "@shigomori/engine/DataDirLock";
 import type { Flavor } from "@shigomori/engine/flavor";
@@ -26,9 +24,8 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 
-// The scope an engine run outlives its caller in: a create the app
-// navigates away from at "created" goes on to its setup here, and ends
-// with the graph.
+// A create the app navigates away from at created goes on to its setup here,
+// and ends with the graph.
 export class EngineRuns extends Context.Service<
   EngineRuns,
   { readonly scope: Scope.Scope }
@@ -36,17 +33,13 @@ export class EngineRuns extends Context.Service<
 
 type Ids = { readonly projectId?: string; readonly worktreeId?: string };
 
-// The changes under way a quit asks about (`changing`): work a person
-// started, or an auto-pull's fast-forward, each with what it is and the
-// project and worktree it names (Scripts.busy).
 export type UnderWay = { readonly ids: Ids; readonly kind: ChangeKind };
 
 export class EngineChanges extends Context.Service<
   EngineChanges,
   {
     readonly underWay: () => ReadonlyArray<UnderWay>;
-    // `effect` counted as a change of `kind` while it runs, or not at all
-    // with none, unless it runs inside a counted change.
+    // Not counted with no kind, unless it runs inside a counted change.
     readonly counted: <A, E, R>(
       effect: Effect.Effect<A, E, R>,
       ids: Ids,
@@ -63,10 +56,8 @@ const runsLayer = Layer.effect(
   Effect.map(Effect.scope, (scope) => EngineRuns.of({ scope })),
 );
 
-// The change a running effect is counted under: a change nested in it
-// (a landing's create, the create's run forked to outlive its call)
-// holds that one, which ends with the last of them, and names it when
-// it was counted with no names (a call over the device link).
+// A change nested in a counted one (a landing's create) holds that one, which
+// ends with the last of them, and names it when it was counted with no names.
 type Change = { ids: Ids; readonly kind: ChangeKind; holders: number };
 const Counting = Context.Reference<Change | undefined>(
   "sm/host/EngineChanges/Counting",
@@ -105,9 +96,7 @@ const changesLayer = Layer.sync(EngineChanges, () => {
 
 export const layer = (options: {
   readonly flavor: Flavor;
-  // The filesystem helper, Resources/nativefs when packaged.
   readonly nativefs: string;
-  // The terminal `sm` the agent hooks run, Resources/sm when packaged.
   readonly sm: string;
 }) =>
   migratingEngineLayer({
@@ -115,22 +104,18 @@ export const layer = (options: {
     store: Store.layer(open),
     open,
   }).pipe(
-    // The environment as it is when the graph is built: after the
-    // launch has rebuilt it from the login shell (shared/shellEnv.ts).
-    // Effect's default reads it once, whenever first asked, which may
-    // be before.
+    // Read when the graph is built, after the launch rebuilt the env from the
+    // login shell. Effect's default reads it once, whenever first asked, which
+    // may be before.
     Layer.provide(
       ConfigProvider.layer(Effect.sync(() => ConfigProvider.fromEnv())),
     ),
-    // The scope a run outlives its caller in (EngineRuns, above), and
-    // the changes under way.
     Layer.merge(runsLayer),
     Layer.merge(changesLayer),
   );
 
 export type Services = Layer.Success<ReturnType<typeof layer>>;
 
-// An engine failure in the words `sm` prints for it.
 export class EngineCallError extends Schema.TaggedError<EngineCallError>()(
   "EngineCallError",
   { reason: Schema.String, cause: Schema.Defect() },
@@ -140,10 +125,8 @@ export class EngineCallError extends Schema.TaggedError<EngineCallError>()(
   }
 }
 
-// An engine failure the way the host's callers branch on it: a project
-// or worktree that is gone as the contract's error the engine fails
-// with, which the renderer reads by tag, and anything else in the words
-// `sm` prints for it.
+// A gone project or worktree stays the contract's error, which the renderer
+// reads by tag.
 export const engineFailure = (
   error: unknown,
 ): UnknownProjectError | UnknownWorktreeError | EngineCallError =>
@@ -151,16 +134,12 @@ export const engineFailure = (
     ? error
     : new EngineCallError({ reason: messageOf(error), cause: error });
 
-// An engine effect, its failure translated: for a host service whose
-// failure can leave by some other way than a call's transport (a log, a
-// peer's link, a control op), which says the rest in its own words
-// (hostCallFailure).
+// For a host service whose failure can leave by some way other than a call's
+// transport.
 export const asCall = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(Effect.mapError(engineFailure));
 
-// What a host call's failure crosses a wire as: a contract's error as it
-// is, and anything else in the words `sm` prints for it. The host's store
-// refuses as moved only while the host's own move runs or is still
+// The host's store refuses as moved only while the host's own move runs or is
 // unsettled, which is what the move's lock refuses a change with.
 export const hostCallFailure = (error: unknown): CallFailure =>
   isContractError(error)
@@ -173,20 +152,10 @@ export const hostCallFailure = (error: unknown): CallFailure =>
         code: errorCodeOf(error),
       });
 
-// An operation that changes a worktree on disk, run only while no
-// data-folder move can start (`DataDirLock`): every hold of the lock the
-// host takes passes here. A call that changes code is held by the link
-// that serves it (socket/hostRpc.ts), and what the host runs past
-// such a call or apart from one (a create's whole run, a removal, a
-// move, a landing, a capture, an auto-pull, a project added or removed)
-// is held by the service that runs it. A create, removal or move asked
-// over such a call is held by both, the second joining the first's
-// hold. A write that only touches the store holds nothing: a move's
-// store refuses it (DataDirLock.ts, hostCallFailure). Counted
-// while it runs (Scripts.busy) when it is work a quit should wait on,
-// which `kind` names: something a person started, or an auto-pull's
-// fast-forward. `ids` name the worktree or project it changes, so a
-// change of one being removed or moved counts as that removal or move.
+// Every hold of the DataDirLock the host takes passes here, so no data-folder
+// move starts under a change on disk. A write that only touches the store holds
+// nothing: a move's store refuses it. ids let a change of a worktree being
+// removed or moved count as that removal or move.
 export const changing = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
   ids: Ids,

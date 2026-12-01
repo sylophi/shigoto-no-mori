@@ -1,7 +1,3 @@
-// The files a 2.x data dir keeps its state in, which the store's import
-// reads (migrations/importJson.ts and the migrations after it). Once an
-// import is verified the migration deletes them (Store.ts), and the
-// doctor offers to delete any left over.
 import { createHash } from "node:crypto";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -23,8 +19,6 @@ const AT_THE_TOP = [
   "file-sync/mirror-invites.json",
 ];
 
-// The files there now: the ones above, each project's project.json and
-// its worktrees' files.
 export const v2Files = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -47,8 +41,7 @@ export const v2Files = Effect.gen(function* () {
   );
 });
 
-// Each of `files` by its content's hash, for telling a file the import
-// verified from one written since. One that can't be read has none.
+// Tells a file the import verified from one written since.
 export const hashesOf = (files: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -64,7 +57,6 @@ export const hashesOf = (files: ReadonlyArray<string>) =>
     return hashes;
   });
 
-// Whether two hash maps name the same files with the same content.
 export const sameHashes = (
   a: Readonly<Record<string, string>>,
   b: Readonly<Record<string, string>>,
@@ -72,8 +64,6 @@ export const sameHashes = (
   Object.keys(a).length === Object.keys(b).length &&
   Object.entries(a).every(([file, hash]) => b[file] === hash);
 
-// What a verified import found each file as, by its hash: the store's
-// record, which the doctor reads to tell a file the store holds.
 const VerifiedFiles = Schema.fromJsonString(
   Schema.Record(Schema.String, Schema.String),
 );
@@ -85,9 +75,7 @@ export const recordVerified = (hashes: Readonly<Record<string, string>>) =>
       VALUES (1, ${Schema.encodeSync(VerifiedFiles)(hashes)})`,
   );
 
-// The ones of `files` the store holds: each as the import verified it,
-// unchanged since. None without a verified import, or with a record
-// that can't be read.
+// Only files unchanged since the import verified them.
 export const heldV2Files = Effect.fnUntraced(function* (
   files: ReadonlyArray<string>,
 ) {
@@ -109,7 +97,6 @@ export const heldV2Files = Effect.fnUntraced(function* (
   );
 });
 
-// `files` deleted, and the projects' folders they leave empty.
 export const removeV2Files = (files: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -122,7 +109,6 @@ export const removeV2Files = (files: ReadonlyArray<string>) =>
     const emptied = (dir: string) =>
       fs.readDirectory(dir).pipe(
         Effect.flatMap((entries) =>
-          // Empty, so recursive takes nothing more than the folder.
           entries.length === 0
             ? fs.remove(dir, { recursive: true })
             : Effect.void,

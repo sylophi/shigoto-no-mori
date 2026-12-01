@@ -1,11 +1,8 @@
 import { useEffect } from "react";
 import { useTypedText } from "../../hooks/useTypedText.ts";
 
-// A villager's words, typed out (useTypedText) in a box already sized for
-// all of them, so nothing reflows as they come. The whole line is there
-// for a screen reader from the start. An `onDone` fires once the last
-// letter is out. Its own component, so only the words re-render as they
-// type.
+// Sized for all the words up front, so nothing reflows as they type. Its own
+// component, so only the words re-render.
 export function TypedWordsView({
   words,
   delayMs,

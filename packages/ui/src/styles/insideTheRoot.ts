@@ -1,19 +1,8 @@
-// A PostCSS plugin for every build of this package's stylesheet (the
-// app's, the web client's, the fake host's, the marketing site's), so
-// nothing it compiles to selects outside a theme root. Tailwind writes
-// its preflight on the page's elements, its theme's variables on :root
-// and :host, and its @property fallbacks on every element, and has no
-// setting for where. This moves those rules onto the theme root and
-// what is inside it. It rewrites only rules in a cascade layer, which
-// is all Tailwind writes: a page's own unlayered rules (the app's html
-// and body) stay the page's.
-//
-//   :root, :host, html     ->  :where([data-theme-scope])
-//   *, h1, ::backdrop      ->  *:where([data-theme-scope], [data-theme-scope] *), ...
-//
-// :where() adds no specificity, so the cascade inside a root is as
-// before. A selector whose leftmost part names a class or a data-
-// attribute already reaches only the package's own markup and stays.
+// Tailwind writes its preflight, theme variables and @property fallbacks
+// outside any theme root and has no setting for where. This moves them
+// inside. Only layered rules are rewritten, so a page's own unlayered
+// rules stay. :where() adds no specificity. A selector whose leftmost part
+// names a class or a data- attribute already reaches only our markup.
 
 const ROOT = "[data-theme-scope]";
 const AT_ROOT = `:where(${ROOT})`;
@@ -21,7 +10,6 @@ const IN_ROOT = `:where(${ROOT}, ${ROOT} *)`;
 const PAGE = /^(?::root|:host|html|body)(?![\w-])/;
 const TYPE = /^(?:\*|[a-zA-Z][\w-]*)/;
 
-// The part of a selector before its first combinator.
 function leftmost(selector: string): string {
   let depth = 0;
   for (let i = 0; i < selector.length; i++) {
@@ -34,7 +22,6 @@ function leftmost(selector: string): string {
   return selector;
 }
 
-// The selectors in a list, split at its top-level commas.
 function split(list: string): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -52,9 +39,6 @@ function split(list: string): string[] {
   return [...parts, list.slice(start).trim()];
 }
 
-// Whether a compound names a class or a data- attribute of its own,
-// outside any :not() or :has(), or is an :is() or :where() of
-// selectors that each do.
 function anchored(compound: string): boolean {
   const group = /^:(?:is|where)\((.*)\)$/.exec(compound);
   if (group) return split(group[1] ?? "").every((s) => anchored(leftmost(s)));

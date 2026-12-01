@@ -5,29 +5,20 @@ import {
   type Worktree,
 } from "@shigomori/contracts/schemas";
 
-// What may be done to one commit of the history list, as the app's
-// lib/commitRewrite.ts works it out.
 export interface CommitRewrite {
   canAmend: boolean;
-  // The commit the list showed on top, which a reword or squash pins
-  // HEAD to the way an undo does. Null when the move isn't allowed.
+  // Pins HEAD to `head`, the commit the list showed on top.
   reword: { head: string } | null;
   squash: { head: string } | null;
-  // `head` is the commit the list showed on top. The reset is refused if
-  // HEAD has moved since (a commit made in a terminal meanwhile), so an
-  // undo never takes more than the rows it named.
-  // `merge` when it undoes a merge on top: the branch goes back to how
-  // it was before it, rather than its changes coming back staged.
+  // The reset is refused if HEAD moved since `head`, so an undo never takes more than the rows it named.
+  // `merge` puts the branch back to before the merge, rather than its changes coming back staged.
   undo: { target: string; count: number; head: string; merge: boolean } | null;
 }
 
-// The history list's one set of moves on a commit, shared across rows,
-// as the app's useCommitActions makes them.
 export type CommitActions = {
   canCommand: boolean;
   undoTo: (undo: NonNullable<CommitRewrite["undo"]>) => void;
   canRevert: boolean;
-  // The worktrees a commit can be cherry-picked onto.
   pickTargets: Worktree[];
   pending: boolean;
   revert: (commit: CommitSummary) => void;
@@ -36,21 +27,12 @@ export type CommitActions = {
   squash: (commit: CommitSummary, head: string) => void;
   reword: (commit: CommitSummary, head: string) => void;
   hardResetTo: (commit: CommitSummary) => void;
-  // The reword or hard reset dialog while one is open.
   dialog: ReactNode;
 };
 
-// What may be done to the commit at `index` of a newest-first list:
-// amend it (HEAD only), undo back to it, reword it, or squash it into
-// the row below. Undoing HEAD resets to the row below it. Undoing to an
-// older row resets to that row and takes every newer commit with it.
-// All only while the affected commits exist nowhere but here
-// (canRewriteCommits), and hold no merge (`merges`, each hash to its
-// first parent): the rewrites replay commits one parent at a time. An
-// amend keeps a merge's parents, so HEAD can be amended either way, and
-// a merge on top is undone whole, back to its first parent. `below` is
-// the commit under the list's oldest, when known (where a branch's own
-// commits began), which a lone commit is undone back to.
+// Only while the affected commits exist nowhere but here and hold no merge, since the rewrites replay
+// one parent at a time. An amend keeps a merge's parents, so HEAD can be amended either way.
+// `below` is the commit under the list's oldest, which a lone commit is undone back to.
 export function commitRewriteAt(
   worktree: Worktree,
   commits: readonly CommitSummary[],
@@ -62,7 +44,6 @@ export function commitRewriteAt(
   const target =
     index === 0 ? (commits[1]?.hash ?? below) : commits[index]?.hash;
   const head = commits[0]?.hash;
-  // The newest `n` commits can be rewritten.
   const rewritable = (n: number) =>
     canRewriteCommits(worktree, n) &&
     !commits.slice(0, n).some((c) => merges.has(c.hash));
@@ -85,8 +66,7 @@ export function commitRewriteAt(
   };
 }
 
-// What a commit off HEAD's line allows: a search's results and the
-// history before the branch. Nothing that rewrites from it.
+// A commit off HEAD's line: a search's results and the history before the branch.
 export const NO_REWRITE: CommitRewrite = {
   canAmend: false,
   undo: null,

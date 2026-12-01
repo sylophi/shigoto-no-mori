@@ -1,8 +1,5 @@
-// Constant-time comparison of two bearer secrets, for the node-side
-// listeners (the mirror gateway's token). Hashing
-// first makes the compare fixed width, so neither the length nor a
-// shared prefix is measurable. An empty secret on either side never
-// matches, so a listener whose secret was never set fails closed.
+// Hashing first makes the compare fixed width, so neither the length nor a
+// shared prefix is measurable. An empty secret never matches (fails closed).
 import { createHash, timingSafeEqual } from "node:crypto";
 
 function digest(value: string): Buffer {

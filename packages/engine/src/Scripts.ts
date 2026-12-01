@@ -26,10 +26,7 @@ import { entryExists, isDirectory } from "./entries.ts";
 
 export type PackageManager = "bun" | "pnpm" | "yarn" | "npm";
 
-// One script of a worktree's: package.json's by its own name, a
-// justfile recipe as "just <recipe>" and a Makefile target as "make
-// <target>". `file` is the file it comes from and `label` the name it
-// goes by there ("build" for "just build").
+// `label` is the name in its file ("build" for "just build").
 export type Script = {
   readonly name: string;
   readonly command: string;
@@ -37,27 +34,18 @@ export type Script = {
   readonly label: string;
 };
 
-// A script as read, with the runner that runs a recipe or target
-// (none for package.json's, which its manager runs).
 type FoundScript = Script & { readonly runner: Runner | undefined };
 
-// What the scripts panel reads for one worktree: its scripts in file
-// order (package.json's, then the justfile's, then the Makefile's), the
-// files they were read from, the manager its lockfile picks (none
-// without a package.json), each script's use stats, and the project's
-// sort and manual order.
 export type ScriptsList = {
   readonly packageManager: PackageManager | null;
   readonly scripts: ReadonlyArray<Script>;
   readonly files: ReadonlyArray<string>;
   readonly usage: Readonly<Record<string, Usage.UseStat>>;
-  // A PackageScriptSortMode, or a mode a newer build stored.
+  // Can be a mode a newer build stored.
   readonly sort: string;
   readonly order: ReadonlyArray<string>;
 };
 
-// No package.json, justfile or Makefile. The panel reads this as "no
-// scripts", not as a failure.
 export class NoScripts extends Schema.TaggedError<NoScripts>()("NoScripts", {
   dir: Schema.String,
 }) {
@@ -70,9 +58,7 @@ export class NoScripts extends Schema.TaggedError<NoScripts>()("NoScripts", {
   }
 }
 
-// A script file that can't be read (permissions, a directory), or a
-// package.json that isn't a JSON object. Only when no other script file
-// reads: one that does hides the failure.
+// Raised only when no other script file reads.
 export class UnreadableScripts extends Schema.TaggedError<UnreadableScripts>()(
   "UnreadableScripts",
   {
@@ -88,21 +74,15 @@ export class UnreadableScripts extends Schema.TaggedError<UnreadableScripts>()(
   }
 }
 
-// A script `sm run` can't start: the worktree has none, none by that
-// name, or the tool that runs it (the manager its lockfile picks, just
-// or make) isn't on PATH.
 export class ScriptRefused extends Schema.TaggedError<ScriptRefused>()(
   "ScriptRefused",
   {
     reason: Schema.Literals(["no-scripts", "unknown-script", "no-tool"]),
     script: Schema.String,
-    // The worktree's path and name, its scripts and the files they come
-    // from.
     dir: Schema.String,
     worktree: Schema.String,
     scripts: Schema.Array(Schema.String),
     files: Schema.Array(Schema.String),
-    // The tool that runs the script, and whether the lockfile picked it.
     tool: Schema.String,
     byLockfile: Schema.Boolean,
   },
@@ -128,19 +108,12 @@ export class Scripts extends Context.Service<
       readonly projectId: string;
       readonly worktreePath: string;
     }) => Effect.Effect<ScriptsList, NoScripts | UnreadableScripts>;
-    // The project's sort and manual order alone, which no worktree's
-    // scripts are needed for.
     readonly arrangement: (projectId: string) => Effect.Effect<{
       readonly sort: string;
       readonly order: ReadonlyArray<string>;
     }>;
-    // The command that runs the worktree's script `script` with `extra`
-    // after it, the tool found on PATH: the manager its lockfile picks
-    // for a package.json script, just or make for a recipe or target.
-    // From a terminal a recipe can be named as two words (`just build`),
-    // which takes the first of `extra`, and `script` is the name it
-    // resolved to. With `inShell` the tool is found as the script shell
-    // finds it, for a command run as a line there.
+    // From a terminal a recipe can be two words (`just build`), which takes
+    // the first of `extra`. With `inShell` the tool is found as the script shell finds it.
     readonly command: (input: {
       readonly worktree: { readonly path: string; readonly name: string };
       readonly script: string;
@@ -154,8 +127,6 @@ export class Scripts extends Context.Service<
       },
       NoScripts | UnreadableScripts | ScriptRefused
     >;
-    // The scripts at the root of `dir`, in file order, and the files
-    // they were read from.
     readonly readScripts: (dir: string) => Effect.Effect<
       {
         readonly scripts: ReadonlyArray<Script>;
@@ -163,7 +134,6 @@ export class Scripts extends Context.Service<
       },
       NoScripts | UnreadableScripts
     >;
-    // Counts a run of the project's script.
     readonly recordRun: (
       projectId: string,
       script: string,
@@ -172,19 +142,15 @@ export class Scripts extends Context.Service<
       projectId: string,
       mode: PackageScriptSortMode,
     ) => Effect.Effect<void>;
-    // One worktree's scripts in their new order. Scripts it lacks
-    // (another branch's) stay stored, each right behind the nearest
-    // script it followed that this worktree has.
+    // Scripts it lacks (another branch's) stay stored, right behind the
+    // nearest script they followed.
     readonly arrange: (
       projectId: string,
       arranged: ReadonlyArray<string>,
     ) => Effect.Effect<void>;
-    // The manager the folder's lockfile picks, none without a
-    // package.json.
     readonly packageManager: (
       dir: string,
     ) => Effect.Effect<Option.Option<PackageManager>>;
-    // The scripts put on the launch row by hand.
     readonly launchRow: (
       projectId: string,
     ) => Effect.Effect<ReadonlyArray<string>>;
@@ -196,7 +162,6 @@ export class Scripts extends Context.Service<
   }
 >()("sm/engine/Scripts") {}
 
-// The sort a project without a saved one uses: most used first.
 const IMPLICIT_SORT = "frequent";
 
 const LOCKFILES: ReadonlyArray<readonly [string, PackageManager]> = [
@@ -219,10 +184,8 @@ const runArgs = (
   ...extra,
 ];
 
-// The script the positionals name and the args left for it. A script
-// is named whole ("just build" is one argument from the app), or, typed
-// in a terminal, as `sm run just build`: the runner and the recipe as
-// two words, unless package.json has a script called "just" itself.
+// From a terminal `sm run just build` names a recipe in two words, unless
+// package.json has a script called "just".
 function findScript<
   S extends { readonly name: string; readonly runner: Runner | undefined },
 >(
@@ -275,7 +238,6 @@ const make = Effect.gen(function* () {
   const shells = yield* Shells.Shells;
   const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
 
-  // The manager a package.json's lockfile picks, npm without one.
   const packageManager = (dir: string) =>
     Effect.forEach(
       LOCKFILES,
@@ -290,7 +252,6 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  // The manager, none without a package.json.
   const packageManagerOf = Effect.fn("Scripts.packageManager")(function* (
     dir: string,
   ) {
@@ -327,8 +288,6 @@ const make = Effect.gen(function* () {
         : Effect.void,
     ]);
 
-  // The parsers by file, package.json's first. Only package.json's can
-  // fail: the others take any text.
   const sources: ReadonlyArray<{
     readonly find: (files: ReadonlyArray<string>) => string | undefined;
     readonly parse: (text: string) => ReadonlyArray<Omit<FoundScript, "file">>;
@@ -347,11 +306,8 @@ const make = Effect.gen(function* () {
     { find: findMakefile, parse: parseMakefile },
   ];
 
-  // Every script the root of `dir` offers, package.json's first, then
-  // the justfile's recipes and the Makefile's targets, and the files
-  // they came from. A file that doesn't read or parse (a package.json
-  // caught mid-edit) is left out rather than hiding the others, and
-  // fails the read only when no other file is there.
+  // A file that doesn't parse (a package.json caught mid-edit) is left out
+  // rather than hiding the others.
   const readFound = Effect.fn("Scripts.readFound")(function* (dir: string) {
     const entries = yield* fs
       .readDirectory(dir)
@@ -367,7 +323,6 @@ const make = Effect.gen(function* () {
           const file = find(entries);
           if (file === undefined) return undefined;
           const at = path.join(dir, file);
-          // A directory by the name is no script file.
           if (yield* isDirectory(fs, at)) return undefined;
           return yield* fs.readFileString(at).pipe(
             Effect.mapError(
@@ -415,8 +370,6 @@ const make = Effect.gen(function* () {
     return { scripts: scripts.map(publicScript), files };
   });
 
-  // A mode a newer build stored is passed on, and an empty one is the
-  // default.
   const arrangement = Effect.fn("Scripts.arrangement")(function* (
     projectId: string,
   ) {

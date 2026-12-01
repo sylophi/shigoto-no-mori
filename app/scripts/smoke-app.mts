@@ -1,40 +1,8 @@
 #!/usr/bin/env node
-// Launches a packaged app and waits for its store to open, which only
-// the app's own host does (node:sqlite in Electron, not the terminal's
-// Bun). Twice, each on a data folder of its own: one that does not
-// exist yet, and one holding the empty store.db a launch that could not
-// open it can leave. The store is open once SQLite has made its
-// write-ahead log and the host its loopback file.
-//
-// Then, with APPLE_SIGNING_IDENTITY set (the updater installs only a
-// bundle signed by the installed app's team), the update an installed
-// app makes of itself: a copy of the build is the installed app, and a
-// copy re-signed under a newer version is the release a local release
-// list offers. The app stages it on its own first check. It consumes
-// the install request `sm update` writes into an app folder the swap
-// can't write, and comes back on the old version saying why. Then
-// Settings' "Restart to update", pressed the way the window's button
-// does (press-restart-to-update.mts), answers, and the installer swaps
-// the new bundle in and opens it again, on the same temporary data
-// folder.
-//
-// The release job runs it on the signed build, and locally it runs on a
-// test flavor's (`SM_FLAVOR=lab pnpm package`, app/lab/dev-app.md):
-//
-//   node scripts/smoke-app.mts "out/<app name>-darwin-arm64/<app name>.app"
-//
-// With --serve <port>, a test flavor's build is then left running on a
-// fresh data folder with its debugging port open there, for weblab to
-// attach to as to the dev app, until this script is stopped.
-//
-// With --update-installed <installed .app> <its data dir>, the step
-// before a cut instead (app/lab/release.md, gate 2): the app installed
-// on this machine, running and signed in, takes the build through
-// Restart to update (updateInstalled, below).
-//
-// It uses the build's own userData and logs folder, which a launch
-// creates, so run it where that build is not installed, and nuke a
-// test flavor's after (`<its binary> nuke --yes`).
+// Smoke-tests a packaged app: the store opens on a fresh and on an empty
+// data folder, and, with APPLE_SIGNING_IDENTITY set, it updates itself.
+// It uses the build's own userData and logs folder, so run it where that
+// build is not installed, and nuke a test flavor's after.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
@@ -68,12 +36,9 @@ import { leaveTestTemp, ownTestTemp } from "../../test/testTemp.mts";
 
 const OPEN_WITHIN_MS = 60_000;
 const QUIT_WITHIN_MS = 20_000;
-// The app's first check waits a minute out (main/electron/updater.ts),
-// then downloads and verifies.
+// The app's first check waits a minute out, then downloads and verifies.
 const STAGE_WITHIN_MS = 4 * 60_000;
 const RESTART_WITHIN_MS = 2 * 60_000;
-// The app --serve leaves up, by its main process, for the run's end to
-// quit first (quitServed).
 let serving: number | undefined;
 
 const argument = process.argv[2];
@@ -97,15 +62,9 @@ if (
   process.exit(2);
 }
 const bundle: string = argument;
-// The launches' temp files, the builds' own with them, in a folder of
-// this run's (../../test/testTemp.mts), and their git kept off this
-// repository and this machine's config (../../test/gitIsolation.ts).
 ownTestTemp("smoke");
 isolateGit();
-// However the smoke ends (a signal, a crash, a failure), every app it
-// started ends, those the installer opened through LaunchServices too
-// (`own`, ../../test/testProcesses.mts), and then the run's folder goes: a
-// signal ends the smoke with no exit handlers, ownTestTemp's among them.
+// A signal ends the smoke with no exit handlers, ownTestTemp's among them.
 onRunEnd(() => {
   if (serving !== undefined) quitServed(serving);
   endAll();
@@ -116,9 +75,7 @@ const executableIn = (app: string) => join(app, "Contents", "MacOS", appName);
 const logs = join(homedir(), "Library", "Logs", appName);
 
 const sizeOf = (path: string) => (existsSync(path) ? statSync(path).size : 0);
-// Where each log stood as the smoke started: a failure shows what this
-// run added, not another run's lines (the installed app's, on
-// --update-installed).
+// A failure shows only what this run added to each log.
 const logsAtStart = new Map(
   ["main.log", "host-trace.log"].map((file) => {
     const path = join(logs, file);
@@ -145,7 +102,6 @@ function printLogs(dataDir?: string): void {
   for (const path of files) {
     if (!existsSync(path)) continue;
     const text = readFileSync(path);
-    // A log rotated since is read whole.
     const from = logsAtStart.get(path) ?? 0;
     const added = text.subarray(from <= text.length ? from : 0).toString();
     console.log(`--- ${path}${logsAtStart.has(path) ? " (this run's)" : ""}`);
@@ -160,11 +116,9 @@ async function stop(pid: number, exited: () => boolean): Promise<void> {
   await until(exited, QUIT_WITHIN_MS);
 }
 
-// Quits the served app as stop() does, through its main process, which
-// closes its host: ended with the rest of its tree, the host goes first,
-// and the app reads that as a crash and starts another. A run's end
-// can't wait on the event loop, which reaps an exited child, so ps
-// reads it gone or a zombie.
+// Through its main process: ended with the rest of its tree, the host goes
+// first and the app restarts it as a crash. Synchronous, as a run's end
+// can't wait on the event loop to reap the child.
 function quitServed(pid: number): void {
   signalIfAlive(pid, "SIGTERM");
   const deadline = Date.now() + QUIT_WITHIN_MS;
@@ -225,8 +179,8 @@ const versionOf = (app: string) =>
     { encoding: "utf8" },
   ).trim();
 
-// A version above `version` on the same line: a prerelease gains a
-// field (3.1.0-beta.1 to 3.1.0-beta.1.1), a full release a patch.
+// A prerelease gains a field (3.1.0-beta.1 to 3.1.0-beta.1.1), a full
+// release a patch.
 function newerThan(version: string): string {
   if (version.includes("-")) return `${version}.1`;
   const [major, minor, patch] = version.split(".").map(Number);
@@ -251,8 +205,6 @@ const statusIn = (dataDir: string): AppStatus | null => {
   }
 };
 
-// A copy of `build` signed again under `version`, zipped in `root` as
-// a release's asset, and a local release list offering it.
 async function serveRelease(
   build: string,
   version: string,
@@ -260,8 +212,8 @@ async function serveRelease(
   root: string,
 ) {
   const release = join(root, "release", `${appName}.app`);
-  // Only the outer bundle is signed again, as its Info.plist changed.
-  // Its nested code keeps the build's signatures.
+  // Only the outer bundle is re-signed. Its nested code keeps the build's
+  // signatures.
   execFileSync("ditto", [build, release]);
   execFileSync("plutil", [
     "-replace",
@@ -315,8 +267,7 @@ async function serveRelease(
   return { url: `http://127.0.0.1:${port}/releases`, server };
 }
 
-// Whether an app started after `since` published its loopback.json
-// (an earlier app can leave its own behind).
+// An earlier app can leave its own loopback.json behind.
 function loopbackSince(dataDir: string, since: number): Promise<boolean> {
   const loopback = join(dataDir, "loopback.json");
   return until(
@@ -325,13 +276,10 @@ function loopbackSince(dataDir: string, since: number): Promise<boolean> {
   );
 }
 
-// Settings' "Restart to update", pressed as the window's button does
-// (press-restart-to-update.mts): its answer, or why it failed.
 function pressRestartToUpdate(dataDir: string): string | null {
   const pressed = spawnSync(
     "bun",
     [join(import.meta.dirname, "press-restart-to-update.mts"), dataDir],
-    // Long enough for a busy app's dialog to be answered.
     { encoding: "utf8", timeout: RESTART_WITHIN_MS },
   );
   if (pressed.error !== undefined) {
@@ -373,15 +321,13 @@ async function update(identity: string) {
   child.once("exit", () => {
     exited = true;
   });
-  // The apps the installer opened, through LaunchServices: no children
-  // of ours, found by their executable.
+  // Opened by the installer through LaunchServices, so not our children.
   const opened = new Set<number>();
   const noteOpened = (pid: number) => opened.add(own(pid));
   const fail: (message: string) => never = (message) => {
     printLogs(dataDir);
     throw new Error(`the update: ${message}`);
   };
-  // Until the app publishes `kind` (or an error), or `gone` says it went.
   const untilState = async (kind: string, gone: () => boolean) => {
     await until(() => {
       const state = statusIn(dataDir)?.state.kind;
@@ -405,9 +351,8 @@ async function update(identity: string) {
       `the update: the app staged ${next} in ${Date.now() - started} ms`,
     );
 
-    // As `sm update` asks a running app (written whole, then renamed in),
-    // into a folder the swap can't write: the installer's reason must
-    // reach the app it brings back.
+    // Into a folder the swap can't write: the installer's reason must reach
+    // the app it brings back.
     const request = join(dataDir, "updater-request.json");
     chmodSync(installedDir, 0o555);
     writeFileSync(
@@ -449,14 +394,10 @@ async function update(identity: string) {
       `the update: a swap that couldn't write came back as ${version}, saying "${failed.state.message}"`,
     );
 
-    // The installer opened it with the data folder alone, so its first
-    // check, a minute in, would ask the real feed and drop the staged
-    // update. Started again on the local list before then, it has the
-    // update ready from the start. Then Settings' button is pressed, the
-    // way the window presses it.
+    // The installer opened it without the local release list, so its first
+    // check would ask the real feed and drop the staged update.
     await stop(failed.pid, () => !isAlive(failed.pid));
-    // Gone, so the end has no pid of it to stop: another process may
-    // take the number.
+    // Gone, so the end must not stop a pid another process may take.
     opened.delete(failed.pid);
     const startedAt = Date.now();
     const again = spawn(executableIn(installed), [], {
@@ -467,8 +408,7 @@ async function update(identity: string) {
       },
       stdio: "inherit",
     });
-    // No pid is a spawn that failed: none to wait on, and stopping pid 0
-    // would signal the smoke's own group.
+    // Stopping pid 0 would signal the smoke's own group.
     const { pid } = again;
     if (pid === undefined) fail("the app didn't start again");
     noteOpened(pid);
@@ -531,7 +471,6 @@ async function update(identity: string) {
   }
 }
 
-// The pid of a process running `executable`, if one is.
 function runningFrom(executable: string): number | null {
   const line = execFileSync("ps", ["-axo", "pid=,command="], {
     encoding: "utf8",
@@ -542,14 +481,9 @@ function runningFrom(executable: string): number | null {
   return line === undefined ? null : Number.parseInt(line, 10);
 }
 
-// The step before a cut (app/lab/release.md, gate 2): the app installed
-// on this machine, signed in on its own data folder, takes the candidate
-// `bundle` through Settings' button and comes back on it, signed in. The
-// candidate is built as the next version up from the installed one, so
-// the release cut after it is still an update, and offered from a local
-// release list the app is started on. The installer reopens it on that
-// list too (updater/methods.ts carries the stand-ins on), so however the
-// smoke ends, it quits the app and opens it again on the real feed.
+// The step before a cut (app/lab/release.md, gate 2). The installer reopens
+// the app on the local release list too, so however the smoke ends, it
+// reopens the app on the real feed.
 async function updateInstalled(
   identity: string,
   installed: string,
@@ -558,7 +492,7 @@ async function updateInstalled(
   const version = versionOf(installed);
   const next = newerThan(version);
   // The app reads its version from the bundle's package.json, which a
-  // signature can't change: the build has to be made at it.
+  // signature can't change.
   if (versionOf(bundle) !== next) {
     throw new Error(
       `the build is ${versionOf(bundle)}: make it as ${next} (pnpm -C app pkg set version=${next} before packaging)`,
@@ -568,8 +502,7 @@ async function updateInstalled(
   const binary = readdirSync(resources).find((name) => /^sm\w*$/.test(name));
   if (binary === undefined) throw new Error(`no sm binary in ${resources}`);
   const signedIn = () => {
-    // On the app's own data folder: the run's config folder holds no
-    // pointer to it.
+    // The run's config folder holds no pointer to the app's data folder.
     const devices = spawnSync(join(resources, binary), ["--json", "devices"], {
       encoding: "utf8",
       env: { ...process.env, SHIGOMORI_DATA_DIR: dataDir },
@@ -587,7 +520,6 @@ async function updateInstalled(
   if (!signedIn()) fail("the installed app isn't signed in");
   const root = realpathSync(mkdtempSync(join(tmpdir(), "sm-candidate-")));
   const { url, server } = await serveRelease(bundle, next, identity, root);
-  // Once quit here, the app is owed a start on the real feed.
   let owed = false;
   const forgetOwed = onRunEnd(() => {
     if (owed) {
@@ -597,8 +529,7 @@ async function updateInstalled(
     }
   });
   try {
-    // Quit as the menu's Quit does (a busy app asks first), and started
-    // again on the local release list.
+    // A busy app asks first.
     execFileSync("osascript", [
       "-e",
       `tell application id "${bundleIdOf(installed)}" to quit`,
@@ -660,21 +591,17 @@ async function updateInstalled(
   }
 }
 
-// The installed app started as the Dock starts it, on launchd's
-// environment and what `--env` adds. `open` hands the app its caller's
-// environment, and the app keeps launchd's variables of it, TMPDIR
-// among them, through every relaunch after, the installer's too: the
-// smoke's TMPDIR, a folder of this run's, would outlive the run there,
-// and every temporary folder the app makes would fail.
+// `open` hands the app its caller's environment, and the app keeps
+// launchd's variables of it, TMPDIR among them, through every relaunch.
+// The smoke's TMPDIR would outlive the run there.
 function openInstalled(installed: string, ...args: string[]): void {
   execFileSync("/usr/bin/open", ["-a", installed, ...args], { env: {} });
 }
 
-// Quit as the menu's Quit does, and opened with no stand-ins.
 async function reopenOnRealFeed(installed: string, dataDir: string) {
   const byHand = `quit ${installed} and open it again, so it checks the real feed`;
   try {
-    // By its executable: the status can still name the app before.
+    // The status can still name the app before.
     const running =
       runningFrom(executableIn(installed)) ?? statusIn(dataDir)?.pid;
     if (running !== undefined && isAlive(running)) {
@@ -682,7 +609,6 @@ async function reopenOnRealFeed(installed: string, dataDir: string) {
         "-e",
         `tell application id "${bundleIdOf(installed)}" to quit`,
       ]);
-      // A busy app asks first.
       if (!(await until(() => !isAlive(running), STAGE_WITHIN_MS))) {
         console.error(`the installed app didn't quit: ${byHand}`);
         return;
@@ -712,7 +638,6 @@ await launch("a data folder holding an empty store.db", (dataDir) => {
   mkdirSync(dataDir);
   writeFileSync(join(dataDir, "store.db"), "");
 });
-// Up on a data folder of its own, the port open, until stopped.
 async function serve(port: string) {
   const root = mkdtempSync(join(tmpdir(), "sm-serve-"));
   const dataDir = join(root, "data");
@@ -723,13 +648,11 @@ async function serve(port: string) {
       SHIGOMORI_DEBUG_PORT: port,
     },
     stdio: "inherit",
-    // A group of its own, with its host: a terminal's Ctrl-C reaches
-    // the smoke alone, whose run end quits the app.
+    // A group of its own: a terminal's Ctrl-C reaches the smoke alone,
+    // whose run end quits the app.
     detached: true,
   });
   serving = child.pid;
-  // Until stopped: a signal ends the app, and the run's folder, with the
-  // run (the run end above).
   const stopped = new Promise<void>((resolve) =>
     child.once("exit", () => resolve()),
   );

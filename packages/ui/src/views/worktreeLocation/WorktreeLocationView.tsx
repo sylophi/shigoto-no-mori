@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Skeleton } from "../../primitives/skeleton.tsx";
 import { PAGE_BODY } from "../shared/PageShellView.tsx";
 
-// The one scroll box every state of the page renders into.
 export function LocationPaneView({ children }: { children: ReactNode }) {
   return (
     <div className={PAGE_BODY}>

@@ -1,7 +1,3 @@
-// Files git would replace or delete without a word: a hard reset keeps
-// them in its snapshot, a fast-forward leaves them where they are, a
-// pop takes the stash it was asked for, a sync leaves another
-// program's merge be, and a discard it can't finish doesn't start.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "../src/canonicalPath.ts";
@@ -55,8 +51,8 @@ it("a fast-forward refuses to replace an ignored file the upstream starts tracki
   assert.equal(readFileSync(local, "utf8"), "mine\n");
 });
 
-// Another worktree stashes between the pop's look at the list and its
-// apply, which moves every stash's place down one.
+// Another worktree's stash between the pop's list and its apply moves every
+// stash's place down one.
 it("a pop applies and drops the stash it was asked for after another was pushed", async () => {
   const repo = box.repo("repo", { "a.txt": "a\n", "b.txt": "b\n" });
   writeFileSync(join(repo, "a.txt"), "asked for\n");
@@ -87,8 +83,6 @@ exec "${real}/git" "$@"`,
   assert.equal(box.git(repo, "stash", "list").trim().split("\n").length, 1);
 });
 
-// Another program merges, stops on a conflict and starts resolving it
-// while the sync fetches.
 it("a sync leaves alone a merge another program stopped in during its fetch", async () => {
   const upstream = box.repo("upstream", { "a.txt": "a\n" });
   const clone = join(dirname(upstream), "clone");

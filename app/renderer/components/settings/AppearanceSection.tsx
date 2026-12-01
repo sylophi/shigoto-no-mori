@@ -12,8 +12,6 @@ import { AppearanceSectionView } from "@shigomori/ui/views/settings/AppearanceSe
 import { ThemePicker } from "./ThemePicker";
 import { VillageLifeSetting } from "./VillageLifeSetting";
 
-// The appearance settings (AppearanceSectionView), with the palette
-// picks and village life bound to their own reads.
 export function AppearanceSection({
   lightTheme,
   onLightThemeChange,
@@ -74,8 +72,7 @@ export function AppearanceSection({
           disabled={!props.doubutsu}
         />
       }
-      // Desktop only: the villager data it needs lives in this device's
-      // data dir.
+      // Desktop only: the villager data lives in this device's data dir.
       villageLife={
         hasLocalHost && (
           <VillageLifeSetting

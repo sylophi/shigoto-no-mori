@@ -16,29 +16,20 @@ import { type CommandError, exec, stderrOf } from "./processes.ts";
 import { keptAnswers } from "./keptAnswers.ts";
 import { terrierProjectId } from "./terrierId.ts";
 
-// Terrier (github.com/dittofleet/terrier) is an external registry of
-// repo paths, listed as projects beside the registry's own while the
-// device's `terrier` setting is on. `terrier ls --json` is all this
-// reads, and `terrier add` and `terrier rm` by path all it writes, so
-// terrier's version doesn't matter, only whether that output still has
-// the shape read here.
+// Only `terrier ls --json` is read, and `terrier add` and `terrier rm` by path
+// written, so terrier's version doesn't matter, only that output's shape.
 
-// Why the setting is on and no terrier projects are listed: the words
-// a warning and doctor use.
 type TerrierTrouble = {
   readonly summary: string;
   readonly advice: string;
 };
 
 export type TerrierListing = {
-  // Absolute paths, in terrier's order.
   readonly paths: ReadonlyArray<string>;
-  // None while the setting is off, or when the registry was read.
   readonly trouble: Option.Option<TerrierTrouble>;
 };
 
-// The project a terrier repo lists as, under an id minted from its
-// path, so every process agrees on it without storing it.
+// The id is minted from the path, so every process agrees on it without storing it.
 export type TerrierProject = {
   readonly id: string;
   readonly name: string;
@@ -46,7 +37,6 @@ export type TerrierProject = {
   readonly source: "terrier";
 };
 
-// terrier refused an add or a rm, in its words.
 export class TerrierRefused extends Schema.TaggedError<TerrierRefused>()(
   "TerrierRefused",
   {
@@ -64,27 +54,21 @@ export class Terrier extends Context.Service<
   Terrier,
   {
     readonly listing: Effect.Effect<TerrierListing>;
-    // Whether terrier is installed, and whether `terrier ls --json`
-    // answers in the shape read here: the Settings toggle's readiness.
     readonly readiness: Effect.Effect<TerrierReadiness>;
-    // Registers a repo in terrier. Already registered is a success there.
+    // Already registered is a success in terrier.
     readonly add: (path: string) => Effect.Effect<void, TerrierRefused>;
-    // Unregisters the repo terrier lists at `path`.
     readonly remove: (path: string) => Effect.Effect<void, TerrierRefused>;
-    // The next ask reads terrier again, for a toggle just flipped.
     readonly invalidate: Effect.Effect<void>;
   }
 >()("sm/engine/Terrier") {}
 
-// Why `terrier ls --json` couldn't be read.
 class TerrierUnreadable extends Schema.TaggedError<TerrierUnreadable>()(
   "TerrierUnreadable",
   { reason: Schema.String },
 ) {}
 
-// A missing `projects` or a row without `path` is an error rather than
-// an empty list, so a terrier whose output changed shape says so
-// instead of quietly listing nothing. Rows' other fields are terrier's.
+// A missing `projects` or a row without `path` is an error, so a terrier whose
+// output changed shape says so instead of quietly listing nothing.
 const parseListing = (
   stdout: string,
 ): Effect.Effect<ReadonlyArray<string>, TerrierUnreadable> => {
@@ -92,8 +76,7 @@ const parseListing = (
   try {
     doc = JSON.parse(stdout);
   } catch (error) {
-    // Go's encoding/json words for the commonest case, output that isn't
-    // JSON at all.
+    // Go's encoding/json words for output that isn't JSON at all.
     const first = stdout.trimStart()[0];
     return Effect.fail(
       new TerrierUnreadable({
@@ -132,11 +115,9 @@ const parseListing = (
   return Effect.succeed(paths);
 };
 
-// The last element of a path, as Go's filepath.Base takes it.
 const baseName = (path: string) => lastSegment(path) || "/";
 
-// Why `terrier ls --json` didn't answer, in Go's words for an exit and
-// a kill.
+// In Go's words for an exit and a kill.
 const failureOf = (error: CommandError) => {
   if (error.exitCode !== null) return `exit status ${error.exitCode}`;
   return error.reason === "timed-out"
@@ -152,9 +133,7 @@ const trouble = (summary: string, advice: string): TerrierListing => ({
   trouble: Option.some({ summary, advice }),
 });
 
-// The projects terrier adds to `registered`: one per path the registry
-// doesn't hold, by name then path. The manual order goes over the
-// merged list afterwards.
+// By name then path. The manual order goes over the merged list afterwards.
 export function terrierProjects(
   registeredPaths: ReadonlySet<string>,
   paths: ReadonlyArray<string>,
@@ -182,8 +161,7 @@ const make = Effect.gen(function* () {
   const { expandHome, binaryName } = yield* Paths.Paths;
   const { isAbsolute } = yield* Path.Path;
 
-  // What `terrier ls --json` answered, toggle or not. The listing runs
-  // before every command, so a wedged terrier is ended.
+  // The listing runs before every command, so a wedged terrier is ended.
   const probe = exec("terrier", ["ls", "--json"], {
     timeout: "10 seconds",
   }).pipe(
@@ -218,8 +196,7 @@ const make = Effect.gen(function* () {
         `Run \`terrier ls --json\` by hand to see what it says, and update ${binaryName} if its output changed.`,
       );
     }
-    // Home-expanded and absolute, never resolved against the working
-    // directory, which differs between the app and a shell.
+    // Never resolved against the working directory, which differs between the app and a shell.
     const paths = listed.paths.flatMap((path) => {
       const expanded = expandHome(path);
       return isAbsolute(expanded) ? [expanded] : [];
@@ -227,18 +204,13 @@ const make = Effect.gen(function* () {
     return { paths, trouble: Option.none() };
   };
 
-  // terrier's answer is kept briefly, so a listing's several asks share
-  // one spawn and a long-lived host still sees terrier change. The switch
-  // is read on every ask, so a view re-read as it flips lists the
-  // projects it brings or takes.
-  // Invalidating it also drops a probe under way, which may have
-  // started before terrier was installed or its toggle flipped.
+  // Kept briefly, so a listing's several asks share one spawn and a long-lived
+  // host still sees terrier change. Invalidating it also drops a probe under
+  // way, which may have started before terrier was installed or its toggle flipped.
   const cache = yield* keptAnswers((_: void) => probe, "10 seconds");
   const answered = cache.get(undefined);
   const invalidate = cache.invalidate(undefined);
 
-  // A write is read back by the next ask, so a project added or removed
-  // right after lists as terrier now does.
   const write = (verb: "add" | "rm", path: string) =>
     exec("terrier", [verb, "--", path], { timeout: "10 seconds" }).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),

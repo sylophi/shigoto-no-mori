@@ -1,13 +1,3 @@
-// The one way a device is drawn: its icon as a glyph (DeviceGlyphView),
-// that glyph after its connection dot to lead a name (DeviceLeadView), and
-// that glyph on a tinted tile in the device's connection tone
-// (DeviceMarkView). Every surface that stands for a machine (the sidebar's
-// badges, the filter pills, the device tabs and chips, the settings
-// list, the account page, the pull flow's two ends) draws through
-// these, so a machine looks the same everywhere and a picked icon
-// lands everywhere at once. The icon comes from the device's own
-// answer (packages/contracts/src/deviceIcon.ts), never from guessing at the
-// name or the platform here.
 import {
   Apple,
   Bird,
@@ -54,9 +44,8 @@ import {
 } from "../../primitives/status-dot.tsx";
 import { cn } from "../../lib/utils.ts";
 
-// A small box (a Mac mini, a NUC): lucide has no such glyph, so this is
-// one drawn in its style, a low slab with a status light and a
-// tabletop line so it reads beside the others at 14px.
+// lucide has no small box (a Mac mini, a NUC), so this one is drawn in its
+// style.
 function Mini({ className, ...props }: LucideProps) {
   return (
     <svg
@@ -115,9 +104,6 @@ const GLYPH: Record<DeviceIcon, ComponentType<LucideProps>> = {
   gamepad: Gamepad2,
 };
 
-// The bare glyph, sized by the caller like any lucide icon. Decorative
-// by default: the name beside it carries the meaning, and a mark that
-// stands alone labels itself.
 export function DeviceGlyphView({
   icon,
   className,
@@ -127,12 +113,6 @@ export function DeviceGlyphView({
   return <Glyph aria-hidden className={cn("shrink-0", className)} {...props} />;
 }
 
-// The lead every name-bearing device row shares (the chips, the tabs,
-// the filter pills, the settings list): the device's connection dot,
-// then its glyph, then the name the caller sets beside it. Dot first,
-// so the row scans as state, identity, name, the order a list of rows
-// is read down. No tone (this device, which has no connection to
-// show) is the bare glyph.
 export function DeviceLeadView({
   icon,
   tone,
@@ -140,8 +120,6 @@ export function DeviceLeadView({
 }: {
   icon: DeviceIcon;
   tone?: StatusTone | null;
-  // "xs" for a lead inside an xs control (the sidebar's filter pills),
-  // where the row's own glyphs are a step smaller.
   size?: "xs" | "sm";
 }) {
   return (
@@ -160,10 +138,7 @@ export function DeviceLeadView({
   );
 }
 
-// The glyph on a tile washed in the device's connection tone, drawn
-// through the shared TONE_PILL table so a mark and a dot can never
-// disagree about a machine. Two sizes: the row badge the sidebar wears
-// and the avatar that anchors a row on the account page.
+// Through the shared TONE_PILL table, so a mark and a dot can never disagree.
 export function DeviceMarkView({
   icon,
   tone,

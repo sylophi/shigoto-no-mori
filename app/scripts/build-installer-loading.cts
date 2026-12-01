@@ -1,11 +1,5 @@
-// Renders the card the Windows installer shows while it works
-// (scripts/package-windows.mts, vpk's splash image) to a looping GIF.
-//
-//   pnpm installer:loading
-//
-// Painted from scripts/installer-loading.html (lib/artWindow.mts).
-// Re-run this after a doubutsu palette change. ffmpeg, which has to be
-// on PATH, makes the GIF from the frames.
+// Renders the Windows installer's splash card to a looping GIF. Re-run
+// after a doubutsu palette change. Needs ffmpeg on PATH.
 const {
   spawnSync,
 }: typeof import("node:child_process") = require("node:child_process");
@@ -23,8 +17,7 @@ const {
 
 const OUT = join(dirname(__dirname), "assets", "installer-loading.gif");
 
-// One loop of the stripes at the app's own pace (ac-stripe-slide's
-// 0.6s).
+// One loop of the stripes at the app's own pace (ac-stripe-slide's 0.6s).
 const FPS = 20;
 const FRAMES = 0.6 * FPS;
 
@@ -43,8 +36,8 @@ paintArt("installer-loading.html", { width: 420, height: 232 }, async (win) => {
         await capture(win, frame === 0 ? 400 : 60),
       );
     }
-    // One palette for the whole loop and no dither, so what holds still
-    // is the same pixels in every frame.
+    // One palette and no dither, so what holds still is the same pixels in
+    // every frame.
     const { status } = spawnSync(
       "ffmpeg",
       [

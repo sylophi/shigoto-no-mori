@@ -4,8 +4,7 @@ import { WorktreeScopedPayloadSchema } from "./payloads.ts";
 import { GitRefNameSchema } from "./project.ts";
 import { CommitHashSchema, WorktreeSchema } from "./worktree.ts";
 
-// Not what the page ticks from (it keeps its own picks), but it tells a
-// staged addition from an untracked file.
+// Tells a staged addition from an untracked file.
 const StagedStateSchema = Schema.Literals(["none", "partial", "all"]);
 export type StagedState = typeof StagedStateSchema.Type;
 
@@ -64,8 +63,7 @@ const PathListSchema = Schema.Array(RepoRelPathSchema).check(
 );
 
 // The old path first for a rename. `untracked` comes from the caller's
-// status row: an empty diff can't tell (a staged edit reverted in the
-// tree is empty too).
+// status row, since an empty diff can't tell.
 export const FileDiffPayloadSchema = Schema.Struct({
   ...WorktreeScopedPayloadSchema.fields,
   paths: PathListSchema,
@@ -121,7 +119,6 @@ export const DiscardChangesPayloadSchema = Schema.Struct({
 });
 
 export const DiscardChangesResultSchema = Schema.Struct({
-  // For restoreDiscard.
   snapshot: CommitHashSchema,
   worktree: WorktreeSchema,
 });
@@ -161,7 +158,6 @@ export const StashChangesPayloadSchema = Schema.Struct({
   message: Schema.optional(Schema.String),
 });
 
-// `drop` makes it a pop.
 export const ApplyStashPayloadSchema = Schema.Struct({
   ...WorktreeScopedPayloadSchema.fields,
   hash: CommitHashSchema,

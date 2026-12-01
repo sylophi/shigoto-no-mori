@@ -8,8 +8,6 @@ import type { ClientFormState } from "@shigomori/ui/lib/settingsForm.ts";
 import { useApi } from "@/lib/runtime/pageApi";
 import { changedKeys } from "@shigomori/ui/hooks/useDirtyForm.ts";
 
-// Appearance saves through the client-scoped store, each key omitted
-// at its default.
 function toClientConfig(state: ClientFormState): ClientConfig {
   return {
     theme: storedClientSetting("theme", state.theme),
@@ -57,16 +55,13 @@ function toClientConfig(state: ClientFormState): ClientConfig {
       "inlineWorktrees",
       state.inlineWorktrees,
     ),
-    // Only an action bound off its default is stored, so none is nothing.
     keybindings:
       Object.keys(state.keybindings).length > 0 ? state.keybindings : undefined,
   };
 }
 
-// This window's settings, as a patch of the keys the form changed from
-// what it last saved (`saved`), so a form seeded while a read was
-// failing, or before another window changed a key, never writes back
-// what it did not change.
+// A patch of only the keys the form changed, so a form seeded while a read
+// was failing, or before another window changed a key, never writes it back.
 export function useSettingsSave() {
   const page = useApi();
   const registry = useRegistry();
@@ -80,8 +75,7 @@ export function useSettingsSave() {
     }): Promise<void> => {
       const changed = changedKeys(toClientConfig(saved), toClientConfig(state));
       if (Object.keys(changed).length === 0) return;
-      // A pick or a rotation saved here starts a timed rotation's
-      // period over.
+      // A pick or a rotation saved here restarts a timed rotation's period.
       const restartsRotation = [
         "lightTheme",
         "darkTheme",

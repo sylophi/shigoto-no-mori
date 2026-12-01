@@ -1,6 +1,3 @@
-// The branch's base where it is named (the Git section's history line,
-// the Git page's base line): another pick sets it, the primary branch
-// clears it.
 import { BranchCombobox } from "@/components/shared/BranchCombobox";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useSetBase } from "@/hooks/worktrees/useWorktreeMutations";
@@ -12,8 +9,6 @@ import {
 } from "@shigomori/ui/lib/worktreeTitle.ts";
 import { INLINE_BRANCH_PICKER } from "@shigomori/ui/views/shared/BranchComboboxView.tsx";
 
-// Not while an open pull request says what the branch merges into, nor
-// on a peer that takes no commands from here: the base is only named.
 export function useCanSetBase(worktree: Worktree): boolean {
   const { canCommand } = useCommandAccess();
   const { data: prs } = useProjectPullRequests(worktree.projectId);
@@ -26,13 +21,11 @@ export function BaseBranchPicker({
   base,
 }: {
   worktree: Worktree;
-  // The ref the branch's history is read against, until the row says.
   base: string;
 }) {
   const setBase = useSetBase();
-  // The row answers the set with the base it resolved to, so a pick
-  // that changes nothing (the primary branch by another name) shows
-  // what is in force.
+  // The row answers with the base it resolved to, so a pick that changes nothing
+  // (the primary branch by another name) shows what is in force.
   const shown = setBase.isPending
     ? (setBase.variables.base ?? base)
     : (baseRefOf(worktree) ?? base);

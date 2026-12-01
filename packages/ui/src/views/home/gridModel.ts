@@ -1,6 +1,3 @@
-// The home page's grid, worked out from what the sidebar and the
-// palette already build: the list's project rows under their owners,
-// and per project where its tile lands and what its work comes to.
 import type { GroupWork } from "./ProjectGridView.tsx";
 import { worktreeLastActivityAt } from "@shigomori/contracts/schemas";
 import {
@@ -16,7 +13,6 @@ import type { ProjectListArgs } from "../sidebar/buildSidebarRows.ts";
 
 export type GridInput = ProjectListArgs & {
   deviceBadges: ReadonlyMap<string, SidebarDeviceBadge>;
-  // recordWorktreeVisit's record by row key.
   visits: Record<string, number>;
 };
 
@@ -48,7 +44,6 @@ export function buildGrid({
   };
 }
 
-// Each project group's work, by the group key its tile goes by.
 function workByGroup(
   groups: ReadonlyMap<string, ProjectGroupEntries>,
 ): Map<string, GroupWork> {

@@ -1,5 +1,3 @@
-// A script's row (ScriptRowView), run and stopped on the worktree's
-// host, its output a click away.
 import { useScriptRunner } from "@/hooks/scripts/useScriptRunner";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import type { ScriptSlot } from "@/store/scriptSlot";

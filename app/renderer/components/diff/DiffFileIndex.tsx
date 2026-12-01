@@ -12,12 +12,10 @@ import {
 } from "@shigomori/ui/views/diff/DiffFileIndexView.tsx";
 import { usePhoneLayout } from "@/hooks/ui/useViewport";
 
-// A row's height until it is measured: a line of text-xs and the jump
-// button's padding, or a phone's touch target (phone.css).
+// A line of text-xs plus the jump button's padding, or a phone's touch target.
 const ROW_HEIGHT_HINT = 24;
 const PHONE_ROW_HEIGHT_HINT = 44;
-// The list's p-1 sets every row 4px below where the window counts it,
-// so a row revealed at the bottom edge needs that much more scroll.
+// The list's p-1 sets every row 4px below where the window counts it.
 const LIST_PADDING = 4;
 
 type Props = Omit<
@@ -25,14 +23,8 @@ type Props = Omit<
   "query" | "onQueryChange" | "listRef" | "rowWindow"
 >;
 
-// The diff's file list with only the rows near its view in the DOM. A
-// changes list runs to tens of thousands of rows when a build folder or
-// a node_modules isn't ignored, and a checkbox, a tooltip and two
-// buttons for every one of them would hold the window for seconds and
-// take gigabytes.
-//
-// It holds the filter, since the window is over the rows the filter
-// leaves.
+// Virtualized: a changes list runs to tens of thousands of rows when a build
+// folder or node_modules isn't ignored.
 export function DiffFileIndex(props: Props) {
   const { entries, activeKey } = props;
   const [query, setQuery] = useState("");
@@ -48,10 +40,8 @@ export function DiffFileIndex(props: Props) {
     getItemKey: (index) => matches[index]?.key ?? index,
   });
 
-  // Keep the highlighted row on screen: past a screenful the list is
-  // taller than its view, and find moves the pane to a file whose row
-  // may be out of it. "auto" is the least scroll that shows the row, so
-  // a row in view stays put.
+  // Find can move the pane to a file whose row is out of view. "auto" is
+  // the least scroll, so a row in view stays put.
   const reveal = useEffectEvent(() => {
     const index = matches.findIndex((entry) => entry.key === activeKey);
     if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" });

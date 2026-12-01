@@ -1,8 +1,3 @@
-// The shared settings as this device holds them: one document, the
-// same on every device once they have talked
-// (lib/remote/sharedSettingsSync.ts keeps it level and owns the write
-// path), as the local copy streams it (sharedSettings:watch): this
-// machine's host's, or in the web client the tab's own.
 import { useAtomValue } from "@effect/atom-react";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
@@ -33,10 +28,8 @@ const docOf = (
 ): SharedSettingsDoc | undefined =>
   AsyncResult.isSuccess(result) ? result.value : undefined;
 
-// One string setting out of the document (undefined key: no setting to
-// read). Selected, so an observer re-renders when its own setting moves
-// and not on every pick made anywhere: the sidebar holds one of these
-// per project row, and the document moves on peer traffic.
+// Selected so an observer re-renders only when its own setting moves: the
+// sidebar holds one per project row, and the document moves on peer traffic.
 export function useSharedStringSetting(
   key: string | undefined,
 ): string | undefined {
@@ -48,10 +41,8 @@ export function useSharedStringSetting(
   });
 }
 
-// A reading over the whole document, for a setting spread over many
-// keys. Selected like the one above, and a reading equal to the last
-// (a sorted list read again) is handed back as the last one, so an
-// observer re-renders only when it moved.
+// A reading equal to the last is handed back as the last one, so an observer
+// re-renders only when it moved.
 export function useSharedSettingsView<T>(
   select: (doc: SharedSettingsDoc) => T,
 ): T | undefined {
@@ -67,10 +58,9 @@ export function useSharedSettingsView<T>(
   });
 }
 
-// Whether the local copy has been read. Until then an unset setting and
-// an unread one look alike, and a surface that acts on the difference
-// holds off. A read that failed says so and keeps it off, since a write
-// over a document never read would replace what is stored.
+// Until read, an unset setting and an unread one look alike. A failed read
+// keeps it off, since a write over a document never read would replace what
+// is stored.
 export function useSharedSettingsSettled(): boolean {
   const result = useAtomValue(sharedSettingsAtom(useApi().deviceId));
   const failure = AsyncResult.isFailure(result)
@@ -84,8 +74,6 @@ export function useSharedSettingsSettled(): boolean {
   return AsyncResult.isSuccess(result);
 }
 
-// The writer for one key (undefined: nothing to write to, a no-op).
-// Applies right away, and the local copy's view follows it.
 export function useSetSharedSetting(
   key: string | undefined,
   errorTitle: string,
@@ -97,10 +85,8 @@ export function useSetSharedSetting(
       writeSharedSetting(api, registry, write.key, write.value),
     meta: { errorTitle },
   });
-  // `onFailed` lets a caller take back what it showed ahead of the
-  // write. Passed to `mutate`, not `useMutation`, so only the latest
-  // write's failure runs it and an older one can't take back a newer
-  // draft.
+  // `onFailed` goes to `mutate`, not `useMutation`, so only the latest
+  // write's failure runs it and an older one can't take back a newer draft.
   return (value: SharedSettingValue, onFailed?: () => void) => {
     if (key !== undefined) {
       mutation.mutate({ key, value }, { onError: () => onFailed?.() });

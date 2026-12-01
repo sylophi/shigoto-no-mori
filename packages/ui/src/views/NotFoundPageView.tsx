@@ -1,5 +1,3 @@
-// Catch-all for unknown paths (a browser tab can land on one through
-// its address bar): never a white screen, always a way back.
 import { Button } from "../primitives/button.tsx";
 import { CenteredMessage } from "../primitives/centered-message.tsx";
 

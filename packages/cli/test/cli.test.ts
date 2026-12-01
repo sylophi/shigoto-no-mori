@@ -1,9 +1,3 @@
-// The terminal binary, built as it ships, on a sandbox data dir: what
-// the engine's tests can't see from a service call. A 2.x data dir is
-// left as v2 left it until the app or `doctor --fix` migrates it, the
-// shell's config gets back what it held before the hook went in, and
-// rm --stack and land keep a worktree whose branch holds a commit its
-// merged PR never had.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import {
@@ -42,8 +36,6 @@ afterEach(() => box.remove());
 const runAt = (cwd: string, ...args: string[]) =>
   box.runAt(built, "cli", cwd, args);
 
-// The binary handed `input` on stdin, as a harness runs a hook, and
-// `env` over the sandbox's: how it ended and its stdout.
 const piped = (
   cwd: string,
   args: ReadonlyArray<string>,
@@ -65,7 +57,6 @@ const piped = (
   });
 
 describe("the v3 migration", () => {
-  // A 2.x data dir: a project with worktrees a and b in its v2 folder.
   const v2 = () => {
     const repo = box.repo("repo", {
       "package.json": JSON.stringify({ scripts: { dev: "dev" } }),
@@ -115,7 +106,6 @@ describe("the v3 migration", () => {
     );
     assert.equal(set.code, 1);
     assert.equal((set.doc as { code: string }).code, "store-unmigrated");
-    // A change on disk is refused before it starts, not after.
     const moved = await runAt(a, "--json", "move", join(box.home, "elsewhere"));
     assert.equal((moved.doc as { code: string }).code, "store-unmigrated");
     assert.ok(!existsSync(join(box.home, "elsewhere")));
@@ -148,8 +138,7 @@ describe("the v3 migration", () => {
     onTestFinished(() => {
       held.kill();
     });
-    // Run from inside a, as a person would: sm and the lsof it runs
-    // don't hold it back.
+    // Run from inside a: sm and the lsof it runs must not hold it back.
     const fixed = (await runAt(a, "--json", "doctor", "--fix")).doc as {
       readonly repaired: ReadonlyArray<string>;
       readonly checks: ReadonlyArray<{ id: string; detail: string }>;
@@ -168,12 +157,9 @@ describe("the v3 migration", () => {
   });
 });
 
-// The shell's config, which nuke takes the hook out of as `shell
-// uninstall` does.
 describe("shell", () => {
   const BEGIN = "# >>> shigomori-dev shell integration >>>";
 
-  // A home of its own, with `files` in it.
   const homeWith = (files: Record<string, string>) => {
     const home = join(box.home, "home");
     for (const [file, content] of Object.entries(files)) {
@@ -188,7 +174,6 @@ describe("shell", () => {
     const run = (...args: string[]) =>
       piped(box.home, args, { ...homeEnv(home), SHELL: "/bin/zsh" }, "");
     await run("shell", "install");
-    // Idempotent.
     await run("shell", "install", "zsh");
     const rc = readFileSync(join(home, ".zshrc"), "utf8");
     assert.equal(rc.split(BEGIN).length, 2, rc);
@@ -208,8 +193,6 @@ describe("shell", () => {
     assert.equal(readFileSync(join(home, ".zshrc"), "utf8"), before);
   });
 
-  // A dotfiles manager's link stays one, and the file it tracks gets
-  // the hook.
   it("writes a symlinked config through its link", async () => {
     const home = homeWith({ "dotfiles/zshrc": "export A=1\n" });
     symlinkSync("dotfiles/zshrc", join(home, ".zshrc"));
@@ -229,7 +212,6 @@ describe("shell", () => {
   });
 });
 
-// A PR as gh lists it.
 const pr = (
   number: number,
   head: string,
@@ -261,11 +243,7 @@ const settings = (autoMerge: boolean) =>
     },
   });
 
-// rm --stack and land against a scripted gh: a branch holding a commit
-// its merged PR never had keeps its worktree.
 describe("landing", () => {
-  // A project cloned from an upstream, with a managed worktree fox a
-  // commit ahead on its own branch.
   const project = async () => {
     const upstream = box.repo("upstream", { "README.md": "hi\n" });
     const repo = join(box.home, "repo");
@@ -280,8 +258,6 @@ describe("landing", () => {
     return { repo, fox };
   };
 
-  // gh answering each call whose arguments match a pattern with its
-  // answer, and any other call refused.
   const fakeGh = (answers: ReadonlyArray<readonly [string, string]>) =>
     box.fakeBin(
       "gh",
@@ -291,8 +267,6 @@ ${answers.map(([pattern, answer]) => `  ${pattern}) cat <<'ANSWER'\n${answer}\nA
 esac`,
     );
 
-  // A stack whose top layer, fox, merged at PR #5's head (the commit
-  // fox is on now) onto bear, itself merged.
   const landedStack = (fox: string) =>
     fakeGh([
       [
@@ -328,8 +302,6 @@ esac`,
   it("checks a stack land's branch again after the merge, and keeps a commit made while it waited", async () => {
     const { fox } = await project();
     const head = box.git(fox, "rev-parse", "HEAD").trim();
-    // gh merging the stack is when the commit lands: work made while
-    // GitHub took its time.
     box.fakeBin(
       "gh",
       `case "$*" in
@@ -429,7 +401,6 @@ esac`,
   });
 });
 
-// A script's variable that came out empty names no project.
 it("refuses a project delete handed an empty name", async () => {
   const repo = box.repo("repo", { "README.md": "hi\n" });
   box.write("registry.json", {

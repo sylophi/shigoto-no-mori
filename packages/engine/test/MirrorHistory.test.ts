@@ -30,7 +30,6 @@ it("takes a 2.x data dir's threads from mirror-history.json once, skipping a thr
     JSON.stringify({ events: { w1: [connected], w2: [{ at: "never" }] } }),
   );
   assert.deepEqual(await run(load), { w1: [connected] });
-  // The file stays, and is not read again.
   writeFileSync(
     join(dataDir(), "file-sync", "mirror-history.json"),
     JSON.stringify({ events: { w3: [connected] } }),

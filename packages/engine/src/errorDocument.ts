@@ -1,7 +1,3 @@
-// A failure as `sm --json` reports it: the words a person reads, and the
-// stable code the app maps without reading prose. The terminal prints
-// it, and a verb whose document goes on after a failure (land's cleanup
-// after its merge) carries it.
 import * as PlatformError from "effect/PlatformError";
 import * as Predicate from "effect/Predicate";
 import { CheckoutUnfinished, HookFailed } from "./CloneCheckout.ts";
@@ -14,13 +10,9 @@ import { errorMessageOf } from "@shigomori/contracts/errors";
 export type ErrorDocument = {
   readonly error: string;
   readonly code?: string;
-  // The terminal's way past a refusal (a flag), which the app's own
-  // words and buttons stand in for.
   readonly hint?: string;
 };
 
-// What a failure says: the words of the git or gh that failed, or of the
-// hook or checkout under it, else the error's own message.
 export const messageOf = (error: unknown): string => {
   if (error instanceof Git.GitCommandError) return gitWordsOf(error);
   const store = storeErrorOf(error);
@@ -35,14 +27,11 @@ export const messageOf = (error: unknown): string => {
   return errorMessageOf(error);
 };
 
-// What a failure says, set inside another sentence: with no stop of its
-// own.
 export const clauseOf = (error: unknown): string =>
   messageOf(error)
     .trimEnd()
     .replace(/[.!?]$/, "");
 
-// git's own words (its stderr), or why it never ran.
 const gitWordsOf = (error: Git.GitCommandError): string => {
   if (error.exitCode !== null) return Git.stderrOf(error);
   const cause = error.cause;
@@ -60,8 +49,6 @@ const gitWordsOf = (error: Git.GitCommandError): string => {
     : `${String(cause.reason.pathOrDescriptor)} is not there anymore.`;
 };
 
-// The store's code, else the one an error names for itself, which no
-// Node or platform error does.
 export const codeOf = (error: unknown): string | undefined => {
   const store = storeErrorOf(error);
   if (store !== undefined) return store.documentCode;
@@ -71,8 +58,6 @@ export const codeOf = (error: unknown): string | undefined => {
     : undefined;
 };
 
-// Whether the command line was what was wrong, which the terminal exits
-// 2 for: the error says so itself.
 export const isUsage = (error: unknown): boolean =>
   Predicate.hasProperty(error, "usage") && error.usage === true;
 
@@ -86,14 +71,12 @@ export const errorDocument = (error: unknown): ErrorDocument => {
   };
 };
 
-// Two sentences, a stop after the first where its words have none: they
-// may end in another program's own (gh's).
+// The first sentence's words may end in another program's own (gh's).
 export const sentences = (first: string, second: string): string => {
   const words = first.trimEnd();
   return `${words}${/[.!?]$/.test(words) ? "" : "."} ${second}`;
 };
 
-// A failure's words with its hint after them, as the terminal says it.
 export const withHint = (error: string, hint?: string): string =>
   hint === undefined ? error : sentences(error, hint);
 

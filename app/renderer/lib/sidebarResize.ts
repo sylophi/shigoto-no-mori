@@ -2,8 +2,6 @@ import { sidebarSideOf } from "@shigomori/ui/lib/platform.ts";
 import { pageRoot } from "@/lib/themeRoot";
 import { setSidebarWidth } from "@/store/layout";
 
-// The sidebar's separator dragged: the sidebar runs from its edge of the
-// window to the pointer.
 export function startSidebarResize(e: React.MouseEvent): void {
   e.preventDefault();
   const left = sidebarSideOf(pageRoot()) === "left";

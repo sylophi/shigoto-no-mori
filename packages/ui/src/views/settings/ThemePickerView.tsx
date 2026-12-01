@@ -7,20 +7,9 @@ import {
 } from "../../lib/themes.ts";
 import { cn } from "../../lib/utils.ts";
 
-// One row of the doubutsu palettes for an appearance: a swatch per
-// palette with its name, the chosen one wearing a check in its
-// accent. Pressed buttons in a group, the segmented control's
-// vocabulary, since every swatch is its own tab stop. Two of these
-// stack in Appearance, the light list and the dark list, so either can
-// be picked whatever the window shows right now. Disabled while Boring
-// mode is on: the picks keep, and come back when it is turned off.
-//
-// A swatch paints itself with the palette's own tokens through the
-// data-theme-scope hook (DESIGN.md, "Theming"), so the tile is the
-// real palette and never a copy of its colors kept here. A swatch with
-// hidden variants stands for all of them: it wears the staged one, or
-// else the saved one, and a click on it picks what it wears, so a
-// variant survives a round trip through another swatch.
+// Pressed buttons in a group, since every swatch is its own tab stop. A
+// swatch with hidden variants wears the staged one, else the saved one, so
+// a variant survives a round trip through another swatch.
 export function ThemePickerView<Id extends LightTheme | DarkTheme>({
   appearance,
   options,
@@ -32,7 +21,6 @@ export function ThemePickerView<Id extends LightTheme | DarkTheme>({
   appearance: "light" | "dark";
   options: readonly ThemeOption<Id>[];
   value: Id;
-  // The appearance's saved pick, for a swatch whose variant isn't staged.
   saved: Id;
   onChange: (next: Id) => void;
   disabled?: boolean;
@@ -83,8 +71,6 @@ export function ThemePickerView<Id extends LightTheme | DarkTheme>({
   );
 }
 
-// The tile: the palette's rail beside its canvas, with a card, the
-// accent pillow and the primary action on it, at postage-stamp size.
 function ThemeSwatch({
   appearance,
   id,
@@ -115,8 +101,8 @@ function ThemeSwatch({
   );
 }
 
-// The chosen mark, drawn by the button's aria-pressed so the tile itself
-// stays a plain paint of the palette.
+// Drawn by the button's aria-pressed, so the tile stays a plain paint of
+// the palette.
 function ThemeCheck() {
   return (
     <span

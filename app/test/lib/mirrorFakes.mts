@@ -1,14 +1,9 @@
-// The mirror engine's stand-ins the mirror proofs share: a session as
-// the daemon reports one (file-sync/engine.go's state line), and the
-// mirror engine (host/mirror/MirrorEngine.ts) with nothing behind it, for a
-// check to fill in with what it is about.
 import type { MirrorSessionRaw } from "@shigomori/contracts/modules/mirror";
 import * as Effect from "effect/Effect";
 import type { MirrorEngine } from "../../host/mirror/MirrorEngine.ts";
 
 type MirrorEndpoint = MirrorSessionRaw["local"];
 
-// One end of a session: connected and scanned, holding nothing.
 const mirrorEndpoint = (
   fields: Partial<MirrorEndpoint> = {},
 ): MirrorEndpoint => ({
@@ -20,8 +15,6 @@ const mirrorEndpoint = (
   ...fields,
 });
 
-// A watching session with nothing in it, named `session`, both ends
-// idle, unless `fields` says otherwise.
 export const rawMirrorSession = (
   fields: Pick<MirrorSessionRaw, "session"> & Partial<MirrorSessionRaw>,
 ): MirrorSessionRaw => ({
@@ -48,9 +41,7 @@ export const rawMirrorSession = (
 
 const notHere = () => Effect.die(new Error("not in this check"));
 
-// A running daemon with no sessions, no git verdicts and no history,
-// whose calls a check does not make die. `impl` replaces what the check
-// is about.
+// Its calls don't die. `impl` replaces what the check is about.
 export const inertMirrorImpl = (
   impl: Partial<MirrorEngine["Service"]> = {},
 ): MirrorEngine["Service"] => ({
@@ -74,9 +65,6 @@ export const inertMirrorImpl = (
   ...impl,
 });
 
-// The engine reporting every session it was asked to create as in step
-// at once, and recording the ones it was asked to end. `onCreate` runs
-// as each is created, and `impl` replaces the rest.
 export function recordingMirror(
   impl: Partial<MirrorEngine["Service"]> = {},
   onCreate: (

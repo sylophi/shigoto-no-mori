@@ -1,5 +1,3 @@
-// The worktree page (WorktreeDetailInner binds it): a header naming the
-// work and where it lives, the sections, and the footer's verbs.
 import type { ReactNode } from "react";
 import {
   PAGE_HEADER_PADDING,
@@ -35,26 +33,16 @@ export function WorktreeDetailView({
   scripts,
   footer,
 }: {
-  // The resident's birthday party (BirthdayPartyView), thrown in the header.
   party?: ReactNode;
-  // The mirror's copies as tabs (MirrorCopyTabs), leading the header.
   copyTabs?: ReactNode;
   projectName: string;
-  // The breadcrumb's project, linked to its Configure page.
   onConfigure: () => void;
-  // Where the worktree lives (WorktreeLocation).
   location: ReactNode;
-  // The marks at the breadcrumb's end: the page's refresh, the kind
-  // icon, and the device chip.
   marks: ReactNode;
-  // The resident's face (ResidentFaceView) beside the title (WorktreeHeader).
   face: ReactNode;
   header: ReactNode;
-  // A create or a removal under way.
   banner: string | null;
-  // The page is locked while files move in or the worktree goes.
   locked: boolean;
-  // The sections, in the page's order.
   description?: ReactNode;
   prLead?: ReactNode;
   launch: ReactNode;
@@ -89,9 +77,7 @@ export function WorktreeDetailView({
               {projectName}
             </button>
           </SimpleTooltip>
-          {/* A phone has no room for the path (it shortens to noise
-              at that width), so the breadcrumb stops at the project
-              and the trailing marks push themselves to the edge. */}
+          {/* A phone has no room for the path: it shortens to noise. */}
           <span aria-hidden className="text-muted-foreground/40 phone:hidden">
             /
           </span>
@@ -102,7 +88,6 @@ export function WorktreeDetailView({
             {marks}
           </span>
         </div>
-        {/* The face centered on the lines beside it. */}
         <div className="flex min-w-0 items-center gap-3">
           {face}
           <div className="min-w-0 flex-1">{header}</div>
@@ -120,9 +105,6 @@ export function WorktreeDetailView({
         aria-disabled={locked}
       >
         <div className="flex flex-col gap-10 phone:gap-8">
-          {/* What the work is leads the page, and under a PR's header
-              what to do about the PR. Hidden while neither has come,
-              so it takes no gap. */}
           <div className="space-y-5 empty:hidden">
             {description}
             {prLead}
@@ -144,15 +126,8 @@ export function WorktreeDetailView({
   );
 }
 
-// The page with no worktree to show: its listing failed, with a retry,
-// since the worktrees query is silent on error (the sidebar owns that
-// message), or the worktree isn't in it.
-export function WorktreeUnavailableView({
-  onRetry,
-}: {
-  // Set when the listing failed.
-  onRetry?: () => void;
-}) {
+// A retry, since the worktrees query is silent on error.
+export function WorktreeUnavailableView({ onRetry }: { onRetry?: () => void }) {
   if (onRetry === undefined) {
     return <CenteredMessage>Worktree not found.</CenteredMessage>;
   }

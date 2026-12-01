@@ -1,17 +1,6 @@
-// The host's half of "Nuke everything": what needs the store or a
-// running host. It stops every script and terminal, removes every
-// worktree the app created (forced, so each one's port-pool lease is
-// released, its teardown runs and the managed folders it leaves empty
-// go, like any removal), and takes this flavor's terminal command,
-// shell hooks and agent hooks off the machine. The files (the data dir,
-// userData, the logs) go at the next start, before anything opens them
-// (main/electron/nuke.ts), so nothing is deleted under a running store.
-//
-// It refuses only for a trap: a data dir that would take the user's own
-// files with it. Otherwise it does what it can and reports what it
-// could not, with why. Every step reads what is there now, so a second
-// run after an interrupted one finishes the job. The projects' repos,
-// external worktrees and terrier's registry are never touched.
+// The files themselves go at the next start, before anything opens them, so
+// nothing is deleted under a running store. Every step reads what is there now,
+// so a second run finishes an interrupted one.
 import { installingWords } from "@host/lib/Shell";
 import type {
   NukeProgress,
@@ -42,8 +31,7 @@ class NukeRefusedError extends Schema.TaggedError<NukeRefusedError>()(
 
 type Left = NukeReport["left"][number];
 
-// Why the data dir can't go without the user's files: a project inside
-// it, or the home folder (or above) as the data dir. Null when it can.
+// Null when the data dir can go without the user's files.
 export function nukeTrap(
   projects: readonly Project[],
   root: string,
@@ -67,7 +55,6 @@ export function nukeTrap(
   return null;
 }
 
-// What `run` couldn't do, named `what`, or nothing when it did.
 export const leftIf = <R>(
   what: string,
   run: Effect.Effect<unknown, unknown, R>,
@@ -82,16 +69,9 @@ export const nukeEverything = Effect.fnUntraced(function* <R, U, P>(options: {
   readonly onProgress: (
     progress: NukeProgress,
   ) => Effect.Effect<void, never, P>;
-  // Every script's kill chain, waited for (Scripts.stopAll).
   readonly killAllScripts: Effect.Effect<void, never, R>;
-  // Every terminal closed, none saved for the next start.
   readonly closeTerminals: Effect.Effect<void>;
-  // Takes off what this flavor installed outside its folders (the
-  // terminal command and its shell hooks, the agent hooks), answering
-  // what it couldn't (leftIf).
   readonly uninstall: Effect.Effect<ReadonlyArray<Left>, never, U>;
-  // The updater let go of the data folder, or the version an install
-  // under way restarts into (Shell.holdUpdater).
   readonly holdUpdater: Effect.Effect<string | null>;
   readonly home?: string;
 }) {
@@ -100,8 +80,8 @@ export const nukeEverything = Effect.fnUntraced(function* <R, U, P>(options: {
   // Refuse up front, before any script is stopped or worktree removed.
   const trap = nukeTrap(projects, dataDir(), options.home ?? home());
   if (trap !== null) return yield* new NukeRefusedError({ reason: trap });
-  // An install restarts the app out of the folder the reset wipes, and
-  // a check stages into it. Past this, neither starts.
+  // An install restarts the app out of the folder the reset wipes, and a check
+  // stages into it.
   const updating = yield* options.holdUpdater;
   if (updating !== null) {
     return yield* new NukeRefusedError({
@@ -110,16 +90,13 @@ export const nukeEverything = Effect.fnUntraced(function* <R, U, P>(options: {
   }
   const left: Left[] = [];
 
-  // Dev servers and watchers may have their cwd inside the worktrees
-  // about to go: reap them first, or they'd hold their ports with their
-  // directories deleted. The terminals likewise.
+  // Reap first, or processes with cwds inside the worktrees hold their ports
+  // with their directories deleted.
   yield* onProgress({ phase: "scripts" });
   yield* options.killAllScripts;
   yield* options.closeTerminals;
 
-  // Every project's worktrees the app made, listed up front so all of
-  // them are marked delete-inflight for the whole removal. Externals
-  // were never the app's to delete.
+  // Listed up front so all are marked delete-inflight for the whole removal.
   const { rows } = yield* (yield* EngineWorktrees.Worktrees).identityList(
     projects,
     { primaryRef: false },
@@ -137,15 +114,15 @@ export const nukeEverything = Effect.fnUntraced(function* <R, U, P>(options: {
     yield* scripts.deleting(marked, "remove");
     let removed = 0;
     yield* onProgress({ phase: "worktrees", done: 0, total: marked.length });
-    // One removal at a time within a project: each one rewrites the
-    // repo's worktree metadata and branch refs.
+    // One at a time within a project: each rewrites the repo's worktree
+    // metadata and branch refs.
     yield* Effect.forEach(
       perProject,
       ({ project, targets }) =>
         Effect.gen(function* () {
           for (const target of targets) {
-            // A teardown script that never ends is a cleanup failure,
-            // not a nuke that never finishes.
+            // A teardown that never ends is a cleanup failure, not a nuke that
+            // never finishes.
             const failed = yield* worktrees
               .forceRemove({ projectId: project.id, worktreeId: target.id })
               .pipe(
@@ -163,7 +140,6 @@ export const nukeEverything = Effect.fnUntraced(function* <R, U, P>(options: {
               total: marked.length,
             });
           }
-          // A failed one's admin entry, whose folder may be gone.
           yield* Effect.ignore(
             Effect.flatMap(Git.Git, (git) => git.pruneWorktrees(project.path)),
           );

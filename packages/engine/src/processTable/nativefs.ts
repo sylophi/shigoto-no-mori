@@ -1,7 +1,5 @@
-// The process table as the nativefs helper reads it, on Windows, where
-// no ps tells a process's parent, birth or command line. One call reads
-// every process at one moment, and a parent born after its child is
-// already left out (nativefs/processes_windows.go).
+// On Windows no ps tells a process's parent, birth or command line. A parent
+// born after its child is already left out (nativefs/processes_windows.go).
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -11,20 +9,16 @@ import { exec } from "../processes.ts";
 
 const Process = Schema.Struct({
   pid: Schema.Int,
-  // 0 once the process that started it is gone.
   parent: Schema.Int,
-  // Epoch ms.
   birth: Schema.Int,
   name: Schema.String,
-  // The pid of its console's host. Absent for none.
+  // The pid of its console's host.
   console: Schema.optionalKey(Schema.Int),
-  // Only for the pids asked about, and only where it can be read.
   command: Schema.optionalKey(Schema.String),
 });
 
 const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(Process));
 
-// Every process by its pid, `pids` with their command lines.
 export const readProcesses = (
   helper: string,
   {
@@ -46,11 +40,10 @@ export const readProcesses = (
     }),
   );
 
-// Both sides come from the one stamp Windows keeps, and it hands a freed
-// pid out again within moments.
+// Exact: both sides come from the one stamp Windows keeps, and it hands a
+// freed pid out again within moments.
 const sameBirth = (recorded: number, live: number) => recorded === live;
 
-// Windows gives no way to read a process's folder from outside.
 const cwdOf = () => Effect.succeedNone;
 
 export const makeNativefs = (helper: string) =>
@@ -61,8 +54,6 @@ export const makeNativefs = (helper: string) =>
       spawner,
     );
 
-    // The stamp Windows took as it created the process, to the
-    // millisecond here.
     const startedAt = Effect.fn("ProcessTable.startedAt")(function* (
       pid: number,
     ) {
@@ -74,7 +65,6 @@ export const makeNativefs = (helper: string) =>
       );
     }, withSpawner);
 
-    // No process groups here, so nothing says whether one leads one.
     // A command line that can't be read matches no recorded one.
     const listed = Effect.fn("ProcessTable.listed")(function* (
       pids: ReadonlyArray<number>,
@@ -111,11 +101,9 @@ export const makeNativefs = (helper: string) =>
       return [...table.values()].some((row) => row.name === name);
     }, withSpawner);
 
-    // Windows has no foreground, so a shell is held while a command it
-    // started runs: its child, or another process on its console, where
-    // what Git Bash forks and execs runs once its parent is gone. One it
-    // left in the background holds it too. Untraced, as the terminals ask
-    // every two seconds.
+    // Windows has no foreground, so a shell is held while its child or
+    // another process on its console runs (what Git Bash forks and execs
+    // outlives its parent). Untraced, as the terminals ask every two seconds.
     const held = Effect.fnUntraced(function* (pids: ReadonlyArray<number>) {
       if (pids.length === 0) return new Set<number>();
       const shells = new Set(pids);

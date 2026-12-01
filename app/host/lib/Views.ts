@@ -1,8 +1,3 @@
-// A view: what a query answers, then again each time it changes. The
-// host serves each one as a contract's view (`view` in
-// packages/contracts/src/contract.ts), next to the query it watches.
-// Every subscriber to a view with the same input (the app's windows,
-// a peer, the terminal) joins one read of it (ViewShares).
 import {
   callOf,
   channelOf,
@@ -25,14 +20,12 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as HostPushes from "./HostPushes";
 
-// What every view reads its signals from, and shares its read through.
 export type Services =
   | StoreChanges.StoreChanges
   | HostPushes.HostPushes
   | ViewShares;
 
-// A view's read, named by its key: equal to another by the key alone,
-// so a subscriber finds the read already running for it.
+// Equal by key alone, so a subscriber finds the read already running for it.
 class Shared implements Equal.Equal {
   readonly key: string;
   readonly read: Stream.Stream<unknown, unknown>;
@@ -48,9 +41,8 @@ class Shared implements Equal.Equal {
   }
 }
 
-// The read of one view hearing its refreshes: the asks, how many there
-// were, and the last ask a landed read answered (all of them once the
-// read is gone, so no refresh waits on it).
+// The last answered ask is all of them once the read is gone, so no refresh
+// waits on it.
 type Hearer = {
   readonly asks: PubSub.PubSub<void>;
   readonly asked: Ref.Ref<number>;
@@ -64,10 +56,8 @@ type Heard = {
   ) => Effect.Effect<A, E, R>;
 };
 
-// The views' reads, one per key, each running while anyone subscribes
-// and ending with its last subscriber. A subscriber that joins late
-// starts from the current value. A slow one skips to the latest, which
-// is all a view promises.
+// A late subscriber starts from the current value. A slow one skips to the
+// latest, which is all a view promises.
 export class ViewShares extends Context.Service<
   ViewShares,
   {
@@ -75,13 +65,9 @@ export class ViewShares extends Context.Service<
       key: string,
       read: Stream.Stream<unknown, unknown>,
     ) => Stream.Stream<unknown, unknown>;
-    // The read of `key` hearing its refreshes, from now on and for the
-    // scope's length: the asks, for it to read again, and its reads,
-    // each saying as it lands which asks it answered.
     readonly hear: (key: string) => Effect.Effect<Heard, never, Scope.Scope>;
-    // A read now of every view whose key starts with `prefix`, done
-    // once each read that started after the ask has landed, changed or
-    // not, or the read is gone. Done at once when nothing reads them.
+    // Done once each read that started after the ask has landed, or the read is
+    // gone.
     readonly refresh: (prefix: string) => Effect.Effect<void>;
   }
 >()("sm/host/ViewShares") {}
@@ -159,19 +145,12 @@ const makeShares = Effect.gen(function* () {
 
 export const layer = Layer.effect(ViewShares, makeShares);
 
-// What may have moved a view: tables the store wrote (StoreChanges),
-// or a push the host made (a git watcher's ping, a script starting).
 export type Signal =
   | { readonly kind: "store"; readonly tables: ReadonlySet<Table> }
   | { readonly kind: "push"; readonly push: HostPushes.Push };
 
-// Re-reads `read` on every signal `when` keeps, on each of `also`'s (a
-// host-only one, as the git watcher's index writes), and on a tick when
-// something no signal says moves the view (a server coming up on a
-// port). Emits only what differs from the last value. Signals that
-// arrive during a read make one more read, not one each. `key` names
-// the view and its input (`worktrees:watch:<projectId>`): subscribers
-// with the same key share the read.
+// Signals that arrive during a read make one more read, not one each.
+// Subscribers with the same key share the read.
 export const view = <A, R = never>(
   key: string,
   read: () => Effect.Effect<A, unknown, R>,
@@ -192,7 +171,6 @@ export const view = <A, R = never>(
   );
 
 type Options = {
-  // Subscribed with the view's own signals, before the first read.
   readonly also?: Effect.Effect<Stream.Stream<unknown>, never, Scope.Scope>;
   readonly every?: Duration.Input;
 };
@@ -232,13 +210,11 @@ const reading = <A, R>(
     }),
   );
 
-// A signal from the store writing any of `tables`.
 export const wrote =
   (...tables: readonly Table[]) =>
   (signal: Signal): boolean =>
     signal.kind === "store" && tables.some((table) => signal.tables.has(table));
 
-// A signal from a module's push whose payload `matches`.
 export const pushed = <M extends ContractModule, K extends PushKeys<M>>(
   module: M,
   key: K,
@@ -256,7 +232,5 @@ export const either =
   (signal: Signal): boolean =>
     whens.some((when) => when(signal));
 
-// A refresh of the views read under `prefix`: a read now of each, done
-// once they landed.
 export const refresh = (prefix: string) =>
   Effect.flatMap(ViewShares, (shares) => shares.refresh(prefix));

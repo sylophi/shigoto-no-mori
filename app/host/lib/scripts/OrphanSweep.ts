@@ -1,20 +1,9 @@
-// Crash recovery for spawned scripts. The runs (../Scripts.ts) are
-// memory only, so the quit's stop of every run covers a clean quit and
-// nothing else: a force quit, a crash, or an OOM leaves every dev
-// server running, reparented to launchd, still holding its port, with
-// no UI left to stop it.
-//
-// So every spawn is recorded in the store (the engine's RunningScripts)
-// until its exit, and the next boot sweeps whatever the previous session
-// left behind. The record is disposable: a store that can't be read or
-// written degrades to sweeping nothing. It never fails a boot, a spawn,
-// or an exit.
-//
-// The dangerous half is the sweep. It works from a record that may be
-// days old, and a pid that has been recycled belongs to a stranger by
-// then, so the engine's RunningScripts.survivors has to prove the pid is
-// still ours before anything is stopped. Every inconclusive answer
-// leaves the process alone.
+// Runs are memory only, so a force quit, crash or OOM leaves dev servers
+// running and holding their ports. Every spawn is recorded until its exit, and
+// the next boot sweeps the leftovers. The record is disposable and never fails
+// a boot, spawn or exit. A recorded pid may since have been recycled, so
+// RunningScripts.survivors must prove it is still ours, and every inconclusive
+// answer leaves the process alone.
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -29,16 +18,14 @@ import * as RunningScripts from "@shigomori/engine/RunningScripts";
 import * as Processes from "@shigomori/engine/processes";
 import * as ProcessTrees from "./ProcessTrees";
 
-// A run's stop (./ProcessTrees.ts) with a grace shorter than the
-// interactive one, for its end too: this runs at boot, and a script
-// that ignores the stop shouldn't hold the sweep open.
+// Shorter than the interactive grace: this runs at boot, and a script that
+// ignores the stop shouldn't hold the sweep open.
 const ORPHAN_GRACE_MS = 2_000;
 const EXIT_POLL_MS = 100;
 
 type RecordedScript = RunningScripts.RunningScript;
 
-// Polls instead of waiting on an exit event: these processes are not
-// our children any more, so there is nothing to listen to.
+// Polls: these processes are no longer our children, so there is no exit event.
 const exitOf = (pid: number) =>
   Processes.pidAlive(pid).pipe(
     Effect.repeat({
@@ -48,8 +35,8 @@ const exitOf = (pid: number) =>
     Effect.delay(Duration.millis(EXIT_POLL_MS)),
   );
 
-// A lifecycle script's group is the dead app's, which its other
-// leftovers share, so only its own tree is stopped.
+// A lifecycle script's group is the dead app's, which its other leftovers
+// share, so only its own tree is stopped.
 const killOrphan = Effect.fnUntraced(function* (record: RecordedScript) {
   const trees = yield* ProcessTrees.ProcessTrees;
   return yield* trees.stop(
@@ -64,12 +51,9 @@ const killOrphan = Effect.fnUntraced(function* (record: RecordedScript) {
   );
 });
 
-// Survivors get killed rather than adopted back into the UI. Their
-// stdio pipes died with the host process that owned them, so there is
-// no output left to stream and no console history to restore, and a
-// row the user can only stop is worse than the invariant that what the
-// UI shows is what is running. Killing also frees the ports the next
-// run of the same script needs.
+// Killed rather than adopted: their stdio pipes died with the old host, so
+// there is no output to restore, and killing frees the ports the next run
+// needs.
 const reapOrphans = Effect.fnUntraced(function* (
   records: readonly RecordedScript[],
 ) {
@@ -85,26 +69,16 @@ const reapOrphans = Effect.fnUntraced(function* (
   return { stopped } satisfies OrphanScriptReport;
 });
 
-// The sweep of what a crash, a force quit or an OOM left running, which
-// skipped the quit's reap, and the record it sweeps from. Its layer
-// claims the previous sessions' records at boot, before any script can
-// spawn, and kills in the background. Another live instance's records
-// are not ours: two instances pointed at the same data dir (a dev build
-// launched with SHIGOMORI_DATA_DIR aimed at the packaged data dir) would
-// otherwise have the second one's sweep kill the first one's live
-// scripts out from under its window.
+// Another live instance's records are not ours: a dev build aimed at the
+// packaged data dir would otherwise kill the other's live scripts.
 export class OrphanSweep extends Context.Service<
   OrphanSweep,
   {
-    // The sweep's report, once, for the renderer's notice: it waits for
-    // the sweep rather than sampling it, since the window regularly
-    // finishes loading before a survivor has finished dying, and a
-    // report that came back empty for that reason would drop the
-    // notice. Every later ask answers nothing stopped.
+    // Waits for the sweep rather than sampling it: the window often loads
+    // before a survivor has finished dying, and an empty report would drop the
+    // notice. Later asks answer nothing stopped.
     readonly takeReport: Effect.Effect<OrphanScriptReport>;
-    // Records a script this instance started, under the birth the
-    // process table reads for it, until `exit` says it is gone. One
-    // whose birth can't be read goes unrecorded, as the sweep could never
+    // One whose birth can't be read goes unrecorded, as the sweep could never
     // prove it ours.
     readonly record: (
       script: Omit<RecordedScript, "ownerPid" | "startedAt">,
@@ -113,7 +87,6 @@ export class OrphanSweep extends Context.Service<
   }
 >()("sm/host/OrphanSweep") {}
 
-// Losing the record costs the next boot's sweep and nothing else.
 const recordFailure = (what: string) =>
   Effect.ignoreCause({
     log: "Warn",
@@ -127,8 +100,7 @@ export const layer = Layer.effect(
     const processTable = yield* ProcessTable.ProcessTable;
     const scope = yield* Effect.scope;
     const ownerPid = process.pid;
-    // Ours: a dead instance's, or this pid's from a session before. A
-    // live instance's are running right now, with a window attached.
+    // A live instance's records are running right now, with a window attached.
     const left = yield* recorded.list.pipe(
       Effect.map((records) =>
         records.filter(

@@ -21,11 +21,8 @@ import {
 } from "@shigomori/ui/views/settings/settingsSections.ts";
 import { SettingsSidebarNavView } from "@shigomori/ui/views/settings/SettingsNavView.tsx";
 
-// Settings and the pages its list leads to (Tidy, and on a desktop the
-// account), as one layout route (router.tsx). The list is drawn in the
-// sidebar here, once for all of them, so stepping between them keeps it
-// in place rather than replaying its arrival. Switching sections pushes
-// no history, so one step back always leaves.
+// One layout route, so stepping between these pages keeps the sidebar list in
+// place rather than replaying its arrival.
 export function SettingsPages() {
   const back = useGoBack();
   return (
@@ -38,20 +35,13 @@ export function SettingsPages() {
   );
 }
 
-// Whether Settings or a page beside it is open: any route under
-// SettingsPages. A hostless client's account page is not one.
 export function useOnSettingsPages(): boolean {
   return useMatches({
     select: (matches) => matches.some((m) => m.routeId === "/settings-pages"),
   });
 }
 
-// The list (SettingsSidebarNavView) in the sidebar while Settings or a
-// page beside it is open. Stepping between them and Settings replaces
-// the entry rather than pushing one, so one step back still leaves
-// Settings, whichever of them it lands on. A hostless client offers
-// neither page: its account page is its home, and it has no forest of
-// its own to tidy.
+// Steps replace the entry, so one step back always leaves Settings.
 function SettingsSidebarNav() {
   const hasLocalHost = useHasLocalHost();
   const navigate = useNavigate();

@@ -2,20 +2,14 @@ import { FolderPlus } from "lucide-react";
 import { Button } from "../../primitives/button.tsx";
 import { PROJECT_ACTION_HOOKS, SIDEBAR_ICON_BUTTON } from "./sidebarChrome.ts";
 
-// Opens the add-project dialog. `outline` puts it on the button
-// primitive at New worktree's height, so beside that button the two read
-// as one row of create buttons rather than a button and a stray icon.
-// The primitive, not just its classes: doubutsu restyles that row by its
-// data-slot/data-variant. The bare one borrows a project header's phone
-// hooks, since a phone has no hover to reveal its fill.
+// The button primitive, not just its classes: doubutsu restyles the row of
+// create buttons by its data-slot/data-variant.
 export function AddProjectButtonView({
   outline = false,
   keys,
   onClick,
 }: {
   outline?: boolean;
-  // Its keys, for aria-keyshortcuts: the menu's, so only the desktop
-  // app has them.
   keys: string | undefined;
   onClick: () => void;
 }) {

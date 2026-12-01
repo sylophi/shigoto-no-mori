@@ -1,8 +1,5 @@
-// A pinned download into one of the app's dist folders, as
-// fetch-cloudflared.mts and fetch-node.mts take theirs: kept while its
-// stamp matches, else fetched and refused unless its sha256 is the one
-// committed, then unpacked aside and swapped in whole, so a failure
-// keeps the copy already there. Nothing it fetches is run.
+// Unpacked aside and swapped in whole, so a failure keeps the copy
+// already there. Nothing it fetches is run.
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -23,8 +20,6 @@ export async function fetchPinned(pinned: {
   readonly url: string;
   readonly name: string;
   readonly sha256: string;
-  // What goes into `staging` from the download: the binary, and
-  // whatever ships beside it.
   readonly unpack: (bytes: Buffer, staging: string) => void;
 }): Promise<boolean> {
   const stampPath = join(pinned.distDir, "stamp");

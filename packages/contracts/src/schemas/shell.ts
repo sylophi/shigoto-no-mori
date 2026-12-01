@@ -1,10 +1,8 @@
 import * as Schema from "effect/Schema";
 import { isWebUrl } from "../predicates/webUrl.ts";
 
-// Only web URLs may reach shell.openExternal. A URL check alone accepts
-// file:, javascript:, and arbitrary custom schemes, any of which would
-// let an externally-sourced link (e.g. a PR check's target_url) launch
-// local apps or files when clicked.
+// Only web URLs: an externally-sourced link (a PR check's target_url) could
+// otherwise launch local apps or files.
 export const ShellOpenExternalPayloadSchema = Schema.Struct({
   url: Schema.String.check(
     Schema.makeFilter(

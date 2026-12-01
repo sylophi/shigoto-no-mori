@@ -1,8 +1,3 @@
-// The re-key of a worktree's dirty capture, which the data-folder move
-// and its undo run: a capture is never written over or taken for none,
-// and one that can't follow stays where it was. And a create at a path
-// whose id holds one leaves it (real git on a sandbox data dir). And a
-// move ends what the app runs in the worktree only on Windows.
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "../src/canonicalPath.ts";
@@ -24,8 +19,6 @@ afterEach(() => box.remove());
 
 const silent = { report: () => Effect.void, color: false };
 
-// A dirty capture whose ref can't follow (a lock git left on it) fails
-// the re-key. Asked again, the re-key carries it.
 it("fails a re-key whose dirty capture can't follow, and carries it when asked again", async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   const result = (await box.engine(
@@ -65,10 +58,6 @@ it("fails a re-key whose dirty capture can't follow, and carries it when asked a
   assert.ok(result.carried);
 });
 
-// A capture kept under the new id from before (an earlier worktree at
-// that path) is never written over: the re-key leaves the worktree's own
-// under its old id, and the re-key back, an undo's, leaves both as they
-// were.
 it("never writes a capture over one kept under the id it re-keys to, either way", async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   const result = (await box.engine(
@@ -104,9 +93,6 @@ it("never writes a capture over one kept under the id it re-keys to, either way"
   assert.deepEqual(result, { occupied: true, own: true, stale: true });
 });
 
-// An undo's re-key back carries the capture its re-key found and no
-// other: one kept under the new id from before stays there, though the
-// old id holds none.
 it("carries back only the capture the re-key found, none when it found none", async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   const result = (await box.engine(
@@ -167,8 +153,7 @@ it("fails a re-key whose capture changed since its caller looked, the capture le
   assert.deepEqual(result, { reason: "changed", kept: true });
 });
 
-// A capture git can't open is a failure, never taken for none, so an
-// undo can't settle over it and lose track of it.
+// Never taken for none, so an undo can't settle over it and lose track of it.
 it("fails a re-key back whose capture can't be read, and carries it once it can", async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   const result = (await box.engine(
@@ -203,8 +188,6 @@ it("fails a re-key back whose capture can't be read, and carries it once it can"
   assert.deepEqual(result, { reason: "failed", back: true });
 });
 
-// A packed-refs git can't parse is a failure too, never a capture taken
-// for none.
 it("fails a re-key back over a packed-refs git can't parse, and carries it once git can", async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   const result = (await box.engine(
@@ -241,8 +224,7 @@ it("fails a re-key back over a packed-refs git can't parse, and carries it once 
   assert.deepEqual(result, { reason: "failed", back: true });
 });
 
-// A worktree made at the path of one removed outside sm takes its id,
-// and the capture that one left may be the only copy of its work.
+// The capture that one left may be the only copy of its work.
 it("leaves the dirty capture a create finds under the new worktree's id", async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   const result = (await box.engine(

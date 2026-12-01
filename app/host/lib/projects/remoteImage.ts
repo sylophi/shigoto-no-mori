@@ -1,16 +1,9 @@
-// An image a project's markdown names (a description, a pull request's,
-// a file in a worktree) on one of the project's remotes' hosts, fetched
-// by the device that holds the project and handed to the window as a
-// data: URL. So no window loads from such a host itself: the desktop
-// window's policy and the web client's static one name GitHub's image
-// hosts alone, and this device, the one that knows the project's
-// remotes, is the one owner of which other hosts may be read. Any other
-// host is refused, so markdown can't make the device fetch from
-// wherever it names.
+// No window loads from a remote's host itself: the window policies name
+// GitHub's image hosts alone. Any host that isn't one of the project's remotes
+// is refused, so markdown can't make the device fetch from wherever it names.
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-// Above this, an image is refused rather than carried over the wire.
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const FETCH_TIMEOUT = "15 seconds";
 
@@ -40,10 +33,8 @@ class RemoteImageError extends Schema.TaggedError<RemoteImageError>()(
   }
 }
 
-// A remote's host, lowercased, and its https port, or null for a remote
-// that names no dotted host (a path, a file:// URL). Read as written,
-// with none of gh's host folding (`ssh.` dropped), which would widen
-// what may be fetched to a whole parent domain.
+// Read as written, with none of gh's host folding (ssh. dropped), which would
+// widen what may be fetched to a whole parent domain.
 function remoteAuthority(
   remote: string,
 ): { readonly host: string; readonly port: string } | null {
@@ -64,9 +55,7 @@ function remoteAuthority(
   return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? { host, port } : null;
 }
 
-// Whether `url` is served over https by a remote's host or a subdomain
-// of it (an Enterprise Server's media. and uploads.), on the default
-// port or the one an https remote names.
+// Subdomains cover an Enterprise Server's media. and uploads. hosts.
 function isRemoteImageUrl(url: URL, remotes: readonly string[]): boolean {
   if (url.protocol !== "https:") return false;
   const host = url.hostname.toLowerCase();
@@ -80,8 +69,7 @@ function isRemoteImageUrl(url: URL, remotes: readonly string[]): boolean {
   });
 }
 
-// Redirects followed, each checked as the first URL is: an attachment's
-// to its media host stays on the remote's.
+// Each redirect is checked as the first URL is.
 const MAX_REDIRECTS = 3;
 
 export const fetchRemoteImage = Effect.fn("Projects.remoteImage")(function* (
@@ -98,9 +86,8 @@ export const fetchRemoteImage = Effect.fn("Projects.remoteImage")(function* (
   const tooLarge = new RemoteImageError({ host, reason: "too-large" });
   const refused = new RemoteImageError({ host, reason: "not-a-remote-host" });
   const read = Effect.gen(function* () {
-    // One signal for every hop and its body, aborted however the read
-    // ends: a timeout stops a body still coming, and a body left unread
-    // (a redirect, a refusal) frees its connection.
+    // Aborted however the read ends: a timeout stops a body still coming, and
+    // an unread body frees its connection.
     const signal = yield* Effect.abortSignal;
     for (let hop = 0; ; hop += 1) {
       if (!isRemoteImageUrl(url, remotes)) return yield* refused;
@@ -148,7 +135,6 @@ export const fetchRemoteImage = Effect.fn("Projects.remoteImage")(function* (
   );
 });
 
-// The body's bytes, or null once they pass `max`, read no further.
 async function bodyUpTo(
   response: Response,
   max: number,

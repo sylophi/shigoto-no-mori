@@ -3,8 +3,6 @@ import { cn } from "../../lib/utils.ts";
 import { TONE_MARK } from "../../primitives/status-dot.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 
-// A worktree's shells: one open, or one a command holds (a dev server,
-// a build), which pulses as a running script does.
 export type TerminalMark = "open" | "busy";
 
 export function TerminalMarkView({ mark }: { mark: TerminalMark }) {

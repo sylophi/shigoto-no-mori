@@ -1,6 +1,4 @@
-// Opens the store of the data dir SHIGOMORI_DATA_DIR names and prints
-// its project count, for the proof that processes can open one store
-// at once, and as events the crash proof kills it at (killAt.ts).
+// For the proof that processes can open one store at once, and the crash proof (killAt.ts).
 import { countEvents } from "./killAt.ts";
 
 countEvents();

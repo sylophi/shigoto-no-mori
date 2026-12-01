@@ -7,15 +7,12 @@ import * as Config from "./Config.ts";
 import * as layout from "./worktreeLayout.ts";
 import * as Paths from "./Paths.ts";
 
-// A registered project, as the layout needs it.
 type ProjectPlace = { readonly id: string; readonly path: string };
 
 export class Layout extends Context.Service<
   Layout,
   {
-    // Where the project's new worktrees go.
     readonly worktreeBase: (project: ProjectPlace) => Effect.Effect<string>;
-    // Where they would go under `proposed` layout settings.
     readonly baseFor: (
       project: ProjectPlace,
       proposed: {
@@ -23,9 +20,8 @@ export class Layout extends Context.Service<
         readonly customWorktreePath?: string | undefined;
       },
     ) => Effect.Effect<string>;
-    // Every base whose direct children are the project's managed
-    // worktrees, whatever its layout is now, each also as git spells it
-    // (its symlinks resolved).
+    // Whatever its layout is now, each also as git spells it (its symlinks
+    // resolved).
     readonly managedBases: (
       project: ProjectPlace,
     ) => Effect.Effect<ReadonlyArray<string>>;
@@ -47,8 +43,7 @@ const make = Effect.gen(function* () {
     canonicalDataDirName: dataDirName,
   };
 
-  // The project's layout settings, which count only once the project is
-  // configured (it has a default branch).
+  // They count only once the project is configured (it has a default branch).
   const projectSettings = Effect.fn(function* (project: ProjectPlace) {
     const { settings } = Config.projectSettingsOf(
       yield* config.read(Config.projectScope(project)),

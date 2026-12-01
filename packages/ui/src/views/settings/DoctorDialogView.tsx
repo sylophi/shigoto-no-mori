@@ -35,16 +35,6 @@ import {
 } from "../../primitives/dialog.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 
-// `sm doctor` for the scoped device, behind Settings' health check
-// button: the same checklist a terminal prints (install, data folder,
-// processes, projects), run by that machine's engine each time the
-// dialog opens. The engine's Doctor owns every check and every word, so
-// this only draws the findings: problems first, in the doctor's groups,
-// with a project's several problems gathered under its name, and the
-// passing checks folded away behind a toggle. Repair runs `--fix --yes`,
-// which only ever applies the repairs the doctor calls unambiguous (the
-// rows tagged repairable), behind a click-again confirm.
-// The dialog's content (DoctorDialog puts it in a ModalShell).
 export function DoctorDialogView({
   title,
   report,
@@ -58,14 +48,12 @@ export function DoctorDialogView({
   onClose,
 }: {
   title: string;
-  // This run's report, undefined while it runs or after it failed.
   report: DoctorReport | undefined;
   error: Error | null;
   isFetching: boolean;
   repairing: boolean;
   repairError: string | undefined;
-  // Some repairs delete (a project's registration and state, locks), so
-  // the repair is asked for twice.
+  // Some repairs delete (a project's registration, locks), so Repair asks twice.
   armed: boolean;
   onRepair: () => void;
   onCheckAgain: () => void;
@@ -240,8 +228,6 @@ function AllClear({ checks }: { checks: number }) {
   );
 }
 
-// One title's problems: a project's several findings read as one block
-// under its name instead of the name repeated on every line.
 function ProblemCluster({ cluster }: { cluster: Cluster }) {
   const failed = cluster.findings.some((check) => check.status === "fail");
   return (
@@ -272,8 +258,6 @@ function ProblemCluster({ cluster }: { cluster: Cluster }) {
   );
 }
 
-// With several problems under one title each gets its own status mark,
-// since a failure and a warning can sit side by side.
 function ProblemItem({
   check,
   marked,
@@ -302,8 +286,6 @@ function ProblemItem({
   );
 }
 
-// Marks what the footer's Repair button will take care of, in the
-// button's own icon.
 function RepairableTag() {
   return (
     <RowTag className="ml-1.5 inline-flex items-center gap-1 align-middle whitespace-nowrap select-none">
@@ -361,13 +343,10 @@ function StatusIcon({ status }: { status: string }) {
   );
 }
 
-// A problem's tone: a failure reads rose, anything else a warning.
 function statusTone(status: string): StatusTone {
   return status === "fail" ? "rose" : "amber";
 }
 
-// The CLI writes for a terminal, where a command is set off in
-// backticks. Here the command reads as code instead.
 function CliText({ text }: { text: string }) {
   return text.split("`").map((part, i) =>
     i % 2 === 1 ? (
@@ -384,9 +363,7 @@ function CliText({ text }: { text: string }) {
   );
 }
 
-// The CLI's details read as checklist fragments after a title column
-// ("not installed, so ..."). Here they stand alone as sentences. Only a
-// plain leading letter is raised: a command or a path is left exactly
+// Only a plain leading letter is raised: a command or a path stays exactly
 // as it would be pasted.
 function asSentence(text: string): string {
   return /^[a-z]/.test(text) ? capitalized(text) : text;
@@ -394,9 +371,6 @@ function asSentence(text: string): string {
 
 type Cluster = { title: string; findings: DoctorFinding[] };
 
-// The CLI's groups in the order it sends them, each with its findings
-// gathered by title (the project name, for the Projects group) in
-// first-seen order.
 function groupFindings(
   checks: DoctorFinding[],
 ): { group: string; clusters: Cluster[] }[] {
@@ -417,14 +391,12 @@ function groupFindings(
   }));
 }
 
-// The CLI's group titles are terminal words. The app calls the data dir
-// the data folder everywhere else.
+// The app calls the data dir the data folder everywhere else.
 function groupLabel(group: string): string {
   return group === "Data dir" ? "Data folder" : group;
 }
 
-// A project can hold several findings under one check id, each with
-// its own detail.
+// A project can hold several findings under one check id.
 function findingKey(check: DoctorFinding): string {
   return `${check.group}/${check.id}/${check.title}/${check.detail}`;
 }

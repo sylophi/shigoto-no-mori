@@ -1,4 +1,3 @@
-// Landing's errors, documents and the pure helpers its areas share (EFFECT.md, section 2). `Landing.ts` re-exports what consumers use.
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -15,8 +14,7 @@ import type { MergeMethod } from "@shigomori/contracts/schemas/pullRequest";
 import type { PullRequestSummary } from "../GitHub.ts";
 import * as Worktrees from "../Worktrees.ts";
 
-// A done whose checkout failed after it freed the branch, and whose
-// branch delete then failed too: both said, the checkout's first.
+// done's checkout failed after it freed the branch, then the branch delete failed too.
 export class DoneUnfinished extends Schema.TaggedError<DoneUnfinished>()(
   "DoneUnfinished",
   { branch: Schema.String, checkout: Schema.Defect(), delete: Schema.Defect() },
@@ -29,8 +27,7 @@ export class DoneUnfinished extends Schema.TaggedError<DoneUnfinished>()(
   }
 }
 
-// What landing won't do, the reason in its message. `numbers` and
-// `names` are the PRs, branches and paths the message names, in order.
+// `numbers` and `names` are the PRs, branches and paths the message names, in order.
 export class LandingRefused extends Schema.TaggedError<LandingRefused>()(
   "LandingRefused",
   {
@@ -57,7 +54,6 @@ export class LandingRefused extends Schema.TaggedError<LandingRefused>()(
       "vanished",
       "guard",
     ]),
-    // Which verb refused, where the wording differs by verb.
     verb: Schema.Literals(["land", "merge", "done", "pr", "rm"]),
     numbers: Schema.Array(Schema.Int),
     names: Schema.Array(Schema.String),
@@ -168,8 +164,6 @@ export class LandingRefused extends Schema.TaggedError<LandingRefused>()(
   }
 }
 
-// `done` couldn't ask GitHub whether the branch merged. gh's own words
-// are the cause's.
 export class MergeUnverified extends Schema.TaggedError<MergeUnverified>()(
   "MergeUnverified",
   { branch: Schema.String, cause: Schema.Defect() },
@@ -183,8 +177,6 @@ export class MergeUnverified extends Schema.TaggedError<MergeUnverified>()(
   }
 }
 
-// A PR merge and land waited on that GitHub won't merge without a
-// person: `problem` says why.
 export class MergeNeedsAttention extends Schema.TaggedError<MergeNeedsAttention>()(
   "MergeNeedsAttention",
   {
@@ -203,7 +195,6 @@ export class MergeNeedsAttention extends Schema.TaggedError<MergeNeedsAttention>
   }
 }
 
-// The wait couldn't read the PR, several times in a row.
 export class MergeLostTrack extends Schema.TaggedError<MergeLostTrack>()(
   "MergeLostTrack",
   {
@@ -217,22 +208,15 @@ export class MergeLostTrack extends Schema.TaggedError<MergeLostTrack>()(
   }
 }
 
-// How a merge ended, in the app's spelling: it landed, a merge queue took
-// it, or auto-merge is armed and GitHub lands it once its requirements
-// are met. The last two leave the PR open, and merge and land wait on
-// them (awaitMerge).
+// "queued" and "auto-merge" leave the PR open, and merge and land wait on them.
 type Outcome = "merged" | "queued" | "auto-merge";
 
 export type MergeOutcome = {
   readonly method: MergeMethod;
   readonly outcome: Outcome;
-  // An auto-merge armed before this merge, which it left as it was.
   readonly alreadyArmed?: boolean;
 };
 
-// What `merge` did: GitHub's merge of a stack, a PR merged by number
-// (the app's), or the worktree's own PR, which merge waits on until it
-// merges.
 export type Merged =
   | {
       readonly kind: "stack";
@@ -248,24 +232,18 @@ export type Merged =
       readonly outcome: "merged";
     };
 
-// How long the wait for GitHub to merge sleeps between reads.
 export const MergePollInterval = Context.Reference<Duration.Duration>(
   "sm/engine/Landing/MergePollInterval",
   { defaultValue: () => Duration.seconds(10) },
 );
 
-// A read that fails this many times in a row ends the wait. One that
-// fails now and then (a network blip) is waited out.
+// Failures in a row. An occasional one (a network blip) is waited out.
 export const MERGE_READ_ATTEMPTS = 5;
 
-// How many polls in a row (about five minutes) a PR may sit BLOCKED
-// with nothing the wait can see to wait on before it counts as stuck: a
-// required check that never reports, say, or a rule the reads don't
-// cover.
+// Polls in a row (about five minutes) a PR may sit BLOCKED with nothing
+// visible to wait on, such as a check that never reports, before it counts as stuck.
 export const MERGE_STALL_POLLS = 30;
 
-// How a land caught the base branch's checkout up after the merge, or
-// why it didn't.
 export type CatchUp = {
   readonly caughtUp?: {
     readonly ref: string;
@@ -276,43 +254,26 @@ export type CatchUp = {
   readonly catchUpSkipped?: string;
 };
 
-// What `done` did: the checkout's row back on the primary branch, the
-// branch it deleted, and why its pull of the primary branch was skipped.
-// A land from the primary checkout ends in one too, the base line's
-// catch-up beside it.
 export type Done = CatchUp & {
   readonly worktree: Worktrees.WorktreeRow;
   readonly deletedBranch: string | undefined;
 };
 
-// Where a land's steps go as they happen: the merged layers of a stack,
-// the cleanup's, the scripts of a removal.
 export type Reporter = Worktrees.Reporter & {
-  // A layer of a stack merged.
   readonly merged?: (
     pr: PullRequestSummary,
     method: MergeMethod,
   ) => Effect.Effect<void>;
-  // How a merge by number ended, and its PR, whose title the document
-  // leaves out and a person's line names.
   readonly outcome?: (
     pr: PullRequestSummary,
     outcome: MergeOutcome,
   ) => Effect.Effect<void>;
-  // A PR that didn't merge on the spot, which the command now waits on
-  // until GitHub merges it, and each change in what it waits on, or a
-  // stack a merge queue took.
   readonly pending?: (
     pr: PullRequestSummary,
     outcome: MergeOutcome,
   ) => Effect.Effect<void>;
   readonly waiting?: (line: string) => Effect.Effect<void>;
-  // A word for a person beside the document: a stack land that leaves
-  // the primary checkout on a landed branch says how it gets back.
   readonly note?: (line: string) => Effect.Effect<void>;
-  // The PR a land cleans up after, merged by it (with `method`) or
-  // before, then the cleanup's steps: the base branch's checkout caught
-  // up, and each other worktree a stack land removes.
   readonly landing?: (
     pr: PullRequestSummary,
     method: MergeMethod | undefined,
@@ -321,8 +282,6 @@ export type Reporter = Worktrees.Reporter & {
   readonly removedOther?: (removed: Worktrees.Removed) => Effect.Effect<void>;
 };
 
-// What each verb can fail with. A stack land is the cleanup of
-// `rm --stack` after the merge of `merge --stack`.
 export type MergeError =
   | LandingRefused
   | GitHub.GitHubCliError
@@ -354,7 +313,6 @@ export type RemoveOptions = {
   readonly skipCleanup: boolean;
 };
 
-// `pr`'s: the worktree's pull request, any state, found for `branch`.
 export type BranchPullRequest = {
   readonly pr: PullRequestSummary;
   readonly branch: string;
@@ -364,16 +322,11 @@ type RemoveError = Effect.Error<
   ReturnType<Worktrees.Worktrees["Service"]["remove"]>
 >;
 
-// The layers a stack's cleanup landed, and the worktrees on them it
-// removed before its own.
 export type StackCleanup = {
   readonly landed: ReadonlyArray<PullRequestSummary>;
   readonly removed: ReadonlyArray<Worktrees.Removed>;
 };
 
-// How a land's or a stack removal's cleanup ended: the primary checkout
-// back on the primary branch, or this worktree removed. A removal that
-// failed, this worktree's or a stack layer's before it, left the rest.
 export type Cleanup =
   | {
       readonly kind: "done";
@@ -394,9 +347,6 @@ export type Cleanup =
       readonly error: RemoveError;
     };
 
-// What `land` did: the PR it merged (with `method`) or found merged
-// (none), then the cleanup, or a stack a merge queue took, which has
-// nothing cleaned up yet.
 export type Landed = {
   readonly pr: PullRequestSummary;
   readonly branch: string;
@@ -409,19 +359,15 @@ export type Landed = {
     }
 );
 
-// The fields a merge verdict needs, which only the merge paths ask for.
 export const MERGE_FIELDS = ["mergeStateStatus", "autoMergeRequest"];
 
 export const SETTLE_TIMEOUT_MS = 20 * 1000;
 
-// Bounds the walk down a chain: the rows are a snapshot, so a loop in
-// stale ones must end.
+// The rows are a snapshot, so a loop in stale ones must end.
 export const MAX_STACK_DEPTH = 64;
 
-// The chain from the bottom of the stack up to `number`, or just that PR
-// when nothing sits under it: a PR whose base is another PR's head is
-// stacked on it. The newest PR wins a reused head branch, and a fork's
-// PR never does. The trunk is never a member.
+// The newest PR wins a reused head branch, and a fork's PR never does.
+// The trunk is never a member.
 export function stackBelow(
   prs: ReadonlyArray<PullRequestSummary>,
   number: number,
@@ -455,9 +401,6 @@ export function stackBelow(
   return chain.toReversed();
 }
 
-// --- the documents `sm --json` prints ---
-
-// `sm pr --json`.
 export const pullRequestDocument = ({ pr, branch }: BranchPullRequest) => ({
   ok: true,
   number: pr.number,
@@ -468,7 +411,6 @@ export const pullRequestDocument = ({ pr, branch }: BranchPullRequest) => ({
   url: pr.url,
 });
 
-// A layer of a stack as it merges.
 export const mergedEvent = (pr: PullRequestSummary, method: MergeMethod) => ({
   event: "merged",
   number: pr.number,
@@ -476,8 +418,7 @@ export const mergedEvent = (pr: PullRequestSummary, method: MergeMethod) => ({
   method,
 });
 
-// A PR's merge in merge's document and land's. No method means the PR
-// was merged before the command ran.
+// No method means the PR was merged before the command ran.
 const mergeResultFields = (
   pr: PullRequestSummary,
   branch: string,
@@ -505,8 +446,6 @@ const pullRequestMerged = (
   ...outcomeFields(o),
 });
 
-// `sm merge --json`. A stack's names an outcome only when a merge queue
-// took it.
 export const mergeDocument = (merged: Merged) => {
   switch (merged.kind) {
     case "stack":
@@ -525,13 +464,11 @@ export const mergeDocument = (merged: Merged) => {
   }
 };
 
-// A skipped catch-up before a caught-up one.
 const catchUpFields = ({ catchUpSkipped, caughtUp }: CatchUp) => ({
   ...(catchUpSkipped === undefined ? {} : { catchUpSkipped }),
   ...(caughtUp === undefined ? {} : { caughtUp }),
 });
 
-// `extra` is a land's, between the row and the catch-up.
 const doneFields = (done: Done, extra: object) => ({
   ok: true,
   worktree: done.worktree,
@@ -540,11 +477,9 @@ const doneFields = (done: Done, extra: object) => ({
   ...catchUpFields(done),
 });
 
-// `sm done --json`.
 export const doneDocument = (done: Done) => doneFields(done, {});
 
-// `merged` is a land's. A failed removal's document keeps it, since one
-// without it would read as nothing changed.
+// A failed removal's document keeps `merged`, since one without it would read as nothing changed.
 const cleanupDocument = (cleanup: Cleanup, merged: object) => {
   const extra = {
     ...merged,
@@ -587,7 +522,6 @@ const cleanupDocument = (cleanup: Cleanup, merged: object) => {
   }
 };
 
-// `sm land --json`.
 export const landDocument = (landed: Landed) =>
   landed.kind === "queued"
     ? pullRequestMerged(landed.pr, landed.branch, {
@@ -598,6 +532,5 @@ export const landDocument = (landed: Landed) =>
         merged: mergeResultFields(landed.pr, landed.branch, landed.method),
       });
 
-// `sm rm --stack --json`.
 export const removeStackDocument = (cleanup: Cleanup) =>
   cleanupDocument(cleanup, {});

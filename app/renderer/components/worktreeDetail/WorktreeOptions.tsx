@@ -1,5 +1,3 @@
-// The worktree's own options (WorktreeOptionsView): auto-pull, and
-// shelving for a managed worktree.
 import type { ReactNode } from "react";
 import {
   useSetAutoPull,
@@ -33,7 +31,6 @@ export function WorktreeOptions({
         disabled: !canAutoPull || busy || setAutoPull.isPending,
         onChange: (autoPull) => setAutoPull.mutate({ ...target, autoPull }),
       }}
-      // The primary checkout is the project itself, never on a shelf.
       shelve={
         isManagedWorktree(worktree)
           ? {

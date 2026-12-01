@@ -30,9 +30,6 @@ import {
   WorktreeIncludeStatusSchema,
 } from "../schemas/index.ts";
 
-// How far a clone has got, as git reports it: the step it is on (the
-// remote's packing, the download, the delta resolve, the checkout) and
-// that step's percent, with the bytes received so far once it downloads.
 const CloneProgressSchema = strict(
   Schema.Struct({
     step: Schema.Literals(["remote", "receiving", "resolving", "checkout"]),
@@ -42,8 +39,6 @@ const CloneProgressSchema = strict(
 );
 export type CloneProgress = typeof CloneProgressSchema.Type;
 
-// A clone's progress, for the call that asked for it, keyed by the
-// parentDir and name it was asked with.
 const CloneProgressPushSchema = strict(
   Schema.Struct({
     parentDir: Schema.String,
@@ -53,9 +48,6 @@ const CloneProgressPushSchema = strict(
 );
 export type CloneProgressPush = typeof CloneProgressPushSchema.Type;
 
-// How far a clone of another device's project has got, for the call
-// that asked for it, keyed by the deviceId and projectId it was asked
-// with: the repo's bytes as they cross, then the carry-over files'.
 const CloneFromDeviceProgressSchema = strict(
   Schema.Struct({
     deviceId: Schema.String,
@@ -82,9 +74,7 @@ export const projectsContract = defineContract(
     gatedBy("browseFiles"),
   ),
   push("cloneProgress", CloneProgressPushSchema, { remote: true }),
-  // Another device's project, cloned here from its checkout (that
-  // device's grant) with its settings and the files its carry-over
-  // names. Runs for as long as the clone does.
+  // Runs for as long as the clone does.
   invoke(
     "cloneFromDevice",
     CloneFromDevicePayloadSchema,
@@ -108,15 +98,13 @@ export const projectsContract = defineContract(
     VoidSchema,
     gatedBy("changeApp"),
   ),
-  // A remove that deletes the project's worktrees and repo folder too.
   invoke(
     "delete",
     RemoveProjectPayloadSchema,
     VoidSchema,
     gatedBy("changeCode"),
   ),
-  // For a project whose repo was moved or renamed by hand. Answers the
-  // project at its new path.
+  // For a project whose repo was moved or renamed by hand.
   invoke(
     "relocate",
     RelocateProjectPayloadSchema,
@@ -129,14 +117,11 @@ export const projectsContract = defineContract(
     VoidSchema,
     gatedBy("changeApp"),
   ),
-  // Emitted after an action bumps a project's usage so the renderer can
-  // refresh its usage-sorted sidebar list.
   push("usageBumped", ProjectScopedPayloadSchema, {
     remote: true,
   }),
   invoke("defaultBranch", ProjectScopedPayloadSchema, Schema.String, ungated),
-  // The remote another device would clone to get this repo, or null
-  // when it has none. Credentials never ride along (shared/cloneUrl.ts).
+  // Credentials never ride along.
   invoke(
     "cloneUrl",
     ProjectScopedPayloadSchema,
@@ -177,9 +162,8 @@ export const projectsContract = defineContract(
     Schema.NullOr(ProjectIconSchema),
     ungated,
   ),
-  // An image the project's markdown names on one of its remotes' hosts,
-  // read by the device holding the project, as a data: URL. A window
-  // loads only GitHub's image hosts itself (its policy names no other).
+  // A window loads only GitHub's image hosts itself (its policy names no
+  // other).
   invoke(
     "remoteImage",
     Schema.Struct({ ...ProjectScopedPayloadSchema.fields, url: Schema.String }),

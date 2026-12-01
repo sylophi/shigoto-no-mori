@@ -1,4 +1,3 @@
-// Landing's cleanup: the landed worktrees and branches going, past the removal guards, and the primary checkout catching up.
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -22,7 +21,6 @@ import {
 } from "./documents.ts";
 import type { PullRequestsArea } from "./pullRequests.ts";
 
-// The commits named in a refusal: the first three, and how many more.
 const named = (commits: ReadonlyArray<string>) =>
   commits.length > 3
     ? `${commits.slice(0, 3).join("; ")}; and ${commits.length - 3} more`
@@ -41,11 +39,7 @@ export const makeCleanup = ({
     const { refuse } = pullRequests;
     const github = yield* GitHub.GitHub;
 
-    // --- what a delete would lose ---
-
-    // The branch's commits `head` never had, as `<short> <subject>`
-    // lines: what deleting the branch would lose. A head this clone
-    // lacks is fetched first, and none when it still can't be read.
+    // A head this clone lacks is fetched first, and none when it still can't be read.
     const commitsBeyond = (
       repo: string,
       branch: string,
@@ -72,9 +66,6 @@ export const makeCleanup = ({
         return Option.some(logged.split("\n").filter((line) => line !== ""));
       });
 
-    // Whether the commits guard has a branch to keep: one a forced land
-    // skips it for, a primary land's done deletes unless kept, and any
-    // other's removal decides (Worktrees.deletesBranch).
     const deletesBranch = (
       located: Worktrees.Located,
       options: RemoveOptions,
@@ -85,8 +76,6 @@ export const makeCleanup = ({
           ? Effect.succeed(!options.keepBranch)
           : worktrees.deletesBranch(located, options.keepBranch);
 
-    // Refuses the delete of `branch` when PR #`number`'s head, `head`,
-    // lacks any of its commits, or can't be read to tell.
     const guardCommits = (
       repo: string,
       branch: string,
@@ -115,11 +104,8 @@ export const makeCleanup = ({
         }
       });
 
-    // --- cleanup ---
-
-    // Fast-forwards `branch`, checked out at `worktree`, from
-    // `remote/branch`, refusing unless that checkout really is on it: a
-    // fast-forward merge advances whatever branch is out.
+    // Refuses unless that checkout is on `branch`: a fast-forward merge
+    // advances whatever branch is out.
     const ffPull = (worktree: string, remote: string, branch: string) =>
       Effect.gen(function* () {
         const head = (yield* git.run(worktree, [
@@ -146,10 +132,7 @@ export const makeCleanup = ({
         ]);
       });
 
-    // Best-effort fast-forward of the checkout holding the PR's base branch
-    // after the merge, so it sees what landed. An unread base pulls the
-    // primary branch. Never fails the land. `identities` lists the
-    // project's checkouts, or hands over a listing the caller already has.
+    // Best-effort: never fails the land.
     const catchUpBase = (
       target: Worktrees.PrimaryTarget,
       prBase: string,
@@ -191,15 +174,9 @@ export const makeCleanup = ({
         };
       });
 
-    // The checkout back on the primary branch (a tracking branch made from
-    // the remote ref when needed), the branch it sat on deleted, then the
-    // primary pulled current. The checkout frees the branch first: git
-    // refuses to delete one that is out. The branch landed on is never
-    // deleted. The pull comes last and doesn't fail it: by then the merge
-    // is in and the branch gone, and a pull that failed (offline, a
-    // primary that went its own way) is said beside them. Before the
-    // delete, its failure would leave the branch for good: a land again
-    // looks up the primary's PR and a done finds nothing to delete.
+    // The checkout frees the branch first, since git refuses to delete one
+    // that is out. The pull comes last and doesn't fail it: before the
+    // delete, its failure would leave the branch for good.
     const execDone = (
       project: RegisteredProject,
       target: Worktrees.PrimaryTarget,
@@ -207,13 +184,10 @@ export const makeCleanup = ({
       deleteBranch: boolean,
     ) =>
       Effect.gen(function* () {
-        // The checkout stays interruptible, since it runs the user's
-        // hooks. The delete follows uninterrupted, since a done again from
-        // the primary branch finds nothing to delete. git moves HEAD before
-        // post-checkout runs, and the hook's failure is the checkout's, so
-        // a checkout that failed or was cut short in its hook may have
-        // freed the branch all the same: whenever HEAD is on the primary
-        // branch the delete runs, and the checkout's failure follows.
+        // The checkout stays interruptible, since it runs the user's hooks.
+        // git moves HEAD before post-checkout runs, so a checkout that failed
+        // in its hook may have freed the branch all the same: whenever HEAD
+        // is on the primary branch the delete runs.
         const deleted = yield* Effect.uninterruptibleMask((restore) =>
           Effect.gen(function* () {
             const checkedOut = yield* Effect.exit(
@@ -246,8 +220,8 @@ export const makeCleanup = ({
                   }),
                 )
               : Exit.void;
-            // Both failures said, the checkout's first, as one error, since
-            // a report shows a cause's first. An interrupt stays one.
+            // One error, the checkout's failure first, since a report shows
+            // a cause's first. An interrupt stays one.
             if (Exit.isFailure(checkedOut)) {
               if (Exit.isSuccess(removed)) {
                 return yield* Effect.failCause(checkedOut.cause);
@@ -282,8 +256,6 @@ export const makeCleanup = ({
           : { deleted };
       });
 
-    // The worktree's fresh row, as the app's describe after a mutation,
-    // found in `listed`, the project's identities read after it.
     const describeAfterDone = (
       project: RegisteredProject,
       worktree: Worktrees.WorktreeIdentity,
@@ -295,9 +267,7 @@ export const makeCleanup = ({
         return yield* worktrees.row({ project, worktree: fresh });
       });
 
-    // The cleanup half of a land: catch the base branch's checkout up, then
-    // remove the worktree, or land the primary checkout back on the primary
-    // branch. The removal guards ran before the merge.
+    // The removal guards ran before the merge.
     const landCleanup = (
       located: Worktrees.Located,
       base: string,
@@ -318,9 +288,7 @@ export const makeCleanup = ({
           );
           const listed = yield* worktrees.identities(project);
           const row = yield* describeAfterDone(project, worktree, listed);
-          // execDone pulled the primary branch, or says why it couldn't.
-          // A PR into another line still leaves that line's checkout
-          // behind.
+          // A PR into another line still leaves that line's checkout behind.
           const skipped =
             catchUpSkipped === undefined ? undefined : { catchUpSkipped };
           const caught =
@@ -338,7 +306,6 @@ export const makeCleanup = ({
             done: {
               worktree: row,
               deletedBranch: deleted ? worktree.branch : undefined,
-              // The primary's skipped pull wins over the base's.
               catchUpSkipped: catchUpSkipped ?? caught?.catchUpSkipped,
               caughtUp: caught?.caughtUp,
             },
@@ -382,9 +349,6 @@ export const makeCleanup = ({
         ),
       );
 
-    // The removal guards of the worktrees a stack cleanup takes besides
-    // the one it runs from: each clean (unless forced), and each branch it
-    // deletes held whole by its PR's head (`headOf`).
     const guardOthers = <E>(
       located: Worktrees.Located,
       chain: ReadonlyArray<PullRequestSummary>,
@@ -430,10 +394,6 @@ export const makeCleanup = ({
         }
       });
 
-    // A stack cleanup: the layers landed once the merge is through (merged
-    // before, or in the set this merge lands), and the worktrees on them
-    // besides this one, each past the removal guards. The primary checkout
-    // and a detached one stay.
     const planStackCleanup = (
       located: Worktrees.Located,
       chain: ReadonlyArray<PullRequestSummary>,
@@ -467,8 +427,7 @@ export const makeCleanup = ({
             !other.isPrimary,
         );
         yield* guardOthers(located, chain, others, options, remote, headOf);
-        // The primary checkout is never removed. It stays where `done`
-        // can land it back on the trunk.
+        // The primary checkout stays, where `done` can land it back on the trunk.
         const primary = located.worktree.isPrimary
           ? undefined
           : listed.find(
@@ -477,10 +436,7 @@ export const makeCleanup = ({
         return { landing, others, primary };
       });
 
-    // The removals: the other landed worktrees, then this one through the
-    // plain cleanup, which carries the landed layers and the worktrees
-    // removed for them. The catch-up targets the branch the stack landed
-    // on, the bottom's base.
+    // The catch-up targets the branch the stack landed on, the bottom's base.
     const execStackCleanup = (
       located: Worktrees.Located,
       pr: PullRequestSummary,

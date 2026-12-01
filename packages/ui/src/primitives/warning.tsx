@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
 
-// A line of caution under what a dialog is about to do.
 export function Warning({ children }: { children: ReactNode }) {
   return (
     <p className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">

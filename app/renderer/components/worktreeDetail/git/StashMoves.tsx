@@ -9,7 +9,6 @@ import { toast, UNDO_TOAST_MS } from "@/lib/toast";
 import type { StashEntry, Worktree } from "@shigomori/contracts/schemas";
 import { StashMovesView } from "@shigomori/ui/views/worktreeDetail/git/StashMovesView.tsx";
 
-// A stash's moves (StashMovesView): restore, keep or drop it.
 export function StashMoves({
   worktree,
   stash,
@@ -17,7 +16,6 @@ export function StashMoves({
 }: {
   worktree: Worktree;
   stash: StashEntry;
-  // The stash to show once this one is dropped.
   next: string | undefined;
 }) {
   const nav = useWorktreeNav();

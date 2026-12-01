@@ -1,7 +1,3 @@
-// What the terminal `sm`, an agent or the app itself writes to the
-// store, in the host: the engine's StoreChanges, which the views re-read
-// off (Views.ts), and the pushes the renderer's requests (React Query)
-// invalidate on.
 import { gitContract } from "@shigomori/contracts/modules/git";
 import { scriptsContract } from "@shigomori/contracts/modules/scripts";
 import * as StoreChanges from "@shigomori/engine/StoreChanges";
@@ -16,10 +12,8 @@ import * as GitWatcher from "./GitWatcher";
 import * as HostPushes from "./HostPushes";
 import * as Scripts from "./Scripts";
 
-// The tables behind the rows a project's pages show. The usage log and
-// the shared settings have pushes of their own (projects:usageBumped,
-// sharedSettings:changed), and the device-wide sweep a change here
-// sets off would refetch every page over one of them.
+// The usage log and the shared settings have pushes of their own, and the
+// device-wide sweep a change here sets off would refetch every page.
 const forest: readonly Table[] = [
   "projects",
   "project_order",
@@ -34,23 +28,16 @@ const forest: readonly Table[] = [
   "agent_sessions",
 ];
 
-// A write to the forest reaches every window and every viewing device
-// as an explicit invalidation push. Window focus will not do: React
-// Query refetches only on a blur to focus transition, and the window may
-// be focused the whole time an agent works in a terminal beside it.
+// An explicit invalidation push, since React Query refetches only on a blur
+// to focus transition, and the window may stay focused while an agent works.
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const pushes = yield* HostPushes.HostPushes;
     const terrier = yield* Terrier.Terrier;
     const scripts = yield* Scripts.Scripts;
-    // A watcher that failed to start has nothing to follow.
     const watcher = yield* Effect.serviceOption(GitWatcher.GitWatcher);
     const follows = yield* FiberSet.make();
 
-    // The terminal may have added or removed a project: re-read the list,
-    // terrier's included, which it may have written to (a project gone
-    // takes its scripts, and a worktree or project gone its terminals),
-    // then follow it with the git-directory watches.
     const followProjects = terrier.invalidate.pipe(
       Effect.andThen(scripts.reapRemovedProjects),
       Effect.andThen(
@@ -62,9 +49,8 @@ export const layer = Layer.effectDiscard(
       Effect.ignoreCause,
     );
 
-    // The app's only chance to notice an `sm rm` run in a terminal, which
-    // leaves a script the app started there running in a deleted cwd and
-    // holding its port.
+    // The app's only chance to notice an `sm rm` run in a terminal, which leaves
+    // a script the app started there running in a deleted cwd, holding its port.
     const reapRemoved = scripts.reapRemoved.pipe(
       Effect.flatMap((removed) =>
         Effect.forEach(
@@ -85,8 +71,6 @@ export const layer = Layer.effectDiscard(
     );
 
     const changes = yield* (yield* StoreChanges.StoreChanges).subscribe;
-    // What was written before the subscription, since the watcher's
-    // reconcile at its start.
     yield* FiberSet.run(follows, followProjects);
     yield* changes.pipe(
       Stream.filter((tables) => forest.some((table) => tables.has(table))),

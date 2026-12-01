@@ -1,6 +1,3 @@
-// The terminal's parts: a worktree page's drawer with its tabs over a
-// script's console, the same over a shell fed a fixture prompt with
-// Nerd Font icons, and a peer's drawer while it takes no commands.
 import { ScriptConsoleView } from "../views/scriptConsole/ScriptConsoleView.tsx";
 import { TerminalDrawerView } from "../views/terminal/TerminalDrawerView.tsx";
 import { peerTerminalsHiddenNote } from "../lib/commandAccessCopy.ts";
@@ -91,8 +88,6 @@ export function TerminalPartsScene() {
   );
 }
 
-// A peer's drawer while it takes no commands from here: the words in
-// place of the tabs.
 export function PeerTerminalsHiddenScene() {
   const macbook = deviceById(MACBOOK_ID);
   return (

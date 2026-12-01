@@ -1,4 +1,3 @@
-// Git's worktree verbs: listing, adding, moving and removing linked worktrees.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -10,7 +9,6 @@ import { byFamily } from "../platform.ts";
 import { GitCommandError } from "./documents.ts";
 import type { RunningArea } from "./running.ts";
 
-// Settings a single git command reads over the repository's.
 const configArgs = (config: Readonly<Record<string, string>> = {}) =>
   Object.entries(config).flatMap(([key, value]) => ["-c", `${key}=${value}`]);
 
@@ -53,9 +51,8 @@ export const makeWorktreeVerbs = ({
       readonly noCheckout?: boolean | undefined;
       readonly config?: Readonly<Record<string, string>> | undefined;
     }) {
-      // A new branch is unpublished: off origin/main, git's default
-      // (branch.autoSetupMerge) would track main, where a push of it
-      // is refused or lands.
+      // Off origin/main, git's default (branch.autoSetupMerge) would track
+      // main, where a push of the new branch is refused or lands.
       yield* run(input.repo, [
         ...configArgs(input.config),
         "worktree",
@@ -70,7 +67,6 @@ export const makeWorktreeVerbs = ({
       ]);
     });
 
-    // A setting as git reads it at `cwd`, empty when unset.
     const configAt = (cwd: string, args: readonly string[]) =>
       run(cwd, ["config", ...args], { okExitCodes: [1] }).pipe(
         Effect.map((out) => out.trim()),
@@ -95,7 +91,6 @@ export const makeWorktreeVerbs = ({
         Effect.map(configAt(checkout, ["--get", key]), (value) =>
           value.toLowerCase(),
         );
-      // git's bool, a value it refuses to read taken as `fallback`.
       const bool = (key: string, fallback: boolean) =>
         configAt(checkout, ["--type=bool", "--get", key]).pipe(
           Effect.map((value) => (value === "" ? undefined : value === "true")),
@@ -138,11 +133,10 @@ export const makeWorktreeVerbs = ({
       } satisfies CheckoutConfig;
     });
 
-    // Settings for `worktree` alone, in its own config.worktree. Turning
-    // the repository's extensions.worktreeConfig on first moves what its
-    // shared config says of the main worktree alone (core.bare when
-    // true, core.worktree) into the main worktree's config.worktree, as
-    // git's documentation asks, or every linked worktree would read them.
+    // Turning extensions.worktreeConfig on first moves the main worktree's
+    // own settings (core.bare when true, core.worktree) into its
+    // config.worktree, as git's documentation asks, or every linked worktree
+    // would read them.
     const setWorktreeConfig = Effect.fn("Git.setWorktreeConfig")(function* (
       worktree: string,
       entries: Readonly<Record<string, string>>,
@@ -249,8 +243,7 @@ export const makeWorktreeVerbs = ({
         readonly remotes?: readonly string[] | undefined;
         readonly noCheckout?: boolean | undefined;
         readonly config?: Readonly<Record<string, string>> | undefined;
-        // Checked out though another worktree has it, as an adopt's
-        // replacement made before the checkout it replaces goes.
+        // For an adopt's replacement, made before the checkout it replaces goes.
         readonly force?: boolean | undefined;
       }) {
         const { target, track } = yield* resolveCheckoutRef(

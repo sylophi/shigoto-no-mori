@@ -1,6 +1,3 @@
-// An agent session's life between its harness's hook events: the state
-// one event moves it to, and the text the app shows of it. Agents.ts
-// stores the sessions and reads the events.
 import { createHash } from "node:crypto";
 import type { AgentSession as WireSession } from "@shigomori/contracts/schemas/worktree";
 import { relativeInside } from "@shigomori/contracts/projectPaths";
@@ -11,24 +8,13 @@ import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { canonicalJson } from "./json.ts";
 
-// A session's states: working through a turn, waiting on the user
-// mid-turn (a permission prompt), or idle (the turn ended).
 export type AgentState = WireSession["state"];
 
-// One session bound to a worktree: the contract's, and the permission
-// prompts it waits on, oldest first, each its call (toolWait), its tool
-// and what it asks (waitEntry), which `sm --json`'s rows carry and the
-// contract leaves out. Harness is "claude", "codex", or whatever a
-// harness without built-in support names itself.
+// `waits`: the open permission prompts, oldest first, as waitEntry builds them.
 export type AgentSession = WireSession & {
   readonly waits?: ReadonlyArray<string>;
 };
 
-// What a harness hands its hooks on stdin: the fields Claude Code and
-// Codex share, Notification's type, a Codex subagent's own thread id,
-// the tool a permission prompt or a tool's end is about, the prompt
-// (with the session's custom title, Claude Code) a turn starts from,
-// and the message it ends on.
 export type AgentEvent = {
   readonly name: string;
   readonly session: string;
@@ -42,9 +28,8 @@ export type AgentEvent = {
   readonly lastMessage: string;
 };
 
-// A field the hook's harness may send in any shape, or not at all: its
-// text, else "", so a harness that spells one differently still names
-// its session.
+// A harness may send a field in any shape, so one that spells it differently
+// still names its session.
 const field = Schema.Unknown.pipe(
   Schema.decodeTo(
     Schema.String,
@@ -71,7 +56,6 @@ const HookEvent = Schema.fromJsonString(
   }),
 );
 
-// An event as the hooks send it, or undefined when it names no session.
 export function parseAgentEvent(raw: string): AgentEvent | undefined {
   const decoded = Schema.decodeOption(HookEvent)(raw);
   if (Option.isNone(decoded)) return undefined;
@@ -91,10 +75,8 @@ export function parseAgentEvent(raw: string): AgentEvent | undefined {
   return event.session === "" ? undefined : event;
 }
 
-// One permission prompt, as the tool call it asks about. The prompt
-// carries no call id, so the call is its tool and input, which its
-// PostToolUse repeats. A question's PostToolUse adds the answers to
-// it, so those are left out.
+// The prompt carries no call id, so the call is its tool and input, which its
+// PostToolUse repeats. A question's PostToolUse adds the answers, so those are left out.
 function toolWait(event: AgentEvent): string {
   let input = event.toolInput;
   if (event.toolName === "AskUserQuestion" && Predicate.isObject(input)) {
@@ -107,30 +89,21 @@ function toolWait(event: AgentEvent): string {
     .slice(0, 16);
 }
 
-// One open prompt as waits keeps it: its call, tab, its tool, tab, what
-// it asks. clipLine folds whitespace, so no tab is in the text.
+// Tab-separated. clipLine folds whitespace, so no tab is in the text.
 const waitEntry = (event: AgentEvent) =>
   `${toolWait(event)}\t${event.toolName}\t${waitNeed(event)}`;
 
-// An entry's call, and its tool and what it asks.
 function waitAsk(entry: string) {
   const [call = "", tool = "", ...need] = entry.split("\t");
   return { call, tool, need: need.join("\t") };
 }
 
-// How long the text a session keeps may run, in characters: a line for
-// a title or a prompt's call, a few for a closing message.
 const AGENT_LINE_MAX = 120;
 const AGENT_MESSAGE_MAX = 400;
 
-// A value of a tool's input, whose shape is the tool's own: its text,
-// else "".
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
-// What a permission prompt asks, in a line: the question, or the one
-// input that says what the call does (a command, a file, a URL), a path
-// inside the session's cwd (the worktree) relative to it. Empty when
-// nothing says more than the tool (a plan to review).
+// Empty when nothing says more than the tool (a plan to review).
 function waitNeed(event: AgentEvent): string {
   const input = Predicate.isObject(event.toolInput) ? event.toolInput : {};
   const questions = Array.isArray(input.questions) ? input.questions : [];
@@ -151,34 +124,24 @@ function waitNeed(event: AgentEvent): string {
   return "";
 }
 
-// Text on one line, whitespace runs folded to a space, cut to `max`
-// characters with an ellipsis.
 function clipLine(line: string, max: number): string {
   const folded = line.split(/\s+/).filter(Boolean).join(" ");
   const chars = [...folded];
   return chars.length <= max ? folded : `${chars.slice(0, max - 1).join("")}…`;
 }
 
-// Whether any of a worktree's sessions is working: what the agent-
-// working shelf takes.
 export const anyWorking = (sessions: ReadonlyArray<AgentSession>) =>
   sessions.some(({ state }) => state === "working");
 
-// Whether any session is mid-turn: working, or waiting on the user.
 export const anyActive = (sessions: ReadonlyArray<AgentSession>) =>
   sessions.some(({ state }) => state !== "idle");
 
 const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && a.every((entry, index) => entry === b[index]);
 
-// Moves a session through one event: the session it becomes, or
-// "unbind" when its binding goes, or undefined when the event changes
-// nothing. A session waits while any permission prompt is open, and a
-// tool's end closes only its own prompt: tools run side by side, and
-// PostToolUse, installed async, can land after a later prompt or after
-// the turn's Stop. It also keeps what the app says of the session: its
-// title, what the newest prompt asks, and the message the last turn
-// ended on.
+// A session waits while any prompt is open, and a tool's end closes only its
+// own prompt: tools run side by side, and PostToolUse, installed async, can
+// land after a later prompt or after the turn's Stop.
 export function applyAgentEvent(
   // An unbound session's state is "": any change of state binds it.
   session: Omit<AgentSession, "state"> & { readonly state: AgentState | "" },
@@ -207,8 +170,7 @@ export function applyAgentEvent(
       break;
     case "PostToolUse":
     case "PostToolUseFailure": {
-      // Nearly every tool's end, with no prompt open: no need to hash
-      // its input (a whole file, for a Write).
+      // Skips hashing the input (a whole file, for a Write).
       if (waits.length === 0) return undefined;
       const call = toolWait(event);
       const index = waits.findIndex((entry) => waitAsk(entry).call === call);
@@ -218,8 +180,8 @@ export function applyAgentEvent(
       break;
     }
     case "Notification":
-      // Claude Code's "waiting for your input" nudge, a minute after a
-      // turn ends, and the only one that follows an interrupt.
+      // Claude Code's nudge a minute after a turn ends, the only event that
+      // follows an interrupt.
       if (event.notificationType !== "idle_prompt") return undefined;
       state = "idle";
       nextWaits = [];
@@ -227,9 +189,8 @@ export function applyAgentEvent(
     case "Stop":
     case "StopFailure":
     case "Interrupt":
-    // A session's end keeps its binding: a host that unloads an idle
-    // session (T3 Code, Codex's app server) ends it the same way an
-    // exit does, and either can be resumed.
+    // Keeps the binding: a host that unloads an idle session (T3 Code, Codex's
+    // app server) ends it like an exit, and either can be resumed.
     case "SessionEnd":
       state = "idle";
       nextWaits = [];
@@ -243,8 +204,6 @@ export function applyAgentEvent(
       return undefined;
   }
   if (state === "") return undefined;
-  // What it waits on is the newest prompt still open, for as long as
-  // the waiting lasts.
   const newest = nextWaits.at(-1);
   const asks =
     state === "waiting" && newest !== undefined
@@ -273,7 +232,6 @@ export function applyAgentEvent(
   });
 }
 
-// A session with its empty fields left out, as `sm --json` writes it.
 export function agentSession(fields: {
   readonly harness: string;
   readonly session: string;
@@ -300,5 +258,4 @@ export function agentSession(fields: {
   };
 }
 
-// The id a session's line shows: its first eight characters.
 export const shortSession = (session: string) => session.slice(0, 8);

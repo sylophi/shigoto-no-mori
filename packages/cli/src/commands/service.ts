@@ -1,7 +1,3 @@
-// sm service <install|uninstall|start|stop|restart|status|logs>: the
-// host of a Linux install, which the user's systemd runs as a unit
-// (engine hostUnit.ts): from boot, and again whenever it exits but for
-// a stop. Where the app is the host, there is none to manage.
 import { basename, join } from "node:path";
 import * as HostUnit from "@shigomori/engine/hostUnit";
 import { HOST_BUNDLE, linuxInstall } from "@shigomori/engine/linuxInstall";
@@ -18,7 +14,6 @@ import { handOver } from "../handOver.ts";
 import { rest } from "../here.ts";
 import { emit, note, out, Output, styles } from "../output.ts";
 
-// `current` holds no host to run: nothing was installed, or only by hand.
 class NotInstalled extends Schema.TaggedError<NotInstalled>()("NotInstalled", {
   current: Schema.String,
 }) {
@@ -48,7 +43,6 @@ const place = Effect.gen(function* () {
   });
 });
 
-// The install, refused when its unit isn't installed.
 const installed = Effect.gen(function* () {
   const install = yield* place;
   const fs = yield* FileSystem.FileSystem;

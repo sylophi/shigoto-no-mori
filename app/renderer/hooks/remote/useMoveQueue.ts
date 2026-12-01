@@ -1,9 +1,5 @@
-// The moves this machine holds for another device to come online
-// (host/lib/sync/MoveQueue.ts): a transplant or a mirror asked for while
-// a send's destination or a pull's source was offline. The host runs
-// each when that device is back, so the queue is this machine's
-// whichever page asked: its view, streamed as an atom, and the two
-// requests that change it.
+// The host runs each queued move when the other device is back, so the
+// queue is this machine's whichever page asked.
 import * as Atom from "effect/reactivity/Atom";
 import { useMutation } from "@tanstack/react-query";
 import {
@@ -35,8 +31,6 @@ export function useQueuedMoves(): readonly SyncQueuedMove[] {
   return useView(hasLocalHost ? queuedAtom(localDeviceId) : null).data ?? NONE;
 }
 
-// The move queued for the worktree on the page, until it went through:
-// this machine's own, sent off, or the scoped peer's, brought here.
 export function useQueuedMoveOf(
   worktree: Pick<Worktree, "id">,
 ): PendingQueuedMove | undefined {
@@ -69,7 +63,6 @@ export function useDropQueuedMove() {
   });
 }
 
-// The payload that queued it, for a retry, and its name in the queue.
 export function payloadOf(move: SyncQueuedMove): SyncQueueMovePayload {
   const { state: _state, ...payload } = move;
   return payload;

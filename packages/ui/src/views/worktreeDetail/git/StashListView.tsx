@@ -8,11 +8,6 @@ import { cn } from "../../../lib/utils.ts";
 import { opensOnPress, warmOnRest } from "../../../lib/pointerIntent.ts";
 import type { StashEntry } from "@shigomori/contracts/schemas";
 
-// The Git page's Stashes tab: the way to stash the uncommitted changes
-// (with a name, if they deserve one), then the stashes made on the
-// branch, newest first. Picking one shows what it holds beside the
-// list, with its moves there. A new stash is picked as it lands. A peer
-// that takes no commands from here only lists them (StashList binds it).
 export function StashListView({
   stashes,
   loading = false,
@@ -27,21 +22,16 @@ export function StashListView({
   warm,
 }: {
   stashes: readonly StashEntry[];
-  // They are still being read.
   loading?: boolean;
-  // The stash shown beside the list, by hash.
   selected: string | undefined;
-  // The uncommitted files a stash would take. Null when they couldn't
-  // be read, which leaves the stash to git.
+  // Null when they couldn't be read, which leaves the stash to git.
   changedCount: number | null;
   canCommand: boolean;
-  // The new stash's name, and the stash under way.
   message: string;
   onMessageChange: (message: string) => void;
   pending: boolean;
   onSubmit: () => void;
   onPick: (hash: string) => void;
-  // Starts reading a stash once the pointer rests on its row.
   warm?: (hash: string) => void;
 }) {
   return (

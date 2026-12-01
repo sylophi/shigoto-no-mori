@@ -4,13 +4,9 @@ import { DeviceIdSchema } from "../hubProtocol.ts";
 import { push, defineContract, invoke, view } from "../contract.ts";
 import { VoidSchema } from "../schemas/index.ts";
 
-// The device (@colibrii/sdk) lives with the bridge, in the host or in
-// the web client's page, so windows reach peers through it.
 // Client-scoped, so the bridge can never be served back to a peer.
 
-// This device's hub socket. Blocked is what a person must act on: the
-// device was removed from the account, another copy of it took over, its
-// credential was replaced, or the service wants a newer build.
+// Blocked is what a person must act on.
 const HubSocketStatusSchema = Schema.Union([
   Schema.Struct({ phase: Schema.Literal("stopped") }),
   Schema.Struct({ phase: Schema.Literal("connecting") }),
@@ -28,15 +24,11 @@ const HubSocketStatusSchema = Schema.Union([
 ]);
 export type HubSocketStatus = typeof HubSocketStatusSchema.Type;
 
-// The account let this device go, which the window's Clerk session
-// follows it out on.
+// The window's Clerk session follows the device out.
 export const credentialRevoked = (status: HubSocketStatus): boolean =>
   status.phase === "blocked" && status.reason === "revoked";
 
-// off: not listening (opted out, signed out). no-binary: no usable
-// cloudflared. starting: provisioning, spawning or waiting for the
-// hostname to route. up: routes, and is offered. error: the last run
-// failed, and a restart is due.
+// error: the last run failed, and a restart is due.
 const TunnelStateSchema = Schema.Literals([
   "off",
   "no-binary",
@@ -46,8 +38,7 @@ const TunnelStateSchema = Schema.Literals([
 ]);
 export type TunnelState = typeof TunnelStateSchema.Type;
 
-// The hub socket and roster plus the direct sessions it brokers. Every
-// per-peer fact is about a direct session.
+// Every per-peer fact is about a direct session.
 const HubStatusSchema = Schema.Struct({
   socket: HubSocketStatusSchema,
   // Connected to the hub, not data-reachable.
@@ -58,11 +49,8 @@ const HubStatusSchema = Schema.Struct({
   // enforces it.
   peerAcceptsCommands: Schema.Record(Schema.String, Schema.Boolean),
   peerSharesData: Schema.Record(Schema.String, Schema.Boolean),
-  // The peers on another release of the app. One with a session has
-  // the modules its link refuses this device's calls into (link.ts,
-  // outdatedModules), and one on another core (protocol.ts), which no
-  // session lands with, is in peerCoreOutdated. Each with the end on
-  // the older build.
+  // Peers on another release, keyed to the end on the older build. One on
+  // another core lands no session, so it is in peerCoreOutdated.
   peerOutdated: Schema.Record(
     Schema.String,
     Schema.Struct({
@@ -88,7 +76,6 @@ export type HubPeerPush = typeof HubPeerPushSchema.Type;
 export const hubContract = defineContract(
   "hub",
   "client",
-  // In memory, nothing touches the network.
   invoke("status", VoidSchema, HubStatusSchema),
   // Never dials: it rides the session the keeper holds (joining one in
   // flight), and with none rejects at once with the keeper's last
@@ -104,7 +91,6 @@ export const hubContract = defineContract(
     // alone is JSON there.
     Schema.UndefinedOr(Schema.Unknown),
   ),
-  // The values arrive decoded by the RPC client holding the session.
   view(
     "watchPeer",
     Schema.Struct({

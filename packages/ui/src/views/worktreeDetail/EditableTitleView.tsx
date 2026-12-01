@@ -1,7 +1,3 @@
-// The worktree's title (`sm describe`, its open PR's while one holds
-// it), edited in place like the branch under it (useTitleEdit binds
-// it). `children` follow the title in its heading (the PR's number).
-// Cleared, the branch names the work again (a PR's can't be).
 import type { ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { IconButton } from "../../primitives/icon-button.tsx";
@@ -11,7 +7,6 @@ import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 export type TitleEdit = {
   editing: boolean;
   saving: boolean;
-  // Absent where the title can't be changed from here.
   onEdit?: () => void;
   onSave: (title: string) => void;
   onCancel: () => void;

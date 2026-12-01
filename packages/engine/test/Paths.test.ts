@@ -67,8 +67,7 @@ it("refuses to resolve a data dir a rename landed whose pointer can't be written
 });
 
 it("refuses to resolve when a pre-2.0 pointer to the folder that left can't be removed", async () => {
-  // Moved back to the default: the folder there holds the journal, and
-  // only the pre-2.0 pointer still names the folder that left.
+  // Only the pre-2.0 pointer still names the folder that left.
   const left = join(home, "drive", ".sm");
   const back = join(home, ".sm");
   mkdirSync(back, { recursive: true });

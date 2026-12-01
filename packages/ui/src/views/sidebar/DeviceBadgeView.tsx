@@ -1,9 +1,3 @@
-// Compact device attribution for the merged tree: one mark per
-// contributing device on project headers, and the single-mark form on
-// remote worktree rows. The mark is the device's glyph on a tile in
-// its connection tone (shared/DeviceGlyphView.tsx DeviceMarkView), the same
-// tile its row wears on the account page, so a badge and a dot can
-// never disagree about a machine, and the name rides the tooltip.
 import { capitalized } from "@shigomori/contracts/words";
 import { RefreshCw } from "lucide-react";
 import type { DeviceIcon } from "@shigomori/contracts/deviceIcon";
@@ -33,10 +27,6 @@ export function DeviceBadgeView({ badge }: { badge: SidebarDeviceBadge }) {
   );
 }
 
-// The mark a local worktree wears for the peer it is mirrored with: the
-// mirror glyph and the peer's badge, while this window shows device
-// icons on worktrees (Settings, Appearance, showDeviceIcons). Worn in
-// the sidebar's rows and the palette's.
 export function MirrorBadgeView({
   mirror,
   showBadge,
@@ -57,11 +47,6 @@ export function MirrorBadgeView({
   );
 }
 
-// The project-header cluster: one badge per contributing peer device,
-// order preserved from the merge. A sidebar row draws its badges only
-// while this window shows device icons on projects (showDeviceIcons).
-// The palette and the inbox's create target draw them bare, since
-// there the device is the choice being made rather than a decoration.
 export function DeviceBadgeClusterView({
   devices,
 }: {

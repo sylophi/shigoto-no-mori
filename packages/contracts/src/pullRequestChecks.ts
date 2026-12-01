@@ -1,5 +1,3 @@
-// What one check in gh's rollup comes to, read the same way by the pull
-// request panel and by the engine's wait for a merge.
 import type { PullRequestCheckBucket } from "./schemas/pullRequest.ts";
 
 // A CheckRun carries a status, then a conclusion. A StatusContext only

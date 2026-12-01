@@ -10,8 +10,8 @@ import {
   PullProgressView,
 } from "@shigomori/ui/views/worktreeDetail/flow/PullProgressView.tsx";
 
-// The create's rows read the destination's project while the dialog
-// sits under the source's scope, so the view re-pins itself.
+// The create's rows read the destination's project while the dialog sits under
+// the source's scope, so the view re-pins itself.
 export function PullProgress(props: PullProgressProps) {
   return (
     <DestinationScope>

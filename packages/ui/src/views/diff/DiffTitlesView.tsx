@@ -3,11 +3,7 @@ import { RelativeDate } from "../../primitives/relative-date.tsx";
 import { DiffStats } from "../../primitives/diff-stats.tsx";
 import { pluralize } from "@shigomori/contracts/words";
 
-// What the diff pages say under (or as) their titles, each page's
-// container handing over its counts and names.
-
-// The changes page: how much is changed, and where. Null when the
-// changes couldn't be read, which is no count at all.
+// Null when the changes couldn't be read.
 export function WorktreeDiffSubtitleView({
   changedCount,
   worktreeName,
@@ -27,15 +23,13 @@ export function WorktreeDiffSubtitleView({
   );
 }
 
-// The branch's changes: its commits since where it left the base,
-// counted against the primary branch only.
+// Counted against the primary branch only.
 export function BranchDiffSubtitleView({
   commits,
   more,
 }: {
   // Unknown until the history is read, and for another base.
   commits: number | undefined;
-  // More commits than the history read returned.
   more: boolean;
 }) {
   return commits === undefined
@@ -43,16 +37,15 @@ export function BranchDiffSubtitleView({
     : `${more ? `${commits}+ commits` : pluralize(commits, "commit")} since`;
 }
 
-// A commit: who made it and when, or only its hash when it isn't known
-// (a deep link), since a known one's hash ends its details' buttons.
+// Only its hash when the author isn't known (a deep link), since a known
+// one's hash ends its details' buttons.
 export function CommitBylineView({
   commit,
   author,
   hash,
 }: {
   commit: { author: string; date: string } | undefined;
-  // Until both are read, the name alone. login: null when GitHub has no
-  // user for the commit.
+  // login: null when GitHub has no user for the commit.
   author: { email: string | undefined; login: string | null | undefined };
   hash: string | undefined;
 }) {
@@ -78,7 +71,6 @@ export function CommitBylineView({
   );
 }
 
-// Who made a commit, a click going on to the next way of naming them.
 function AuthorToggle({ shown }: { shown: readonly string[] }) {
   const [at, setAt] = useState(0);
   return (
@@ -93,7 +85,6 @@ function AuthorToggle({ shown }: { shown: readonly string[] }) {
   );
 }
 
-// A pull request: its title and number.
 export function PullRequestDiffTitleView({
   title,
   number,
@@ -109,7 +100,6 @@ export function PullRequestDiffTitleView({
   );
 }
 
-// A pull request: what it changes, and into which branch.
 export function PullRequestDiffSubtitleView({
   changedFiles,
   baseRefName,

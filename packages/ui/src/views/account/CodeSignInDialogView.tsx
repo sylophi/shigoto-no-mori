@@ -1,6 +1,3 @@
-// The sign-in with a code (CodeSignInDialog puts it in a ModalShell):
-// the page to approve it on, from any device, and the code that page
-// shows, while the window waits for the approval.
 import { Loader2 } from "lucide-react";
 import { DialogFrame } from "../../primitives/dialog.tsx";
 import { CopyButton } from "../../primitives/copy-button.tsx";

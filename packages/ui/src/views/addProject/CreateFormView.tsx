@@ -26,9 +26,6 @@ const VISIBILITY_OPTIONS = [
   { value: "public", label: "Public" },
 ] as const;
 
-// The create tab: the new repository's name, its folder, and whether
-// it goes up to GitHub, under whose name and how visible (CreateForm.tsx
-// creates and publishes it).
 export function CreateFormView({
   name,
   onName,
@@ -50,23 +47,18 @@ export function CreateFormView({
   name: string;
   onName: (name: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
-  // The name makes a folder name.
   canCreate: boolean;
   onCreate: () => void;
   dest: string;
   onChangeParent: () => void;
-  // Why the device's gh can't publish, "loading" while that isn't known
-  // yet, or null when it can.
   ghUnavailable: GhUnavailableReason | "loading" | null;
   publish: boolean;
   onPublish: (publish: boolean) => void;
-  // The accounts it can go under, undefined until listed.
   owners: readonly string[] | undefined;
   owner: string | undefined;
   onOwner: (owner: string) => void;
   visibility: Visibility;
   onVisibility: (visibility: Visibility) => void;
-  // The folder picker, while it is open.
   picker: ReactNode;
 }) {
   return (

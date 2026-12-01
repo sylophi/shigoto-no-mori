@@ -7,22 +7,20 @@ function describe(err: unknown): string | undefined {
   return undefined;
 }
 
-// Same title + same error text collapses into one toast. Useful when a
-// fan-out of queries all fail with the same root cause.
+// A fan-out of queries failing with the same root cause collapses into
+// one toast.
 export function notifyError(message: string, err?: unknown): void {
   const description = describe(err);
   toast.error(message, {
     id: `error:${message}:${description ?? ""}`,
-    // Clamped: a git or hook failure can be pages of stderr, which the
-    // Details dialog holds instead of the toast.
+    // A git or hook failure can be pages of stderr, which the Details dialog
+    // holds instead.
     description: description && (
       <InlineError message={description} title={message} multiline />
     ),
   });
 }
 
-// How long a toast that carries an undo (or redo) waits before it goes:
-// long enough to read what just changed and change your mind.
 export const UNDO_TOAST_MS = 12_000;
 
 export { toast };

@@ -1,4 +1,4 @@
-// Windows' copy of a tree (../entries.ts), which has no cp.
+// Windows has no cp.
 import {
   constants,
   copyFile,
@@ -14,15 +14,10 @@ import { isAbsolute, join, relative } from "node:path";
 import * as Effect from "effect/Effect";
 import { CopyFailed } from "./documents.ts";
 
-// The tree is copied an entry at a time, so a cancel lands between two.
-// A file keeps its attributes (git's read-only objects stay read-only)
-// and its last write. A link to a folder by its absolute path is made
-// again as a junction, which needs no privilege. A junction holds only
-// an absolute path (pnpm links node_modules with them), so one into the
-// tree is pointed into the copy where it lands (`landsAt`, which every
-// caller renames it to), as a relative link would be. Any other
-// link is a symbolic link, which needs Developer Mode or an elevated
-// process, and without it fails the copy.
+// An entry at a time, so a cancel lands between two. A junction holds only
+// an absolute path, so one into the tree is pointed into the copy where it
+// lands (`landsAt`). Any other link is a symbolic link, which needs
+// Developer Mode or an elevated process.
 export const copyEntries = (
   from: string,
   to: string,

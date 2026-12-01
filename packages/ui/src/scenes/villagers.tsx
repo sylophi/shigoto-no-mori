@@ -1,8 +1,5 @@
-// Village life over the fixtures: the Visitors album with its guest
-// book, and the pieces villagers appear in elsewhere: a birthday on a
-// worktree page, a move's toast, a rare villager's dialogue box and a
-// legend's letter. Faces are the scenes' stand-in (world.ts FACE): the
-// villager data is a download the fixtures don't hold.
+// Faces are the scenes' stand-in (world.ts FACE): the fixtures don't hold
+// the villager data.
 import { SettingsPageView } from "../views/settings/SettingsFormView.tsx";
 import { VISITORS_TAB } from "../views/settings/settingsSections.ts";
 import { BirthdayBadgeView } from "../views/villagers/BirthdayBadgeView.tsx";
@@ -68,8 +65,6 @@ const SECTIONS = [
   { rarity: "common", title: "Villagers" },
 ] as const;
 
-// The Visitors album: who has come, sorted by visits, and who is still
-// to meet in the sections that fold.
 export function VisitorsScene() {
   return (
     <SceneWindowFrame
@@ -167,9 +162,6 @@ function news(who: Speaker, words: string | null): MoveNews {
   };
 }
 
-// Where villagers show up: a birthday party on a worktree page, the
-// toasts their moves send, a rare villager's dialogue box, a legend's
-// letter, and the album empty and loading.
 export function VillagersPartsScene() {
   const resident = { ...RAYMOND, birthday: true };
   return (

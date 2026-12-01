@@ -1,12 +1,5 @@
-// Which shell is the user's, from its two readings: $SHELL, and the
-// account's entry in the user database. In the user's own environment
-// (a terminal's, or the app's once rebuilt at launch) $SHELL is their
-// choice and comes first. In one a launcher handed over (the packaged
-// app's before the rebuild) it is the launcher's, so the account's
-// does. The engine's `Shells` reads it for everything that runs in the
-// shell, the launch rebuild (app/shared/shellEnv.ts) for the shell it
-// captures. "" when neither names one. The second reading runs only
-// when the first named none.
+// $SHELL first in the user's own environment. In one a launcher handed over (the packaged app's
+// before the launch rebuild) $SHELL is the launcher's, so the account's entry comes first.
 import * as Effect from "effect/Effect";
 
 export const loginShellOf = <E, R>(input: {

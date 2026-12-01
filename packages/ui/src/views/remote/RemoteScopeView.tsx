@@ -1,5 +1,3 @@
-// A peer's pages when its session is not up, drawn (RemoteScope.tsx
-// decides which): the page under a banner, or no page at all.
 import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "../../primitives/button.tsx";
@@ -16,16 +14,13 @@ export function RemoteScopeFrameView({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {banner}
-      {/* The page keeps this slot whether or not the banner is up,
-          so a blip re-renders it in place instead of remounting it,
-          which is the entire point of holding the api. */}
+      {/* Kept mounted whether or not the banner is up, so a blip doesn't
+          remount the page. */}
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }
 
-// No session has ever been open on the device in this window, so there
-// is no page to stand under a banner.
 export function UnreachableDeviceView({
   label,
   action,
@@ -41,9 +36,6 @@ export function UnreachableDeviceView({
   );
 }
 
-// The same message over a page that is still standing: what is on
-// screen is the last thing the device sent, and anything acted on it
-// will fail until the session is back.
 export function UnreachableBannerView({
   label,
   action,
@@ -58,10 +50,6 @@ export function UnreachableBannerView({
   );
 }
 
-// A line over a peer's pages with what to do about it. Over pages that
-// stay live, it says what of a peer on another release of the app
-// can't be used from here (outdatedCopy.ts), with the update that ends
-// it when this device can ask for one.
 export function ScopeBannerView({
   action,
   children,
@@ -77,9 +65,6 @@ export function ScopeBannerView({
   );
 }
 
-// Updates the older of two devices from a note that names it, armed
-// first where the press asks twice. It holds while the device is on its
-// way into the update.
 export function UpdateDeviceButtonView({
   armed,
   updating,
@@ -102,9 +87,6 @@ export function UpdateDeviceButtonView({
   );
 }
 
-// The account page lists every device with its state. A hostless
-// client calls it Devices: there it is the home page, not a section of
-// Settings.
 export function OpenDevicesButtonView({
   desktop,
   onClick,

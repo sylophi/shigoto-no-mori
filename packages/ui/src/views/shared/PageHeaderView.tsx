@@ -1,27 +1,13 @@
-// The full-page header shared by the top-level pages (Settings, Tidy,
-// Devices, the project pages, and the web shell's pages): an eyebrow
-// line, the page title, optional trailing marks, an optional device
-// tab bar leading it, and the doubutsu watermark glyph. One component
-// so the header chrome, the inset and the tab wiring live in exactly
-// one place.
 import type React from "react";
 import { cn } from "../../lib/utils.ts";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 
-// One padding for both shells: the desktop pages sit under the window
-// chrome, and the web shell's pages have the same open canvas above
-// them. The header's padding on its own, for the pages that draw a
-// header of their own shape (the diff and files pages, the worktree
-// detail) and still want to sit at the same inset, phone layout
-// included.
 export const PAGE_HEADER_PADDING =
   "px-6 pt-7 pb-4 phone:px-4 phone:pt-4 phone:pb-3";
 
-// A header led by a device tab bar, this one's or one of its own
-// shape: its top padding, and the bar's wrapper, which cancels the
-// inset so the bar (which carries it as padding) scrolls out under the
-// header's edge. On the desktop, 10px centers the 26px pills on the
-// traffic lights' y=23 (main/index.ts). A browser has no lights.
+// The bar's wrapper cancels the inset so the bar scrolls out under the
+// header's edge. On the desktop, 10px centers the 26px pills on the traffic
+// lights' y=23 (main/index.ts).
 export const PAGE_HEADER_TABS_PADDING = "pt-4 phone:pt-3 desktop:pt-2.5";
 export const PAGE_HEADER_TABS_ROW = "-mx-6 phone:-mx-4";
 
@@ -32,17 +18,10 @@ export function PageHeaderView({
   tabs,
   watermark,
 }: {
-  // The line over the title. A page whose title says it all (the home
-  // page's Projects) goes without.
   eyebrow?: React.ReactNode;
   title: React.ReactNode;
-  // Marks at the title row's right edge (a device chip, a terrier paw).
   trailing?: React.ReactNode;
-  // A device tab bar (DeviceTabs) leading the header on the window's
-  // traffic-light line, closer to the edge than a title ever sits:
-  // everything under it is the picked device's.
   tabs?: React.ReactNode;
-  // The doubutsu-only kanji glyph behind the header's right edge.
   watermark?: string;
 }) {
   return (
@@ -54,8 +33,7 @@ export function PageHeaderView({
         tabs && PAGE_HEADER_TABS_PADDING,
       )}
     >
-      {/* Above the watermark, like the title: a long row's last tabs
-          would run under the glyph. */}
+      {/* Above the watermark: a long row's last tabs would run under the glyph. */}
       {tabs && (
         <div className={cn("relative z-[1] mb-3", PAGE_HEADER_TABS_ROW)}>
           {tabs}

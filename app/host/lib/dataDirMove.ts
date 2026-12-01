@@ -1,7 +1,3 @@
-// The app's side of a data-folder move (the engine's dataDirMove.ts,
-// which owns its steps, its journal and its recovery): where the folder
-// goes, the refusals only the host can make, the scripts and the updater
-// held, the copy to another volume, and what holds the folder let go.
 import { installingWords } from "@host/lib/Shell";
 import { mkdir, rmdir } from "node:fs/promises";
 import {
@@ -32,7 +28,6 @@ import {
   legacyDataDirPointerPath,
 } from "@shared/paths";
 
-// A move refused before anything moved.
 class DataDirMoveError extends Schema.TaggedError<DataDirMoveError>()(
   "DataDirMoveError",
   { reason: Schema.String },
@@ -42,10 +37,8 @@ class DataDirMoveError extends Schema.TaggedError<DataDirMoveError>()(
   }
 }
 
-// Where this session's data dir is, and where a move of it writes: its
-// pointer and the pre-2.0 one it clears, the default location (which
-// needs no pointer) and the flavor's name for the folder. Refused when
-// the data dir was overridden, since a pointer would then be ignored.
+// Refused when the data dir was overridden, since a pointer would then be
+// ignored.
 export type DataDirPlace = {
   readonly dataDir: string;
   readonly pointerFile: string;
@@ -68,32 +61,22 @@ export const sessionPlace = Effect.try({
     }),
 });
 
-// The copy to another volume and its flush, each OS's own.
 const tree = () => byFamily({ posix, windows });
 
 export const moveDataDir = Effect.fnUntraced(function* <E, R>(
-  // The new parent, or undefined to reset to the default location.
   parentDir: string | undefined,
   opts: {
     readonly place: DataDirPlace;
-    // The caller closes its fs watchers on the data dir here, before the
-    // rename -- they're moot anyway, the app relaunches after the move.
+    // Here, before the rename.
     readonly beforeMove: Effect.Effect<void, E, R>;
-    // The updater let go of the data folder, or the version an install
-    // under way restarts into (Shell.holdUpdater).
     readonly holdUpdater: Effect.Effect<string | null, never, R>;
-    // Every script's kill chain, waited for (Scripts.stopAll).
     readonly killAllScripts: Effect.Effect<void, never, R>;
-    // Whether a worktree is being sent or brought here, and the devices
-    // bringing one from here, by name (host/lib/sync/Moves): files a
-    // copy would miss. Asked once the move holds the lock, so one that
-    // starts after is refused by it instead.
+    // Asked once the move holds the lock, so a move that starts after is
+    // refused by it.
     readonly movesUnderWay: Effect.Effect<{
       readonly moving: boolean;
       readonly bringing: ReadonlyArray<string>;
     }>;
-    // The copy to another volume and its hold on the store, where a
-    // proof stops it.
     readonly copy?: (
       from: string,
       to: string,
@@ -107,8 +90,7 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     parentDir === undefined
       ? path.dirname(place.defaultDataDir)
       : expandHome(parentDir);
-  // Never resolve against the process cwd: a relative parent would land
-  // the data dir somewhere the user never saw.
+  // A relative parent would land the data dir somewhere the user never saw.
   if (!path.isAbsolute(parent)) {
     return yield* new DataDirMoveError({
       reason: `The new parent folder must be an absolute path: ${parentDir}`,
@@ -137,10 +119,8 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
           : `Can't move the data folder inside itself (${oldDir}).`,
     });
   }
-  // Running scripts are reaped below (same semantics as nuke), but
-  // in-flight destructive lifecycle work (worktree/project deletes,
-  // delegated engine runs) is mid-write inside the data dir and can't be
-  // safely killed or moved under. Refuse instead.
+  // In-flight deletes and delegated engine runs are mid-write inside the data
+  // dir and can't be safely killed or moved under.
   const scripts = yield* Scripts.Scripts;
   const refused = busyRefusal({
     ...(yield* scripts.busy),
@@ -172,8 +152,7 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
       });
     }
     yield* fsStep(() =>
-      // Clear an existing empty placeholder before the rename. A non-empty
-      // directory is refused, never merged into.
+      // A non-empty directory is refused, never merged into.
       rmdir(newDir).catch((err: NodeJS.ErrnoException) => {
         if (isENOENT(err)) return;
         if (err.code === "ENOTEMPTY" || err.code === "EEXIST") {
@@ -182,16 +161,14 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
         throw err;
       }),
     );
-    // The last check: an install under way restarts the app out of this
-    // folder, and refuses. Past it, no check or install starts.
+    // The last check. Past it, no update check or install starts.
     const updating = yield* opts.holdUpdater;
     if (updating !== null) {
       return yield* new DataDirMoveError({
         reason: `${installingWords(updating)} Move the data folder after the restart.`,
       });
     }
-    // Scripts running inside the worktrees we're about to move would
-    // keep cwds pointing at the old location. Reap them first.
+    // Scripts would keep cwds in the old location.
     yield* opts.killAllScripts;
   });
 
@@ -207,8 +184,7 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     },
     {
       ready,
-      // Marked delete-inflight, so no script run lands in a directory
-      // mid-move, as in a nuke.
+      // So no script run lands in a directory mid-move.
       holding: (ids) => scripts.deleting(ids, "move"),
       releasing: opts.beforeMove,
       copy: (from: string, to: string, landsAt: string) =>

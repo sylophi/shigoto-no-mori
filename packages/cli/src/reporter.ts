@@ -1,6 +1,3 @@
-// How a verb that makes or removes a worktree reports as it goes: each
-// engine event as its document under --json, or a person's line on
-// stderr, a script's own output passed through as it comes.
 import type * as Worktrees from "@shigomori/engine/Worktrees";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
@@ -12,7 +9,6 @@ const PHASES = {
   portPoolProvision: "port-pool provision",
 } as const;
 
-// The slot a lifecycle script runs in, as its start names it.
 type Slot = Extract<
   Worktrees.WorktreeEvent,
   { readonly event: "script"; readonly kind: "started" }
@@ -21,20 +17,17 @@ type Slot = Extract<
 const slotLabel = (slot: Slot) =>
   slot.kind === "portPool" ? `port-pool ${slot.phase}` : slot.kind;
 
-// `created` is the line for a new worktree, which create and adopt say
-// their own way.
+// `created` is the line for a new worktree, which create and adopt say their own way.
 export const reporter = (
   created: (worktree: Worktrees.WorktreeRow) => string = () => "",
 ) =>
   Effect.gen(function* () {
     const output = yield* Effect.service(Output);
     const { dim } = styles(output.stderrColor);
-    // A script's slot, from its start, for the lines after it.
     const slots = new Map<string, string>();
     const marker = (runId: string) => dim(`[${slots.get(runId) ?? ""}]`);
 
-    // How the files were cloned. A failed clone is said on stderr under
-    // --json too.
+    // A failed clone is said on stderr under --json too.
     const cloned = ({ from, outcome }: Worktrees.Cloned) =>
       Result.isFailure(outcome)
         ? note(

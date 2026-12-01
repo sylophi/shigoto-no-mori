@@ -1,5 +1,3 @@
-// The clone itself: the source's files cloned into the worktree,
-// checked, and its index written.
 import * as Clock from "effect/Clock";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
@@ -54,8 +52,7 @@ export const makeCloning = ({
     const digest = yield* Digest.Digest;
     const paths = yield* Paths.Paths;
 
-    // RemoveAll for what a clone can leave: a flag pinning a file, a
-    // folder that can't be listed or emptied.
+    // A clone can leave a flag pinning a file, or a folder that can't be listed or emptied.
     const forceRemove = (target: string) =>
       fs.remove(target, { recursive: true, force: true }).pipe(
         Effect.catch(() =>
@@ -86,8 +83,7 @@ export const makeCloning = ({
       source: string,
       worktree: string,
     ) {
-      // Before anything is read: an attributes file changed after this
-      // changed what the reads went by.
+      // Before anything is read: an attributes file changed after this changed what the reads went by.
       const started = yield* Clock.currentTimeNanos;
       const mask = yield* umask;
 
@@ -105,9 +101,8 @@ export const makeCloning = ({
         .map((target) => `${target.oid}\n`)
         .join("");
 
-      // The source's index read between two looks at its mtime. A rewrite
-      // in between (a concurrent git) leaves the raciness cutoff unknown,
-      // so nothing is cloned on its word.
+      // A rewrite between the two mtime looks (a concurrent git) leaves the
+      // raciness cutoff unknown, so nothing is cloned on its word.
       const readIndex = Effect.gen(function* () {
         const index = yield* git.gitPath(source, "index");
         const mtime = lstatAll([index]).pipe(
@@ -133,8 +128,6 @@ export const makeCloning = ({
         return { listed, sec, nsec };
       });
 
-      // Where the attributes outside the tree live, as git looks for them,
-      // and the config files that decide which one is the global one.
       const readAttributeFiles = Effect.gen(function* () {
         const home = paths.configHome;
         let globalAttrs = (yield* git
@@ -202,8 +195,7 @@ export const makeCloning = ({
         }),
       );
 
-      // SHA-1 alone: git's sha256 format is experimental, and GitHub
-      // hosts none.
+      // SHA-1 alone: git's sha256 format is experimental, and GitHub hosts none.
       const format = reads.format.trim();
       if (format !== "sha1") {
         return yield* new CloneFailed({
@@ -233,8 +225,7 @@ export const makeCloning = ({
         }
       }
 
-      // A conflicted path's stage entries all carry stage bits, which
-      // ordinaryIndexFlags turns down.
+      // A conflicted path's stage entries carry stage bits, which ordinaryIndexFlags turns down.
       const bySourcePath = new Map<string, SourceEntry>(
         sourceEntries.map((entry) => [entry.path, entry]),
       );
@@ -263,9 +254,8 @@ export const makeCloning = ({
       const cloned = yield* nativeFs
         .clone({ from: source, to: worktree, paths: units })
         .pipe(Stream.runCollect, Effect.mapError(fail("clone")));
-      // Gone from the source since its index was written, or not ours to
-      // read: git writes it instead (the check below turns down whatever
-      // did or didn't land).
+      // Gone from the source since its index was written, or not ours to read:
+      // git writes it instead.
       const refused = cloned.find(
         (entry) =>
           NativeFs.isFailed(entry) && !LEFT_TO_GIT.has(entry.error.code),
@@ -274,10 +264,8 @@ export const makeCloning = ({
         return yield* new CloneFailed({ reason: "clone", cause: refused });
       }
 
-      // A whole-directory clone also took whatever appeared in it since the
-      // source was listed, and names as the source's disk spells them.
-      // Anything that isn't a tracked path, spelled as git has it, goes, and
-      // each folder gets what a checkout creates it with.
+      // A whole-directory clone also took whatever appeared since the source
+      // was listed, and names as the source's disk spells them.
       yield* pruneUntracked(
         worktree,
         units.filter((unit) => targetDirs.has(unit)),
@@ -297,9 +285,8 @@ export const makeCloning = ({
         reads.attributeFiles,
         yield* lstatAll(toLstat),
       );
-      // Attributes that changed while this ran may make a checkout write
-      // what the conversion checks didn't expect. They're read again: git
-      // checks out with the ones in force now if they differ.
+      // Changed attributes may make a checkout write what the conversion
+      // checks didn't expect, so git checks out with the ones in force now.
       if (newest >= started) {
         const again = yield* readConversions(
           source,
@@ -367,8 +354,7 @@ export const makeCloning = ({
         }
       });
       const hashed = toHash.length;
-      // A clone turned down is removed for git to write afresh: it may carry
-      // what git can't overwrite.
+      // Removed for git to write afresh: it may carry what git can't overwrite.
       yield* Effect.forEach(
         rejected,
         (p) => forceRemove(path.join(worktree, p)),
@@ -385,8 +371,7 @@ export const makeCloning = ({
         });
       }
 
-      // Git writes the rest, submodules' empty folders included, in index
-      // order as a checkout would.
+      // Submodules' empty folders included, in index order as a checkout would.
       const toGit = targets
         .filter((target) => !kept.has(target.path))
         .map((target) => target.path);
@@ -394,8 +379,7 @@ export const makeCloning = ({
         Effect.mapError(fail("write")),
       );
       if (toGit.length > 0) {
-        // -f: a path cloned and then turned down is overwritten. -u records
-        // the written files' stat in the index.
+        // -f: a path cloned and then turned down is overwritten. -u records the stat.
         yield* git
           .run(worktree, ["checkout-index", "-f", "-u", "-z", "--stdin"], {
             stdin: toGit.join("\0"),
@@ -405,10 +389,8 @@ export const makeCloning = ({
       return { cloned: kept.size, written: toGit.length, hashed };
     });
 
-    // Walks the whole-directory clones and removes whatever isn't a tracked
-    // file or a folder leading to one, giving each folder what a checkout
-    // creates it with: the mode, no file flags, no extended attributes but
-    // the one the OS stamps.
+    // Each folder gets what a checkout creates it with: no file flags, no
+    // extended attributes but the one the OS stamps.
     const pruneUntracked = Effect.fnUntraced(function* (
       worktree: string,
       dirs: ReadonlyArray<string>,
@@ -416,9 +398,7 @@ export const makeCloning = ({
       targetDirs: ReadonlySet<string>,
       dirMode: number,
     ) {
-      // What each unit's walk finds: folders to keep and the mode they
-      // need, and entries to remove. A child of a removed entry goes with
-      // it.
+      // A child of a removed entry goes with it.
       const plans = yield* Effect.forEach(
         dirs,
         (unit) =>
@@ -431,8 +411,7 @@ export const makeCloning = ({
               for (const entry of entries.toSorted((a, b) =>
                 a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
               )) {
-                // A unit that never landed has nothing to prune. A folder
-                // the walk couldn't read may hold what must go.
+                // A folder the walk couldn't read may hold what must go.
                 if (NativeFs.isFailed(entry)) {
                   if (entry.error.code === "ENOENT") continue;
                   return Effect.fail(entry.error);
@@ -482,9 +461,8 @@ export const makeCloning = ({
       }
     });
 
-    // The worktree's index, written through git's own lock file so a
-    // concurrent git in the worktree fails cleanly instead of losing a
-    // write.
+    // Through git's own lock file, so a concurrent git in the worktree fails
+    // cleanly instead of losing a write.
     const writeIndex = Effect.fnUntraced(function* (
       worktree: string,
       targets: ReadonlyArray<TreeEntry>,

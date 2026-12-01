@@ -1,5 +1,3 @@
-// The launch tools as a row of pills (LauncherRow binds them), or what
-// to do when there are none to show.
 import { Loader2 } from "lucide-react";
 import { LauncherIconView } from "../shared/LauncherIconView.tsx";
 import { Button } from "../../primitives/button.tsx";
@@ -19,15 +17,9 @@ export function LauncherRowView({
 }: {
   // Undefined while the tools are detected.
   entries: readonly LauncherEntry[] | undefined;
-  // Every tool there is is switched off in Settings.
   allHidden?: boolean;
-  // The tool a launch is under way in.
   pendingId?: string;
-  // The keys that launch each tool, in order (the keymap's ⌘1..⌘9),
-  // shown as its tip.
   keys?: readonly (string | undefined)[];
-  // The key each tool waits on while its shortcut's modifiers are held,
-  // drawn in place of its icon.
   heldKeys?: readonly (string | undefined)[];
   onLaunch: (entry: LauncherEntry) => void;
   onChooseTools: () => void;
@@ -46,8 +38,7 @@ export function LauncherRowView({
     );
   }
 
-  // Everything the user could launch is switched off in Settings, so point
-  // there rather than at project Configure, which has no visibility toggles.
+  // Point to Settings, not project Configure, which has no visibility toggles.
   if (entries.length === 0 && allHidden) {
     return (
       <div className="space-y-2">

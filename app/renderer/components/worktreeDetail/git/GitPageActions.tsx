@@ -12,9 +12,6 @@ import type { Worktree } from "@shigomori/contracts/schemas";
 import { HardResetDialog } from "./HardResetDialog";
 import { MergeDialog } from "./MergeDialog";
 
-// The Git page's moves on the whole branch, in a menu at the end of its
-// sidebar's back row: another branch brought in, or the branch moved
-// anywhere. None on a peer that takes no commands from here.
 export function GitPageActions({ worktree }: { worktree: Worktree }) {
   const [open, setOpen] = useState<"merge" | "hardReset" | null>(null);
   const { canCommand } = useCommandAccess();

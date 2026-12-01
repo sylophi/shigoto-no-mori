@@ -1,6 +1,3 @@
-// The project menu's Add to device, once a device is picked: where the
-// clone lands there, and the way to put it somewhere else
-// (AddToDeviceDialog binds it).
 import { KEYS } from "../../lib/keys.ts";
 import type { ReactNode } from "react";
 import { Button } from "../../primitives/button.tsx";
@@ -20,7 +17,6 @@ export function AddToDeviceDialogView({
   title: string;
   clone: CloneDestination;
   onChangeParent: () => void;
-  // The folder picker, while it is open.
   picker: ReactNode;
   onAdd: () => void;
   onCancel: () => void;

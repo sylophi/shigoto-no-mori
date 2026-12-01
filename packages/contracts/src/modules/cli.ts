@@ -2,26 +2,21 @@ import * as Schema from "effect/Schema";
 import { defineContract, invoke, gatedBy } from "../contract.ts";
 import { VoidSchema } from "../schemas/index.ts";
 
-// stale: our link, at another copy. foreign: not ours, replaced only
-// with force.
+// foreign: not ours, replaced only with force.
 const CliStatusSchema = Schema.Struct({
   name: Schema.String,
   aliasName: Schema.String,
   binDir: Schema.String,
-  // The file the command is run by, as placed: a link into binDir
-  // (macOS, Linux), or a launcher in binDir with binDir added to PATH
-  // (Windows).
+  // A launcher in binDir on Windows, with binDir added to PATH.
   commandPath: Schema.String,
   placement: Schema.Literals(["link", "launcher"]),
   state: Schema.Literals(["installed", "stale", "missing", "foreign"]),
-  // So the replace consent can name each file it would overwrite.
   foreignPaths: Schema.Array(Schema.String),
   onPath: Schema.Boolean,
 });
 export type CliStatus = typeof CliStatusSchema.Type;
 
-// modified: our markers around content we didn't write, never touched
-// (like a foreign link).
+// modified: our markers around content we didn't write, never touched.
 const ShellHookStateSchema = Schema.Struct({
   shell: Schema.String,
   path: Schema.String,
@@ -29,16 +24,13 @@ const ShellHookStateSchema = Schema.Struct({
 });
 
 const ShellIntegrationStatusSchema = Schema.Struct({
-  // The shell a terminal runs, resolved app-side: a Finder-launched app
-  // may not have $SHELL.
+  // Resolved app-side: a Finder-launched app may not have $SHELL.
   interactiveShell: Schema.NullOr(Schema.String),
   shells: Schema.Array(ShellHookStateSchema),
 });
 export type ShellIntegrationStatus = typeof ShellIntegrationStatusSchema.Type;
 
-// The engine's doctor owns every word (`sm doctor --json` prints the
-// same run with more fields), and only the fields the app reads are
-// declared.
+// The engine's doctor owns every word. Only the fields the app reads are declared.
 const DoctorFindingSchema = Schema.Struct({
   group: Schema.String,
   id: Schema.String,
@@ -62,8 +54,7 @@ const DoctorReportSchema = Schema.Struct({
 });
 export type DoctorReport = typeof DoctorReportSchema.Type;
 
-// Every call rides the grant, the status reads included: they name the
-// host's home, bin dir and rc files.
+// The status reads ride the grant too: they name the host's home, bin dir and rc files.
 const gated = gatedBy("changeApp");
 
 export const cliContract = defineContract(

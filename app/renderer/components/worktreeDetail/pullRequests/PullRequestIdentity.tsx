@@ -1,5 +1,3 @@
-// A PR's identity (PullRequestIdentityView), measured whether "last
-// updated" fits beside the author's line.
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNow } from "@shigomori/ui/hooks/useNow.ts";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";

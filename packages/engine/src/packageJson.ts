@@ -1,14 +1,10 @@
-// package.json's scripts in manifest order: only string-valued entries
-// count, a duplicated name is listed twice, and a missing or non-object
-// scripts block means none. JSON.parse would put integer-like names
-// first and keep one of each duplicate, so after it vouches for the
-// text, the members are walked in order.
+// JSON.parse would put integer-like names first and keep one of each
+// duplicate, so after it vouches for the text, the members are walked in order.
 import { members } from "./json.ts";
 
 type PackageScript = { readonly name: string; readonly command: string };
 
-// Throws on text that isn't JSON or isn't an object (null reads as no
-// scripts).
+// Throws on text that isn't JSON or isn't an object (null reads as none).
 export function packageScripts(text: string): ReadonlyArray<PackageScript> {
   const top: unknown = JSON.parse(text);
   if (top === null) return [];

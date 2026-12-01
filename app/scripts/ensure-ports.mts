@@ -1,23 +1,13 @@
-// `port-pool ensure` for this worktree, run ahead of every dev server
-// (`pnpm start`, `web:dev`, `fake-host`, `fake-host:web`) so each one
-// finds its port in .env.ports. Best-effort when port-pool isn't installed: the
-// servers then fall back to their defaults (scripts/lib/portsEnvFile.mts).
-//
-// port-pool refuses to touch a checkout whose allocation predates a
-// change to portNames in port-pool.config.json ("config shape
-// changed") and leaves the release to the user. Every existing
-// checkout hits that once when a port is added to the pool, so this
-// does the release and provisions afresh. The fresh allocation may
-// move the ports, so a dev server this checkout already has running
-// keeps the old one until it restarts.
+// `port-pool ensure` for this worktree. port-pool refuses a checkout whose
+// allocation predates a change to portNames ("config shape changed"), which
+// every checkout hits once when a port is added, so this releases and
+// provisions afresh.
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 
-// The worktree, `..` from app/ where pnpm runs the scripts, by its real
-// path: port-pool keys allocations by the exact path string, so a
-// checkout reached through a symlink (macOS's /tmp is /private/tmp)
-// would otherwise hold one lease per spelling. The engine provisions a
-// managed worktree under its stored path, which is real too.
+// By its real path: port-pool keys allocations by the exact path string,
+// so a checkout reached through a symlink would hold one lease per
+// spelling.
 const worktree = realpathSync("..");
 
 function portPool(command: string, pipeStderr = false) {

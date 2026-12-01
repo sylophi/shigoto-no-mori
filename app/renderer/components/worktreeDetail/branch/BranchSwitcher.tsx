@@ -1,5 +1,3 @@
-// The branch switcher (BranchSwitcherView) over the project's branches,
-// listed afresh each time it opens.
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { BranchEntry } from "@shigomori/ui/views/shared/BranchComboboxView.tsx";
@@ -27,7 +25,6 @@ export function BranchSwitcher({
   const checkout = useCheckoutBranch();
   const queryClient = useQueryClient();
   const { keys } = useHostScope();
-  // A fresh list each time it opens.
   useEffect(() => {
     if (!open) return;
     void queryClient.invalidateQueries({
@@ -36,16 +33,13 @@ export function BranchSwitcher({
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- on opening only
   }, [open]);
 
-  // Exclude only branches in use by *other* worktrees. Keeping this
-  // worktree's own branch lets the popup show it with a check mark.
+  // This worktree's own branch stays, so the popup can show it checked.
   const occupied = new Set<string>();
   for (const w of peerWorktrees) {
     if (w.id !== worktree.id && isRealBranch(w.branch)) occupied.add(w.branch);
   }
-  // Local branches are always shown, remotes only when no matching
-  // local exists. Picking a remote orphan creates a local tracking branch
-  // (the host's checkoutBranch resolves the qualified ref, so which remote
-  // was picked survives when several carry the same name).
+  // Picking a remote orphan creates a local tracking branch. checkoutBranch takes
+  // the qualified ref, so the picked remote survives when several share a name.
   const localSet = new Set(branches?.local ?? []);
   const remoteSet = new Set(branches?.remote ?? []);
   const taken = new Set([worktree.branch, ...localSet, ...remoteSet]);

@@ -39,9 +39,8 @@ export function LocationForm({
   const savedLayout =
     config?.worktreeLayout ?? PROJECT_CONFIG_DEFAULTS.worktreeLayout;
   const savedCustomPath = config?.customWorktreePath ?? "";
-  // A draft follows the stored config until it is edited here, so a
-  // change another window or the terminal made shows rather than being
-  // offered back as this form's.
+  // A draft follows the stored config until edited here, so a change another
+  // window or the terminal made shows rather than being offered back.
   const [layoutDraft, setLayout] = useState<WorktreeLayout | null>(null);
   const [customPathDraft, setCustomPath] = useState<string | null>(null);
   const layout = layoutDraft ?? savedLayout;
@@ -49,13 +48,9 @@ export function LocationForm({
   const { status, batchRunning, runBatch } = useSequentialBatch();
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  // Custom layout with no folder picked yet has no resolvable
-  // destination, and nothing to plan.
   const customMissing = layout === "custom" && !customPath.trim();
 
-  // Non-primary worktrees only. The primary checkout sits at projectPath
-  // and can't be moved. Externals can't be moved either: `git worktree
-  // move` works only on managed worktrees we created.
+  // `git worktree move` works only on managed worktrees.
   const movable = worktrees.filter(isManagedWorktree);
 
   const plan = useRelocationPlan(
@@ -79,8 +74,7 @@ export function LocationForm({
   const layoutChanged =
     layout !== savedLayout || customPath.trim() !== savedCustomPath.trim();
 
-  // Only on a plan read: without one, an apply would save the layout
-  // and move nothing.
+  // Without a plan read, an apply would save the layout and move nothing.
   const canSubmit =
     (layoutChanged || toMove.length > 0) &&
     !batchRunning &&
@@ -89,9 +83,8 @@ export function LocationForm({
     !plan.isFetching;
 
   const handleApply = async () => {
-    // The plan is asked again under the batch's flag, so the form holds
-    // still from the click. Moves come from the plan alone, so a worktree
-    // made since the list was last pushed moves too.
+    // Asked again under the batch's flag, so the form holds still from the
+    // click, and a worktree made since the last push moves too.
     const moves = async () => {
       const fresh = await plan.refetch();
       return fresh.isSuccess
@@ -99,17 +92,12 @@ export function LocationForm({
         : null;
     };
 
-    // The config write runs as the batch's prepare step so the form
-    // stays disabled across it and a write failure aborts the moves.
+    // As the batch's prepare step, a write failure aborts the moves.
     const saveLayoutIfChanged = async (): Promise<boolean> => {
       if (!layoutChanged) return true;
-      // Hoisted out of the try below: React Compiler can't lower a ||
-      // inside one.
+      // Hoisted out of the try: React Compiler can't lower a || inside one.
       const nextCustomPath = (layout === "custom" && customPath.trim()) || null;
       try {
-        // Answers once the config is read again, so the drafts let go
-        // onto what was stored. A project with no settings yet takes its
-        // default branch from git (the engine's patch).
         await write.mutateAsync({
           projectId,
           patch: {
@@ -121,7 +109,6 @@ export function LocationForm({
         setCustomPath(null);
         return true;
       } catch {
-        // useShigomoriPatch already surfaces an error toast via its meta.
         return false;
       }
     };

@@ -11,8 +11,6 @@ import { rankByScore } from "../../lib/fuzzyMatch.ts";
 import { cn } from "../../lib/utils.ts";
 import { PAGE_BODY } from "../shared/PageShellView.tsx";
 
-// A device's branch lists (ManageBranches.tsx binds them): the local
-// ones with their rows, and the remote-tracking ones for reference.
 export function ManageBranchesView({
   creating,
   onCreate,
@@ -22,14 +20,11 @@ export function ManageBranchesView({
   rows,
   remotes,
 }: {
-  // The new-branch form is open (`newBranchForm`).
   creating: boolean;
   onCreate: () => void;
   newBranchForm: ReactNode;
   localNames: readonly string[];
-  // The branches are still being read.
   loading?: boolean;
-  // Each local branch's row (BranchRow), by name.
   rows: ReadonlyMap<string, ReactNode>;
   remotes: readonly string[];
 }) {
@@ -73,7 +68,6 @@ export function LocalBranchListView({
   rows,
 }: {
   names: readonly string[];
-  // Each branch's row (BranchRow), by name.
   rows: ReadonlyMap<string, ReactNode>;
 }) {
   const [query, setQuery] = useState("");

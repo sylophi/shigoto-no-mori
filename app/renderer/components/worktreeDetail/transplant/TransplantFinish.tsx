@@ -1,5 +1,3 @@
-// Step 3 of the transplant (TransplantFinishView.tsx): what happens to
-// the copy still on the source device, and the run of that choice.
 import { useState } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import type {
@@ -32,36 +30,25 @@ export function TransplantFinish({
   onOpen,
 }: {
   result: SyncPullWorktreeResult;
-  // What the leave-out rule kept on the source once the files step
-  // ran: 0 for Nothing, the picked count for its exceptions, null
-  // under Gitignored, which left every ignored file there (the read
-  // below counts them) or all but the brought ones (left uncounted).
+  // null under Gitignored, where the count is read below or left uncounted.
   leftOutCount: number | null;
-  // The SOURCE worktree and project, on the device this page is scoped
-  // to. The landed pair is in `result`.
+  // The SOURCE pair. The landed pair is in `result`.
   worktree: Worktree;
   project: Project;
   sourceDeviceLabel: string;
-  // The device it landed on, and the words for that (pullSteps.ts).
   thisDeviceLabel: string;
   landing: Landing;
-  // The source's guarded teardown (sync:teardownSource), on the peer
-  // after a pull, on this device after a send.
+  // On the peer after a pull, on this device after a send.
   teardown: UseMutationResult<SyncTeardownSourceResult, Error, void>;
   onClose: () => void;
-  // Leave for the landed worktree's own page.
   onOpen: () => void;
 }) {
   const setShelved = useSetShelved();
   const filesCrossed = result.files?.crossed === true;
-  // Only the teardown card reads it, and only when the ignored files
-  // stayed on the source: a peer round trip and a checkout walk that
-  // the default transplant (files across) never needs.
+  // Only needed when the ignored files stayed on the source.
   const { data: ignored } = useWorktreeIgnoredPaths(project.id, worktree.id, {
     enabled: !filesCrossed,
   });
-  // What a teardown would take with the source: every ignored file
-  // when none crossed, otherwise the ones the rule left out.
   const staying = filesCrossed ? leftOutCount : (ignored?.total ?? null);
   const {
     armed,
@@ -69,18 +56,14 @@ export function TransplantFinish({
     reset: disarm,
   } = useConfirmTwice(CONFIRM_DESTRUCTIVE_MS);
   // An unapplied capture means the uncommitted work exists only on the
-  // source, so tearing it down is off the table. The handler refuses it
-  // too, and this spells out why.
+  // source, so tearing it down is off the table.
   const stranded = result.captured && !result.dirtyApplied;
-  // Ignored files the files step meant to bring and could not are only
-  // on the source too: tear down stays on offer, but is not the default.
+  // Ignored files that failed to cross are only on the source too.
   const filesFailed = result.files !== undefined && !filesCrossed;
   const [choice, setChoiceState] = useState<SyncSourceFate>(
     stranded || filesFailed ? "keep" : "teardown",
   );
   const choose = (next: SyncSourceFate) => {
-    // Neither an armed confirm nor a stale failure carries over from
-    // one choice to another.
     disarm();
     setShelved.reset();
     teardown.reset();
@@ -88,19 +71,13 @@ export function TransplantFinish({
   };
   const pending = setShelved.isPending || teardown.isPending;
   const error = setShelved.error ?? teardown.error;
-  // A teardown that resolved without removing the source: the dialog
-  // stays, with the reason, so the user can fix it and try again or
-  // pick another fate.
   const kept =
     teardown.data !== undefined && !teardown.data.sourceRemoved
       ? (teardown.data.sourceError ?? "its teardown was refused.")
       : null;
   const branch = result.worktree.branch;
-  // The landed worktree's villager, when it has one, says the news.
   const say = useWorktreeSuccessToast();
 
-  // Each fate ends on the landed worktree's page, except a teardown
-  // the source refused.
   const finish = async () => {
     const keptTitle = landing.onPeer
       ? `Sent ${branch} ${landing.to}`
@@ -128,7 +105,7 @@ export function TransplantFinish({
       }
       onOpen();
     } catch {
-      // Reported inline below (and by the hook's own error title).
+      // Reported inline.
     }
   };
 
