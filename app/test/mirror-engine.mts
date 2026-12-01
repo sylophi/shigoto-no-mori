@@ -101,7 +101,7 @@ async function harness(answer: (request: Request) => Answer) {
   const gateway = Layer.succeed(
     MirrorGateway.MirrorGateway,
     MirrorGateway.MirrorGateway.of({
-      listening: Effect.succeedSome({ address: "127.0.0.1:1", token: "token" }),
+      address: { address: "127.0.0.1:1", token: "token" },
     }),
   );
   const daemonRuntime = ManagedRuntime.make(

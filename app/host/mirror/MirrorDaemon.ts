@@ -224,28 +224,18 @@ const make = (options: Options) =>
       });
 
     const runOnce = Effect.gen(function* () {
-      // Gateway binds asynchronously, so wait without marking the engine
-      // unavailable.
-      const listening = yield* gateway.listening;
-      if (Option.isNone(listening)) {
-        yield* Effect.logWarning(
-          "[mirror] daemon waiting for the gateway: mirror gateway is not listening",
-        );
-        yield* starting;
-        return;
-      }
       const input = yield* Queue.unbounded<Uint8Array, Cause.Done>();
       yield* Ref.set(lastSaid, undefined);
       const spawned = yield* Effect.try(() => [
         "daemon",
         "--gateway",
-        listening.value.address,
+        gateway.address.address,
         "--data-dir",
         options.dataDir(),
       ]).pipe(
         Effect.flatMap((args) =>
           fileSync.spawn(args, {
-            env: { [MIRROR_GATEWAY_TOKEN_ENV]: listening.value.token },
+            env: { [MIRROR_GATEWAY_TOKEN_ENV]: gateway.address.token },
             stdin: Stream.fromQueue(input),
           }),
         ),
