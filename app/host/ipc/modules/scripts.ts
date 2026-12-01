@@ -43,11 +43,18 @@ export const scriptsHandlers = {
   run: ({ projectId, worktreeId, script }, handlerCtx: HandlerContext) =>
     Effect.gen(function* () {
       const located = yield* findProjectAndWorktree(projectId, worktreeId);
-      const config = yield* (yield* EngineConfig.Config).readProject(
-        EngineConfig.projectScope(located.project),
-      );
-      const context = yield* (yield* EngineWorktrees.Worktrees).scriptContext(
-        located,
+      const [config, context] = yield* Effect.all(
+        [
+          Effect.flatMap(EngineConfig.Config, (engineConfig) =>
+            engineConfig.readProject(
+              EngineConfig.projectScope(located.project),
+            ),
+          ),
+          Effect.flatMap(EngineWorktrees.Worktrees, (worktrees) =>
+            worktrees.scriptContext(located),
+          ),
+        ],
+        { concurrency: 2 },
       );
       const slot = lifecycleSlot(script);
       const command = lifecycleCommand(slot, config, located.worktree.path);

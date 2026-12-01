@@ -113,15 +113,11 @@ function readPreface(
   });
 }
 
-export type MirrorGatewayAddress = {
-  readonly address: string;
-  readonly token: string;
-};
-
 export class MirrorGateway extends Context.Service<
   MirrorGateway,
   {
-    readonly address: MirrorGatewayAddress;
+    readonly address: string;
+    readonly token: string;
   }
 >()("sm/host/MirrorGateway") {}
 
@@ -248,7 +244,7 @@ const make = Effect.gen(function* () {
       );
       listener.on("error", () => {});
       const port = await listenLoopback(listener, 0);
-      return { listener, address: { address: `127.0.0.1:${port}`, token } };
+      return { listener, address: `127.0.0.1:${port}`, token };
     }).pipe(Effect.orDie),
     ({ listener }) =>
       Effect.sync(() => {
@@ -257,7 +253,7 @@ const make = Effect.gen(function* () {
       }),
   );
 
-  return MirrorGateway.of({ address: bound.address });
+  return MirrorGateway.of({ address: bound.address, token: bound.token });
 });
 
 export const layer = Layer.effect(MirrorGateway, make);

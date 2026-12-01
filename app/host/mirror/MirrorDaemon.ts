@@ -229,13 +229,13 @@ const make = (options: Options) =>
       const spawned = yield* Effect.try(() => [
         "daemon",
         "--gateway",
-        gateway.address.address,
+        gateway.address,
         "--data-dir",
         options.dataDir(),
       ]).pipe(
         Effect.flatMap((args) =>
           fileSync.spawn(args, {
-            env: { [MIRROR_GATEWAY_TOKEN_ENV]: gateway.address.token },
+            env: { [MIRROR_GATEWAY_TOKEN_ENV]: gateway.token },
             stdin: Stream.fromQueue(input),
           }),
         ),

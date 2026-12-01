@@ -104,7 +104,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 const gatewayAddress = () =>
   gateway.runPromise(
-    Effect.map(MirrorGateway.MirrorGateway, (gw) => gw.address.address),
+    Effect.map(MirrorGateway.MirrorGateway, (gw) => gw.address),
   );
 
 const fileSync = FileSync.layer(() => fileSyncBinary);

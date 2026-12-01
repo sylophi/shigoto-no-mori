@@ -18,7 +18,7 @@ import * as PullRequestMaps from "@host/lib/githubCli/PullRequestMaps";
 import { findProject, listedProjects } from "@host/lib/projects";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import * as Scripts from "@host/lib/Scripts";
-import { autoPullWorktree } from "@host/lib/worktrees/autoPullSweep";
+import { autoPullWorktree } from "@host/lib/worktrees/autoPull";
 import * as HostPushes from "@host/lib/HostPushes";
 import { elapsedMillisUnsafe } from "@shigomori/engine/elapsed";
 import { log } from "@shared/log";
