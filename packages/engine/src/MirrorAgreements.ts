@@ -9,15 +9,58 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 export type GitStateCore = typeof GitStateCoreSchema.Type;
 
-const StateJson = Schema.fromJsonString(GitStateCoreSchema);
-const decodeState = Schema.decodeUnknownOption(StateJson);
-const encodeState = Schema.encodeSync(StateJson);
+// A table of JSON values by key, saved whole. A row this build can't read is left out.
+export const keyedJsonStore = <S extends Schema.Codec<unknown, unknown>>(
+  table: string,
+  columns: { readonly key: string; readonly value: string },
+  schema: S,
+  span: string,
+) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const json = Schema.fromJsonString(schema);
+    const decode = Schema.decodeUnknownOption(json);
+    const encode = Schema.encodeSync(json);
+    const load = sql<Record<string, string>>`SELECT ${sql(columns.key)}, ${sql(
+      columns.value,
+    )} FROM ${sql(table)}`.pipe(
+      Effect.map((rows) =>
+        Object.fromEntries(
+          rows.flatMap((row) =>
+            Option.match(decode(row[columns.value]), {
+              onNone: () => [],
+              onSome: (value) => [[row[columns.key], value] as const],
+            }),
+          ),
+        ),
+      ),
+      Effect.orDie,
+      Effect.withSpan(`${span}.load`),
+    );
+    const save = Effect.fn(`${span}.save`)(function* (
+      entries: Record<string, S["Type"]>,
+    ) {
+      const rows = Object.entries(entries).map(([key, value]) => ({
+        [columns.key]: key,
+        [columns.value]: encode(value),
+      }));
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          yield* sql`DELETE FROM ${sql(table)}`;
+          if (Arr.isArrayNonEmpty(rows)) {
+            yield* sql`INSERT INTO ${sql(table)} ${sql.insert(rows)}`;
+          }
+        }),
+      );
+    }, Effect.orDie);
+    return { load, save };
+  });
 
 // So a restart resumes the follow rule rather than falling back to ancestry.
 export class MirrorAgreements extends Context.Service<
   MirrorAgreements,
   {
-    // By session id. A row this build can't read is left out.
+    // By session id.
     readonly load: Effect.Effect<Record<string, GitStateCore>>;
     readonly save: (
       agreed: Record<string, GitStateCore>,
@@ -25,45 +68,12 @@ export class MirrorAgreements extends Context.Service<
   }
 >()("sm/engine/MirrorAgreements") {}
 
-const make = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-
-  const load = sql<{
-    session: string;
-    state: string;
-  }>`SELECT session, state FROM mirror_agreements`.pipe(
-    Effect.map((rows) =>
-      Object.fromEntries(
-        rows.flatMap((row) =>
-          Option.match(decodeState(row.state), {
-            onNone: () => [],
-            onSome: (state) => [[row.session, state] as const],
-          }),
-        ),
-      ),
-    ),
-    Effect.orDie,
-    Effect.withSpan("MirrorAgreements.load"),
-  );
-
-  const save = Effect.fn("MirrorAgreements.save")(function* (
-    agreed: Record<string, GitStateCore>,
-  ) {
-    const rows = Object.entries(agreed).map(([session, state]) => ({
-      session,
-      state: encodeState(state),
-    }));
-    yield* sql.withTransaction(
-      Effect.gen(function* () {
-        yield* sql`DELETE FROM mirror_agreements`;
-        if (Arr.isArrayNonEmpty(rows)) {
-          yield* sql`INSERT INTO mirror_agreements ${sql.insert(rows)}`;
-        }
-      }),
-    );
-  }, Effect.orDie);
-
-  return MirrorAgreements.of({ load, save });
-});
-
-export const layer = Layer.effect(MirrorAgreements, make);
+export const layer = Layer.effect(
+  MirrorAgreements,
+  keyedJsonStore(
+    "mirror_agreements",
+    { key: "session", value: "state" },
+    GitStateCoreSchema,
+    "MirrorAgreements",
+  ),
+);
