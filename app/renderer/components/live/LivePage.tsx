@@ -83,7 +83,7 @@ function StopAllScripts({ hosts }: { hosts: readonly HostScripts[] }) {
     mutationFn: () =>
       Promise.allSettled(
         runs.map(({ deviceId, run }) =>
-          scriptRunsOf(atoms, deviceId).stopRun(run),
+          scriptRunsOf(atoms, deviceId).cancel(run.runId),
         ),
       ),
     // The rows go as each script ends, so the outcome is said once here.

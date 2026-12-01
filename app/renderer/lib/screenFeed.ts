@@ -1,11 +1,11 @@
 // A dropped link is attached again after the screen's last chunk, so
 // nothing repeats or goes missing, or, once the host's history no longer
 // reaches back that far, starts over from all of it. A restarted host runs
-// another incarnation of the shell, so the screen starts over then too.
-import { isUnknownTerminalError } from "@shigomori/contracts/errors";
+// another incarnation of a terminal's shell, so the screen starts over then
+// too.
 import { backoffDelayMs } from "@shared/remote/ladder";
 import type { TerminalScreen } from "@shigomori/ui/views/terminal/TerminalView.tsx";
-import { terminalsContract } from "@shigomori/contracts/modules/terminals";
+import type * as Stream from "effect/Stream";
 import type { HostApi } from "@/hooks/remote/useHostScope";
 
 const noop = (): void => {};
@@ -14,14 +14,32 @@ const RETRY_DELAYS_MS: readonly [number, ...number[]] = [
   250, 500, 1_000, 2_000, 5_000,
 ];
 
-export function attachTerminal(
-  api: Pick<HostApi, "view" | "listen">,
-  terminalId: string,
+// A script run has one incarnation, so its marks name none.
+type Mark = {
+  readonly incarnation?: string | undefined;
+  readonly seq: number;
+};
+
+type FeedEvent =
+  | ({
+      readonly kind: "history";
+      readonly data: string;
+      readonly reset: boolean;
+    } & Mark)
+  | { readonly kind: "output"; readonly data: string; readonly seq: number }
+  | { readonly kind: "size"; readonly cols: number; readonly rows: number }
+  | { readonly kind: "exit" };
+
+// `feed` opens a terminal's or a script run's stream after a mark.
+export function followScreen(
+  api: Pick<HostApi, "listen">,
+  feed: (after: Mark | undefined) => Stream.Stream<FeedEvent, unknown>,
   screen: TerminalScreen,
-  // The shell ended, or the terminal is gone from the host.
+  // Its program ended, or the host no longer knows it.
   onEnd: () => void,
+  gone: (failure: unknown) => boolean = () => false,
 ): () => void {
-  let after: { incarnation: string; seq: number } | undefined;
+  let after: Mark | undefined;
   let stopped = false;
   let attempt = 0;
   let stop = noop;
@@ -32,11 +50,7 @@ export function attachTerminal(
     current += 1;
     const mine = current;
     stop = api.listen(
-      api.view(
-        terminalsContract,
-        "attach",
-        after === undefined ? { terminalId } : { terminalId, after },
-      ),
+      feed(after),
       (event) => {
         if (mine !== current || stopped) return;
         attempt = 0;
@@ -46,7 +60,13 @@ export function attachTerminal(
             after = { incarnation: event.incarnation, seq: event.seq };
             return;
           case "output":
-            if (after === undefined || event.seq <= after.seq) return;
+            if (after !== undefined && event.seq <= after.seq) return;
+            // The host dropped chunks this reader was too slow for.
+            if (after === undefined || event.seq !== after.seq + 1) {
+              stop();
+              watch();
+              return;
+            }
             screen.write(event.data);
             after = { ...after, seq: event.seq };
             return;
@@ -61,7 +81,7 @@ export function attachTerminal(
       },
       (failure) => {
         if (mine !== current || stopped) return;
-        if (failure === undefined || isUnknownTerminalError(failure)) {
+        if (failure === undefined || gone(failure)) {
           stopped = true;
           onEnd();
           return;

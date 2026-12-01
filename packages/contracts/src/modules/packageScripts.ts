@@ -14,9 +14,11 @@ import {
   WorktreeScopedPayloadSchema,
 } from "../schemas/index.ts";
 
+// Its version moves with the scripts module's: a run started here is followed
+// there.
 export const packageScriptsContract = defineContract(
   "packageScripts",
-  { scope: "host", version: 1 },
+  { scope: "host", version: 2 },
   invoke(
     "list",
     WorktreeScopedPayloadSchema,

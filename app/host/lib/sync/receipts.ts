@@ -8,8 +8,6 @@ import {
 } from "@shigomori/contracts/modules/sync";
 import type { ControlTransferResult } from "@shigomori/contracts/modules/control";
 import * as EngineWorktrees from "@shigomori/engine/Worktrees";
-import type { HandlerContext } from "@shared/ipc/transport";
-import { scriptEventNotifier } from "@host/ipc/scriptRun";
 import type * as Engine from "@host/lib/Engine";
 import * as Worktrees from "@host/lib/Worktrees";
 import * as Moves from "@host/lib/sync/Moves";
@@ -42,7 +40,6 @@ class NoReceiptError extends Schema.TaggedError<NoReceiptError>()(
 // refused or failed one can be retried.
 export const teardownMoveSource = Effect.fn("Sync.teardownSource")(function* (
   move: SyncMoveRef,
-  ctx: HandlerContext,
 ) {
   const moves = yield* Moves.Moves;
   const receipt = yield* moves.receiptOf(move);
@@ -79,7 +76,7 @@ export const teardownMoveSource = Effect.fn("Sync.teardownSource")(function* (
     return pulled
       ? peerWorktreesFor(move.deviceId).delete(removal)
       : Effect.flatMap(Worktrees.Worktrees, (worktrees) =>
-          worktrees.remove(removal, scriptEventNotifier(ctx)),
+          worktrees.remove(removal),
         );
   });
   if (result.sourceRemoved) yield* moves.forget(move);
@@ -181,21 +178,20 @@ type Settle<R> = {
 export const sendSettle = (
   move: SyncMoveRef,
   worktree: EngineWorktrees.WorktreeIdentity,
-  ctx: HandlerContext,
 ) => ({
   shelve: Effect.flatMap(EngineWorktrees.Worktrees, (worktrees) =>
     worktrees.setShelved(worktree, true),
   ),
-  teardown: teardownMoveSource(move, ctx),
+  teardown: teardownMoveSource(move),
 });
 
-export const pullSettle = (move: SyncMoveRef, ctx: HandlerContext) => ({
+export const pullSettle = (move: SyncMoveRef) => ({
   shelve: peerWorktreesFor(move.deviceId).setShelved({
     projectId: move.projectId,
     worktreeId: move.worktreeId,
     shelved: true,
   }),
-  teardown: teardownMoveSource(move, ctx),
+  teardown: teardownMoveSource(move),
 });
 
 // Ignored files the files step could not bring exist only on the source, so

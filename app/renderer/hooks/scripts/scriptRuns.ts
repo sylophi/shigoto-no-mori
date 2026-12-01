@@ -1,34 +1,38 @@
+// A device's runs are its host's: the list says which are up and how the last
+// one of each slot ended, and a run's output is followed where it is shown.
+// This window keeps only what the host cannot know yet.
+import { errorMessageOf } from "@shigomori/contracts/errors";
+import { scriptsContract } from "@shigomori/contracts/modules/scripts";
 import {
   type RemovedWorktreeScripts,
   type RunningScript,
-  type ScriptEvent,
+  type RunningScripts,
   scriptErrorLine,
 } from "@shigomori/contracts/schemas";
-import { errorMessageOf } from "@shigomori/contracts/errors";
-import { scriptsContract } from "@shigomori/contracts/modules/scripts";
 import type {
   ScriptActivityKind,
   ScriptRunState,
 } from "@shigomori/ui/lib/scriptRun.ts";
-import { assertNever } from "@shigomori/ui/lib/utils.ts";
+import type { TerminalScreen } from "@shigomori/ui/views/terminal/TerminalView.tsx";
 import * as Effect from "effect/Effect";
-import * as FiberSet from "effect/FiberSet";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Stream from "effect/Stream";
 import type { HostApi } from "@/lib/runtime/Api";
-import { inputPieces } from "@/lib/terminalInput";
 import {
   accountsLeftAtom,
   clientAtoms,
   deviceApi,
   heard,
-  hostSessionAtom,
+  hostViewAtom,
   localDeviceIdAtom,
   valueNow,
 } from "@/lib/runtime/atoms";
+import { whenViewShows } from "@/lib/runtime/viewHooks";
+import { followScreen } from "@/lib/screenFeed";
+import { inputPieces } from "@/lib/terminalInput";
 import { toast } from "@/lib/toast";
-import { KeyedSubscribers } from "@/store/keyedSubscribers";
 import {
   activityKindOf,
   busiest,
@@ -38,47 +42,7 @@ import {
   slotLabel,
 } from "@/store/scriptSlot";
 
-const MAX_OUTPUT_BYTES = 1024 * 1024;
-
-// Caps pre-bind buffers for orphaned runs (e.g. streaming across a reload) that
-// will never bind.
-const MAX_PENDING_CHUNKS = 500;
-
-// Grace period before dropping a run absent from the list, since exit can trail
-// the list stream.
-const LOST_GRACE_MS = 5_000;
-
-type PostStartEvent = Exclude<ScriptEvent, { kind: "started" }>;
-
-// pending: events received before scripts.run resolves. ignored: detached while
-// live, dropped until exit.
-type Attaching = {
-  readonly kind: "attaching";
-  events: PostStartEvent[];
-  lost: boolean;
-};
-type Binding =
-  | { readonly kind: "pending"; readonly events: PostStartEvent[] }
-  | Attaching
-  | { readonly kind: "bound"; readonly key: ScriptKey }
-  | { readonly kind: "ignored" };
-
-interface OutputLog {
-  chunks: string[];
-  bytes: number;
-}
-
-type OutputUpdate = { readonly data: string; readonly reset: boolean };
-
-interface RunMeta {
-  worktreeId: string;
-  slot: ScriptSlot;
-  // Monotonic end counter so unseen failures compare by order rather than
-  // clock.
-  endOrder?: number;
-}
-
-export const EMPTY_STATE: ScriptRunState = Object.freeze({
+const EMPTY_STATE: ScriptRunState = Object.freeze({
   runId: null,
   status: "idle" as const,
   hasOutput: false,
@@ -89,6 +53,100 @@ export const EMPTY_STATE: ScriptRunState = Object.freeze({
   cancelling: false,
 });
 
+// A start the list has yet to show, or one the host refused.
+type Local = { readonly worktreeId: string; readonly slot: ScriptSlot } & (
+  | { readonly status: "starting"; readonly startedAt: number }
+  | {
+      readonly status: "errored";
+      readonly message: string;
+      readonly endedAt: number;
+    }
+);
+
+type RunsState = {
+  readonly local: ReadonlyMap<ScriptKey, Local>;
+  // Runs this window asked to stop.
+  readonly stopping: ReadonlySet<string>;
+  // Ended runs whose failure no longer marks their worktree.
+  readonly seen: ReadonlySet<string>;
+};
+
+const NO_RUNS: RunsState = {
+  local: new Map(),
+  stopping: new Set(),
+  seen: new Set(),
+};
+
+const inSlot = (key: ScriptKey) => (run: RunningScript) =>
+  scriptKey(run.projectId, run.worktreeId, run.slot) === key;
+
+export function runStateOf(
+  list: RunningScripts | undefined,
+  { local, stopping }: RunsState,
+  key: ScriptKey,
+): ScriptRunState {
+  const mine = local.get(key);
+  if (mine?.status === "starting") {
+    return {
+      ...EMPTY_STATE,
+      status: "starting",
+      interactive: true,
+      startedAt: mine.startedAt,
+    };
+  }
+  const running = list?.runs.findLast(inSlot(key));
+  if (running !== undefined) {
+    return {
+      ...EMPTY_STATE,
+      runId: running.runId,
+      status: "running",
+      hasOutput: true,
+      interactive: running.interactive,
+      startedAt: running.startedAt,
+      cancelling: stopping.has(running.runId),
+    };
+  }
+  if (mine?.status === "errored") {
+    return {
+      ...EMPTY_STATE,
+      status: "errored",
+      hasOutput: true,
+      endedAt: mine.endedAt,
+    };
+  }
+  const ended = list?.ended.find(inSlot(key));
+  if (ended === undefined) return EMPTY_STATE;
+  return {
+    ...EMPTY_STATE,
+    runId: ended.runId,
+    status: "exited",
+    hasOutput: true,
+    interactive: ended.interactive,
+    exitCode: ended.code,
+    startedAt: ended.startedAt,
+    endedAt: ended.endedAt,
+  };
+}
+
+export function activityOf(
+  list: RunningScripts | undefined,
+  { local, seen }: RunsState,
+  worktreeId: string,
+): ScriptActivityKind | null {
+  const here = <R extends { worktreeId: string }>(run: R) =>
+    run.worktreeId === worktreeId;
+  const running = [
+    ...(list?.runs ?? []).filter(here),
+    ...[...local.values()].filter(
+      (mine) => here(mine) && mine.status === "starting",
+    ),
+  ].map((run) => run.slot);
+  const unseenFailure = (list?.ended ?? []).some(
+    (run) => here(run) && run.code && !seen.has(run.runId),
+  );
+  return busiest(running) ?? (unseenFailure ? "failed" : null);
+}
+
 interface StartInput {
   key: ScriptKey;
   worktreeId: string;
@@ -96,51 +154,26 @@ interface StartInput {
   runner: () => Promise<{ runId: string }>;
 }
 
-type RunsState = {
-  readonly states: ReadonlyMap<ScriptKey, ScriptRunState>;
-  readonly meta: ReadonlyMap<ScriptKey, RunMeta>;
-  readonly seenThrough: ReadonlyMap<string, number>;
-};
-
-const NO_RUNS: RunsState = {
-  states: new Map(),
-  meta: new Map(),
-  seenThrough: new Map(),
-};
-
-const withEntry = <K, V>(map: ReadonlyMap<K, V>, key: K, value: V) =>
-  new Map(map).set(key, value);
-
-const withoutEntry = <K, V>(map: ReadonlyMap<K, V>, key: K) => {
-  const next = new Map(map);
-  next.delete(key);
-  return next;
-};
-
 export class ScriptRuns {
   readonly state = Atom.make(NO_RUNS);
-  // Mutated in place outside the atom to avoid re-rendering on every PTY chunk.
-  private buffers = new Map<ScriptKey, OutputLog>();
-  private outputSubs = new KeyedSubscribers<ScriptKey, OutputUpdate>();
-  private bindings = new Map<string, Binding>();
-  private listed = new Set<string>();
   private registry: AtomRegistry.AtomRegistry;
-  private scripts: HostApi["scripts"];
-  private runPromise: <A, E>(effect: Effect.Effect<A, E>) => Promise<A>;
+  private api: HostApi;
+  private listAtom: ReturnType<typeof scriptsListAtom>;
   // True locally (a reload forgets runs the host still reaps), false for peers
   // so only viewers that saw a run warn.
   private warnOnUnseenRemoval: boolean;
-  private ends = 0;
+  private list: RunningScripts | undefined;
+  private watched = new Set<string>();
 
   constructor(
     registry: AtomRegistry.AtomRegistry,
-    scripts: HostApi["scripts"],
-    runPromise: <A, E>(effect: Effect.Effect<A, E>) => Promise<A>,
+    api: HostApi,
+    listAtom: ReturnType<typeof scriptsListAtom>,
     warnOnUnseenRemoval: boolean,
   ) {
     this.registry = registry;
-    this.scripts = scripts;
-    this.runPromise = runPromise;
+    this.api = api;
+    this.listAtom = listAtom;
     this.warnOnUnseenRemoval = warnOnUnseenRemoval;
   }
 
@@ -148,287 +181,129 @@ export class ScriptRuns {
     return this.registry.get(this.state);
   }
 
-  private publish(next: RunsState): void {
-    this.registry.set(this.state, next);
+  private publish(next: Partial<RunsState>): void {
+    this.registry.set(this.state, { ...this.current, ...next });
   }
 
-  async run(input: StartInput): Promise<void> {
-    this.begin(input.key, input.worktreeId, input.slot, {
-      runId: null,
-      status: "starting",
-      interactive: true,
-    });
-    // Identity check detects if another run or worktree removal replaced this
-    // starting slot.
-    const begun = this.current.states.get(input.key);
+  private setLocal(key: ScriptKey, mine: Local | undefined): void {
+    const local = new Map(this.current.local);
+    if (mine === undefined) local.delete(key);
+    else local.set(key, mine);
+    this.publish({ local });
+  }
 
+  private setStopping(runId: string, stopping: boolean): void {
+    const next = new Set(this.current.stopping);
+    if (stopping) next.add(runId);
+    else next.delete(runId);
+    this.publish({ stopping: next });
+  }
+
+  async run({ key, worktreeId, slot, runner }: StartInput): Promise<void> {
+    const starting: Local = {
+      worktreeId,
+      slot,
+      status: "starting",
+      startedAt: Date.now(),
+    };
+    this.setLocal(key, starting);
+    // Another start or the worktree's removal may replace this one meanwhile.
+    const mine = () => this.current.local.get(key) === starting;
     let runId: string;
     try {
-      const result = await input.runner();
-      runId = result.runId;
-    } catch (err) {
-      if (this.current.states.get(input.key) !== begun) throw err;
-      const message = errorMessageOf(err);
-      this.appendChunk(input.key, scriptErrorLine(message));
-      this.setStateWithActivity(input.key, (s) => ({
-        ...s,
-        status: "errored",
-        endedAt: Date.now(),
-      }));
-      this.ended(input.key);
-      throw err;
-    }
-    if (this.current.states.get(input.key) !== begun) {
-      this.letGo(runId);
-      return;
-    }
-
-    this.setStateWithActivity(input.key, (s) => ({
-      ...s,
-      runId,
-      status: "running",
-    }));
-
-    this.bindRunIdAndDrain(input.key, runId);
-  }
-
-  // Returns false only when the attach RPC failed so the caller can retry.
-  async attach(run: RunningScript): Promise<boolean> {
-    const key = scriptKey(run.projectId, run.worktreeId, run.slot);
-    const held = this.current.states.get(key);
-    const was = this.bindings.get(run.runId);
-    if (held?.runId === run.runId || was?.kind === "attaching") return true;
-    if (held?.status === "starting") return true;
-    const attaching: Attaching = {
-      kind: "attaching",
-      events: was?.kind === "pending" ? was.events : [],
-      lost: false,
-    };
-    this.bindings.set(run.runId, attaching);
-    try {
-      const joined = await this.runPromise(
-        this.scripts.attach({ runId: run.runId }),
-      ).catch(() => undefined);
-      if (joined === undefined) {
-        this.bindings.set(
-          run.runId,
-          was?.kind === "ignored"
-            ? was
-            : { kind: "pending", events: attaching.events },
-        );
-        return false;
+      ({ runId } = await runner());
+    } catch (error) {
+      if (mine()) {
+        this.setLocal(key, {
+          worktreeId,
+          slot,
+          status: "errored",
+          message: errorMessageOf(error),
+          endedAt: Date.now(),
+        });
       }
-      if (joined === null) {
-        this.bindings.delete(run.runId);
-        return true;
-      }
-      // Already streaming on this connection, so buffered events duplicate the
-      // backlog.
-      if (joined.streaming) attaching.events = [];
-      const now = this.current.states.get(key);
-      if (now?.status === "starting" || now?.status === "running") {
-        this.letGo(run.runId);
-        return true;
-      }
-      this.begin(key, run.worktreeId, run.slot, {
-        runId: run.runId,
-        status: "running",
-        interactive: run.interactive,
-      });
-      this.setStateWithActivity(key, (s) => ({
-        ...s,
-        startedAt: run.startedAt,
-      }));
-      if (joined.output !== "") this.appendChunk(key, joined.output);
-      this.bindRunIdAndDrain(key, run.runId);
-      return true;
-    } finally {
-      if (attaching.lost) this.drop(run.runId);
+      throw error;
     }
-  }
-
-  // Host streams events per session, so reconnect must re-attach live runs from
-  // backlog.
-  resume(): void {
-    for (const [key, state] of this.current.states) {
-      if (state.status === "running" && state.runId !== null) {
-        void this.rejoin(key, state.runId);
-      }
-    }
-  }
-
-  private async rejoin(key: ScriptKey, runId: string): Promise<void> {
-    const attaching: Attaching = { kind: "attaching", events: [], lost: false };
-    this.bindings.set(runId, attaching);
-    const joined = await this.runPromise(this.scripts.attach({ runId })).catch(
-      () => null,
+    // Starting until the list shows the run, which then says how it goes.
+    await whenViewShows(this.registry, this.listAtom, (list) =>
+      [...list.runs, ...list.ended].some((run) => run.runId === runId),
     );
-    if (this.bindings.get(runId) === attaching) {
-      if (joined !== null) {
-        // Already streaming on this connection, so buffered events duplicate
-        // the backlog.
-        if (joined.streaming) attaching.events = [];
-        const { output } = joined;
-        this.buffers.set(key, { chunks: [output], bytes: output.length });
-        this.outputSubs.notify(key, { data: output, reset: true });
-      }
-      this.bindRunIdAndDrain(key, runId);
-    }
-    if (attaching.lost) this.drop(runId);
+    if (mine()) this.setLocal(key, undefined);
   }
 
-  async stopRun(run: RunningScript): Promise<boolean> {
-    const key = scriptKey(run.projectId, run.worktreeId, run.slot);
-    if (this.current.states.get(key)?.runId === run.runId) {
-      return this.cancel(key);
-    }
-    return (await this.runPromise(this.scripts.cancel({ runId: run.runId })))
-      .cancelled;
-  }
-
-  async cancel(key: ScriptKey): Promise<boolean> {
-    const state = this.current.states.get(key);
-    if (!state || !state.runId) return false;
-    if (state.status !== "running" && state.status !== "starting") {
-      return false;
-    }
-    this.setStateWithActivity(key, (s) =>
-      s.cancelling ? s : { ...s, cancelling: true },
-    );
-    let cancelled: boolean;
-    try {
-      ({ cancelled } = await this.runPromise(
-        this.scripts.cancel({ runId: state.runId }),
-      ));
-    } catch {
-      this.setStateWithActivity(key, (s) =>
-        s.status === "running" || s.status === "starting"
-          ? { ...s, cancelling: false }
-          : s,
-      );
-      return false;
-    }
-    // Host no longer tracks the run, so its exit event was missed.
-    if (!cancelled) this.lost(state.runId);
+  // False when the host no longer runs it, or could not be asked.
+  async cancel(runId: string): Promise<boolean> {
+    this.setStopping(runId, true);
+    const cancelled = await this.api
+      .run(this.api.scripts.cancel({ runId }))
+      .then((answer) => answer.cancelled)
+      .catch(() => false);
+    if (!cancelled) this.setStopping(runId, false);
     return cancelled;
   }
 
-  // Only drop runs seen in the prior list, since the list lags a local start.
-  settle(runs: readonly RunningScript[]): void {
-    const now = new Set(runs.map((run) => run.runId));
-    for (const runId of this.listed) {
-      if (!now.has(runId)) this.lost(runId);
-    }
-    this.listed = now;
-  }
-
-  private lost(runId: string): void {
-    setTimeout(() => this.drop(runId), LOST_GRACE_MS);
-  }
-
-  private drop(runId: string): void {
-    const binding = this.bindings.get(runId);
-    if (binding === undefined) return;
-    if (binding.kind === "attaching") {
-      binding.lost = true;
-      return;
-    }
-    if (binding.kind !== "bound") {
-      this.bindings.delete(runId);
-      return;
-    }
-    this.applyEvent(binding.key, { runId, kind: "exit", code: null });
-    // Keep ignored so a late exit event is not buffered as pending forever.
-    this.bindings.set(runId, { kind: "ignored" });
-  }
-
-  private letGo(runId: string): void {
-    const binding = this.bindings.get(runId);
-    if (
-      binding !== undefined &&
-      "events" in binding &&
-      binding.events.some((event) => event.kind === "exit")
-    ) {
-      this.bindings.delete(runId);
-      return;
-    }
-    this.bindings.set(runId, { kind: "ignored" });
-  }
-
-  write(key: ScriptKey, data: string): void {
-    const runId = this.liveInteractiveRunId(key);
-    if (!runId) return;
+  write(runId: string, data: string): void {
     for (const piece of inputPieces(data)) {
-      void this.runPromise(this.scripts.write({ runId, data: piece })).catch(
-        () => {},
-      );
+      void this.api
+        .run(this.api.scripts.write({ runId, data: piece }))
+        .catch(() => {});
     }
   }
 
-  resize(key: ScriptKey, cols: number, rows: number): void {
-    const runId = this.liveInteractiveRunId(key);
-    if (!runId) return;
-    void this.runPromise(this.scripts.resize({ runId, cols, rows })).catch(
+  resize(runId: string, cols: number, rows: number): void {
+    void this.api
+      .run(this.api.scripts.resize({ runId, cols, rows }))
+      .catch(() => {});
+  }
+
+  // The slot's console: its run's output, or what a start the host refused
+  // left there.
+  follow(
+    key: ScriptKey,
+    runId: string | null,
+    screen: TerminalScreen,
+  ): () => void {
+    if (runId === null) {
+      const mine = this.current.local.get(key);
+      if (mine?.status === "errored") {
+        screen.replay(scriptErrorLine(mine.message), true);
+      }
+      return () => {};
+    }
+    return followScreen(
+      this.api,
+      (after) =>
+        this.api.view(scriptsContract, "follow", { runId, after: after?.seq }),
+      screen,
       () => {},
     );
   }
 
-  private liveInteractiveRunId(key: ScriptKey): string | null {
-    const state = this.current.states.get(key);
-    if (!state?.runId || !state.interactive) return null;
-    return state.status === "running" ? state.runId : null;
-  }
-
   clear(key: ScriptKey): void {
-    const state = this.current.states.get(key);
-    if (!state) return;
-    if (state.status === "running" || state.status === "starting") return;
-    this.forget(key);
-  }
-
-  readOutput(key: ScriptKey): readonly string[] {
-    return this.buffers.get(key)?.chunks ?? [];
-  }
-
-  subscribeOutput(
-    key: ScriptKey,
-    cb: (update: OutputUpdate) => void,
-  ): () => void {
-    return this.outputSubs.subscribe(key, cb);
-  }
-
-  clearForWorktree(worktreeId: string): boolean {
-    const { seenThrough } = this.current;
-    if (seenThrough.has(worktreeId)) {
-      this.publish({
-        ...this.current,
-        seenThrough: withoutEntry(seenThrough, worktreeId),
-      });
+    if (this.current.local.get(key)?.status === "errored") {
+      this.setLocal(key, undefined);
+      return;
     }
-    let touched = false;
-    for (const [key, m] of this.current.meta) {
-      if (m.worktreeId !== worktreeId) continue;
-      this.forget(key);
-      touched = true;
-    }
-    return touched;
+    const ended = this.list?.ended.find(inSlot(key));
+    if (ended === undefined) return;
+    void this.api
+      .run(this.api.scripts.clear({ runId: ended.runId }))
+      .catch(() => {});
   }
 
-  private forget(key: ScriptKey): void {
-    const { states, meta } = this.current;
-    const state = states.get(key);
-    if (state?.status === "running" && state.runId) this.letGo(state.runId);
-    this.buffers.delete(key);
-    this.publish({
-      ...this.current,
-      states: withoutEntry(states, key),
-      meta: withoutEntry(meta, key),
-    });
+  clearForWorktree(worktreeId: string): void {
+    this.watched.delete(worktreeId);
+    const local = new Map(this.current.local);
+    for (const [key, mine] of local) {
+      if (mine.worktreeId === worktreeId) local.delete(key);
+    }
+    if (local.size !== this.current.local.size) this.publish({ local });
   }
 
   handleRemovedWorktree(info: RemovedWorktreeScripts): void {
-    const seen = this.clearForWorktree(info.worktreeId);
-    if (!seen && !this.warnOnUnseenRemoval) return;
+    const watched = this.watched.has(info.worktreeId);
+    this.clearForWorktree(info.worktreeId);
+    if (!watched && !this.warnOnUnseenRemoval) return;
     toast.warning(`${info.worktreeName} was deleted outside the app`, {
       description:
         info.scriptCount === 1
@@ -438,185 +313,64 @@ export class ScriptRuns {
   }
 
   markSeen(worktreeId: string): void {
-    this.publish({
-      ...this.current,
-      seenThrough: withEntry(this.current.seenThrough, worktreeId, this.ends),
-    });
-  }
-  private ended(key: ScriptKey): void {
-    const m = this.current.meta.get(key);
-    if (!m) return;
-    this.ends += 1;
-    this.publish({
-      ...this.current,
-      meta: withEntry(this.current.meta, key, { ...m, endOrder: this.ends }),
-    });
-  }
-
-  private setStateWithActivity(
-    key: ScriptKey,
-    update: (prev: ScriptRunState) => ScriptRunState,
-  ): void {
-    const { states } = this.current;
-    const prev = states.get(key) ?? EMPTY_STATE;
-    const next = update(prev);
-    if (next === prev) return;
-    this.publish({ ...this.current, states: withEntry(states, key, next) });
-  }
-
-  private appendChunk(key: ScriptKey, chunk: string): void {
-    let log = this.buffers.get(key);
-    if (!log) {
-      log = { chunks: [], bytes: 0 };
-      this.buffers.set(key, log);
-    }
-    log.chunks.push(chunk);
-    log.bytes += chunk.length;
-    if (log.bytes > MAX_OUTPUT_BYTES) {
-      let drop = 0;
-      while (log.bytes > MAX_OUTPUT_BYTES && drop < log.chunks.length - 1) {
-        log.bytes -= log.chunks[drop]?.length ?? 0;
-        drop++;
-      }
-      log.chunks.splice(0, drop);
-    }
-    this.outputSubs.notify(key, { data: chunk, reset: false });
-    this.setStateWithActivity(key, (s) =>
-      s.hasOutput ? s : { ...s, hasOutput: true },
+    const ended = (this.list?.ended ?? []).filter(
+      (run) => run.worktreeId === worktreeId,
     );
-  }
-
-  private applyEvent(key: ScriptKey, event: PostStartEvent): void {
-    switch (event.kind) {
-      case "data":
-        this.appendChunk(key, event.data);
-        return;
-      case "error":
-        this.appendChunk(key, scriptErrorLine(event.data));
-        return;
-      case "exit": {
-        const m = this.current.meta.get(key);
-        const stopped = this.current.states.get(key)?.cancelling === true;
-        this.bindings.delete(event.runId);
-        this.appendChunk(key, exitSentinel(event.code));
-        this.setStateWithActivity(key, (s) => ({
-          ...s,
-          exitCode: event.code,
-          status: "exited",
-          endedAt: Date.now(),
-          cancelling: false,
-        }));
-        this.ended(key);
-        if (event.code !== 0 && m && !stopped) {
-          this.toastLifecycleFailure(m.slot, event.code);
-        }
-        return;
-      }
-      default:
-        assertNever(event);
-    }
-  }
-
-  // Only background post-create hooks toast. Teardown has retry UI and package
-  // scripts have a visible console.
-  private toastLifecycleFailure(
-    slot: ScriptSlot,
-    exitCode: number | null,
-  ): void {
-    if (activityKindOf(slot) !== "setup") return;
-    toast.warning(`${slotLabel(slot)} didn't complete cleanly`, {
-      description:
-        exitCode === null
-          ? "See the script console for details."
-          : `Exited with code ${exitCode}.`,
-    });
-  }
-
-  private begin(
-    key: ScriptKey,
-    worktreeId: string,
-    slot: ScriptSlot,
-    init: Pick<ScriptRunState, "runId" | "status" | "interactive">,
-  ): void {
-    const { states, meta } = this.current;
-    const prev = states.get(key);
-    if (prev?.status === "running" && prev.runId) this.letGo(prev.runId);
+    if (ended.every((run) => this.current.seen.has(run.runId))) return;
     this.publish({
-      ...this.current,
-      meta: withEntry(meta, key, { worktreeId, slot }),
+      seen: new Set([...this.current.seen, ...ended.map((run) => run.runId)]),
     });
-    this.buffers.delete(key);
-    this.setStateWithActivity(key, () => ({
-      ...EMPTY_STATE,
-      ...init,
-      startedAt: Date.now(),
-    }));
   }
 
-  private bindRunIdAndDrain(key: ScriptKey, runId: string): void {
-    const was = this.bindings.get(runId);
-    this.bindings.set(runId, { kind: "bound", key });
-    if (was !== undefined && "events" in was) {
-      for (const queued of was.events) this.applyEvent(key, queued);
+  // Each list the host sends. What ended before the first one is old news,
+  // and what ends after it is told once.
+  saw(list: RunningScripts): void {
+    if (list === this.list) return;
+    const first = this.list === undefined;
+    const endedBefore = new Set(this.list?.ended.map((run) => run.runId));
+    this.list = list;
+    const { stopping, seen } = this.current;
+    const up = new Set(list.runs.map((run) => run.runId));
+    const ended = new Set(list.ended.map((run) => run.runId));
+    for (const run of [...list.runs, ...list.ended]) {
+      this.watched.add(run.worktreeId);
     }
-  }
-
-  private bindStarted(event: Extract<ScriptEvent, { kind: "started" }>): void {
-    const key = scriptKey(event.projectId, event.worktreeId, event.slot);
-    this.begin(key, event.worktreeId, event.slot, {
-      runId: event.runId,
-      status: "running",
-      interactive: false,
+    const nowSeen = new Set([...seen].filter((runId) => ended.has(runId)));
+    for (const run of list.ended) {
+      if (endedBefore.has(run.runId)) continue;
+      if (first) nowSeen.add(run.runId);
+      else if (run.code !== 0 && !stopping.has(run.runId)) {
+        toastLifecycleFailure(run.slot, run.code);
+      }
+    }
+    this.publish({
+      stopping: new Set([...stopping].filter((runId) => up.has(runId))),
+      seen: nowSeen,
     });
-
-    this.bindRunIdAndDrain(key, event.runId);
-  }
-
-  handleEvent(event: ScriptEvent): void {
-    if (event.kind === "started") {
-      this.bindStarted(event);
-      return;
-    }
-    const binding = this.bindings.get(event.runId);
-    if (binding === undefined) {
-      this.bindings.set(event.runId, { kind: "pending", events: [event] });
-      return;
-    }
-    if (binding.kind === "bound") {
-      this.applyEvent(binding.key, event);
-      return;
-    }
-    if (binding.kind === "ignored") {
-      if (event.kind === "exit") this.bindings.delete(event.runId);
-      return;
-    }
-    if (binding.events.length >= MAX_PENDING_CHUNKS) binding.events.shift();
-    binding.events.push(event);
   }
 }
 
-function exitSentinel(code: number | null): string {
-  if (code === null) return "\r\n\x1b[2m── stopped ──\x1b[0m\r\n";
-  if (code === 0) return "\r\n\x1b[2m── done ──\x1b[0m\r\n";
-  return `\r\n\x1b[31m── exit ${code} ──\x1b[0m\r\n`;
+// Only background post-create hooks toast. Teardown has retry UI and package
+// scripts have a visible console.
+function toastLifecycleFailure(
+  slot: ScriptSlot,
+  exitCode: number | null,
+): void {
+  if (activityKindOf(slot) !== "setup") return;
+  toast.warning(`${slotLabel(slot)} didn't complete cleanly`, {
+    description:
+      exitCode === null
+        ? "See the script console for details."
+        : `Exited with code ${exitCode}.`,
+  });
 }
 
-export function activityOf(
-  { states, meta, seenThrough }: RunsState,
-  worktreeId: string,
-): ScriptActivityKind | null {
-  const running: ScriptSlot[] = [];
-  let hasUnseenFailure = false;
-  const seen = seenThrough.get(worktreeId) ?? 0;
-  for (const [key, m] of meta) {
-    if (m.worktreeId !== worktreeId) continue;
-    const s = states.get(key);
-    if (!s) continue;
-    if (s.status === "starting" || s.status === "running") running.push(m.slot);
-    else if (s.exitCode && (m.endOrder ?? 0) > seen) hasUnseenFailure = true;
-  }
-  return busiest(running) ?? (hasUnseenFailure ? "failed" : null);
-}
+export const scriptsListAtom = Atom.family((deviceId: string) =>
+  hostViewAtom({
+    deviceId,
+    view: (api) => api.view(scriptsContract, "watch", undefined),
+  }),
+);
 
 export const scriptRunsAtom = Atom.family((deviceId: string) =>
   Atom.keepAlive(
@@ -626,20 +380,19 @@ export const scriptRunsAtom = Atom.family((deviceId: string) =>
         const local = deviceId === localDeviceId;
         if (!local) get(accountsLeftAtom);
         const api = yield* deviceApi(deviceId, localDeviceId);
-        const run = yield* FiberSet.makeRuntimePromise<never>();
-        const runs = new ScriptRuns(get.registry, api.scripts, run, local);
+        const runs = new ScriptRuns(
+          get.registry,
+          api,
+          scriptsListAtom(deviceId),
+          local,
+        );
         get.mount(runs.state);
-        get.subscribe(hostSessionAtom(deviceId), () => runs.resume());
-        const pushes = <K extends "event" | "stoppedForRemovedWorktree">(
-          key: K,
-        ) => api.pushes(scriptsContract, key);
-        yield* Stream.runForEach(pushes("event"), (event) =>
-          heard("script event", () => runs.handleEvent(event)),
-        ).pipe(Effect.forkScoped({ startImmediately: true }));
-        yield* Stream.runForEach(pushes("stoppedForRemovedWorktree"), (info) =>
-          heard("removed worktree's scripts", () =>
-            runs.handleRemovedWorktree(info),
-          ),
+        yield* Stream.runForEach(
+          api.pushes(scriptsContract, "stoppedForRemovedWorktree"),
+          (info) =>
+            heard("removed worktree's scripts", () =>
+              runs.handleRemovedWorktree(info),
+            ),
         ).pipe(Effect.forkScoped({ startImmediately: true }));
         return runs;
       }),
@@ -652,4 +405,21 @@ export function scriptRunsOf(
   deviceId: string,
 ): ScriptRuns {
   return valueNow(registry, scriptRunsAtom(deviceId));
+}
+
+// Keeps a device's list read while no page shows it, so a setup that fails in
+// the background is still told.
+export function watchScriptRuns(
+  registry: AtomRegistry.AtomRegistry,
+  deviceId: string,
+): void {
+  registry.subscribe(
+    scriptsListAtom(deviceId),
+    (result) => {
+      if (AsyncResult.isSuccess(result)) {
+        scriptRunsOf(registry, deviceId).saw(result.value);
+      }
+    },
+    { immediate: true },
+  );
 }

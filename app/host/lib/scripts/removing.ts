@@ -132,6 +132,7 @@ export const makeRemoving = ({
           concurrency: "unbounded",
           discard: true,
         });
+        for (const { worktreeId } of removed) runs.forgetWorktree(worktreeId);
         return removed;
       }).pipe(
         Effect.ensuring(
@@ -147,7 +148,9 @@ export const makeRemoving = ({
     // the list read, so a project added again meanwhile keeps a run started
     // since.
     const reapRemovedProjects = Effect.gen(function* () {
-      const runsBefore = runs.list().filter(({ interactive }) => interactive);
+      const runsBefore = runs
+        .running()
+        .filter(({ interactive }) => interactive);
       const listing = yield* terrier.listing;
       const projects = yield* registry.listedOver(listing);
       const sourceOf = sources;
@@ -164,6 +167,7 @@ export const makeRemoving = ({
             .map(({ runId }) => runId),
         ),
       );
+      runs.forgetProjects(gone);
       yield* terminals.closeMissing(gone);
     }).pipe(Effect.withSpan("Scripts.reapRemovedProjects"));
 

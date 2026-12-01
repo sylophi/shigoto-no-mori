@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { isUnknownTerminalError } from "@shigomori/contracts/errors";
+import { terminalsContract } from "@shigomori/contracts/modules/terminals";
 import type { ShellSyntax } from "@shigomori/contracts/schemas";
 import { useClientConfig } from "@/hooks/config/useClientConfig";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { attachTerminal } from "@/lib/terminalFeed";
+import { followScreen } from "@/lib/screenFeed";
 import { inputPieces } from "@/lib/terminalInput";
 import { useApi } from "@/lib/runtime/pageApi";
 import {
@@ -26,7 +28,23 @@ export function Terminal({
   // Kept stable while the device and terminal are (React Compiler), so the view
   // attaches once.
   const feed: TerminalFeed = (screen) =>
-    attachTerminal(api, terminalId, screen, () => setEnded(true));
+    followScreen(
+      api,
+      (after) =>
+        api.view(
+          terminalsContract,
+          "attach",
+          after?.incarnation === undefined
+            ? { terminalId }
+            : {
+                terminalId,
+                after: { incarnation: after.incarnation, seq: after.seq },
+              },
+        ),
+      screen,
+      () => setEnded(true),
+      isUnknownTerminalError,
+    );
   return (
     <TerminalView
       feed={feed}

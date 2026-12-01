@@ -166,19 +166,18 @@ export const removeProject = Effect.fn("projects.remove")((id: string) =>
   ),
 );
 
-export const deleteProject = Effect.fn("projects.delete")(
-  (id: string, notify: Scripts.NotifyScriptEvent) =>
-    removing(id, (scripts) =>
-      Effect.gen(function* () {
-        const projects = yield* Projects.Projects;
-        const project = yield* findProject(id);
-        yield* projects.checkDeletable(project);
-        yield* scripts.stopProject(id);
-        yield* bookingScripts(scripts, notify, (reporter) =>
-          projects.removeWithFiles(project, reporter),
-        );
-      }),
-    ),
+export const deleteProject = Effect.fn("projects.delete")((id: string) =>
+  removing(id, (scripts) =>
+    Effect.gen(function* () {
+      const projects = yield* Projects.Projects;
+      const project = yield* findProject(id);
+      yield* projects.checkDeletable(project);
+      yield* scripts.stopProject(id);
+      yield* bookingScripts(scripts, (reporter) =>
+        projects.removeWithFiles(project, reporter),
+      );
+    }),
+  ),
 );
 
 // Over the whole list, terrier-only projects included: the engine stores the

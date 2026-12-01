@@ -39,7 +39,7 @@ import {
   type ProgressFrame,
   type WorktreeSource,
 } from "@host/lib/sync/sourceLink";
-import { worktreeNotifiers } from "@host/ipc/scriptRun";
+import { worktreeNotifiers } from "@host/ipc/worktreeNotifiers";
 import {
   copyCheckoutConfig,
   refuseUnmakeableSymlinks,

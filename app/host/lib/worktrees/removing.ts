@@ -129,17 +129,6 @@ const removeStackWorktrees = (
     }
   });
 
-const announce = (
-  projectId: string,
-  worktreeId: string,
-  state: "removing" | "removed" | "kept",
-) =>
-  HostPushes.push(worktreesContract, "removal", {
-    projectId,
-    worktreeId,
-    state,
-  });
-
 const thisSideOnly = Effect.provideServiceEffect(
   MirrorsOnDelete,
   mirrorsOnDelete("this"),
@@ -150,6 +139,20 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
     const scripts = yield* Scripts.Scripts;
     const ledger = yield* MirrorLedger;
     const fs = yield* FileSystem.FileSystem;
+
+    const announce = (
+      projectId: string,
+      worktreeId: string,
+      state: "removing" | "removed" | "kept",
+    ) =>
+      Effect.suspend(() => {
+        if (state === "removed") scripts.forgetWorktree(worktreeId);
+        return HostPushes.push(worktreesContract, "removal", {
+          projectId,
+          worktreeId,
+          state,
+        });
+      });
 
     const stopMirrors = (worktreeIds: readonly string[]) =>
       Effect.forEach(worktreeIds, ledger.stopMirrorsForWorktree, {
@@ -167,7 +170,6 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
         readonly mirrorCopy?: boolean | undefined;
         readonly oneSide?: boolean | undefined;
       },
-      notifyScript: Scripts.NotifyScriptEvent,
     ) {
       // A mirror's stop names its copy by the id it may have had before a move.
       const worktreeId = yield* currentWorktreeId(
@@ -225,7 +227,7 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
         .withDeletesInflight(
           [worktreeId],
           { kind: "remove", busy },
-          bookingScripts(scripts, notifyScript, (reporter) =>
+          bookingScripts(scripts, (reporter) =>
             removeWorktree(
               input.projectId,
               {
@@ -262,7 +264,6 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
 
     const removeStack = Effect.fn("Worktrees.removeStack")(function* (
       input: RemoveInput,
-      notifyScript: Scripts.NotifyScriptEvent,
     ) {
       const located = yield* findProjectAndWorktree(
         input.projectId,
@@ -289,7 +290,7 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
         .withDeletesInflight(
           ids,
           { kind: "remove", busy },
-          bookingScripts(scripts, notifyScript, (reporter) =>
+          bookingScripts(scripts, (reporter) =>
             asCall(
               changing(
                 removeStackWorktrees(
@@ -342,21 +343,18 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
       yield* announce(input.projectId, worktreeId, "removing");
       let removed = false;
       const once = (options: { readonly skipCleanup: boolean }) =>
-        bookingScripts(
-          scripts,
-          () => {},
-          (reporter) =>
-            removeWorktree(
-              input.projectId,
-              {
-                worktreeId,
-                force: true,
-                ...(options.skipCleanup
-                  ? { skipCleanup: true }
-                  : { cleanupWithin: FORCED_CLEANUP_MS }),
-              },
-              reporter,
-            ).pipe(thisSideOnly),
+        bookingScripts(scripts, (reporter) =>
+          removeWorktree(
+            input.projectId,
+            {
+              worktreeId,
+              force: true,
+              ...(options.skipCleanup
+                ? { skipCleanup: true }
+                : { cleanupWithin: FORCED_CLEANUP_MS }),
+            },
+            reporter,
+          ).pipe(thisSideOnly),
         );
       return yield* scripts
         .withDeletesInflight(

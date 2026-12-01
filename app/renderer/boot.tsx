@@ -46,7 +46,11 @@ import { startThemeRotation } from "./lib/themeRotation";
 import { toast } from "./lib/toast";
 import { createAppRouter, type AppRouter } from "./router";
 import { gitFetchingAtom } from "./hooks/git/useProjectGitFetching";
-import { scriptRunsAtom, scriptRunsOf } from "./hooks/scripts/scriptRuns";
+import {
+  scriptRunsAtom,
+  scriptRunsOf,
+  watchScriptRuns,
+} from "./hooks/scripts/scriptRuns";
 import { worktreeLifecycleAtom } from "./hooks/worktrees/useWorktreeLifecycle";
 import "./app.css";
 import { pluralize } from "@shigomori/contracts/words";
@@ -231,6 +235,7 @@ function startLocalHost(
     registry.update(hostSessionAtom(api.deviceId), (count) => count + 1);
   }, signal);
   registry.mount(scriptRunsAtom(api.deviceId));
+  watchScriptRuns(registry, api.deviceId);
   registry.mount(worktreeLifecycleAtom(api.deviceId));
   registry.mount(gitFetchingAtom(api.deviceId));
   watchPortForwards(api, queryClient, signal);

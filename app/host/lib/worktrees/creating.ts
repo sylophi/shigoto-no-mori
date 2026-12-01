@@ -31,7 +31,6 @@ export type CreateNotifiers = {
   readonly notifyCarryOverComplete: (
     payload: WorktreeCarryOverComplete,
   ) => void;
-  readonly notifyScript: Scripts.NotifyScriptEvent;
 };
 
 export type CreateInput = {
@@ -106,7 +105,7 @@ export const makeCreating = (removing: {
       const { scope } = yield* Engine.EngineRuns;
       const made = yield* Deferred.make<Worktree, CreateFailure>();
       let created: Worktree | null = null;
-      const booked = yield* scripts.lifecycleRuns(notify.notifyScript);
+      const booked = yield* scripts.lifecycleRuns;
       // The create mark opens and closes with the phases the page disables its
       // buttons on, so the two agree. A run that dies mid-lifecycle never sends
       // "idle", so the end closes an open phase itself.
@@ -126,6 +125,7 @@ export const makeCreating = (removing: {
         switch (event.event) {
           case "created": {
             created = hostWorktree(event.worktree);
+            scripts.forgetWorktree(created.id);
             Deferred.doneUnsafe(made, Exit.succeed(created));
             notify.notifyCreated?.(created);
             break;

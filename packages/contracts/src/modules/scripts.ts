@@ -9,19 +9,20 @@ import {
 } from "../contract.ts";
 import {
   CancelScriptPayloadSchema,
+  FollowScriptPayloadSchema,
   OrphanScriptReportSchema,
   RemovedWorktreeScriptsSchema,
   ResizeScriptPayloadSchema,
   RunScriptPayloadSchema,
   RunningScriptsSchema,
-  ScriptEventSchema,
+  ScriptFeedEventSchema,
   VoidSchema,
   WriteScriptPayloadSchema,
 } from "../schemas/index.ts";
 
 export const scriptsContract = defineContract(
   "scripts",
-  { scope: "host", version: 1 },
+  { scope: "host", version: 2 },
   invoke(
     "run",
     RunScriptPayloadSchema,
@@ -47,17 +48,19 @@ export const scriptsContract = defineContract(
   // Payload-free: the list read is cheap.
   push("changed", VoidSchema, { remote: true }),
   // Gated: a run's output is as private as its terminal.
-  invoke(
-    "attach",
-    Schema.Struct({ runId: Schema.String }),
-    // `streaming`: this connection already hears the run, so its events come
-    // once and what the caller buffered is in `output` already.
-    Schema.NullOr(
-      Schema.Struct({ output: Schema.String, streaming: Schema.Boolean }),
-    ),
+  view(
+    "follow",
+    FollowScriptPayloadSchema,
+    ScriptFeedEventSchema,
     gatedBy("runCommands"),
   ),
-  push("event", ScriptEventSchema, { remote: true }),
+  // Forgets a run that ended.
+  invoke(
+    "clear",
+    CancelScriptPayloadSchema,
+    VoidSchema,
+    gatedBy("runCommands"),
+  ),
   // The run's console went with the worktree row, so this is the only
   // place the stop can be reported.
   push("stoppedForRemovedWorktree", RemovedWorktreeScriptsSchema, {

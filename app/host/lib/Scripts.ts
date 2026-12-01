@@ -1,16 +1,20 @@
 // The layer's close is the quit's stop of every run.
 import type { WorktreeSettingUpError } from "@shigomori/contracts/errors";
-import type { RunningScript } from "@shigomori/contracts/schemas";
+import type {
+  RunningScript,
+  RunningScripts,
+  ScriptFeedEvent,
+} from "@shigomori/contracts/schemas";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
+import type * as Stream from "effect/Stream";
 import type * as EngineScripts from "@shigomori/engine/Scripts";
 import type { NoScriptShell } from "@shigomori/engine/Shells";
 import type * as EngineWorktrees from "@shigomori/engine/Worktrees";
 import type {
   Mark,
-  NotifyScriptEvent,
   RunArgs,
   RunningScriptWorktree,
   ScriptRefusedError,
@@ -26,8 +30,6 @@ import { type LifecycleRuns, makeRuns } from "./scripts/runs";
 import type { PtySpawnError } from "./scripts/ScriptRuns";
 import { makeUnderWay, type ScriptsBusy } from "./scripts/underWay";
 
-export type { NotifyScriptEvent } from "./scripts/documents";
-
 export class Scripts extends Context.Service<
   Scripts,
   {
@@ -40,23 +42,26 @@ export class Scripts extends Context.Service<
     readonly startPackage: (
       located: EngineWorktrees.Located,
       scriptName: string,
-      notify: NotifyScriptEvent,
     ) => Effect.Effect<string, PackageRunError>;
     readonly write: (runId: string, data: string) => void;
     readonly resize: (runId: string, cols: number, rows: number) => void;
     // False when it is not running here.
     readonly cancel: (runId: string) => Effect.Effect<boolean>;
-    // Answers the output so far, or null for a run not running here.
-    readonly attach: (
+    // The runs up, and the last run of each slot once it ended.
+    readonly list: () => RunningScripts;
+    readonly running: () => ReadonlyArray<RunningScript>;
+    // A run's output from `after` on, ending with its exit. Empty for a run
+    // this host does not know.
+    readonly follow: (
       runId: string,
-      notify: NotifyScriptEvent,
-    ) => { readonly output: string; readonly streaming: boolean } | null;
-    readonly list: () => ReadonlyArray<RunningScript>;
+      after: number | undefined,
+    ) => Stream.Stream<ScriptFeedEvent>;
+    // Forgets a run that ended.
+    readonly clear: (runId: string) => void;
+    readonly forgetWorktree: (worktreeId: string) => void;
     readonly worktrees: () => ReadonlyArray<RunningScriptWorktree>;
     readonly runningIn: (worktreeId: string) => number;
-    readonly lifecycleRuns: (
-      notify: NotifyScriptEvent,
-    ) => Effect.Effect<LifecycleRuns>;
+    readonly lifecycleRuns: Effect.Effect<LifecycleRuns>;
     readonly stopWorktree: (worktreeId: string) => Effect.Effect<void>;
     readonly stopProject: (projectId: string) => Effect.Effect<void>;
     readonly stopAll: () => Effect.Effect<void>;

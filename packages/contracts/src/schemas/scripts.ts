@@ -194,7 +194,7 @@ export function runScriptName(slot: ScriptRunSlot): string {
   return slot.kind === "package" ? slot.name : lifecycleScriptName(slot);
 }
 
-// The same whether printed live or replayed to a late attach.
+// The same in a run's output and for a start the host refused.
 export function scriptErrorLine(message: string): string {
   return `\r\n\x1b[31m${message}\x1b[0m\r\n`;
 }
@@ -211,9 +211,48 @@ const RunningScriptSchema = Schema.Struct({
 });
 export type RunningScript = typeof RunningScriptSchema.Type;
 
+// How a run ended. It stays listed until its slot runs again, it is cleared,
+// or its worktree goes, so every window can say how it went.
+const EndedScriptSchema = Schema.Struct({
+  ...RunningScriptSchema.fields,
+  code: Schema.NullOr(Schema.Finite),
+  endedAt: Schema.Natural,
+});
+export type EndedScript = typeof EndedScriptSchema.Type;
+
 export const RunningScriptsSchema = Schema.Struct({
   runs: Schema.Array(RunningScriptSchema),
+  ended: Schema.Array(EndedScriptSchema),
 });
+export type RunningScripts = typeof RunningScriptsSchema.Type;
+
+export const FollowScriptPayloadSchema = Schema.Struct({
+  runId: Schema.NonEmptyString,
+  // The seq of the last chunk the caller holds.
+  after: Schema.optional(Schema.Natural),
+});
+
+// A run's output, shaped like a terminal's. History is what came after
+// `after` when the host still holds it, else all it holds with `reset`. The
+// feed ends after `exit`, and at once for a run the host does not know.
+export const ScriptFeedEventSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("history"),
+    data: Schema.String,
+    seq: Schema.Natural,
+    reset: Schema.Boolean,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("output"),
+    data: Schema.String,
+    seq: Schema.Natural,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("exit"),
+    code: Schema.NullOr(Schema.Finite),
+  }),
+]);
+export type ScriptFeedEvent = typeof ScriptFeedEventSchema.Type;
 
 // The renderer has no other way to explain why a dev server went down.
 export const RemovedWorktreeScriptsSchema = Schema.Struct({

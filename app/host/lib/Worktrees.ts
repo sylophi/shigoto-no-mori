@@ -132,7 +132,6 @@ export class Worktrees extends Context.Service<
         readonly mirrorCopy?: boolean | undefined;
         readonly oneSide?: boolean | undefined;
       },
-      notifyScript: Scripts.NotifyScriptEvent,
     ) => Effect.Effect<
       DeleteWorktreeResult,
       ChangeError | ScriptsRunningError | NotMirrorCopyError,
@@ -140,7 +139,6 @@ export class Worktrees extends Context.Service<
     >;
     readonly removeStack: (
       input: RemoveInput,
-      notifyScript: Scripts.NotifyScriptEvent,
     ) => Effect.Effect<DeleteStackResult, ChangeError, Engine.Services>;
     // Its cleanup gets a minute, and the removal goes on without it when it
     // fails.

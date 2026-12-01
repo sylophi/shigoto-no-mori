@@ -93,8 +93,9 @@ export function useWorktreeDeletionFooter(
     onCancelForce: dismiss,
     onForceDelete: () => runDelete({ force: true }),
     onCancelCleanup: () => {
-      if (teardownState.runId) void scriptRuns.cancel(teardownKey);
-      if (releaseState.runId) void scriptRuns.cancel(releaseKey);
+      for (const { runId } of [teardownState, releaseState]) {
+        if (runId !== null) void scriptRuns.cancel(runId);
+      }
     },
     onDelete: () => confirmDeleteTrigger(() => runDelete()),
   };

@@ -31,7 +31,7 @@ import { isEntityGoneError } from "@shigomori/contracts/errors";
 import { readGitBlob, readWorktreeFile } from "@host/lib/worktrees/files";
 import { inAppTerminal } from "@host/lib/terminals/inAppTerminal";
 import type { Terminals } from "@host/lib/terminals/Terminals";
-import { scriptEventNotifier, worktreeNotifiers } from "../scriptRun";
+import { worktreeNotifiers } from "../worktreeNotifiers";
 import * as Engine from "@host/lib/Engine";
 import * as Agents from "@shigomori/engine/Agents";
 import * as Landing from "@shigomori/engine/Landing";
@@ -225,14 +225,14 @@ export const worktreesHandlers = {
       worktrees.rename(input),
     ),
 
-  delete: (input, ctx) =>
+  delete: (input) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
-      worktrees.remove(input, scriptEventNotifier(ctx)),
+      worktrees.remove(input),
     ),
 
-  deleteStack: (input, ctx) =>
+  deleteStack: (input) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
-      worktrees.removeStack(input, scriptEventNotifier(ctx)),
+      worktrees.removeStack(input),
     ),
 
   setShelved: ({ projectId, worktreeId, shelved }) =>
