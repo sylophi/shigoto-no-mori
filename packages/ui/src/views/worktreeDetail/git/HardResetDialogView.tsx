@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import { Button } from "../../../primitives/button.tsx";
 import { DialogFrame } from "../../../primitives/dialog.tsx";
-import { InlineError } from "../../../primitives/inline-error.tsx";
 import { SimpleTooltip } from "../../../primitives/tooltip.tsx";
-import { Warning } from "../../../primitives/warning.tsx";
+import { ErrorWarning, Warning } from "../../../primitives/warning.tsx";
 import { plural, pluralize } from "@shigomori/contracts/words";
 import type { MergePreview } from "@shigomori/contracts/schemas";
 
@@ -68,13 +67,7 @@ export function HardResetDialogView({
           error={previewError}
         />
         {resetError !== undefined ? (
-          <Warning>
-            <InlineError
-              multiline
-              title="Couldn't hard reset"
-              message={resetError}
-            />
-          </Warning>
+          <ErrorWarning title="Couldn't hard reset" message={resetError} />
         ) : (
           blocked !== null && <Warning>{blocked}</Warning>
         )}
@@ -97,15 +90,7 @@ function Outcome({
   error: Error | null;
 }) {
   if (ref !== "" && error) {
-    return (
-      <Warning>
-        <InlineError
-          multiline
-          title="Couldn't compare"
-          message={error.message}
-        />
-      </Warning>
-    );
+    return <ErrorWarning title="Couldn't compare" message={error.message} />;
   }
   let line: string;
   if (ref === "") line = "Pick where to move the branch.";
