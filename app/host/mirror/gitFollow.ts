@@ -124,10 +124,10 @@ export const makeGitFollower = (deps: {
       },
       stored,
       watches,
+      scope,
+      context,
     );
     yield* Effect.forkScoped(Effect.forever(Effect.flatten(Queue.take(inbox))));
-    follower.attach(scope, context);
-    yield* Effect.addFinalizer(() => Effect.sync(follower.detach));
     yield* Effect.forkScoped(
       Effect.forever(
         Effect.andThen(
@@ -344,15 +344,13 @@ function makeFollower(
   post: (work: Effect.Effect<void>) => void,
   stored: Record<string, GitStateCore>,
   watches: FiberMap.FiberMap<string>,
+  scope: Scope.Scope,
+  context: Context.Context<FollowServices>,
 ) {
   const records = new Map<string, FollowRecord>();
   const copyGoneAt = new Map<string, number>();
   const descriptionFailed = new Set<string>();
   const warn = deps.log ?? ((message: string) => log.warn(message));
-  let runIn: {
-    scope: Scope.Scope;
-    context: Context.Context<FollowServices>;
-  } | null = null;
   function setStatus(record: FollowRecord, status: MirrorGitStatus): void {
     if (
       record.status.status === status.status &&
@@ -401,11 +399,7 @@ function makeFollower(
     });
 
   const fork = <R>(effect: Effect.Effect<void, never, R>) =>
-    Effect.suspend(() =>
-      runIn === null
-        ? Effect.void
-        : Effect.asVoid(Effect.forkIn(effect, runIn.scope)),
-    );
+    Effect.asVoid(Effect.forkIn(effect, scope));
 
   const filesSettled = (record: FollowRecord) =>
     Effect.map(deps.sessions, (sessions) => {
@@ -465,7 +459,6 @@ function makeFollower(
         record.pending = true;
         return Effect.void;
       }
-      if (runIn === null) return Effect.void;
       const loop = Effect.gen(function* () {
         do {
           record.pending = false;
@@ -481,14 +474,14 @@ function makeFollower(
           records.get(record.session.session) === record
         );
       }).pipe(
-        Effect.provide(runIn.context),
+        Effect.provide(context),
         Effect.ensuring(
           Effect.sync(() => {
             record.running = null;
           }),
         ),
       );
-      return Effect.map(Effect.forkIn(loop, runIn.scope), (fiber) => {
+      return Effect.map(Effect.forkIn(loop, scope), (fiber) => {
         record.running = fiber as Fiber.Fiber<void>;
       });
     });
@@ -544,17 +537,15 @@ function makeFollower(
         sizesDue: true,
       };
       records.set(id, record);
-      if (runIn !== null) {
-        yield* FiberMap.run(
-          watches,
-          id,
-          watchIndexFile(session.localRoot).pipe(
-            Stream.runForEach(() => Effect.sync(() => post(trigger(record)))),
-            Effect.ignore,
-            Effect.provide(runIn.context),
-          ),
-        );
-      }
+      yield* FiberMap.run(
+        watches,
+        id,
+        watchIndexFile(session.localRoot).pipe(
+          Stream.runForEach(() => Effect.sync(() => post(trigger(record)))),
+          Effect.ignore,
+          Effect.provide(context),
+        ),
+      );
     }
     if (changed) deps.onChange?.();
     return changed;
@@ -580,13 +571,6 @@ function makeFollower(
   );
 
   return {
-    attach(scope: Scope.Scope, context: Context.Context<FollowServices>): void {
-      runIn = { scope, context };
-    },
-    detach(): void {
-      runIn = null;
-      records.clear();
-    },
     reconcileAll,
     sessionsChanged(): void {
       post(
