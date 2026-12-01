@@ -8,23 +8,19 @@ import {
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { cn } from "../../lib/utils.ts";
 
-// Whether the pane an item sits in holds the keys. The palette has two
-// panes, the rows and the highlighted row's verbs, and ↑↓ and ↩ move
-// through one of them at a time: ⇥ hands them to the verbs, ⌫ back.
+// ↑↓ and ↩ move through one pane at a time: ⇥ hands them to the verbs,
+// ⌫ back.
 const PaneKeys = createContext(false);
 export const PaneKeysProvider = PaneKeys.Provider;
 export const usePaneHasKeys = () => use(PaneKeys);
 
-// The same row cmdk draws, for the pane without the keys: a plain
-// button, so a click still works but ↑↓ never wander into it.
+// A plain button, so a click still works but ↑↓ never wander into it.
 const RESTING_ITEM_CLASS = cn(
   ITEM_CLASS,
   "w-full text-left not-data-[selected=true]:hover:bg-accent/60 disabled:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground",
 );
 
-// One row in either pane: a cmdk item in the pane holding the keys, a
-// resting button in the other. `selected` marks the resting pane's row
-// the other pane is about (the worktree whose verbs are showing).
+// `selected` marks the resting pane's row the other pane is about.
 export function PaletteItemView({
   value,
   onSelect,
@@ -64,15 +60,13 @@ export function PaletteItemView({
       {children}
     </button>
   );
-  // Most rows (every worktree) never have a tip, and the palette holds
-  // a lot of them: a tooltip only where a row can have one.
+  // The palette holds a lot of rows and most never have a tip.
   if (tip === undefined) return item;
   return <SimpleTooltip tip={tip}>{item}</SimpleTooltip>;
 }
 
-// A heading over a run of items, in cmdk's group when the pane holds
-// the keys (so its filtering hides an empty one) and the same look
-// when it doesn't.
+// In cmdk's group when the pane holds the keys, so filtering hides an
+// empty one.
 export function PaletteGroupView({
   heading,
   children,

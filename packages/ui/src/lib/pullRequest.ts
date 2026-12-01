@@ -54,16 +54,12 @@ export function describePullRequest(pr: PullRequest): PullRequestDescriptor {
   return { Icon: GitPullRequest, tone: "emerald", label: "Open PR" };
 }
 
-// Why gh can't be used on a device, each line naming the fix.
 export const GH_UNAVAILABLE_TEXT: Record<GhUnavailableReason, string> = {
   "integration-off": "The GitHub integration is off in Settings.",
   "gh-missing": "The GitHub CLI (gh) isn't installed.",
   "gh-signed-out": "The GitHub CLI isn't signed in. Run gh auth login.",
 };
 
-// Why the new-worktree form can't offer the pull request source. Each
-// line names the thing to fix. None of them are recoverable from inside
-// the form, so there's no action attached.
 export const PULL_REQUEST_SOURCE_UNAVAILABLE_TEXT: Record<
   PullRequestSourceUnavailable,
   string
@@ -76,11 +72,6 @@ export const PULL_REQUEST_SOURCE_UNAVAILABLE_TEXT: Record<
 const FOLDER_SLUG_WORDS = 4;
 const FOLDER_SLUG_MAX = 28;
 
-// Folder name for a PR checkout: "pr-142-adds-a-thing". The number
-// leads because that's how PRs get talked about. The slug is the first
-// few title words, only there so the folder is recognizable at a glance
-// in a list of ten worktrees. Callers still run it through
-// sanitizeBranchForPath. This only decides the shape.
 export function pullRequestFolderName(pr: PullRequestCandidate): string {
   const words = pr.title
     .toLowerCase()
@@ -91,12 +82,6 @@ export function pullRequestFolderName(pr: PullRequestCandidate): string {
   return slug ? `pr-${pr.number}-${slug}` : `pr-${pr.number}`;
 }
 
-// The local branch names a PR checkout can land on, in the order the
-// resolver tries them. Same-repo heads only ever land on the head name.
-// Fork heads have the owner-prefixed fallback too (forkBranchCandidates
-// is shared with the resolver so the two can't disagree). Callers
-// checking whether a PR is already checked out have to consider every
-// candidate, or the common fork case looks occupied when it isn't.
 function pullRequestBranchCandidates(pr: PullRequestCandidate): string[] {
   if (!pr.fromFork) return [pr.headRefName];
   return forkBranchCandidates(
@@ -106,13 +91,8 @@ function pullRequestBranchCandidates(pr: PullRequestCandidate): string[] {
   );
 }
 
-// The worktree standing in the way of checking a PR out, if any. Only a
-// PR with no candidate name left is genuinely blocked. Checking the
-// head name alone would report every fork PR opened off its author's
-// default branch as taken. Names the *last* candidate's holder: a
-// blocked fork PR is usually blocked because that PR is already checked
-// out under the fallback name, and pointing at the worktree holding an
-// unrelated branch of the same name sends the user to the wrong row.
+// Return the last candidate's holder because blocked fork PRs are usually
+// already checked out under the fallback name.
 export function pullRequestBlockedBy(
   pr: PullRequestCandidate,
   worktreeByBranch: Map<string, Worktree>,
@@ -129,11 +109,6 @@ export interface MergeStateDescriptor extends ToneLabel {
   canMerge: boolean;
 }
 
-// Whether the merge button arms auto-merge instead of merging: the
-// repo allows it, the PR is neither a draft nor in a stack (a stack
-// lands one PR at a time or through GitHub's stack merge, and neither
-// arms it), and the verdict is one waiting fixes (autoMergeArms, which
-// the engine's merge arms by). This only shapes the button.
 export function armsAutoMerge(
   config: RepoMergeConfig | null,
   pr: PullRequestDetail,
@@ -147,14 +122,7 @@ export function armsAutoMerge(
   );
 }
 
-// Human-friendly reason text + a single "is the merge button live?" flag
-// per mergeStateStatus. `isDraft` overrides gh's mergeStateStatus
-// because gh often reports CLEAN for draft PRs (branches don't
-// conflict, even if the PR isn't ready for review). We let gh tell us
-// off if the user pushes through, but the obvious blockers (draft,
-// conflicts, blocked) are reflected in the disabled state. With
-// `autoMerge` (armsAutoMerge) the waiting verdicts turn live: the
-// button arms auto-merge instead.
+// Check isDraft first because gh often reports CLEAN for draft PRs.
 export function describeMergeState(
   state: PullRequestMergeState,
   isDraft: boolean,
@@ -191,9 +159,6 @@ export function describeMergeState(
           };
     case "DIRTY":
       return { label: "Conflicts with base", tone: "rose", canMerge: false };
-    // DRAFT on a PR that isn't one is GitHub still recomputing the
-    // merge state after the PR was marked ready, not a verdict
-    // (mergeStateSettling).
     case "DRAFT":
     case "UNKNOWN":
       return {
@@ -204,15 +169,6 @@ export function describeMergeState(
   }
 }
 
-// The merge box's one status: what most stands between the PR and
-// landing, said once. The merge state alone often only restates its
-// cause ("Waiting on requirements" while checks run), so the cause
-// speaks instead: conflicts, then failing checks (amber when GitHub
-// would merge anyway), then running checks, then a review the rule
-// wants, then whatever the merge state says. Armed auto-merge keeps
-// its own words past all but conflicts and failing checks. `by`
-// says where the words came from, so the checks chip draws their
-// icon and the reviews chip can drop words it would repeat.
 export interface MergeVerdict extends ToneLabel {
   by: "merge" | "checks" | "reviews";
 }
@@ -230,8 +186,6 @@ export function describeMergeVerdict(
   if (pr.isDraft || pr.mergeState === "DIRTY") return said(status, "merge");
   const checks = describeChecks(pr.checks);
   if (checks?.tone === "rose") {
-    // A failing check GitHub doesn't require (it would still merge)
-    // warns rather than blocks.
     const mergeable =
       pr.mergeState === "UNSTABLE" ||
       pr.mergeState === "CLEAN" ||
@@ -241,9 +195,6 @@ export function describeMergeVerdict(
       "checks",
     );
   }
-  // Armed, the status already says it waits ("Will squash and merge
-  // when ready") and on what is the checks' spinner and the reviews
-  // chip, so it keeps its words: auto-merge being on is the news.
   if (armed) return said(status, checks?.tone === "amber" ? "checks" : "merge");
   if (checks?.tone === "amber") return said(checks, "checks");
   if (pr.mergeState === "BLOCKED" && pr.reviews) {
@@ -255,19 +206,14 @@ export function describeMergeVerdict(
   return said(status, "merge");
 }
 
-// The PR a worktree page's lookup answered, or none when it isn't the
-// branch's own (isBranchsPullRequest): the page merges and drafts by
-// its number.
 export function ownBranchPullRequest(
   pr: PullRequestDetail | null,
 ): PullRequestDetail | null {
   return pr !== null && isBranchsPullRequest(pr) ? pr : null;
 }
 
-// GitHub computes mergeStateStatus in the background, so right after a
-// PR is marked ready gh still reports DRAFT (or UNKNOWN) for a while
-// even though isDraft has already flipped. The worktree page polls
-// while this holds (useWorktreePullRequest).
+// GitHub briefly reports DRAFT or UNKNOWN after marking a PR ready while
+// recomputing merge state.
 export function mergeStateSettling(pr: PullRequestDetail): boolean {
   return (
     pr.state === "OPEN" &&
@@ -276,10 +222,6 @@ export function mergeStateSettling(pr: PullRequestDetail): boolean {
   );
 }
 
-// Returns null when the PR has no checks at all. Callers should skip
-// the checks control entirely rather than show "0 checks". The label
-// leads with the worst news, and a failing run still says what's
-// pending, since either is a reason the PR isn't green yet.
 export function describeChecks(
   summary: PullRequestChecksSummary,
 ): ToneLabel | null {
@@ -300,8 +242,6 @@ export function describeChecks(
       tone: "amber",
     };
   }
-  // Only neutral / skipped runs in the rollup. They didn't pass, they
-  // just didn't fail. Calling that "passed" would be misleading.
   if (summary.passed === 0) {
     return {
       label: `${pluralize(summary.total, "check")} skipped`,
@@ -314,12 +254,8 @@ export function describeChecks(
   };
 }
 
-// Returns null when nobody has reviewed or been asked to and the base
-// branch requires no review: callers skip the reviews control then.
-// A request for changes leads unless GitHub already calls the PR
-// approved (a reviewer without write access can't block it). Then
-// GitHub's decision when the branch has a review rule, and without
-// one the reviews themselves.
+// Ignore CHANGES_REQUESTED once GitHub marks the PR APPROVED (non-write
+// reviewers cannot block).
 export function describeReviews({
   decision,
   reviewers,
@@ -332,8 +268,6 @@ export function describeReviews({
   ) {
     return { label: "Changes requested", tone: "rose" };
   }
-  // The rule may want more approvals or one from a code owner, and
-  // GitHub doesn't say which, so the count is only what's there so far.
   if (decision === "REVIEW_REQUIRED") {
     return {
       label:
@@ -354,8 +288,6 @@ export function describeReviews({
   return null;
 }
 
-// The reviewers, worst news first: a request for changes, approvals,
-// comments, then whoever hasn't answered yet.
 const REVIEWER_STATE_ORDER: readonly PullRequestReviewerState[] = [
   "CHANGES_REQUESTED",
   "APPROVED",
@@ -373,7 +305,6 @@ export function sortReviewersWorstFirst(
   );
 }
 
-// Worst first, so a failing run leads.
 const CHECK_BUCKET_ORDER: readonly PullRequestCheckBucket[] = [
   "failing",
   "pending",
@@ -382,8 +313,6 @@ const CHECK_BUCKET_ORDER: readonly PullRequestCheckBucket[] = [
   "skipped",
 ];
 
-// The rollup's counts, worst first, zeros left out: "1 failing,
-// 2 pending, 3 passed".
 export function checksBreakdown(summary: PullRequestChecksSummary): string {
   return CHECK_BUCKET_ORDER.filter((bucket) => summary[bucket] > 0)
     .map((bucket) => `${summary[bucket]} ${bucket}`)
@@ -400,24 +329,16 @@ export function sortChecksWorstFirst(
   );
 }
 
-// Also the merge button's label: each one already reads naturally as
-// the button, so there is no separate short form.
 export const MERGE_METHOD_LABEL: Record<MergeMethod, string> = {
   merge: "Merge",
   squash: "Squash and merge",
   rebase: "Rebase and merge",
 };
 
-// The same labels when the button arms auto-merge instead: "Squash
-// and merge when ready", so the method reads the way it does on the
-// plain button.
 export function autoMergeButtonLabel(method: MergeMethod): string {
   return `${MERGE_METHOD_LABEL[method]} when ready`;
 }
 
-// The status line while auto-merge is armed: GitHub merges the PR
-// with the method the moment its requirements are met, so the merge
-// button gives way to "Disable auto-merge".
 export function describeArmedAutoMerge(method: MergeMethod): ToneLabel {
   return {
     label: `Will ${MERGE_METHOD_LABEL[method].toLowerCase()} when ready`,
@@ -425,8 +346,6 @@ export function describeArmedAutoMerge(method: MergeMethod): ToneLabel {
   };
 }
 
-// The repo's methods (mergeSettingsOf) and the one the button leads
-// with (pickMergeMethod), null with none allowed.
 export function resolveMergeMethod(
   config: RepoMergeConfig | null,
   lastPicked: MergeMethod | undefined,

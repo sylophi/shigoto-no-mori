@@ -1,5 +1,3 @@
-// The inbox's New worktree button and its list of projects to create
-// in (NewWorktreeButton binds them).
 import { KEYS } from "../../../lib/keys.ts";
 import { noMatch } from "@shigomori/contracts/words";
 import type {
@@ -31,12 +29,10 @@ import type { ProjectListRow, ProjectSection } from "../sidebarRow.ts";
 import { FooterRow } from "../../../primitives/footer-row.tsx";
 import { FolderIconView } from "../../shared/ProjectIconView.tsx";
 
-// The button itself: creating outright, or the list's trigger.
 export function NewWorktreeButtonView({
   pending = false,
   ...props
 }: Omit<ComponentProps<typeof Button>, "children"> & {
-  // A create under way.
   pending?: boolean;
 }) {
   return (
@@ -51,7 +47,6 @@ export function NewWorktreeButtonView({
   );
 }
 
-// The button opening the list (CreateMenuListView), hung under it.
 export function CreateMenuView({
   open,
   onOpenChange,
@@ -60,8 +55,8 @@ export function CreateMenuView({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  // The search, focused as the list opens from a pointer (a tap would
-  // bring up a phone's keyboard over the list).
+  // Not focused when the list opens from a touch: a tap would bring up a
+  // phone's keyboard over the list.
   inputRef: RefObject<HTMLInputElement | null>;
   list: ReactNode;
 }) {
@@ -81,8 +76,6 @@ export function CreateMenuView({
   );
 }
 
-// The projects to create in, searchable, under their owners. A search
-// is one list, best match first.
 export function CreateMenuListView({
   query,
   onQueryChange,
@@ -95,9 +88,7 @@ export function CreateMenuListView({
   onQueryChange: (query: string) => void;
   inputRef?: RefObject<HTMLInputElement | null>;
   sections: readonly ProjectSection[];
-  // Notes whether the ↩ or click that picks a row held a modifier.
   onModifier?: (event: KeyboardEvent | MouseEvent) => void;
-  // A project's row (CreateTargetItemView), under its creator's scope.
   renderRow: (target: ProjectListRow) => ReactNode;
 }) {
   return (
@@ -159,8 +150,6 @@ export function CreateMenuListView({
   );
 }
 
-// A project in the list: its icon (a spinner while its create is under
-// way), its name, and the device it lands on when that's a peer.
 export function CreateTargetItemView({
   value,
   name,
@@ -175,8 +164,6 @@ export function CreateTargetItemView({
   busy: boolean;
   disabled: boolean;
   onSelect: () => void;
-  // The project's icon (ProjectIcon), and the peer's badge
-  // (DeviceBadgeView).
   icon: ReactNode;
   badge?: ReactNode;
 }) {

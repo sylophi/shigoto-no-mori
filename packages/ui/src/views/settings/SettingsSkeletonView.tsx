@@ -14,8 +14,6 @@ export function SettingsSkeletonView() {
   );
 }
 
-// The Settings page while its configs load: the header, and the
-// skeleton under it.
 export function SettingsLoadingView() {
   return (
     <div data-doubutsu-page="settings" className="flex h-full flex-col">

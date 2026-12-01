@@ -1,4 +1,3 @@
-// The handshake is the one call no middleware guards.
 import * as Context from "effect/Context";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
@@ -30,23 +29,17 @@ import { shellCallsContract } from "./modules/shellCalls.ts";
 import { linkContract, type Welcome } from "./modules/link.ts";
 import type { PushKeys, PushProducerPayload } from "./types.ts";
 
-// A frame's body, which the cap counts without its length header (at
-// most 10 bytes): about twice layerSchemaBinary's default, so a 16 MiB
-// media file crosses as base64 in one frame, about 21.4 MiB with its
-// envelope, and the whole frame stays within the 32 MiB a Colibrii
-// link carries as one message.
+// The cap excludes the length header (at most 10 bytes). A 16 MiB media file
+// crosses as base64 in one frame (about 21.4 MiB), and the frame stays within
+// Colibrii's 32 MiB message.
 export const LINK_MAX_FRAME_BYTES = 32 * 1024 * 1024 - 10;
 
-// The standard "try again later" a link's listener closes with at its
-// cap. Nothing against the dialer, which reads it as busy.
+// Nothing against the dialer, which reads it as busy.
 export const CLOSE_TRY_AGAIN = 1013;
 
-// Where the app publishes its loopback listener, in its data dir.
 export const LOOPBACK_FILE = "loopback.json";
 
-// What loopback.json holds: the host's pid, the loopback's port and
-// token, and the app's version. Written aside first, at
-// loopbackPartialOf, and renamed in.
+// Written aside at loopbackPartialOf first, then renamed in.
 export const LoopbackFile = Schema.fromJsonString(
   Schema.Struct({
     pid: Schema.Int,
@@ -60,12 +53,10 @@ export const loopbackPartialOf = (file: string, pid: number) =>
   `${file}.${pid}`;
 
 export type ChannelEndpoint = {
-  // Call `consumed` once the sink has taken them: calling it early
-  // defeats backpressure.
+  // Calling `consumed` before the sink has taken the data defeats backpressure.
   onData(data: Uint8Array, consumed: () => void): void;
   // This side may still write until it ends too.
   onEnd(): void;
-  // Reset, or the link died: both directions are over.
   onReset(): void;
   onComplete?(): void;
   onWritable(): void;
@@ -89,11 +80,9 @@ export type LinkChannels = {
 export class LinkPeer extends Context.Service<
   LinkPeer,
   {
-    // Undefined on the loopback.
     readonly deviceId: string | undefined;
     readonly closed: AbortSignal;
     readonly channels: LinkChannels;
-    // A push for this peer alone (a move's progress).
     readonly notify: <M extends ContractModule, K extends PushKeys<M>>(
       module: M,
       key: K,
@@ -109,22 +98,19 @@ export class PeerAuth extends RpcMiddleware.Service<
   error: Schema.Union([LinkUnauthenticatedError, RemoteCallError]),
 }) {}
 
-// Anything not annotated gated:false, a missing annotation included,
-// runs only while the switch is on.
+// A missing annotation counts as gated.
 export class CommandGate extends RpcMiddleware.Service<
   CommandGate,
   { requires: LinkPeer }
 >()("sm/remote/CommandGate", { error: CommandRefusedError }) {}
 
-// Off, every call but the link's own is refused, reads
-// included, and one under way ends. A push passes, carrying only what the
-// host still lets this peer hear.
+// Off, every call but the link's own is refused, reads included, and one under
+// way ends.
 export class SharingGate extends RpcMiddleware.Service<
   SharingGate,
   { requires: LinkPeer }
 >()("sm/remote/SharingGate", { error: NotSharingError }) {}
 
-// The client-scoped modules whose state lives with the host.
 const hostSideClientModules = new Set(["hub", "portForward"]);
 
 export const isHostSide = (module: ContractModule): boolean =>
@@ -151,8 +137,7 @@ export const LinkGroup = handshakeOf(remoteCalls).merge(
     .middleware(PeerAuth),
 );
 
-// For the processes the app's own credential admits. The session module
-// opens only to a hello with the shell's own token.
+// The session module opens only to a hello with the shell's own token.
 const loopbackCalls = [
   ...callsOf(linkContract),
   ...allContractModules
@@ -171,8 +156,6 @@ export const LoopbackGroup = handshakeOf(loopbackCalls).merge(
 type Group = { readonly requests: ReadonlyMap<string, ContractCall> };
 type ModuleVersions = Welcome["versions"];
 
-// The version of each module a group carries: what a host's welcome
-// says, and what the dialing end holds it against.
 export const versionsOf = (group: Group): ModuleVersions => {
   const versions: Record<string, number> = {};
   for (const call of group.requests.values()) {
@@ -182,17 +165,12 @@ export const versionsOf = (group: Group): ModuleVersions => {
   return versions;
 };
 
-// What a dialing end can't call on a host: the modules the two hold at
-// different versions, and the end on the older build.
 export type OutdatedModules = {
   readonly outdated: OutdatedSide;
   readonly modules: readonly string[];
 };
 
-// A dialing end's modules (versionsOf its group) against the host's
-// welcome. Undefined when they agree on every one. A module the host
-// names no version for differs too: a build older than the module has
-// none, and so has a newer one that dropped it. Releases are a line, so
+// A module the host names no version for differs too. Releases are a line, so
 // one module ahead on the host says this end is the older.
 export const outdatedModules = (
   mine: ModuleVersions,

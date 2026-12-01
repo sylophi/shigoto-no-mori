@@ -1,7 +1,3 @@
-// What the engine and the host ask GitHub, through the user's own `gh`:
-// the pull requests a branch and a repository have. One runner under
-// every lookup, so the install check, the deadline and the reasons a
-// lookup couldn't be made are the same for each.
 import {
   mergeSettingsOf,
   type MergeSettings,
@@ -55,10 +51,6 @@ import {
 import * as Paths from "./Paths.ts";
 import * as Processes from "./processes.ts";
 
-// A gh that couldn't answer, sorted where it failed: not installed, not
-// signed in, no remote on a GitHub host it knows, any other failure, or
-// past the caller's deadline. The command's failure is the cause
-// (stderrOf, stdoutOf).
 export class GitHubCliError extends Schema.TaggedError<GitHubCliError>()(
   "GitHubCliError",
   {
@@ -83,18 +75,15 @@ export type {
   PullRequestSummary,
 } from "./github/rows.ts";
 
-// The open pull request that holds a worktree's title and description.
-// `isCrossRepository` is always false, and printed: the `--json`
-// document keeps it.
 export type OwningPullRequest = {
   readonly number: number;
   readonly url: string;
   readonly title: string;
   readonly body: string;
+  // Always false, kept for the --json output shape.
   readonly isCrossRepository: boolean;
 };
 
-// gh answered with something this build can't read.
 export class GitHubOutputError extends Schema.TaggedError<GitHubOutputError>()(
   "GitHubOutputError",
   { command: Schema.String },
@@ -106,13 +95,12 @@ export class GitHubOutputError extends Schema.TaggedError<GitHubOutputError>()(
 
 const isOutputError = Schema.is(GitHubOutputError);
 
-// A stack GitHub knows, bottom first. A merged PR is "closed".
+// Bottom first. A merged PR is "closed".
 export type GitHubStack = ReadonlyArray<{
   readonly number: number;
   readonly state: string;
 }>;
 
-// How GitHub's own stack merge ended.
 export type AsyncMergeOutcome = "merged" | "enqueued";
 
 export class StackMergeFailed extends Schema.TaggedError<StackMergeFailed>()(
@@ -130,32 +118,25 @@ export class StackMergeFailed extends Schema.TaggedError<StackMergeFailed>()(
   }
 }
 
-// A lookup's answer: what it found (null for nothing), or why it
-// couldn't look.
 export type Lookup<A> = {
   readonly found: A | null;
   readonly unavailable?: string;
 };
 
-// The owning pull request's lookup. A gh that isn't signed in can't
-// show the PR anywhere, so that failure is certain there is none to
-// mind. One that timed out or errored may have missed it.
 export type OwningLookup = Lookup<OwningPullRequest> & {
+  // Set when a failure could have missed an open PR, unset when
+  // unauthenticated.
   readonly uncertain?: true;
 };
 
-// A gh run's deadline, DEFAULT_TIMEOUT when none is given.
 type RunOptions = { readonly timeout?: Duration.Input | undefined };
 
 type DecodeRows = (
   stdout: string,
 ) => Option.Option<ReadonlyArray<PullRequestRow>>;
 
-// A run's options, and the decoder for a read that needs more of its rows
-// than the summary's.
 type RowsOptions = RunOptions & { readonly decode?: DecodeRows };
 
-// One `gh pr list` of the repo's newest PRs.
 type ListPage = {
   readonly state: "all" | "open" | "closed";
   readonly limit: number;
@@ -164,43 +145,31 @@ type ListPage = {
 export class GitHub extends Context.Service<
   GitHub,
   {
-    // gh with `args` in `cwd`, pinned to its GitHub host (hostOf).
     readonly run: (
       cwd: string,
       args: ReadonlyArray<string>,
       options?: RunOptions,
     ) => Effect.Effect<string, GitHubCliError>;
-    // gh with `args` outside any repo, pinned to `host` when one is
-    // given (gh's own default host otherwise).
     readonly runOn: (
       host: string | null,
       args: ReadonlyArray<string>,
       options?: RunOptions,
     ) => Effect.Effect<string, GitHubCliError>;
-    // The repo the checkout at `cwd` is, which the app's links open: its
-    // first remote on a host gh is signed in to, or null. Not the repo gh
-    // resolves (hostOf), which for a fork is the parent.
+    // First remote on a known host, unlike hostOf which resolves a fork's
+    // parent.
     readonly repoOf: (cwd: string) => Effect.Effect<GithubRepo | null>;
-    // The hosts gh is signed in to, as its hosts.yml lists them, and
-    // github.com always. A file that is there and can't be read fails.
     readonly knownHosts: Effect.Effect<
       ReadonlySet<string>,
       PlatformError.PlatformError
     >;
-    // The branch's pull request with its checks, as the status card
-    // shows it: the newest that is the branch's own.
     readonly cardFor: (
       repo: string,
       branch: string,
     ) => Effect.Effect<Lookup<PullRequestCard>>;
-    // The open pull request from this repository on the branch, which
-    // owns the worktree's title and description. `uncertain` when the
-    // lookup failed in a way that could have missed one.
     readonly owningPullRequest: (
       repo: string,
       branch: string,
     ) => Effect.Effect<OwningLookup>;
-    // The branch's own pull request, any state, as its page shows it.
     readonly detailFor: (
       repo: string,
       branch: string,
@@ -209,9 +178,6 @@ export class GitHub extends Context.Service<
       Option.Option<PullRequestRow>,
       GitHubCliError | GitHubOutputError
     >;
-    // The branch's pull request, any state, newest first: the first that
-    // isn't a fork's, or is the one the branch was checked out from.
-    // `extraFields` are asked for beside the summary.
     readonly find: (
       repo: string,
       branch: string,
@@ -228,16 +194,12 @@ export class GitHub extends Context.Service<
       Option.Option<PullRequestSummary>,
       GitHubCliError | GitHubOutputError
     >;
-    // Every PR of the repo, newest first, one page.
     readonly list: (
       repo: string,
     ) => Effect.Effect<
       ReadonlyArray<PullRequestSummary>,
       GitHubCliError | GitHubOutputError
     >;
-    // Each branch's own pull request of the repo's newest, read a page
-    // per entry of `pages`. A PR on two pages (it moved between the
-    // reads) is taken from the earlier one.
     readonly ownPullRequests: (
       repo: string,
       pages: ReadonlyArray<ListPage>,
@@ -246,16 +208,10 @@ export class GitHub extends Context.Service<
       ReadonlyMap<string, PullRequestSummary>,
       GitHubCliError | GitHubOutputError
     >;
-    // The fork's PR the branch was checked out from, or null: the app's
-    // PR checkout, like `gh pr checkout`, points branch.<b>.merge at
-    // refs/pull/<n>/head. That PR is the branch's own though it comes
-    // from a fork.
     readonly checkedOutPullRequest: (
       repo: string,
       branch: string,
     ) => Effect.Effect<number | null>;
-    // The commits the branch's merged PRs ended on: from this
-    // repository, or the fork's one the branch was checked out from.
     readonly mergedHeads: (
       repo: string,
       branch: string,
@@ -263,33 +219,23 @@ export class GitHub extends Context.Service<
       ReadonlyArray<{ readonly number: number; readonly head: string }>,
       GitHubCliError | GitHubOutputError
     >;
-    // The commit a PR's branch is at on GitHub.
     readonly headOf: (
       repo: string,
       number: number,
     ) => Effect.Effect<string, GitHubCliError | GitHubOutputError>;
-    // A failed read means every method and no auto-merge: missing data
-    // doesn't block the merge, and --auto is only asked where GitHub is
-    // known to accept it.
     readonly mergeSettings: (repo: string) => Effect.Effect<MergeSettings>;
-    // The repository's merge-button settings as GitHub has them, none
-    // when gh couldn't read them.
     readonly repoMergeConfig: (
       repo: string,
       options?: { readonly timeout?: Duration.Input | undefined },
     ) => Effect.Effect<RepoMergeConfig, GitHubCliError | GitHubOutputError>;
-    // Where an open PR stands on its way to merging.
     readonly mergeProgress: (
       repo: string,
       number: number,
     ) => Effect.Effect<MergeProgress, GitHubCliError | GitHubOutputError>;
-    // The PR's merge verdict, "" when gh's answer has none.
     readonly mergeStateStatus: (
       repo: string,
       number: number,
     ) => Effect.Effect<string, GitHubCliError>;
-    // GitHub's stack holding the PR, none when there is none (or the
-    // host has no stacks API).
     readonly stackFor: (
       repo: string,
       number: number,
@@ -297,16 +243,12 @@ export class GitHub extends Context.Service<
       Option.Option<GitHubStack>,
       GitHubCliError | GitHubOutputError
     >;
-    // Every PR in one of the repo's GitHub stacks, to that stack's
-    // number. Empty when the host has no stacks API.
     readonly stacks: (
       repo: string,
     ) => Effect.Effect<
       ReadonlyMap<number, number>,
       GitHubCliError | GitHubOutputError
     >;
-    // GitHub's own stack merge: every PR of the stack up to `number`
-    // lands, or none does. Waits for the outcome.
     readonly mergeStackAsync: (
       repo: string,
       number: number,
@@ -318,21 +260,16 @@ export class GitHub extends Context.Service<
   }
 >()("sm/engine/GitHub") {}
 
-// Long enough for a cold `gh pr list` on a slow link, short enough that
-// a wedged gh (no network, a credential helper waiting on a keychain)
-// can't hold a card or an agent's describe hostage.
+// Short enough that a wedged gh cannot stall status cards or describe.
 const PROBE_TIMEOUT = Duration.seconds(6);
 
-// A gh asked with no deadline of its own: a proxy's auth prompt or an
-// SSO page it can't show leaves one waiting for good, and a merge
-// button behind it with it.
+// Prevents hung auth or SSO prompts from blocking merges indefinitely.
 const DEFAULT_TIMEOUT = Duration.minutes(2);
 
-// Room for a stack read's every page (`--paginate --slurp`) and a
-// sprawling PR's diff.
+// Fits paginated stack responses and large PR diffs.
 const MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
 
-// On one line so the call logs as one.
+// Single line so logs stay on one line.
 const REPO_MERGE_QUERY =
   "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) " +
   "{ mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed autoMergeAllowed } }";
@@ -340,10 +277,8 @@ const REPO_MERGE_QUERY =
 const ASYNC_MERGE_POLL = Duration.seconds(2);
 const ASYNC_MERGE_TIMEOUT_MS = 3 * 60 * 1000;
 
-// Which failure gh's stderr describes. The auth failure is the common
-// case, and its own message is four lines of instructions. A repo with no
-// GitHub remote gets an error that points at `gh auth login` too, so it
-// is told apart first. GitHub Actions has gh ask for GH_TOKEN instead.
+// Check no-github-remote before unauthenticated because its stderr also
+// mentions gh auth login.
 const reasonOfStderr = (stderr: string): GitHubCliError["reason"] =>
   stderr.includes("none of the git remotes")
     ? "no-github-remote"
@@ -351,7 +286,6 @@ const reasonOfStderr = (stderr: string): GitHubCliError["reason"] =>
       ? "unauthenticated"
       : "failed";
 
-// Ellipsized to `max` characters.
 const truncateRunes = (text: string, max: number): string => {
   const chars = [...text];
   return max < 2 || chars.length <= max
@@ -359,16 +293,12 @@ const truncateRunes = (text: string, max: number): string => {
     : `${chars.slice(0, max - 1).join("")}…`;
 };
 
-// What gh wrote to stderr, "" when it said nothing or didn't exit.
 export const stderrOf = (error: GitHubCliError): string =>
   Processes.isCommandError(error.cause) ? Processes.stderrOf(error.cause) : "";
 
-// What gh wrote to stdout before it failed, for a partial answer.
 export const stdoutOf = (error: GitHubCliError): string =>
   Processes.isCommandError(error.cause) ? Processes.stdoutOf(error.cause) : "";
 
-// gh's own words for a failure: its stderr, else its exit status, else
-// why it couldn't be run.
 const wordsOf = (error: GitHubCliError): string => {
   const cause = error.cause;
   if (!Processes.isCommandError(cause)) return "";
@@ -378,8 +308,6 @@ const wordsOf = (error: GitHubCliError): string => {
   return cause.cause instanceof Error ? cause.cause.message : "";
 };
 
-// The failure as one short line, which the status card shows: any other
-// failure is the first line of gh's own words.
 const reasonOf = (error: GitHubCliError): string => {
   switch (error.reason) {
     case "missing":
@@ -400,8 +328,6 @@ const reasonOf = (error: GitHubCliError): string => {
   }
 };
 
-// The failure as a command reports it, where the status card's one line
-// above is too short: everything gh said.
 export const commandMessageOf = (error: GitHubCliError): string => {
   switch (error.reason) {
     case "missing":
@@ -413,14 +339,11 @@ export const commandMessageOf = (error: GitHubCliError): string => {
   }
 };
 
-// The PR number a branch's merge ref names (refs/pull/<n>/head), or null.
 const pullRequestOfMergeRef = (ref: string): number | null => {
   const match = /^refs\/pull\/(\d+)\/head$/.exec(ref.trim());
   return match ? Number(match[1]) : null;
 };
 
-// The repository settings a GraphQL answer carries, none when it has
-// no repository.
 const RepositoryAnswer = Schema.fromJsonString(
   Schema.Struct({
     data: GoJson.struct(
@@ -446,7 +369,6 @@ const MergeStateAnswer = Schema.fromJsonString(
   Schema.Struct({ mergeStateStatus: GoJson.text }),
 );
 
-// A stack as the stacks API answers it, with its pull requests.
 const StackAnswer = Schema.Struct({
   number: GoJson.count,
   pull_requests: GoJson.list(
@@ -454,16 +376,13 @@ const StackAnswer = Schema.Struct({
   ),
 });
 const StacksAnswer = Schema.fromJsonString(Schema.Array(StackAnswer));
-// `--paginate --slurp`'s pages of stacks.
 const StackPagesAnswer = Schema.fromJsonString(
   Schema.Array(Schema.Array(StackAnswer)),
 );
 
-// A host without the stacks API (GHES, the feature off) answers 404.
 const hasNoStacksApi = (error: GitHubCliError) =>
   stderrOf(error).includes("HTTP 404");
 
-// An async merge's answer: its status, and the ticket's details.
 const AsyncTicket = Schema.fromJsonString(
   Schema.Struct({
     status: GoJson.text,
@@ -480,9 +399,8 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const paths = yield* Paths.Paths;
 
-  // gh's own precedence for its hosts.yml: GH_CONFIG_DIR, then the XDG
-  // config directory, which on Windows only counts when set. Missing
-  // for most users and on a fresh install.
+  // Matches gh's hosts.yml precedence, where XDG_CONFIG_HOME is ignored on
+  // Windows unless set.
   const knownHosts = Effect.gen(function* () {
     const dir = yield* envVar("GH_CONFIG_DIR");
     const xdg = yield* envVar("XDG_CONFIG_HOME");
@@ -514,9 +432,7 @@ const make = Effect.gen(function* () {
       { concurrency: 2 },
     );
 
-  // The GitHub host of the remote gh resolves `cwd`'s repo from, or
-  // null for none. Every gh run in a repo goes there: `gh api` asks
-  // github.com otherwise.
+  // Pin GH_HOST so gh api does not default to github.com on GHES repos.
   const hostOf = Effect.fn("GitHub.hostOf")(function* (cwd: string) {
     const [remotes, known] = yield* remotesAndHosts(cwd);
     return ghHostFor(remotes, known);
@@ -531,7 +447,6 @@ const make = Effect.gen(function* () {
     return null;
   });
 
-  // No stdin, so it never waits on a prompt.
   const gh = (
     cwd: string | undefined,
     host: string | null,
@@ -576,8 +491,6 @@ const make = Effect.gen(function* () {
     ) => gh(undefined, host, args, options),
   );
 
-  // gh's rows for `args`, failing when it answered with something
-  // `decode` can't read.
   const rowsFor = (
     repo: string,
     args: ReadonlyArray<string>,
@@ -597,13 +510,10 @@ const make = Effect.gen(function* () {
     (repo: string, branch: string) =>
       git.run(repo, ["config", "--get", `branch.${branch}.merge`]).pipe(
         Effect.map(pullRequestOfMergeRef),
-        // Exit 1: the key isn't set.
         Effect.orElseSucceed(() => null),
       ),
   );
 
-  // The same for every branch of the repo, in one git call: branch to
-  // the number of the fork's PR it was checked out from.
   const checkedOutPullRequests = Effect.fn("GitHub.checkedOutPullRequests")(
     function* (repo: string) {
       const numbers = new Map<string, number>();
@@ -614,7 +524,6 @@ const make = Effect.gen(function* () {
           String.raw`^branch\..*\.merge$`,
         ]),
       );
-      // Exit 1: no branch has a merge ref.
       if (Result.isFailure(refs)) return numbers;
       for (const line of refs.success.split("\n")) {
         const [key = "", ref = ""] = line.split(" ");
@@ -626,7 +535,6 @@ const make = Effect.gen(function* () {
     },
   );
 
-  // The branch's own pull request, any state, with `fields`.
   const ownRow = (
     repo: string,
     branch: string,
@@ -680,7 +588,6 @@ const make = Effect.gen(function* () {
         { timeout: PROBE_TIMEOUT },
       ),
     );
-    // Not worth a word: no gh, and a repository off GitHub.
     if (Result.isFailure(rows)) {
       const failure = rows.failure;
       if (isOutputError(failure)) {
@@ -793,8 +700,8 @@ const make = Effect.gen(function* () {
       ],
       { concurrency: 2 },
     );
-    // Newest first. toSorted is stable, so a PR in two pages keeps the
-    // copy from the page listed first.
+    // toSorted is stable, so a PR appearing on two pages keeps the earlier
+    // page's copy.
     const rows = read.flat().toSorted((a, b) => b.number - a.number);
     return ownByBranch(rows.map(summaryOf), checkedOut);
   });
@@ -832,9 +739,7 @@ const make = Effect.gen(function* () {
     return row.value.headRefOid;
   });
 
-  // One GraphQL read, since `gh repo view --json` has the three method
-  // flags but not autoMergeAllowed. gh fills {owner} and {repo} from the
-  // repo's remote.
+  // Uses GraphQL because gh repo view --json omits autoMergeAllowed.
   const repoMergeConfig = Effect.fn("GitHub.repoMergeConfig")(function* (
     repo: string,
     options: { readonly timeout?: Duration.Input | undefined } = {},
@@ -980,9 +885,8 @@ const make = Effect.gen(function* () {
         `merge_method=${method}`,
       ]),
     );
-    // An elapsed budget (a sleep or a clock step spends none of it), and
-    // a poll that fails is asked again within it: the merge it watches
-    // may land all the same. Past it, the PR itself says how it ended.
+    // Ignore transient poll errors within the budget and fall back to
+    // mergeProgress on timeout.
     const deadline = (yield* elapsedMillis) + ASYNC_MERGE_TIMEOUT_MS;
     while (ticket.status === "pending") {
       if ((yield* elapsedMillis) > deadline) {

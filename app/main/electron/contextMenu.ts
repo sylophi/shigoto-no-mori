@@ -1,9 +1,3 @@
-// The window's right-click menu, which Electron doesn't ship:
-// electron-context-menu's items for what was clicked (spelling, Look
-// Up, edit actions, images, links, and Writing Tools and AutoFill on
-// macOS), with Open Link for a web link, Undo and Redo in a text field,
-// Select All in a text field or over a selection, and Inspect Element
-// in dev.
 import { isWebUrl } from "@shigomori/contracts/predicates/webUrl";
 import { app, type BrowserWindow, shell } from "electron";
 import contextMenu from "electron-context-menu";

@@ -6,19 +6,13 @@ import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 
 interface TidyEntryTitleProps {
   entry: TidyEntry;
-  // Off inside a project group, where the heading already says it. The
-  // icon goes with the name, so both are behind the same flag.
+  // The icon goes with the name, so both are behind this flag.
   showProject: boolean;
-  // Its project's icon (ProjectIcon).
   icon: ReactNode;
   className?: string;
   children?: ReactNode;
 }
 
-// What names one worktree: its project's icon, "project / worktree", and
-// the verdict. The confirm dialog exists to restate the row it is about
-// to act on, so the two read from one component rather than two copies
-// that can drift.
 export function TidyEntryTitleView({
   entry,
   showProject,

@@ -1,4 +1,3 @@
-// Landing's verbs: pr, merge, land, done and a stack's removal.
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -24,11 +23,8 @@ import type { PullRequestsArea } from "./pullRequests.ts";
 import type { StacksArea } from "./stacks.ts";
 import type { CleanupArea } from "./cleanup.ts";
 
-// A stack's removal, resolved and past its guards, which removeStack
-// carries out as it stands.
 export type StackRemoval = {
-  // What goes, in the order it goes: the other landed layers'
-  // worktrees, then this one.
+  // In removal order: the other landed layers' worktrees, then this one.
   readonly worktrees: ReadonlyArray<Worktrees.WorktreeIdentity>;
   readonly located: Worktrees.Located;
   readonly pr: PullRequestSummary;
@@ -94,7 +90,6 @@ export const makeVerbs = ({
       return { pr: found.value, branch } satisfies BranchPullRequest;
     });
 
-    // The repo's methods are read beside the stack when not already known.
     const mergeStack = (
       project: RegisteredProject,
       number: number,
@@ -131,7 +126,7 @@ export const makeVerbs = ({
           reporter,
         );
         yield* persistMethod(project, method);
-        // A stack a merge queue took, or one layer of it, is still open.
+        // A stack a merge queue took is still open.
         return {
           kind: "stack",
           method,
@@ -258,9 +253,8 @@ export const makeVerbs = ({
       if (!worktree.isPrimary) {
         yield* worktrees.checkRemovable(located, options.force);
       }
-      // The primary target is read beside the PR's lookups, for the stack's
-      // trunk or the plain land's guard and cleanup. Its failure only skips
-      // those two, and a stack land reports it after the PR's own refusals.
+      // Its failure only skips a plain land's guard and cleanup. A stack land
+      // reports it after the PR's own refusals.
       const [[found, settings], target] = yield* Effect.all(
         [
           mergeTarget(
@@ -301,10 +295,8 @@ export const makeVerbs = ({
           );
         });
       yield* guardBranch("land");
-      // A merge can wait minutes on GitHub, and even one it answers at
-      // once leaves time for new work in the worktrees, so the guards run
-      // again, on the heads the PRs merged with, this worktree's own
-      // removal guard first. Refused in a removal's words: the PRs merged.
+      // A merge can wait minutes on GitHub, leaving time for new work in the
+      // worktrees, so the guards run again on the heads the PRs merged with.
       const guardAfterMerge = Effect.gen(function* () {
         if (!worktree.isPrimary) {
           yield* worktrees.checkRemovable(located, options.force);
@@ -424,9 +416,7 @@ export const makeVerbs = ({
       } satisfies Landed;
     });
 
-    // The commits check of the branch a stack's removal runs from (the
-    // others' is planStackCleanup's): the PR heads the checks compare
-    // with are read once, for the plan, and kept for the removal's
+    // The PR heads are read once, for the plan, and kept for the removal's
     // checks again.
     const guardOwnCommits = (
       located: Worktrees.Located,
@@ -463,7 +453,6 @@ export const makeVerbs = ({
       if (pr.state === "OPEN") {
         return yield* refuse("rm", "stack-still-open", [pr.number], [branch]);
       }
-      // Nothing merges, so no GitHub stack object.
       const lookups = yield* lookupStack(
         primaryTargetOf(project, "rm"),
         project,
@@ -516,10 +505,8 @@ export const makeVerbs = ({
       removal: StackRemoval,
       reporter: Reporter,
     ) {
-      // Checked again before anything is torn down, inside the caller's
-      // hold on the worktrees: what a script it stopped since the plan
-      // wrote as it went is refused here, where the removals below skip
-      // the dirty check.
+      // Checked again inside the caller's hold on the worktrees, since the
+      // removals below skip the dirty check.
       const { located, chain, plan, target, options } = removal;
       yield* worktrees.checkRemovable(located, options.force);
       yield* guardOwnCommits(
@@ -556,11 +543,10 @@ export const makeVerbs = ({
       const { project, worktree } = located;
       const branch = yield* branchOf(located, "done");
       const target = yield* primaryTargetOf(project, "done");
-      // The delete is `branch -D`, so it needs proof the branch is merged:
-      // an ancestor of the primary ref, or held whole by the head of a
-      // merged PR (a squash merge leaves no ancestry, and the branch may
-      // have moved on since, or reuse an older PR's name). Both refs in
-      // full, since git reads a bare name as a tag first.
+      // `branch -D` needs proof the branch is merged. A squash merge leaves
+      // no ancestry, and the branch may have moved on since or reuse an
+      // older PR's name. Both refs in full, since git reads a bare name as a
+      // tag first.
       if (
         branch !== target.primaryBranch &&
         !options.force &&

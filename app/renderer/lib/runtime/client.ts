@@ -1,6 +1,5 @@
-// A client's runtime: one per window or tab, built from the flavour's
-// links when the page boots and disposed when it goes, which ends every
-// call, view and push still running on it.
+// Disposed when the page goes, which ends every call, view and push still
+// running on it.
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Api from "./Api";
@@ -24,8 +23,6 @@ export async function startClient(
   };
 }
 
-// For links built without waiting: the web client's tab, which serves
-// itself, and the lab's fixtures.
 export function startClientNow(links: Layer.Layer<ClientLinks>): Client {
   const runtime = runtimeOf(links);
   return {
@@ -34,8 +31,8 @@ export function startClientNow(links: Layer.Layer<ClientLinks>): Client {
   };
 }
 
-// The page going ends its client. One the browser keeps to come back
-// to (the back-forward cache) is left as it is.
+// One the browser keeps to come back to (the back-forward cache) is left
+// as it is.
 export function disposeWithPage(client: Pick<Client, "dispose">): void {
   window.addEventListener("pagehide", (event) => {
     if (!event.persisted) void client.dispose();

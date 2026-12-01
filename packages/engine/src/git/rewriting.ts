@@ -1,6 +1,3 @@
-// Git's history rewrites beyond amend and undo (gitIndex.ts): revert a
-// commit, copy one onto another worktree's branch, and reword or squash
-// commits that exist nowhere but here.
 import * as Effect from "effect/Effect";
 import { GitCommandError, GitRefusedError, stderrOf } from "./documents.ts";
 import type { OperationArea } from "./operation.ts";
@@ -30,11 +27,8 @@ export const makeRewriting = ({
     const { headAt, isAncestor } = refs;
     const { conflictedPaths, refuseMidOperation, undoStopped } = operation;
 
-    // Both make a new commit and refuse to leave anything half done: a
-    // conflict aborts, so the worktree is exactly as it was and the error
-    // says so, or, the abort refused, the pick is left for the banner
-    // and the error says that. Git's own refusal over local edits it
-    // would overwrite rides along as it is.
+    // A conflict aborts, so the worktree is exactly as it was, or, the abort
+    // refused, the pick is left for the banner.
     const applyCommit = (
       worktree: string,
       verb: "revert" | "cherry-pick",
@@ -144,15 +138,9 @@ export const makeRewriting = ({
         }),
       );
 
-    // Rebuilds HEAD's line from `oldest` up with `edit` applied, by
-    // plumbing: every new commit reuses a tree that already exists, so
-    // the index and the working tree are never touched and uncommitted
-    // work stays where it is. Authors and their dates carry over. `edit`
-    // gets the commits oldest first and answers with the line to write in
-    // their place, the first of which takes `oldest`'s parents.
-    //
-    // Refused once HEAD has moved past `expectHead`, and across a merge,
-    // which a line of single-parent commits can't express.
+    // By plumbing: every new commit reuses an existing tree, so the index
+    // and working tree are never touched. Refused across a merge, which a
+    // line of single-parent commits can't express.
     const rewriteLine = (
       worktree: string,
       oldest: string,
@@ -188,7 +176,6 @@ export const makeRewriting = ({
             });
           }
           let tip: string | undefined;
-          // Each commit names the one before it as its parent.
           for (const spec of edit(commits)) {
             const parents =
               tip === undefined ? (commits[0]?.parents ?? []) : [tip];
@@ -245,8 +232,6 @@ export const makeRewriting = ({
       );
     });
 
-    // Folds `hash` into the commit before it: one commit with the later
-    // tree, the earlier commit's author, and both messages, earlier first.
     const squashIntoParent = Effect.fn("Git.squashIntoParent")(function* (
       worktree: string,
       hash: string,

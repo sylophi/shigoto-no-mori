@@ -18,31 +18,25 @@ import {
   packageRoots,
 } from "./iconScan.ts";
 
-// A project's icon file, and its type for a data URL.
 export type IconRef = { readonly path: string; readonly mime: string };
 
-// How long "this project has no icon" is believed before a new scan.
 const MISS_TTL_MS = 24 * 60 * 60 * 1000;
 
 export class Icons extends Context.Service<
   Icons,
   {
-    // The project's icon, none when it has none. A cached answer stands
-    // while its file is there. `rescanMisses` looks again for a
-    // project remembered as icon-less, to notice an icon added since.
+    // A cached answer stands while its file is there.
     readonly of: (
       projectPath: string,
       options?: { readonly rescanMisses?: boolean },
     ) => Effect.Effect<Option.Option<IconRef>>;
-    // The icon's bytes, for `sm projects icon`.
     readonly bytes: (
       projectPath: string,
       options?: { readonly rescanMisses?: boolean },
     ) => Effect.Effect<
       Option.Option<{ readonly mime: string; readonly base64: string }>
     >;
-    // Drops what is remembered for a project's path, in its caller's
-    // transaction when it has one.
+    // In its caller's transaction when it has one.
     readonly forget: (projectPath: string) => Effect.Effect<void>;
   }
 >()("sm/engine/Icons") {}
@@ -53,7 +47,6 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const git = yield* Git.Git;
 
-  // A regular file this process can read, which an icon has to be.
   const isFile = (file: string) =>
     fs.stat(file).pipe(
       Effect.flatMap((info) =>
@@ -64,8 +57,7 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => false),
     );
 
-  // Files git can see: tracked, and untracked but not ignored. None
-  // when git can't say, which falls back to the folder as it is.
+  // None when git can't say, which falls back to the folder as it is.
   const visibleFiles = (projectPath: string) =>
     git
       .run(
@@ -84,8 +76,6 @@ const make = Effect.gen(function* () {
         Effect.orElseSucceed(() => Option.none<Set<string>>()),
       );
 
-  // Where an icon link's href lands: within git's files, or on disk
-  // inside the project when git listed nothing.
   const hrefOnDisk = Effect.fn(function* (
     projectPath: string,
     root: string,
@@ -107,8 +97,7 @@ const make = Effect.gen(function* () {
     return Option.none<string>();
   });
 
-  // The conventional files first, then an icon link in a source file,
-  // within one package root. A file git lists must be on disk to win.
+  // A file git lists must be on disk to win.
   const scanRoot = Effect.fn(function* (
     projectPath: string,
     root: string,
@@ -175,8 +164,6 @@ const make = Effect.gen(function* () {
     }>`SELECT source_path, updated_at FROM icon_cache
       WHERE project_path = ${projectPath}`.pipe(Effect.orElseSucceed(() => []));
     const now = yield* Clock.currentTimeMillis;
-    // A remembered icon stands while it is still a file. A remembered
-    // miss stands for a day, unless asked to look again.
     if (cached?.source_path === null) {
       if (!options?.rescanMisses && now - cached.updated_at < MISS_TTL_MS) {
         return Option.none<IconRef>();

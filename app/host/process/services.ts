@@ -1,6 +1,3 @@
-// What the host's handlers and views may reach: the services of the
-// layer graph (layer.ts) below the wires that serve them, and the
-// platform the graph runs on.
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";

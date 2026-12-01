@@ -1,10 +1,3 @@
-// Native application menu. Its items' keys are the focused window's
-// keymap (renderer/hooks/ui/useKeymap.ts), which each window hands over
-// as it binds them (setChords), so an item has none until a window has.
-// On macOS accelerators here fire regardless of which element has
-// focus, and Electron dispatches them through the menu before the
-// renderer sees them. On Windows the windows show no menu bar
-// (windows.ts) and a key reaches the menu only when the page leaves it.
 import { menuAccelerators, resolveKeymap } from "@shigomori/ui/lib/keymap.ts";
 import { readClientConfigSync } from "./clientConfig";
 import { current as currentPlatform } from "@shigomori/engine/platform";
@@ -26,14 +19,8 @@ import type { LaunchToolMenuEntry } from "@shigomori/contracts/schemas";
 import { broadcast } from "../ipc/register";
 import { openWindow, raisePageWindow, zoomTo } from "./windows";
 
-// The keymap has nine launch tools, so anything beyond is unreachable.
 const MAX_LAUNCH_TOOL_SHORTCUTS = 9;
 
-// The File menu's launch tools, each window's own. The renderer owns
-// ordering (it ships whatever its visible LauncherRow is showing) so
-// the menu and the row can never disagree, and the menu shows the
-// focused window's. The click handler sends the id (not the index) so
-// the renderer can't drift out of sync with the menu.
 type LaunchTools = {
   readonly enabled: boolean;
   readonly entries: readonly LaunchToolMenuEntry[];
@@ -48,13 +35,9 @@ function shownLaunchTools(): LaunchTools {
     : (launchToolsByWindow.get(focusedWindowId) ?? NO_LAUNCH_TOOLS);
 }
 
-// Each window's keys for the menu's actions, by the keymap's ids.
 type Chords = Readonly<Record<string, string>>;
 const chordsByWindow = new Map<number, Chords>();
 
-// The focused window's, or the device's stored bindings over the
-// defaults until a window has focus and has sent its own, so the menu
-// shows its keys from launch.
 function shownChords(): Chords {
   return (
     (focusedWindowId === null
@@ -69,8 +52,6 @@ function shownChords(): Chords {
   );
 }
 
-// The Help menu's guides: what each window's device offers, the
-// focused window's shown.
 const guideChoicesByWindow = new Map<number, GuideChoices>();
 const NO_GUIDES: GuideChoices = { harnesses: [], terminals: [] };
 
@@ -104,7 +85,6 @@ function sameLaunchTools(a: LaunchTools, b: LaunchTools): boolean {
   return a.enabled === b.enabled && entriesEqual(a.entries, b.entries);
 }
 
-// Rebuilds the menu when what it shows changed.
 function showing(change: () => void): void {
   const tools = shownLaunchTools();
   const chords = shownChords();
@@ -124,9 +104,8 @@ export function setLaunchToolsEnabled(
   enabled: boolean,
   entries?: readonly LaunchToolMenuEntry[],
 ): void {
-  // No entries means "just toggle the enabled flag on whatever we last
-  // displayed", so unmount cleanups can grey out the shortcuts without
-  // erasing them.
+  // Omitting entries keeps the previous list so unmount cleanups can disable
+  // items without clearing them.
   const current = launchToolsByWindow.get(windowId) ?? NO_LAUNCH_TOOLS;
   showing(() =>
     launchToolsByWindow.set(windowId, {
@@ -146,7 +125,6 @@ export function setGuideChoices(windowId: number, choices: GuideChoices): void {
   showing(() => guideChoicesByWindow.set(windowId, choices));
 }
 
-// The menu follows the focused window's tools.
 export function noteMenuWindowFocused(windowId: number): void {
   showing(() => {
     focusedWindowId = windowId;
@@ -182,10 +160,8 @@ function guideItems({
   }));
 }
 
-// Click handler that broadcasts to the focused window. Electron types
-// the callback's window as BaseWindow (no webContents), but every window
-// this app creates is a BrowserWindow, so narrow once here. No-op when
-// no window has focus.
+// Electron types focusedWindow as BaseWindow, but all app windows are
+// BrowserWindows.
 function clickBroadcast<M extends ContractModule, K extends PushKeys<M>>(
   module: M,
   key: K,
@@ -197,8 +173,6 @@ function clickBroadcast<M extends ContractModule, K extends PushKeys<M>>(
   };
 }
 
-// An app-wide item: to the window that can show any page, which a
-// focused terminals window can't.
 function pageBroadcast<M extends ContractModule, K extends PushKeys<M>>(
   module: M,
   key: K,
@@ -232,7 +206,7 @@ const zoomBy =
     if (wc) void zoomTo(wc.getZoomLevel() + step);
   };
 
-// Chrome's View menu. macOS puts its own Enter Full Screen in it.
+// macOS adds Enter Full Screen automatically.
 function viewMenu(mac: boolean): MenuItemConstructorOptions {
   return {
     label: "View",
@@ -247,7 +221,7 @@ function viewMenu(mac: boolean): MenuItemConstructorOptions {
         click: () => void zoomTo(0),
       },
       { label: "Zoom In", accelerator: "CmdOrCtrl+=", click: zoomBy(0.5) },
-      // ⌘+ too, the same key with Shift.
+      // Hidden duplicate so Cmd+Shift+= (Cmd++) also triggers Zoom In.
       {
         label: "Zoom In",
         accelerator: "CmdOrCtrl+Plus",
@@ -335,8 +309,6 @@ export function buildAppMenu(): void {
     },
     {
       role: "help",
-      // The guide, one item for each harness installed here, which asks
-      // for a terminal when there are any to ask between.
       submenu: guideItems(shownGuideChoices()),
     },
   ];

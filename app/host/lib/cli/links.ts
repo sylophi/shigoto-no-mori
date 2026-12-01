@@ -1,12 +1,5 @@
-// The command on PATH as a symlink into a PATH bin dir, pointing at the
-// binary the app itself runs. No copy means no version drift: when the
-// binary updates, the link stays current. Flavor-aware: the packaged
-// app manages `sm` linking its Resources binary. A dev run manages
-// `smd` linking the checkout's dist-cli build (made by `pnpm dev`).
-//
-// Naming and path policy lives in @shared/packaging/cliDist.mts; this
-// module owns the link state machine and the "is that link ours?"
-// judgment.
+// A symlink, not a copy, so the command never drifts from the binary the app
+// runs.
 import { type Flavor, flavorNames } from "@shigomori/engine/flavor";
 import { currentOf } from "@shigomori/engine/linuxInstall";
 import { current } from "@shigomori/engine/platform";
@@ -25,8 +18,6 @@ import type { CliPlacement, Facts } from "./placement";
 import { log } from "@shared/log";
 import { envSetting } from "@shared/config";
 
-// Both command names the install manages: the short one (sm) and the
-// spelled-out alias (shigomori). Both links point at the same binary.
 function linkNames(flavor: Flavor): string[] {
   return [cliBinaryName(flavor), cliAliasName(flavor)];
 }
@@ -35,9 +26,8 @@ function linkPath(flavor: Flavor): string {
   return join(cliUserBinDir(), cliBinaryName(flavor));
 }
 
-// What the links point at: the binary this app runs, but for a Linux
-// install's, which they reach through `current` so they move on with
-// an update.
+// A Linux install's is reached through current so the links move on with an
+// update.
 function linkTarget(facts: Facts): string | null {
   const binary = cliBinaryOf(facts);
   if (binary === null || !facts.packaged || current() === "darwin") {
@@ -46,26 +36,15 @@ function linkTarget(facts: Facts): string | null {
   return join(currentOf(facts.resourcesPath), cliBinaryName(facts.flavor));
 }
 
-// The end of a link to this flavor's installed binary, wherever it is.
 const installedEnding = (flavor: Flavor) =>
   current() === "darwin"
     ? `/Contents/Resources/${cliBinaryName(flavor)}`
     : `/${flavorNames(flavor).configDir}/current/${cliBinaryName(flavor)}`;
 
-// What a link path points at, in decreasing closeness to "the binary
-// this app runs":
-//   missing      nothing at the path
-//   this-binary  resolves to the running app's own binary
-//   this-flavor  this flavor's binary in its expected home (an app
-//                bundle's Resources when packaged, a checkout's
-//                dist-cli in dev) at a location that has since moved
-//   our-family   a shigomori-made link of the other kind, notably the
-//                `sm -> <checkout>/dist-cli` link (pnpm cli:install)
-//                that the prod app deliberately leaves to keep running
-//                the checkout's build
-//   foreign      anything else (a regular file, someone else's link);
-//                never touched
-// Call sites express strictness by which levels they accept.
+// this-flavor: this flavor's binary at a location that has since moved. our-
+// family: a shigomori-made link of the other kind, like the sm link to a
+// checkout's dist-cli that the prod app leaves alone. foreign: anything else,
+// never touched.
 type LinkOwnership =
   | "missing"
   | "this-binary"
@@ -100,9 +79,8 @@ function isOnPath(dir: string): boolean {
     .some((entry) => entry === dir);
 }
 
-// Gatekeeper app translocation (quarantined app run from ~/Downloads)
-// mounts the bundle at a randomized read-only path that dies with the
-// process. A link to it would dangle immediately.
+// Gatekeeper translocation mounts the bundle at a random read-only path that
+// dies with the process, so a link to it would dangle.
 function isTranslocated({ packaged, resourcesPath }: Facts): boolean {
   return packaged && resourcesPath.includes("/AppTranslocation/");
 }
@@ -118,9 +96,7 @@ async function linkStatus(facts: Facts): Promise<CliStatus> {
     foreignPaths: [] as string[],
     onPath: isOnPath(binDir),
   };
-  // Both links must be healthy before Settings claims "Installed":
-  // inspect each and report the worst state, with commandPath pointing at
-  // the offending link so the foreign/stale copy names the right path.
+  // Reports the worst link, with commandPath at the offending one.
   const severity = { installed: 0, missing: 1, stale: 2, foreign: 3 } as const;
   const links = await Promise.all(
     linkNames(facts.flavor).map(async (name) => {
@@ -156,15 +132,12 @@ function stateOfOwnership(
     case "this-flavor":
       return "stale";
     default:
-      // our-family counts as foreign for the state machine: the prod
-      // app reports (and refuses to manage) a checkout link.
+      // The prod app reports, and refuses to manage, a checkout link.
       return "foreign";
   }
 }
 
-// Point both links at the binary. Without force, a foreign occupant
-// stays untouched; any shigomori-made link (or an empty slot) gets
-// (re)pointed at the running binary.
+// Without force, a foreign occupant stays untouched.
 async function pointLinksAt(
   facts: Facts,
   binary: string,
@@ -179,12 +152,8 @@ async function pointLinksAt(
   );
 }
 
-// Create (or, from "stale", repoint) the link. Throws with a
-// user-facing message when there's nothing to link, the path is
-// occupied by something that isn't ours, or the app is running from a
-// translocated mount. force is the Settings "Replace and install"
-// consent: it takes over a foreign occupant too, so a command that
-// doesn't point at the app can be fixed without a trip to the shell.
+// force is the Settings Replace and install consent, so a foreign command can
+// be fixed without a trip to the shell.
 async function installLinks(facts: Facts, force: boolean): Promise<CliStatus> {
   const status = await linkStatus(facts);
   if (status.state === "foreign" && !force) {
@@ -207,10 +176,8 @@ async function installLinks(facts: Facts, force: boolean): Promise<CliStatus> {
   return linkStatus(facts);
 }
 
-// Remove this flavor's links when they are recognizably shigomori-made.
-// Anything else at the path stays. Accepts our-family on purpose: nuke
-// should also take the checkout link the prod app otherwise refuses to
-// manage.
+// Accepts our-family on purpose: nuke also takes the checkout link the prod app
+// otherwise refuses to manage.
 async function uninstallCliLinks(facts: Facts): Promise<void> {
   await Promise.all(
     linkNames(facts.flavor).map(async (name) => {
@@ -222,10 +189,7 @@ async function uninstallCliLinks(facts: Facts): Promise<void> {
   );
 }
 
-// Launch-time maintenance, never an install: when a link the user
-// installed points at a copy of the app that is no longer the one
-// running (updated bundle path, another checkout's dev build), repoint
-// it. Consent was given at install time; failures only log.
+// Never an install: consent was given at install time, and failures only log.
 async function repairCliLinks(facts: Facts): Promise<void> {
   if (isTranslocated(facts)) return;
   const status = await linkStatus(facts);

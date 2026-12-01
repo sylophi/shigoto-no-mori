@@ -1,13 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-// A shared wall clock for relative-time labels ("3m ago"), so a window
-// left open all day keeps its labels honest instead of freezing them
-// at whatever render happened last. One interval serves every
-// subscriber, and it only runs while someone is subscribed and the
-// document is visible: a hidden window pays nothing and catches up on
-// the next visibility change. The tick is coarse on purpose: under a
-// minute formatRelativeTime shows seconds, so a label can lag the wall
-// clock by up to one tick, and past that it shows minutes.
+// One interval serves every subscriber, and only while someone subscribes and
+// the document is visible. Coarse on purpose: under a minute labels show
+// seconds, so they lag by up to a tick.
 const TICK_MS = 10_000;
 
 let now = Date.now();
@@ -41,9 +36,7 @@ function onVisibilityChange(): void {
 
 export function subscribeClock(listener: () => void): () => void {
   if (listeners.size === 0) {
-    // The clock froze when the last subscriber left, so the first one
-    // back gets a fresh reading rather than a label built on a `now`
-    // from hours ago.
+    // The clock froze when the last subscriber left.
     now = Date.now();
     document.addEventListener("visibilitychange", onVisibilityChange);
     start();
@@ -62,8 +55,6 @@ function getSnapshot(): number {
   return now;
 }
 
-// The current time in milliseconds, re-rendering the caller on a
-// coarse shared tick. Pass it as `now` to formatRelativeTime.
 export function useNow(): number {
   return useSyncExternalStore(subscribeClock, getSnapshot, getSnapshot);
 }

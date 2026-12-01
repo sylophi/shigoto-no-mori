@@ -18,10 +18,6 @@ import { PaneKeysProvider } from "./PaletteItemView.tsx";
 import type { PaletteRow } from "./paletteEntries.ts";
 import { FooterRow } from "../../primitives/footer-row.tsx";
 
-// The ⌘K palette's content, inside its dialog (WorktreePalette.tsx
-// runs it): the search row, the list beside the highlighted row's
-// verbs, and the keys that move between them.
-// What ↩ does on the list, by the highlighted row.
 const ENTER_LABELS: Record<PaletteRow["kind"], string> = {
   worktree: "Open",
   project: "Open",
@@ -47,20 +43,14 @@ export function PaletteDialogView({
   picked: boolean;
   highlighted: string;
   onHighlight: (value: string) => void;
-  // The row whose verbs have the keys (PickedChipView).
   chip: ReactNode;
   query: string;
   onQueryChange: (query: string) => void;
   onInputKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
-  // The list's rows, grouped under headings when of more than one kind.
   list: ReactNode;
-  // What the list says when nothing matches.
   emptyList: string;
-  // The highlighted row's verbs (PaletteVerbs).
   verbs: ReactNode;
-  // The highlighted row's kind, for what ↩ does.
   current: PaletteRow["kind"] | undefined;
-  // The keys that open a worktree's changes (the keymap's).
   changesKeys: string;
 }) {
   // Keyed by stage: the pane holding the keys changes, and a fresh
@@ -156,10 +146,9 @@ export function PaletteDialogView({
   );
 }
 
-// The list's input. Not cmdk's own: cmdk moves the highlight to the
-// first row on every change of its query, including the one that puts
-// the list's query back after the verbs, which would lose the row they
-// were for. The dialog picks the top match itself as the query changes.
+// Not cmdk's own input: cmdk moves the highlight to the first row on every
+// query change, including putting the list's query back after the verbs,
+// which would lose the row they were for.
 function ListInput({
   value,
   onValueChange,
@@ -189,15 +178,12 @@ function ListInput({
   );
 }
 
-// The row whose verbs have the keys, ahead of their query. A click (or
-// ⌫) goes back to the list.
 export function PickedChipView({
   row,
   icon,
   onBack,
 }: {
   row: PaletteRow;
-  // A worktree's project icon (ProjectIcon).
   icon: ReactNode;
   onBack: () => void;
 }) {

@@ -8,27 +8,17 @@ import {
 } from "@shigomori/contracts/schemas";
 import { changedFilePaths } from "./changesControls.ts";
 
-// What the changes page has ticked. The page holds it rather than
-// reading it off the index: every file starts ticked, one that turns up
-// later comes in ticked, and the index is left alone until a commit
-// sets it to exactly this (the engine's git/commit.ts). So a file an
-// agent staged (`git mv` does) doesn't decide what goes in, and a tick
-// here doesn't hand the user's picks to an agent's `git commit`. Ticks
-// are this window's own: another device keeps its own (the app's
-// useChangesPicks holds them).
-//
-// By row (changeKey), the rows that aren't wholly ticked: the changes of
-// theirs that go in, none for a row left out. A picked change is known
-// by its place in `base`, the HEAD its file's hunks were read against
-// (sameRange): an edit elsewhere in the file leaves that where it was,
-// and a new HEAD makes the picks stale.
+// The page holds the picks rather than reading the index, which is left
+// alone until a commit sets it to exactly this. So a file an agent staged
+// doesn't decide what goes in, and a tick doesn't reach an agent's
+// `git commit`. A picked change is known by its place in `base`, the HEAD
+// its hunks were read against, and a new HEAD makes the picks stale.
 interface Picked {
   changes: readonly LineChange[];
   base?: string;
 }
 export type ChangesPicks = ReadonlyMap<string, Picked>;
 
-// How much of a row goes in: the row's checkbox.
 export type Ticked = "all" | "partial" | "none";
 
 export const ALL_TICKED: ChangesPicks = new Map();
@@ -40,7 +30,6 @@ export function tickedOf(picks: ChangesPicks, file: ChangedFile): Ticked {
   return picked.changes.length === 0 ? "none" : "partial";
 }
 
-// How many rows a commit right now would take something from.
 export function countIncluded(
   picks: ChangesPicks,
   files: readonly ChangedFile[],
@@ -61,7 +50,6 @@ export function setFilesTicked(
   return next;
 }
 
-// Of the changes a file has now, the ones that go in.
 export function pickedHunks(
   picks: ChangesPicks,
   key: string,
@@ -75,10 +63,8 @@ export function pickedHunks(
   );
 }
 
-// The file's picks as `picked`, out of the changes it has now: every
-// one of them is the file ticked whole. A file with no changes left to
-// read by the line (it stopped being text) keeps none rather than going
-// in whole.
+// A file with no changes left to read by the line (it stopped being text)
+// keeps none rather than going in whole.
 function withHunks(
   picks: ChangesPicks,
   key: string,
@@ -109,12 +95,8 @@ export function setHunksTicked(
   return withHunks(picks, key, hunks, next);
 }
 
-// The picks still about something on screen: rows that are gone (a
-// file committed, discarded or reverted in an editor) drop theirs, so
-// one that turns up again comes in ticked, as do conflicted rows, which
-// have no checkbox and go in whole once resolved. The file in the pane
-// drops the changes it no longer has (all of them, read against another
-// HEAD).
+// A row that is gone drops its picks, so one that turns up again comes in
+// ticked. Conflicted rows have no checkbox and go in whole once resolved.
 export function prunedPicks(
   picks: ChangesPicks,
   files: readonly ChangedFile[],
@@ -137,15 +119,14 @@ export function prunedPicks(
   return next;
 }
 
-// After a commit: what was left out stays out. A file ticked by hunk
-// went in by those hunks, so what is left of it starts over, ticked.
+// A file ticked by hunk went in by those hunks, so what is left of it
+// starts over, ticked.
 export function afterCommit(picks: ChangesPicks): ChangesPicks {
   return new Map(
     [...picks].filter(([, picked]) => picked.changes.length === 0),
   );
 }
 
-// What a commit sends for the rows on screen.
 export function commitPicksOf(
   picks: ChangesPicks,
   files: readonly ChangedFile[],

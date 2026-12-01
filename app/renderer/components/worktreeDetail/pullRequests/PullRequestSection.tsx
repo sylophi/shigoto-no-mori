@@ -10,27 +10,22 @@ import { PullRequestSectionView } from "@shigomori/ui/views/worktreeDetail/pullR
 import { StackListView } from "@shigomori/ui/views/worktreeDetail/pullRequests/StackListView.tsx";
 
 export function PullRequestSection({ worktree }: { worktree: Worktree }) {
-  // Skip the PR query on detached HEAD. There's no branch to ask gh
-  // about, and the eager enabled-flag spares the wasted IPC.
   const enabled = !worktree.detached;
   const { data: pr, isPending } = useWorktreePullRequest(
     worktree.projectId,
     worktree.branch,
     { enabled },
   );
-  // Fire repo + shigomori queries in parallel with the PR query so the
-  // merge box has its inputs ready as soon as the PR resolves.
+  // Fired alongside the PR query so the merge box's inputs are ready with it.
   const { data: repoConfig } = useRepoMergeConfig(worktree.projectId);
   const { data: shigomori } = useShigomoriConfig(worktree.projectId);
   const { data: projectPrs } = useProjectPullRequests(worktree.projectId);
   const stack = usePullRequestStack(worktree.projectId, worktree.branch);
 
   if (!enabled) return null;
-  // While the initial query is in flight, show the heading only when
-  // the sidebar's project map knows of a PR, so the section doesn't pop
-  // in late. A branch with no PR stays empty instead of flashing a
-  // heading that then drops out. hasOwn, since a branch can be named
-  // "constructor".
+  // While loading, hold the heading's place only when the project map knows
+  // a PR, so a branch with none doesn't flash one. hasOwn, since a branch can
+  // be named "constructor".
   const holdPlace =
     isPending &&
     projectPrs !== undefined &&

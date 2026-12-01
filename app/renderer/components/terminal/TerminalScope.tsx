@@ -5,11 +5,7 @@ import { TerminalScopeView } from "@shigomori/ui/views/terminal/TerminalScopeVie
 import { useClientConfig } from "@/hooks/config/useClientConfig";
 import { useLook } from "@/hooks/ui/useLook";
 
-// The terminals' own theme root, the way a Settings swatch is one
-// (DESIGN.md, "Theming"): the window's look, and while terminals stay
-// dark in a light window, the light palette's own terminal dark
-// (palettes.css) rather than the dark pick. Always a root, so a
-// terminal watching it re-themes in place when either changes.
+// Always a root, so a terminal watching it re-themes in place.
 export function TerminalScope({
   className,
   children,

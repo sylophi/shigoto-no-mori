@@ -1,6 +1,3 @@
-// The worktree page's header (WorktreeHeaderView): the title the work
-// goes by, or its branch alone when it has none. The title is edited
-// in place (useTitleEdit), the PR's while it is open.
 import { useLayoutEffect, useRef, useState } from "react";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { usePullRequestStack } from "@/hooks/pullRequests/usePullRequestStack";
@@ -33,7 +30,6 @@ export function WorktreeHeader({
   worktree: Worktree;
   title: string | null;
   pr: PullRequest | PullRequestDetail | null;
-  // The repo's page on GitHub, linked from the branch line.
   githubPage: string | null;
 }) {
   const github = githubPage !== null && <GithubLinkView url={githubPage} />;
@@ -66,16 +62,14 @@ function TitledHeader({
     enabled: pr !== null,
   });
   const projectStack = usePullRequestStack(worktree.projectId, worktree.branch);
-  // Only the PR that names the work: one it doesn't own (a fork's)
-  // keeps to its section further down.
+  // Only the PR that names the work. One it doesn't own (a fork's) keeps to its
+  // section.
   const detail = pr ? data : undefined;
   const stack = pr ? projectStack : null;
   const lineRef = useRef<HTMLDivElement>(null);
   const branchRef = useRef<HTMLDivElement>(null);
-  // The branch's buttons beside it come and go with control.
   const { canCommand } = useCommandAccess();
-  // A merged or closed PR's title stays as GitHub has it, and an
-  // external checkout keeps no data file for one of its own.
+  // A merged or closed PR's title stays as GitHub has it.
   const titleEdit = useTitleEdit(
     worktree,
     hasWorktreeData(worktree) && (!pr || pr.state === "OPEN"),
@@ -136,17 +130,13 @@ function TitledHeader({
   );
 }
 
-// Whether the base fits beside the branch with the branch shown in
-// full. The branch's own width is read off its name (scrollWidth is
-// the full text even while cut off) and controls, so hiding the base
-// doesn't change the answer and the line never flips back and forth.
-// The least the base takes (its min width, the arrow and the gaps) is
-// read while it shows and kept for while it doesn't.
+// The branch's width is read off its name (scrollWidth is the full text even
+// while cut off), so hiding the base doesn't change the answer and the line
+// never flips back and forth.
 function useBaseFits(
   lineRef: React.RefObject<HTMLElement | null>,
   branchRef: React.RefObject<HTMLElement | null>,
-  // Read again for a renamed branch or a change to its buttons, which
-  // resize nothing observed.
+  // A rename or a change to the branch's buttons resizes nothing observed.
   branchKey: string,
 ): boolean {
   const [fits, setFits] = useState(true);
@@ -167,8 +157,7 @@ function useBaseFits(
           // Widths that round.
           2;
       }
-      // BranchTitle's name and its buttons. Absent while the
-      // rename field stands in, and then the answer holds.
+      // Absent while the rename field stands in, and then the answer holds.
       const name = branch.querySelector<HTMLElement>("[data-branch-name]");
       const row = name?.parentElement;
       if (!name || !row) return;

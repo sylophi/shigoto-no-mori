@@ -1,13 +1,7 @@
-// Downloads the villager data, every villager's face and profile from
-// Nookipedia, with the app's own downloader (host/lib/VillagerData.ts)
-// into a folder: by default lab/fake-host/villager-data, which the
-// fake host serves (lab/fake-host/villagerData.ts). The folder is
-// gitignored: the data never enters the repo. Run again, it resumes a
-// stopped download and leaves a finished one alone. Also the way to try
-// the real download by hand, into a scratch folder. It runs under Bun,
-// which resolves the app modules it imports as the bundler does.
-//
-// Run: pnpm villagers:fetch [folder]
+// Downloads the villager data with the app's own downloader, by default
+// into the fake host's gitignored folder. Runs under Bun, which resolves
+// the app modules as the bundler does.
+//   pnpm villagers:fetch [folder]
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";

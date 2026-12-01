@@ -1,4 +1,3 @@
-// Standard input read to its end, as text, the same way on every OS.
 // At a terminal the reader takes the fd held for it (stdinFd.ts).
 import * as Effect from "effect/Effect";
 import * as Stdio from "effect/Stdio";

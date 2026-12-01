@@ -1,8 +1,3 @@
-// A host module's handlers as the layer the device link and the loopback
-// serve it from (DeviceLink.ts): each call run on the host's graph as it
-// is when the call comes, failing as the contract error it is or as
-// RemoteCallError (hostCallFailure). Which calls a peer reaches is the
-// link's group's to say, and its gates' (link.ts).
 import {
   annotation,
   Busy,
@@ -34,18 +29,13 @@ import { recordProjectActionUsage } from "@host/lib/projects/usage";
 import type { HostServices } from "@host/process/services";
 import { boundedMessages } from "./boundedMessages";
 
-// The graph's services, once the root has them: a call or a view that
-// comes first waits for them, and is refused if the graph failed.
 export class HostGraph extends Context.Service<
   HostGraph,
   Effect.Effect<Context.Context<HostServices>, CallFailure>
 >()("sm/host/HostGraph") {}
 
-// The calls that change code (a peer needs the grant for them), which
-// run only while no data-folder move can start.
 const changesCode: ReadonlySet<string> = new Set(GRANTS.changeCode.calls);
 
-// The caller as a handler reads it, until the handlers read LinkPeer.
 const contextOf = (peer: LinkPeer["Service"]): HandlerContext => ({
   connection: peer.closed,
   callerDeviceId: peer.deviceId,
@@ -53,8 +43,6 @@ const contextOf = (peer: LinkPeer["Service"]): HandlerContext => ({
   notifier: (module, key) => (push) => peer.notify(module, key, push),
 });
 
-// The sidebar's usage sorts rank the payload's project, and reorder
-// live on the push.
 const bumpUsage = (payload: unknown) =>
   Effect.flatMap(recordProjectActionUsage(payload), (projectId) =>
     projectId === null
@@ -62,8 +50,6 @@ const bumpUsage = (payload: unknown) =>
       : HostPushes.push(projectsContract, "usageBumped", { projectId }),
   );
 
-// What a module's handlers are to a listener: the handlers of its
-// group's calls, read off the graph per call.
 export type HandlerLayer = Layer.Layer<Rpc.Handler<string>, never, HostGraph>;
 
 type Invoke = (
@@ -72,15 +58,11 @@ type Invoke = (
 ) => Effect.Effect<unknown, unknown, HostServices>;
 type View = (input: unknown) => Stream.Stream<unknown, unknown, HostServices>;
 
-// A module's invokes and its views, served wherever a listener's group
-// carries their calls.
 export const handlers = <M extends ContractModule>(
   module: M,
   invokes: NoInfer<EffectHandlers<M, HandlerContext, HostServices>>,
   views?: NoInfer<ViewHandlers<M, HostServices>>,
 ): HandlerLayer => {
-  // Typed per call above, read here by key: the group's decode of each
-  // payload is the check.
   const byKey = { ...invokes, ...views } as Record<string, Invoke | View>;
   const served = callsOf(module).filter(
     (call) => !isPush(call) && byKey[keyOf(call)] !== undefined,
@@ -113,10 +95,8 @@ export const handlers = <M extends ContractModule>(
                   ? Effect.forkIn(bumpUsage(payload), scope)
                   : Effect.void,
               ),
-              // The engine reads the store as a given, so a write the
-              // store refuses (a data-folder move holding it still, a
-              // full disk) ends the call as a defect, which crosses in
-              // the store's words.
+              // Engine store errors surface as defects. Convert them to
+              // failures so callers see the store error.
               Effect.catchDefect((defect) =>
                 storeErrorOf(defect) === undefined
                   ? Effect.die(defect)

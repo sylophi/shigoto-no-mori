@@ -1,7 +1,5 @@
-// What the command switch ("Allow control from other devices") hands to
-// the account's other devices: each line the switch's panel shows, and
-// the calls it covers. A remote gated call names its line in its Grant
-// annotation (contract.ts), next to its other annotations.
+// A remote gated call names its line here in its Grant annotation
+// (contract.ts).
 export const GRANTS = {
   runCommands: {
     title: "Run commands as you",

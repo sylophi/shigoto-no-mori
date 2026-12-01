@@ -47,7 +47,6 @@ export const scriptsContract = defineContract(
   view("watch", VoidSchema, RunningScriptsSchema, gatedBy("runCommands")),
   // Payload-free: the list read is cheap.
   push("changed", VoidSchema, { remote: true }),
-  // Its output so far, then every event as if this window had started it.
   // Gated: a run's output is as private as its terminal.
   invoke(
     "attach",

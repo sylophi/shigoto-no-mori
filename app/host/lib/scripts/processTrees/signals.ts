@@ -1,6 +1,5 @@
-// Process groups and signals, on a Mac and on Linux: a signal goes to
-// the process (its group, when it leads one) and to the descendants
-// still reachable by their ppid (one that called setsid() and left the
+// A signal goes to the process (its group, when it leads one) and to
+// descendants still reachable by ppid (one that called setsid() left the
 // group).
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -30,11 +29,8 @@ export const makeSignals = Effect.gen(function* () {
       }),
     );
 
-  // The same for a process that leads no group of its own: a lifecycle
-  // script the engine ran shares the host's group (a terminal's Ctrl-C
-  // must reach the whole tree), so stopping it means the pid and its
-  // descendants, never the group, which would take the host down
-  // mid-lifecycle.
+  // A lifecycle script shares the host's group (a terminal's Ctrl-C must reach
+  // the whole tree), so signalling the group would take the host down.
   const signalPidTree = (pid: number, signal: NodeJS.Signals) =>
     descendantPids(pid).pipe(
       Effect.map((descendants) => {
@@ -50,10 +46,8 @@ export const makeSignals = Effect.gen(function* () {
 
   return {
     stop: Effect.fn("ProcessTrees.stop")(function* (tree: Tree, stop: Stop) {
-      // A stopped group is down once it is empty, not once its leader
-      // exits: a runner the stop ends can leave a child in it that
-      // ignores the stop, which launchd would adopt. The pid can't name
-      // another group while this one has a member. A hangup leaves what
+      // A stopped group is down once empty, not once its leader exits: a child
+      // that ignores the stop would be adopted by launchd. A hangup leaves what
       // outlives it, as a closed terminal does.
       const down =
         tree.ownGroup && stop.how === "stop"
@@ -77,16 +71,15 @@ export const makeSignals = Effect.gen(function* () {
       );
       return false;
     }),
-    // A group gets its SIGTERM at once, not after `ps` answers:
-    // descendants that escaped it via setsid() get reparented, same as
-    // if we hadn't signaled at all.
+    // SIGTERM to the group at once, not after ps answers: descendants that
+    // escaped via setsid() get reparented anyway.
     stopNow: Effect.fn("ProcessTrees.stopNow")((tree: Tree) =>
       tree.ownGroup
         ? Effect.sync(() => safeKill(-tree.pid, "SIGTERM"))
         : signalPidTree(tree.pid, "SIGTERM"),
     ),
-    // The session's end hung up on its group, and node-pty closes the
-    // PTY once the shell's output has drained.
+    // The session's end hung up on its group, and node-pty closes the PTY once
+    // output drains.
     release: () => Effect.void,
   };
 });

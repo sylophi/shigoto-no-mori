@@ -1,24 +1,3 @@
-// Durable proof that a worktree move or removal killed at any step is
-// finished or undone by the next start (the commit points in
-// packages/engine/README.md, and the engine's src/worktrees/moving.ts
-// and removing.ts). The terminal sm runs each workflow, held at one
-// step by wrappers over git, cp and rmdir
-// (packages/engine/test/lib/stopAt.ts) and killed there with SIGKILL,
-// as a crash would. Then:
-//   - the app's start (the host's engine, whose start resumes the moves)
-//     on one data dir, and `sm doctor --fix` on another, leave each moved
-//     worktree where git lists it, whole, with its auto-pull mark and
-//     title under the id it has there, no partial copy and no record of
-//     the move;
-//   - a move killed before git moved it is undone, one killed after is
-//     finished, the copy across volumes (git's refusal faked) included;
-//   - a removal killed after git removed the checkout leaves nothing a
-//     worktree made later at the same path takes over;
-//   - the migration's move of a 2.x data dir's worktrees into wt/,
-//     killed at each step, is finished by the next run, each worktree's
-//     mark and title carried.
-//
-// Run: pnpm test interrupted-workflows.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import {
@@ -62,9 +41,7 @@ type Case = {
   readonly name: string;
   readonly stop: (to: string, from: string) => Stop;
   readonly crossVolume?: boolean;
-  // Where git lists the worktree once the next start is through.
   readonly ends: "from" | "to";
-  // Killed past the commit, so no record of the move is left.
   readonly committed?: boolean;
 };
 
@@ -117,10 +94,8 @@ const MOVES: ReadonlyArray<Case> = [
   },
 ];
 
-// The steps cut here. sm on Windows copies a tree and removes a folder
-// in its own process, with no cp or rmdir to hold, so there only the
-// steps at git are (the engine's Worktrees.interrupt holds the others in
-// its process).
+// sm on Windows copies and removes in its own process, with no cp or rmdir
+// to hold, so there only the git steps are cut.
 const CUT =
   process.platform === "win32"
     ? MOVES.filter((cut) => cut.stop("", "").tool === "git")
@@ -141,9 +116,8 @@ const decodeReport = Schema.decodeUnknownSync(
   Schema.Struct({ checks: Schema.Array(Schema.Struct({ id: Schema.String })) }),
 );
 
-// Every process on `pid`'s console, ended. On Windows the engine runs
-// each command on a console of its own, which the held wrapper and the
-// sleep it runs share: Git Bash runs the sleep with its parent gone.
+// On Windows the engine runs each command on its own console, and Git Bash
+// runs the held sleep with its parent gone.
 function endConsoleOf(pid: number | undefined) {
   const rows = processTable();
   const host = pid === undefined ? undefined : rows.get(pid)?.console;
@@ -161,8 +135,8 @@ function endConsoleOf(pid: number | undefined) {
   ]);
 }
 
-// The moves on record in `dataDir`, each beside the live process its pid
-// names now, so a record read as still running shows why.
+// Each beside the live process its pid names now, so a record read as still
+// running shows why.
 async function movingRecords(dataDir: string) {
   const db = new DatabaseSync(join(dataDir, "store.db"), { readOnly: true });
   const records = db
@@ -180,7 +154,6 @@ async function movingRecords(dataDir: string) {
   );
 }
 
-// A data dir for one recovery path, the terminal sm on it.
 function dataDirFor(label: string) {
   const root = tempDir(`sm-cut-${label}-`, track);
   const dataDir = join(root, "data");
@@ -191,7 +164,6 @@ function dataDirFor(label: string) {
     const { docs } = await sm("worktrees", "list", "-p", project);
     return decodeRows(docs.at(-1));
   };
-  // Runs sm held at `stop`, kills its whole process group there.
   const killedAt = async (args: string[], stop: Stop, crossVolume = false) => {
     const mark = join(root, `held-${Date.now()}`);
     const child = own(
@@ -212,7 +184,6 @@ function dataDirFor(label: string) {
     const exited = new Promise<void>((resolve) =>
       child.once("exit", () => resolve()),
     );
-    // The wrapper's pid, once it has written it whole.
     const held = () =>
       existsSync(mark) ? pidIn(readFileSync(mark, "utf8")) : undefined;
     await waitFor(
@@ -225,8 +196,6 @@ function dataDirFor(label: string) {
       endConsoleOf(held());
     } else {
       if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
-      // The engine runs each command in a process group of its own,
-      // which the held wrapper is in.
       const group = pidIn(
         execFileSync("ps", ["-o", "pgid=", "-p", String(held())], {
           encoding: "utf8",
@@ -240,7 +209,6 @@ function dataDirFor(label: string) {
   return { root, dataDir, sm, runCli, rows, killedAt };
 }
 
-// A project with one worktree, marked and titled, its files committed.
 async function projectWithFox(
   place: ReturnType<typeof dataDirFor>,
   name: string,
@@ -282,8 +250,8 @@ async function cutMoves(place: ReturnType<typeof dataDirFor>): Promise<Cut[]> {
   for (const [index, cut] of CUT.entries()) {
     const project = `p${index}`;
     const { fox } = await projectWithFox(place, project);
-    // A rename, so the worktree stays managed, which an external one's
-    // title isn't shown for.
+    // A rename, so the worktree stays managed: an external one's title isn't
+    // shown.
     const to = join(dirname(fox.path), "vixen");
     await place.killedAt(
       ["worktrees", "move", "fox", to, "-p", project],
@@ -331,8 +299,6 @@ async function assertRecovered(
   );
 }
 
-// A removal killed after git removed the checkout, and a worktree made
-// at its path after the next start.
 async function cutRemoval(place: ReturnType<typeof dataDirFor>) {
   await projectWithFox(place, "gone");
   await place.killedAt(["worktrees", "rm", "fox", "-p", "gone", "-f"], {
@@ -343,7 +309,6 @@ async function cutRemoval(place: ReturnType<typeof dataDirFor>) {
 }
 async function assertRemovalLeftNothing(place: ReturnType<typeof dataDirFor>) {
   assert.ok(!(await place.rows("gone")).some((row) => row.name === "fox"));
-  // The kill came before the branch went, which stays as a branch.
   await place.sm(
     "worktrees",
     "create",
@@ -397,8 +362,6 @@ it("`sm doctor --fix` finishes or undoes each move a crash cut short", async () 
   await assertRemovalLeftNothing(place);
 }, 300_000);
 
-// A 2.x data dir with worktrees a and b under its managed root, a marked
-// and titled under its v2 id, which `sm doctor --fix` migrates.
 async function v2DataDir(place: ReturnType<typeof dataDirFor>) {
   const repo = join(place.root, "repo");
   git(place.root, "init", "-q", "-b", "main", repo);

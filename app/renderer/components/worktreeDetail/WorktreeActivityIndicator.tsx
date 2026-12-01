@@ -7,8 +7,6 @@ import { useProjectGitFetching } from "@/hooks/git/useProjectGitFetching";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { WorktreeActivityIndicatorView } from "@shigomori/ui/views/worktreeDetail/WorktreeActivityIndicatorView.tsx";
 
-// The page's one refresh (WorktreeActivityIndicatorView), spinning
-// through whatever the page is waiting on.
 export function WorktreeActivityIndicator({
   worktree,
 }: {
@@ -20,10 +18,8 @@ export function WorktreeActivityIndicator({
   const spinning = useDelayedFlag(label !== null);
   const tip = spinning ? label : null;
   const refresh = () => {
-    // A peer's lists are its host's views, which follow its fetches,
-    // and the fetch is a mutating call it may refuse: there the click
-    // re-asks for the PR alone. A failed fetch leaves the lists
-    // as they were, which the next sweep catches up.
+    // A peer's fetch is a mutating call it may refuse, and its lists follow its
+    // own fetches, so there the click re-asks for the PR alone.
     if (!remote) {
       api
         .run(api.git.fetchProject({ projectId: worktree.projectId }))
@@ -56,10 +52,6 @@ function useActivityLabel(worktree: Worktree): string | null {
   });
   const gitFetching = useProjectGitFetching(worktree.projectId);
 
-  // Priority order matches the order users care about: the project-
-  // wide fetch is the most "happening", then per-worktree state, then
-  // the PR and branches. When more than one is in flight, drop the
-  // specificity and just say "Refreshing…".
   const active: string[] = [];
   if (gitFetching) active.push("Fetching refs…");
   if (pullRequestFetching > 0) active.push("Refreshing the pull request…");

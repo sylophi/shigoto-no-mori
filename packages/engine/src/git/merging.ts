@@ -1,10 +1,3 @@
-// Git's merges: bringing another branch's work into a worktree's
-// branch, the four ways git has (a merge commit, a fast-forward, a
-// squash into one new commit, or the branch's own commits replayed on
-// top), and the preview that says beforehand how far apart the two are
-// and which files would conflict. A merge, squash or rebase that
-// conflicts stops there, for the Changes tab to settle and the banner
-// to continue or abort (operation.ts).
 import type {
   IntegrateMethod,
   MergePreview,
@@ -35,9 +28,8 @@ export const makeMerging = ({
     const { readOperation, refuseMidOperation, gitDir, hasStagedChanges } =
       operation;
 
-    // `countsOnly` leaves out the merge's conflicts and the incoming
-    // subject, for a move that makes no merge (a hard reset): the trial
-    // merge is the slow part.
+    // `countsOnly` skips the trial merge, the slow part, for a move that
+    // makes no merge (a hard reset).
     const readMergePreview = Effect.fn("Git.readMergePreview")(function* (
       worktree: string,
       ref: string,
@@ -48,10 +40,8 @@ export const makeMerging = ({
         [
           countCommits(worktree, [`HEAD..${target}`]),
           ownCommitCounts(worktree, target),
-          // The tree a merge would make, then the paths it left
-          // conflicted. Exit 1 on a conflict, so read leniently.
-          // Unrelated histories fail outright, and the merge itself says
-          // why.
+          // Exit 1 on a conflict, so read leniently. Unrelated histories
+          // fail outright, and the merge itself says why.
           countsOnly
             ? Effect.succeed("")
             : runLenient(worktree, [
@@ -88,11 +78,8 @@ export const makeMerging = ({
       } satisfies MergePreview;
     });
 
-    // Runs the move and reads a failure that left git waiting on the
-    // user (a merge or rebase on conflicts, a squash's conflicted files)
-    // as a stop rather than an error. Its callers refuse first while git
-    // already waits, so the stop found is this move's. Anything else,
-    // git's refusal over local edits in the way above all, still fails.
+    // Its callers refuse first while git already waits, so the stop found
+    // is this move's.
     const stopsOnConflict = (worktree: string, args: readonly string[]) =>
       run(worktree, args).pipe(
         Effect.as(false),
@@ -107,9 +94,6 @@ export const makeMerging = ({
         ),
       );
 
-    // A plain merge of `ref`, left stopped on its conflicts: the way on
-    // from a sync, from the primary branch or the upstream, that
-    // conflicts. Whether it stopped.
     const mergeKeepingConflicts = Effect.fn("Git.mergeKeepingConflicts")(
       function* (worktree: string, ref: string) {
         return yield* withIndexLock(
@@ -129,9 +113,6 @@ export const makeMerging = ({
       },
     );
 
-    // Whether it stopped on conflicts. A squash commits with `message`
-    // once its changes are in, the message kept in SQUASH_MSG for the
-    // continue to commit with where the commit can't be made yet.
     const mergeBranch = Effect.fn("Git.mergeBranch")(function* (input: {
       readonly worktree: string;
       readonly ref: string;

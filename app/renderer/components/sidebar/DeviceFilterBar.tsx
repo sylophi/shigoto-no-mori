@@ -1,5 +1,3 @@
-// The device filter above the forest (DeviceFilterBarView), narrowing
-// both views to the picked machine.
 import {
   ALL_DEVICES,
   DeviceFilterBarView,

@@ -1,15 +1,3 @@
-// Continuous worktree mirroring, renderer side. The list is
-// host-scoped (a device's mirrors and the streams it serves are its
-// own facts): each device's is its host's view (mirror:watch), streamed
-// as an atom, the scope's device's and every other host's alike. A mirror
-// runs on the device holding the original: the start is a send plus a
-// mirror on that device's daemon, this machine's for "Mirror to", the
-// peer's for "Mirror here" (asked through this device's startFrom,
-// which this device's own switches must let in). The controls (stop,
-// pause, resume, the ignore rule) go to the device RUNNING the session
-// through the scope they are mounted under, which is that device's: its
-// own page, or the far end's page re-scoped to it
-// (useWorktreeMirrorLinks).
 import {
   type MirrorPair,
   type WorktreeAt,
@@ -71,7 +59,6 @@ const EMPTY: MirrorListResult = {
   starting: [],
 };
 
-// A device's mirror picture, as its host streams it.
 const mirrorsAtom = Atom.family((deviceId: string) =>
   hostViewAtom({
     deviceId,
@@ -79,24 +66,15 @@ const mirrorsAtom = Atom.family((deviceId: string) =>
   }),
 );
 
-// One device's list: nothing is read for a device with no host behind
-// it (a peer never seen with a session, the web client's own scope).
 function useDeviceMirrors(deviceId: string, live: boolean) {
   return useView(live ? mirrorsAtom(deviceId) : null).data;
 }
 
-// The scoped device's mirror picture.
 export function useMirrors(): MirrorListResult {
   const { deviceId, hasHost } = useHostScope();
   return useDeviceMirrors(deviceId, hasHost) ?? EMPTY;
 }
 
-// Why this machine can't start a mirror of one of its worktrees right
-// now ("Mirror to…"), or undefined when it can. The session runs on
-// the local daemon, so this reads this device's list whatever the
-// scope, and disables the button instead of letting the click end in
-// the host's refusal. A list not read yet blocks nothing: the refusal
-// still stands behind it.
 export function useLocalMirrorBlocker(): string | undefined {
   const localDeviceId = useApi().deviceId;
   const hasLocalHost = useHasLocalHost();
@@ -106,9 +84,6 @@ export function useLocalMirrorBlocker(): string | undefined {
     : mirrorEngineBlocker(list.daemon, undefined, list.daemonFailure);
 }
 
-// The same for "Mirror here" on a peer's page, whose session runs on
-// that peer (the scope): this device's switches must let the peer in,
-// and its daemon must be up. A switch not read yet blocks nothing.
 export function useMirrorHereBlocker(peerLabel: string): string | undefined {
   const { deviceId, hasHost } = useHostScope();
   const list = useDeviceMirrors(deviceId, hasHost);
@@ -125,8 +100,6 @@ export function useMirrorHereBlocker(peerLabel: string): string | undefined {
   );
 }
 
-// The switch that is off on the device holding a mirror's copy
-// (copySwitchOff), and that device as the words name it.
 export function useCopyOff(
   deviceId: string | undefined,
 ): { device: string; off: CopySwitchOff } | undefined {
@@ -146,22 +119,9 @@ export function useCopyOff(
   return off === undefined ? undefined : { device, off };
 }
 
-// Every mirrored pair as the views fold it, off every host's list. A
-// session on its runner pairs the runner's original with the copy,
-// starting or not: a paused or disconnected one serves no stream, so
-// the served set alone would unfold the pair exactly while it needs
-// attention. A stream the copy's host serves pairs the copy with its
-// original, when the runner named it, so the pair holds while the
-// runner's list is unread. The kept side is this machine's when it
-// holds one: what a window here reads as the pair's row is its own
-// worktree. One holding neither side (the web client, a pair between
-// two peers) reads the side whose device can be reached, so a sleeping
-// machine's faded row doesn't stand for a live copy, and the original
-// when both or neither can.
 export function useMirrorPairs(): MirrorPair[] {
   const thisDeviceId = useApi().deviceId;
   const hosts = useEveryHostMirrors();
-  // Off the registry the rows' badges read (useDeviceBadges).
   const reachable = new Set(
     usePeers()
       .filter((device) => deviceStatusView(device.status).reachable)
@@ -204,15 +164,6 @@ export function useMirrorPairs(): MirrorPair[] {
 
 const hostsMirrorsAtom = viewsOf((deviceId) => mirrorsAtom(deviceId));
 
-// Every other host's mirror picture, projected by `select`: this
-// machine's (when the scope is a peer's) and every peer that hosts
-// projects. The scoped device's own list is useMirrors. A peer with no
-// session up (asleep, or still dialing) keeps its last list while its
-// view is asked again: the mirror it runs is still there as far as
-// anyone here can know, and dropping it would make its copy here read
-// as unmirrored exactly while its runner is away (the pair unfolded,
-// the start buttons back, no way to see the mirror). The session's own
-// state is the runner's last word, which the surfaces say is stale.
 function useOtherHostMirrors<T>(
   exceptDeviceId: string | undefined,
   select: (list: MirrorListResult, deviceId: string) => T,
@@ -243,9 +194,6 @@ function useOtherHostMirrors<T>(
   });
 }
 
-// Every host's mirror picture, this machine's included, for the Live
-// page and the sidebar's Live mark: the same views as the others above,
-// with no device left out.
 export function useEveryHostMirrors(): {
   deviceId: string;
   api: HostApi | undefined;
@@ -254,55 +202,27 @@ export function useEveryHostMirrors(): {
   return useOtherHostMirrors(undefined, (list) => list);
 }
 
-// Where a side of a mirror is: its worktree, in its project.
 export type MirrorCopyAt = { projectId: string; worktreeId: string };
 
-// A mirror the worktree is part of, seen from its page: the device
-// that RUNS it (where the controls go), the other party as this page
-// sees it, and the session document, which is the runner's. The
-// session is absent while only the stream this device serves says a
-// peer mirrors the worktree (the runner's list not yet read, or an
-// older runner whose list a peer cannot read).
 export type WorktreeMirrorLink = {
   runnerDeviceId: string;
-  // Undefined while the runner is a peer with no session up: nothing
-  // to drive the session through, and the session is its last word.
   runnerApi: HostApi | undefined;
   otherDeviceId: string;
-  // The other device's copy of the worktree, where its page is. Off
-  // the session, so undefined while only a served stream says so (a
-  // stream names the peer's worktree but not its project).
   otherCopy: MirrorCopyAt | undefined;
   session: MirrorSession | undefined;
-  // The runner's engine, as its list last said (a restarting engine
-  // lists its last sessions).
   engine: MirrorDaemonStatus;
-  // Why a failing engine last stopped.
   engineFailure?: string;
 };
 
-// The mirrors a worktree is part of, seen from its page on whichever
-// device: the session the scoped device runs ON it (it is the
-// original), and one link per other device running a session AGAINST
-// it (it is the copy), whose session lives on that device. Those are found off every connected device's list, not off
-// the streams the scoped device serves: a paused or disconnected
-// session serves no stream, and that is exactly when the far end
-// wants to resume it. A page at the far end of a mirror gets its
-// controls this way: the manage dialog mounts under the runner's
-// scope, and the same hooks that drive a local session drive the
-// peer's.
+// Scans other hosts' sessions rather than just served streams because paused or
+// disconnected sessions serve no stream.
 export function useWorktreeMirrorLinks(
   worktree: Worktree,
 ): WorktreeMirrorLink[] {
   const scope = useHostScope();
   const { sessions, serving: served, daemon, daemonFailure } = useMirrors();
-  // The session this device runs ON the worktree (it is the original of
-  // a copy made on a peer), and the streams this device serves FROM it
-  // (it is a peer's copy).
   const own = sessions.find((s) => s.localWorktreeId === worktree.id);
   const serving = served.filter((s) => s.worktreeId === worktree.id);
-  // A peer's page read off its cache while it is away: its own session
-  // is its last word too.
   const runnerApi = useLiveApi(scope.deviceId);
   const others = useOtherHostMirrors(scope.deviceId, (list) => {
     const session = list.sessions.find(
@@ -359,15 +279,6 @@ export function useWorktreeMirrorLinks(
   return links;
 }
 
-// Start a mirror, driven by the mirror dialog: a send and the session
-// opened on top, on the device holding the original. "Mirror to…"
-// sends one of this device's. "Mirror here" runs this device's
-// mirror:startFrom, which asks the peer the dialog is scoped to, which
-// holds the original, to send it here, the clone place (when this
-// device has no checkout) in this device's terms. The dialog's last
-// step is the report, so no toast here. Refusals surface centrally.
-// Either start is a move this device runs, so the cancel is the
-// ordinary one, which startFrom forwards to the peer running the send.
 export function useStartMirror(move: Move) {
   const api = useApi();
   return useMoveMutation(move, {
@@ -397,8 +308,6 @@ export function useStartMirror(move: Move) {
   });
 }
 
-// The mirror's thread of events (mirror:history), a request read
-// through the scope and re-read on a slow beat while it is on screen.
 export function useMirrorHistory(localWorktreeId: string) {
   const { api, keys } = useHostScope();
   return useQuery<readonly MirrorEvent[]>({
@@ -411,9 +320,6 @@ export function useMirrorHistory(localWorktreeId: string) {
   });
 }
 
-// Changing what a running mirror leaves out, on the device running it
-// (the scope's, see useMirrorControls). The list refreshes off the
-// daemon's snapshot.
 export function useSetMirrorIgnores() {
   const { api } = useHostScope();
   return useMutation({
@@ -425,24 +331,14 @@ export function useSetMirrorIgnores() {
   });
 }
 
-// The session's controls, on the device running it: the scope these
-// are mounted under (the manage dialog re-scopes itself to the runner,
-// so a page at the far end drives the session through the peer). The
-// list refreshes off that daemon's own state snapshot.
 export function useMirrorControls() {
   const page = useApi();
   const localDeviceId = page.deviceId;
   const { api } = useHostScope();
   const queryClient = useQueryClient();
   const registry = useRegistry();
-  // Stop removes the copy with the session: the runner's peer, the
-  // session's remote side, which may be this machine. A copy here the
-  // renderer forgets the way a delete does. A copy elsewhere is that
-  // device's view to refresh.
-  // The outcome is said here and not by the dialog, which may be gone
-  // by then: the session leaves the list (and the dialog with it) as
-  // the copy goes. A refusal for want of confirmation is the dialog's
-  // to show, in place, beside what it would take.
+  // Toasts live here because the dialog unmounts as soon as the session leaves
+  // the list.
   const stop = useMutation({
     mutationFn: ({
       session,
@@ -450,10 +346,8 @@ export function useMirrorControls() {
     }: {
       session: MirrorSession;
       force?: boolean;
-      // The copy's device by name, for the words.
       copyName: string;
     }) => {
-      // Its copy going is the mirror stopping, not its villager leaving.
       quietVillagerMoves([session.worktreeId]);
       return api.run(api.mirror.stop({ session: session.session, force }));
     },
@@ -475,7 +369,6 @@ export function useMirrorControls() {
       notifyError("Couldn't stop mirroring", error);
     },
     onSettled: (result, error, { session }) => {
-      // A copy that stayed was still the mirror stopping.
       if (error !== null && !isMirrorCopyStayed(error)) return;
       const removed = error === null && result?.removedCopy !== false;
       if (removed && session.deviceId === localDeviceId) {

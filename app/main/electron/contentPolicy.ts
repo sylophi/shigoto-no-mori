@@ -1,11 +1,5 @@
-// The window's Content-Security-Policy, sent with everything the
-// renderer scheme serves (main/electron/clerk.ts). The page holds the
-// loopback's token, which runs scripts and terminals on this machine,
-// so what may run in it is the bundle and Clerk's script alone: no
-// inline script, no eval, and nothing to connect to but the loopback
-// and Clerk. The web client's policy (vercel.json) is the model. A dev
-// build serves through vite, whose client and React's refresh preamble
-// are inline and whose updates arrive over a socket of its own.
+// Renderer CSP. Tight because the page holds the loopback token. Dev relaxes
+// script and ws for Vite.
 
 import { GITHUB_IMAGE_HOSTS } from "@shigomori/contracts/predicates/imageHosts";
 
@@ -15,17 +9,13 @@ export function rendererContentPolicy(options: {
 }): string {
   const clerk =
     options.clerkHost === null ? [] : [`https://${options.clerkHost}`];
-  // Clerk's bot check, on a sign-up it asks one of.
+  // Cloudflare Turnstile used by Clerk sign-up.
   const challenges = "https://challenges.cloudflare.com";
   const dev = (...sources: string[]) => (options.dev ? sources : []);
   const directives: Record<string, readonly string[]> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", ...clerk, challenges, ...dev("'unsafe-inline'")],
     "style-src": ["'self'", "'unsafe-inline'"],
-    // Clerk's avatars, and a description's images from GitHub. One on a
-    // project's remote's host comes as a data: URL its device read
-    // (projects:remoteImage), as in the web client, whose policy is
-    // static.
     "img-src": [
       "'self'",
       "data:",
@@ -34,11 +24,9 @@ export function rendererContentPolicy(options: {
         `https://${host}`,
         `https://*.${host}`,
       ]),
-      // Where github.com/user-attachments/assets/<id> redirects a reader
-      // GitHub doesn't know: the policy holds redirects too.
+      // Redirect target for github.com/user-attachments/assets/<id>.
       "https://github-production-user-asset-6210df.s3.amazonaws.com",
     ],
-    // The files page's video and audio, read whole into data: URLs.
     "media-src": ["'self'", "data:"],
     "font-src": ["'self'", "data:"],
     "connect-src": [

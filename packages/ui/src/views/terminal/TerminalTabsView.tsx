@@ -1,9 +1,3 @@
-// A row of terminal tabs over the picked one's body: each tab its
-// label and a close, a new terminal at the row's end, and the drawer's
-// pop-out, dock switch and hide after that. Left and right arrows move
-// the pick, as tabs do. The row and the body are one surface, the card. The
-// picked tab's body may put a control of its own at the row's end
-// (TerminalTabToolbar).
 import { createContext, use, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Tabs } from "@base-ui/react/tabs";
@@ -24,9 +18,8 @@ import { cn, dragRegion } from "../../lib/utils.ts";
 
 const ToolbarSlot = createContext<HTMLElement | null>(null);
 
-// Controls the picked tab's body shows in the tab row, before the hide.
-// A portal, since their state is the body's (a script console's run),
-// and the body is rendered inside the tabs rather than around them.
+// A portal, since the state is the body's (a script console's run) and the
+// body renders inside the tabs.
 export function TerminalTabToolbar({ children }: { children: ReactNode }) {
   const slot = use(ToolbarSlot);
   return slot === null ? null : createPortal(children, slot);
@@ -55,21 +48,15 @@ export function TerminalTabsView({
   selectedId: string | null;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
-  // Absent where no terminal can be opened.
   onNew?: () => void;
-  // Docked at the side rather than the bottom, and the switch to the
-  // other.
   side?: boolean;
   onDock?: () => void;
-  // Moves the tabs to a window of their own. Desktop only.
   onPopOut?: () => void;
   onHide?: () => void;
-  // The row is a window's title bar, on the traffic lights' line.
   titleBar?: boolean;
-  // What shows in place of the tabs' bodies while none can be shown (a
-  // peer that takes no commands from here).
+  // Shown in place of the bodies while none can be (a peer that takes no
+  // commands).
   note?: string | null;
-  // The picked tab's body.
   children: ReactNode;
 }) {
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
@@ -85,11 +72,8 @@ export function TerminalTabsView({
       onValueChange={(id: string) => onSelect(id)}
       className="flex h-full min-h-0 flex-col bg-card"
     >
-      {/* Its controls are clear of the window's title-bar drag strip,
-          which the row sits under when docked at the side. As a title
-          bar it clears the traffic lights and centers on them (y=23,
-          main/electron/windows.ts), or the caption buttons and lines up
-          with them, and drags the window. */}
+      {/* Clears the title-bar drag strip when docked at the side. As a title bar
+          it centers on the traffic lights (y=23, main/electron/windows.ts). */}
       <div
         className={cn(
           "relative flex shrink-0 flex-wrap items-center gap-x-2",
@@ -115,8 +99,6 @@ export function TerminalTabsView({
             {tabs.map((tab) => {
               const selected = tab.id === selectedId;
               return (
-                // One pill built from two controls: the pill takes the
-                // hover, and its close shows while it is hovered or picked.
                 <div
                   key={tab.id}
                   data-slot="terminal-tab"

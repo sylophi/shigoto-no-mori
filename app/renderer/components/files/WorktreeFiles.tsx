@@ -28,7 +28,6 @@ import {
   HideIgnoredToggleView,
 } from "@shigomori/ui/views/files/WorktreeFilesView.tsx";
 
-// Kept across worktrees and launches, like the diff's line wrap.
 const HIDE_IGNORED_STORAGE_KEY = "files.hideIgnored";
 
 export function WorktreeFiles() {
@@ -39,10 +38,8 @@ export function WorktreeFiles() {
   return <WorktreeFilesPage worktree={worktree} onBack={goBack} />;
 }
 
-// A worktree's files, browsed read-only: the folder tree in the app
-// sidebar (SidebarTakeover), the picked file filling the page. The
-// pick lives in the route's search (`path`), so a link can open the
-// page on a file.
+// The pick lives in the route's search (`path`), so a link can open the page on
+// a file.
 function WorktreeFilesPage({
   worktree,
   onBack,
@@ -53,16 +50,14 @@ function WorktreeFilesPage({
   const nav = useWorktreeNav();
   const { remote, keys } = useHostScope();
   const queryClient = useQueryClient();
-  // Every read here rides the command grant (worktrees:readFile). Local
-  // is granted by contract, and a verdict in flight counts as granted,
-  // so only a peer that said no gets the note instead of the tree.
+  // A verdict in flight counts as granted, so only a peer that said no gets
+  // the note instead of the tree.
   const { canCommand } = useCommandAccess();
   const deviceLabel = useScopedDeviceLabel();
   const { projectId, id: worktreeId } = worktree;
   const { path } = useSearch({ strict: false }) as { path?: string };
   const selected = path ?? null;
-  // The folders down to a linked file start open, so its row is there
-  // to see. Past that, what is open is the tree's own business.
+  // The folders down to a linked file start open, so its row is there to see.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(selected === null ? [] : ancestorsOf(selected)),
   );
@@ -87,8 +82,7 @@ function WorktreeFilesPage({
     setTreeSheetOpen(false);
     nav.toFiles(projectId, worktreeId, { path: file, replace: true });
   };
-  // Nothing watches plain files, so this is the way to see a change
-  // made while the page sat in front (focus refetches the rest).
+  // Nothing watches plain files (focus refetches the rest).
   const refresh = () => {
     void queryClient.invalidateQueries({
       queryKey: keys.worktreeFolders(projectId, worktreeId),
@@ -112,7 +106,6 @@ function WorktreeFilesPage({
   const hideIgnoredToggle = (
     <HideIgnoredToggleView hidden={hideIgnored} onToggle={toggleHideIgnored} />
   );
-  // Reveal is this machine's Finder, so only a local page offers it.
   const viewer = selected !== null && (
     <FileViewer
       projectId={projectId}
@@ -153,8 +146,7 @@ function WorktreeFilesPage({
         !canCommand ? (
           <FilesNoteView peerNote={peerFilesHiddenNote(deviceLabel)} />
         ) : phone ? (
-          // No width beside the viewer on a phone: the tree is the page
-          // until a file is picked, and a sheet after.
+          // On a phone the tree is the page until a file is picked.
           viewer || (
             <FileTree {...treeProps} className="min-h-0 w-full flex-1" />
           )

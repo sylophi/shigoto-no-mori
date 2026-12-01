@@ -1,9 +1,6 @@
-// The app runs this device's terminals, so on Windows a delete or a
-// move from the terminal asks it to let go of the worktree first (the
-// engine's Holders), but for the app's terminal this process runs in,
-// whose end would end this one. With no app running, nothing holds it,
-// and an app that can't answer leaves the delete or the move as no app
-// would: one that something still holds fails on that.
+// On Windows the app runs this device's terminals, so a delete or move asks it
+// to let go first, except for the terminal this process runs in, whose end
+// would end this one.
 import {
   controlContract,
   TERMINAL_ID_ENV,

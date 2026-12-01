@@ -1,5 +1,3 @@
-// The band over the page while this machine's host is away, and after
-// the shell started it again.
 import { HostBandView } from "../views/hostBand/HostBandView.tsx";
 
 export function HostBandScene() {

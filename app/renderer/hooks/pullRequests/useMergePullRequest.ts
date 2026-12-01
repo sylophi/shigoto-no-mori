@@ -13,12 +13,10 @@ import {
 
 interface MergeVariables {
   projectId: string;
-  // Branch isn't on the wire (gh identifies the PR by number) but the
-  // hook keeps it so the cache write below can find the right query key.
+  // Not on the wire. Kept to find the query key for the cache write.
   branch: string;
   number: number;
   method: MergeMethod;
-  // The PR and every open PR under it in its stack, as one action.
   stack?: boolean;
 }
 
@@ -31,12 +29,8 @@ export function useMergePullRequest() {
       api.run(
         api.githubCli.mergePullRequest({ projectId, number, method, stack }),
       ),
-    // Write what the engine reported before the refetches below land, so
-    // the box flips as the spinner stops: the PR merged, or auto-merge
-    // is armed with the method. A PR a merge queue took reads as it
-    // did until the queue lands it. Not written ahead of the result:
-    // the same click merges or arms depending on GitHub's verdict at
-    // that moment, so only the outcome says which.
+    // Written so the box flips as the spinner stops. Not written ahead: the
+    // same click merges or arms depending on GitHub's verdict at that moment.
     onSuccess: ({ outcome }, { projectId, branch, method }) => {
       if (outcome === "queued") return;
       const key = keys.worktreePullRequest(projectId, branch);
@@ -49,28 +43,22 @@ export function useMergePullRequest() {
       qc.setQueryData<PullRequestDetail | null>(key, next);
     },
     onSettled: (data, _err, { projectId, branch }) => {
-      // The per-project ShigomoriConfig carries the new lastMergeMethod
-      // whichever way the merge went.
+      // The project config carries the new lastMergeMethod either way.
       void qc.invalidateQueries({
         queryKey: keys.shigomoriConfig(projectId),
       });
       if (data?.outcome === "auto-merge") {
-        // Nothing moved on the remote, and the sidebar's slim map
-        // doesn't carry the flag: only this PR's page re-reads.
+        // The sidebar's slim map doesn't carry the flag.
         void qc.invalidateQueries({
           queryKey: keys.worktreePullRequest(projectId, branch),
         });
         return;
       }
-      // A merge moves remote refs and may delete the head branch
-      // (auto-delete). Invalidate everything downstream so the sidebar
-      // dot, sync pill, and merge button all catch up. A failure
-      // re-reads the same, since gh may have merged before erroring.
+      // A failure re-reads the same, since gh may have merged before erroring.
       invalidatePullRequestsForProject(qc, keys, projectId);
       invalidateBranchState(qc, keys, projectId);
     },
-    // The section surfaces failures inline, so a toast on top would be
-    // noise.
+    // The section shows failures inline.
     meta: { silentError: true },
   });
 }

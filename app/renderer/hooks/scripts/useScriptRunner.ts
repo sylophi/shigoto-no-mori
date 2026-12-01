@@ -17,34 +17,20 @@ import { useScriptRuns, useScriptRunState } from "./useScriptRuns";
 
 export interface ScriptRunner {
   key: ScriptKey;
-  // This window's run of the slot, or one the host has that this window
-  // does not hold (started by another window or device, or before a
-  // reload), read as running from the host's list.
+  // Includes a run this window does not hold (another window or device, or
+  // before a reload), read from the host's list.
   state: ScriptRunState;
   busy: boolean;
-  // Whether runs can be dispatched from here. A run is a command, so
-  // on a peer it waits for that device's grant. Locally always true.
+  // On a peer a run waits for that device's command grant.
   canRun: boolean;
-  // Why the run/stop toggle is dead, the tip the UI shows on it: no
-  // grant, or a start while the worktree is still being set up.
   disabledReason: string | undefined;
   start: () => Promise<void>;
-  // Resolves whether the host stopped the run.
   stop: () => Promise<boolean>;
-  // Drops a finished run's log and state (a no-op while it runs).
   clear: () => void;
 }
 
-// Bundles the per-script run state with the start/stop dispatch tied
-// to the correct IPC (lifecycle vs package), on whichever device the
-// host scope names: the run is dispatched over that device's api and
-// its output streams back into that device's store. Lets row/console
-// UIs stay one-liners.
-//
-// A run held elsewhere reads as running here off the host's list, and
-// stops by its id. Its output is only followed (`follow`, attaching
-// this window to the run) where it is shown, the console: a button
-// that only needs to know the run is up costs no stream.
+// Output is only followed (`follow`) where it is shown, so a button that only
+// needs to know the run is up costs no stream.
 export function useScriptRunner(
   worktree: Pick<Worktree, "projectId" | "id">,
   slot: ScriptSlot,
@@ -63,15 +49,14 @@ export function useScriptRunner(
   const listed = runs?.find(
     (run) => scriptKey(run.projectId, run.worktreeId, run.slot) === key,
   );
-  // A run this window holds wins: the list lags a start or a restart
-  // here by the view's next value, and can still name the run before.
+  // A run this window holds wins: the list lags a start or restart here.
   const heldBusy = held.status === "starting" || held.status === "running";
   const elsewhere =
     listed !== undefined && listed.runId !== held.runId && !heldBusy
       ? listed
       : undefined;
-  // An attach the device could not take (its session dropping, say) is
-  // asked again while the console stays on the run.
+  // An attach the device could not take is retried while the console stays on
+  // the run.
   useEffect(() => {
     if (!follow || !canRun || !elsewhere) return;
     let timer: number | undefined;
@@ -87,8 +72,8 @@ export function useScriptRunner(
     };
   }, [follow, canRun, elsewhere, store]);
 
-  // A stop of a run held elsewhere has no record here to say so, so
-  // this one does until the run leaves the list.
+  // A stop of a run held elsewhere has no record here, so this one shows it
+  // until the run leaves the list.
   const [stoppingRunId, setStoppingRunId] = useState<string | null>(null);
   const state: ScriptRunState = elsewhere
     ? {

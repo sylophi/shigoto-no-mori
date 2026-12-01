@@ -1,8 +1,3 @@
-// The inline port editor, for adding a port and for editing a custom
-// one in place: a number and an optional label. It sits where the row
-// is (or will be), so neither act leaves the dialog. Enter submits,
-// Escape cancels, and a number already on the list is refused with the
-// reason rather than silently merged.
 import { KEYS } from "../../../lib/keys.ts";
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -26,8 +21,7 @@ export function PortFormView({
   onDone,
   className,
 }: {
-  // Present when editing an existing custom port, which is then
-  // exempt from the duplicate check against itself.
+  // Exempt from the duplicate check against itself.
   initial?: CustomPort;
   taken: readonly WorktreePort[];
   onSubmit: (entry: CustomPort) => Promise<unknown>;
@@ -38,11 +32,9 @@ export function PortFormView({
   const [label, setLabel] = useState(initial?.label ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The form opens on a click (Add port, Edit), so the number field
-  // takes focus on mount: the click was the intent to type one.
+  // The click that opened the form was the intent to type a number.
   const portField = useRef<HTMLInputElement>(null);
   useEffect(() => portField.current?.focus(), []);
-  // Escape anywhere in the form abandons it.
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "Escape") onDone();
   };

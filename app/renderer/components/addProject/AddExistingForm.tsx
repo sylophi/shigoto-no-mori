@@ -30,16 +30,11 @@ import { isBrowseRow } from "@shigomori/ui/views/shared/BrowseListPartsView.tsx"
 import { useApi } from "@/lib/runtime/pageApi";
 
 interface AddExistingFormProps {
-  // The input value IS the path. Tildified paths are expanded server-side.
-  // Owned by the dialog, so it outlives a change of device.
   query: string;
   setQuery: (value: string) => void;
   addToTerrier: boolean;
-  // Holds the dialog open while it adds.
   setWorking: (working: boolean) => void;
   onClose: () => void;
-  // What the dialog's Escape runs instead of closing. Set while there
-  // is a scan to back out of, null otherwise.
   escapeRef: RefObject<(() => void) | null>;
 }
 
@@ -68,17 +63,13 @@ export function AddExistingForm({
   const inputRef = useRef<HTMLInputElement>(null);
   const terrier = useOffersTerrier() && addToTerrier;
 
-  // Scan flow state.
   const [stage, setStage] = useState<AddExistingStage>("browse");
   const [scanRoot, setScanRoot] = useState<string>("");
   const [scanResults, setScanResults] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkAdding, setBulkAdding] = useState(false);
-  // Which scan is current, so one cancelled mid-flight can't land its
-  // results over the browse stage the user went back to.
+  // Guard against a cancelled scan resolving after returning to browse.
   const scanRun = useRef(0);
-
-  // ---------- Browse mode ----------
 
   const browse = useBrowseState({
     query,
@@ -97,26 +88,22 @@ export function AddExistingForm({
     targetSettled,
     browseUp,
   } = browse;
-  // A folder on disk to scan: listed (it ends in a slash) and anchored,
-  // which a Windows PC's list of drives is not.
+  // Exclude unanchored roots like Windows drive lists.
   const scannable =
     hasTrailingSlash(browseDir) && browse.paths.isFolder(browseDir);
-  // The listed folder as the device resolved it, for matching entries
-  // against registered paths: the typed one may be tildified, a
-  // registered one never is.
+  // Use the resolved path because registeredPaths are never tildified.
   const listedDir = listing ? ensureTrailingSep(listing.path) : null;
 
   const openAdded = useOpenAddedProject();
 
   const addAndOpen = async (path: string) => {
-    // Enter and a row's Add stay live while one is out.
     if (addProject.isPending) return;
     try {
       const project = await addProject.mutateAsync({ path, terrier });
       onClose();
       void openAdded(project.id);
     } catch {
-      // useAddProject surfaces the error via toast.
+      // Surfaced via toast by useAddProject.
     }
   };
 
@@ -130,14 +117,11 @@ export function AddExistingForm({
     try {
       picked = await page.run(page.dialog.pickFolder());
     } catch (err) {
-      // A cancelled dialog resolves to null, so this is a real failure.
       notifyError("Couldn't open the folder picker", err);
       return;
     }
     if (picked) await addAndOpen(picked);
   };
-
-  // ---------- Scan mode ----------
 
   const scanCurrentDir = async () => {
     if (!scannable) return;
@@ -145,8 +129,8 @@ export function AddExistingForm({
     setStage("scanning");
     scanRun.current += 1;
     const run = scanRun.current;
-    // No try here: React Compiler bails on the early return one would
-    // need.
+    // Avoid try/catch here because React Compiler bails on early returns inside
+    // it.
     const results = await scope.api
       .run(scope.api.fs.scanForGitRepos({ path: browseDir }))
       .catch((err: unknown) => {
@@ -155,7 +139,6 @@ export function AddExistingForm({
         }
         return null;
       });
-    // Cancelled meanwhile: its outcome is nobody's.
     if (scanRun.current !== run) return;
     if (results === null) {
       setStage("browse");
@@ -176,9 +159,6 @@ export function AddExistingForm({
     setHighlighted("");
   };
 
-  // Escape backs out of a scan, from wherever focus sits (the panels
-  // have no input to hold it). Browsing leaves the key to the dialog,
-  // which closes.
   const backsOut = stage === "scanning" || stage === "results";
   useEffect(() => {
     escapeRef.current = backsOut ? exitScan : null;
@@ -187,9 +167,6 @@ export function AddExistingForm({
     };
   });
 
-  // Held open while it adds, as a clone and a create are, so neither
-  // Escape nor Back leaves a run that then closes the dialog under a new
-  // path. Undone on unmount too.
   const adding = bulkAdding || addProject.isPending;
   useEffect(() => {
     if (!adding) return;
@@ -210,11 +187,10 @@ export function AddExistingForm({
       try {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential to avoid races on the registry write
         const project = await addProject.mutateAsync({ path, terrier }); // oxlint-disable-line no-await-in-loop -- sequential to avoid races on the registry write
-        // Plain if, not ??=: React Compiler can't lower logical assignment and
-        // bails out the whole component.
+        // Use plain if instead of ??= so React Compiler does not bail out.
         if (firstAddedId === null) firstAddedId = project.id;
       } catch {
-        // Skip individual failures. The user can retry by re-scanning.
+        // Skip individual failures so the rest of the batch can proceed.
       }
     }
     setBulkAdding(false);
@@ -222,17 +198,12 @@ export function AddExistingForm({
     if (firstAddedId) void openAdded(firstAddedId);
   };
 
-  // ---------- Keyboard handling ----------
-
-  // One answer for the ← key, the `..` row and the hint. Anchored only:
-  // a half-typed URL can end in a slash too (the dialog moves it to the
-  // clone once it parses), and going "up" from it would eat the scheme.
+  // Require an anchored path so going up does not strip a half-typed URL
+  // scheme.
   const canBrowseUp = isAnchoredPath(query) && browse.canBrowseUp;
 
   const primaryAction = async () => {
-    // The hint can trail the input (useBrowseState), and a path pasted
-    // and entered at once would scan its parent off a stale "no". ↩
-    // asks for itself then.
+    // Ask now if the debounced hint has not settled yet.
     const isRepo = targetSettled
       ? targetIsGitRepo
       : await throughCancel(() =>
@@ -273,8 +244,6 @@ export function AddExistingForm({
       void bulkAdd();
     }
   };
-
-  // ---------- Render ----------
 
   if (stage === "scanning") {
     return (
@@ -334,8 +303,6 @@ export function AddExistingForm({
       canBrowseUp={canBrowseUp}
       onAdd={(path) => void submit(path)}
       confirmKeys={confirmKeys.label}
-      // The native dialog is this machine's, so it can't pick a folder
-      // on a peer's disk.
       onPickFolder={scope.remote ? undefined : () => void pickViaDialog()}
     />
   );

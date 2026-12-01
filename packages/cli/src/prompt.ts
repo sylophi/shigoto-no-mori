@@ -1,5 +1,3 @@
-// What asks a person at a terminal, never under --json: a question on
-// stderr answered on stdin, or their editor.
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
 import { childEnv } from "@shigomori/engine/processes";
@@ -14,17 +12,14 @@ export const interactive = Effect.map(
     !json && process.stdin.isTTY === true && process.stderr.isTTY === true,
 );
 
-// The editor a person set, $VISUAL before $EDITOR, or "" for none.
 export const terminalEditor = () =>
   process.env["VISUAL"] || process.env["EDITOR"] || "";
 
-// `file` in `editor` at this terminal until it quits: why it failed, or
-// undefined for a clean exit.
 export const runEditor = (editor: string, file: string) =>
   Effect.gen(function* () {
     const shells = yield* Shells.Shells;
-    // In the script shell's environment, which has the tools an editor's
-    // launcher script calls.
+    // The script shell's environment has the tools an editor's launcher script
+    // calls.
     const { env } = yield* shells.script;
     const sh = yield* shells.sh;
     const ran = spawnSync(sh.program, sh.runArgs(`${editor} "$0"`, [file]), {
@@ -42,8 +37,8 @@ export const confirm = (question: string) =>
     const answer = yield* Effect.callback<string | undefined>((resume) => {
       // Stdin's first reader, as a menu's is (stdinFd.ts).
       attachStdin();
-      // A plain line: the terminal stays cooked, so Ctrl-C stops the
-      // command rather than answering no.
+      // The terminal stays cooked, so Ctrl-C stops the command rather than
+      // answering no.
       const lines = createInterface({
         input: process.stdin,
         output: process.stderr,

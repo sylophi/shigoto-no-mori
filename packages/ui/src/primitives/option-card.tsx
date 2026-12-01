@@ -3,9 +3,7 @@ import { Radio } from "@base-ui/react/radio";
 import { Check } from "lucide-react";
 import { cn } from "../lib/utils.ts";
 
-// One choice of a few, drawn as a card: a mark that fills once it is
-// picked, its title, and a line under it. It goes in a Base UI
-// RadioGroup, which carries the roles and the arrow keys.
+// Goes in a Base UI RadioGroup, which carries the roles and the arrow keys.
 export function OptionCard<T>({
   value,
   disabled,

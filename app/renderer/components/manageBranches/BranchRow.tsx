@@ -19,20 +19,15 @@ export function BranchRow({
   name: string;
   worktree: Worktree | undefined;
 }) {
-  // Scope-aware: a peer's checked-out branch opens its worktree under
-  // that device's route.
   const { toWorktree } = useWorktreeNav();
   const rename = useRenameAnyBranch();
   const del = useDeleteBranch();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [editing, setEditing] = useState(false);
 
-  // A safe delete refused for unmerged commits swaps the modal into its
-  // force-delete stage until it closes (sticky, so a transient force
-  // failure doesn't drop back to the safe stage). Any other failure
-  // keeps a plain retry. Close is ignored while a delete is in flight.
-  // The mutation's toast is silenced in favor of the inline banner, so
-  // dismissing mid-delete would swallow the failure entirely.
+  // Sticky, so a transient force failure doesn't drop back to the safe stage.
+  // Close is ignored mid-delete: the mutation's toast is silenced in favor of
+  // the inline banner, so dismissing would swallow the failure.
   const [needsForce, setNeedsForce] = useState(false);
   const closeDelete = () => {
     if (del.isPending) return;

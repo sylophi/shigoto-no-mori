@@ -1,6 +1,3 @@
-// A worktree's uncommitted state as a commit the sync moves can carry:
-// captured on its HEAD under refs/shigomori/dirty/<id>, and applied back
-// onto a checkout of the same commit somewhere else.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -19,8 +16,6 @@ import { splitZ } from "./gitParse.ts";
 export const dirtyRef = (worktreeId: string) =>
   `refs/shigomori/dirty/${worktreeId}`;
 
-// What capture and apply act on: the worktree, and the repository whose
-// refs hold the capture.
 export type DirtyTarget = {
   readonly projectPath: string;
   readonly worktreePath: string;
@@ -41,7 +36,6 @@ export type Applied = {
   readonly changedFiles: number;
 };
 
-// The worktree's HEAD didn't resolve, so there is nothing to capture on.
 export class NoHead extends Schema.TaggedError<NoHead>()("NoHead", {
   cause: Schema.Defect(),
 }) {
@@ -50,8 +44,6 @@ export class NoHead extends Schema.TaggedError<NoHead>()("NoHead", {
   }
 }
 
-// The capture's scratch space couldn't be made: a full disk, or a
-// temporary folder the process may not write.
 export class CaptureFailed extends Schema.TaggedError<CaptureFailed>()(
   "CaptureFailed",
   { reason: Schema.String, cause: Schema.Defect() },
@@ -61,7 +53,6 @@ export class CaptureFailed extends Schema.TaggedError<CaptureFailed>()(
   }
 }
 
-// Why a capture won't go onto the worktree.
 export class ApplyRefused extends Schema.TaggedError<ApplyRefused>()(
   "ApplyRefused",
   {
@@ -125,16 +116,12 @@ export class ApplyRefused extends Schema.TaggedError<ApplyRefused>()(
 export class Dirty extends Context.Service<
   Dirty,
   {
-    // Commits every change, untracked files included, onto HEAD without
-    // touching the index or the files, and keeps it under the
-    // worktree's ref, with what is staged. A clean worktree drops any
+    // Leaves the index and the files as they are. A clean worktree drops any
     // capture it had.
     readonly capture: (
       target: DirtyTarget,
     ) => Effect.Effect<Captured, NoHead | CaptureFailed | Git.GitError>;
-    // The capture's changes back onto the worktree, which must be on
-    // the commit it was taken on, staged and unstaged as they were.
-    // Untracked files come back untracked.
+    // The worktree must be on the commit the capture was taken on.
     readonly apply: (
       target: DirtyTarget,
       options: { readonly force: boolean },
@@ -147,7 +134,6 @@ const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  // What changed between two commits, each path with its status letter.
   const changes = (repo: string, from: string, to: string) =>
     git
       .run(repo, [
@@ -187,9 +173,7 @@ const make = Effect.gen(function* () {
     const parent = (yield* git
       .run(worktreePath, ["rev-parse", "HEAD"])
       .pipe(Effect.mapError((cause) => new NoHead({ cause })))).trim();
-    // A scratch index, so the worktree's own staging stays as it is:
-    // what is staged is a copy of the real one's tree, and everything is
-    // HEAD's tree with `add -A` on top.
+    // A scratch index, so the worktree's own staging stays as it is.
     const { tree, staged } = yield* Effect.scoped(
       Effect.gen(function* () {
         const failed = (cause: PlatformError.PlatformError) =>

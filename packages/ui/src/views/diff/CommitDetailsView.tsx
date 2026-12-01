@@ -24,10 +24,6 @@ import {
 } from "../../primitives/dropdown-menu.tsx";
 import { pluralize } from "@shigomori/contracts/words";
 
-// Under a commit's title on its page: the rest of its message, and what
-// can be done with it, as buttons rather than a menu to find
-// (CommitDetails.tsx says which moves it allows and runs them). A
-// commit only the remote has says so, and only copies.
 export function CommitDetailsView({
   hash,
   description,
@@ -51,9 +47,7 @@ export function CommitDetailsView({
   dialog,
 }: {
   hash: string;
-  // The message past its subject (CommitDescriptionView), once read.
   description: ReactNode;
-  // The upstream, for a commit only it has.
   onlyOn: string | undefined;
   busy: boolean;
   canAmend: boolean;
@@ -62,18 +56,15 @@ export function CommitDetailsView({
   onReword: () => void;
   canSquash: boolean;
   onSquash: () => void;
-  // How many commits an undo takes, when one is allowed.
   undoCount: number | null;
   onUndo: () => void;
   canRevert: boolean;
   onRevert: () => void;
-  // The worktrees it can be copied onto.
   pickTargets: readonly { id: string; branch: string; name: string }[];
   onPick: (worktreeId: string) => void;
   canCommand: boolean;
   onNewWorktree: () => void;
   onHardReset: () => void;
-  // The reword or hard reset dialog, while it is open.
   dialog: ReactNode;
 }) {
   return (
@@ -189,10 +180,8 @@ export function CommitDetailsView({
   );
 }
 
-// The rest of a commit's message. A long one starts cut down to a few
-// lines, faded out at the cut, like a PR's body. Open, it scrolls past a
-// share of the window, since the header it sits in stays put over the
-// diff. CommitDetails measures whether it is cut down.
+// Open, it scrolls past a share of the window, since the header it sits
+// in stays put over the diff.
 export function CommitDescriptionView({
   description,
   expanded,
@@ -203,7 +192,6 @@ export function CommitDescriptionView({
   description: string;
   expanded: boolean;
   onToggle: () => void;
-  // The text runs past its few lines while folded.
   truncated: boolean;
   bodyRef?: Ref<HTMLParagraphElement>;
 }) {
@@ -232,7 +220,6 @@ export function CommitDescriptionView({
   );
 }
 
-// The commit's hash at the row's far end, copied with a click.
 function CopyHashButton({ hash }: { hash: string }) {
   const [copied, copy] = useCopied(hash);
   return (

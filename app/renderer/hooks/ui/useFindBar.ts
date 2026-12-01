@@ -5,19 +5,15 @@ import type {
 } from "@shigomori/ui/views/shared/FindBarView.tsx";
 import { useBinding, useKeymapAction } from "./useKeymap";
 
-// A find bar's state, for a page that shows text (a diff, a file): the
-// find keys open it, or take it back to its field, and its button
-// (`toggle`) opens or closes it. The page finds the matches and draws
-// the bar with their count (`bar`). Off, for a page with no text to
-// find in, the keys pass and the bar stays shut. Another `subject` (the
-// viewer's next file) starts again from its first match.
+// Another `subject` (the viewer's next file) starts again from its first
+// match.
 export function useFindBar(enabled = true, subject?: string) {
   const [opened, setOpen] = useState(false);
   const open = opened && enabled;
   const [query, setQuery] = useState("");
   const [current, setCurrent] = useState(0);
-  // Counts each ask to be shown a match (a step, a new query), for the
-  // page to scroll to it then and not when its text changes.
+  // Counts each ask to be shown a match, so the page scrolls then and not
+  // when its text changes.
   const [seek, setSeek] = useState(0);
   const ask = () => setSeek((n) => n + 1);
   const [found, setFound] = useState(subject);
@@ -47,7 +43,6 @@ export function useFindBar(enabled = true, subject?: string) {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  // The match shown, of the `count` the page found.
   const currentOf = (count: number) =>
     Math.min(current, Math.max(count - 1, 0));
   const bar = (count: number): FindBar | null => {
@@ -79,8 +74,7 @@ export function useFindBar(enabled = true, subject?: string) {
       }
     : null;
   return {
-    // What the page searches for: nothing while the bar is closed. The
-    // query stays for the bar's next opening.
+    // The query stays for the bar's next opening.
     query: open ? query : "",
     currentOf,
     seek,

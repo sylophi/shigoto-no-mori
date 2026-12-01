@@ -8,8 +8,6 @@ import {
 } from "@/hooks/remote/hostForestScope";
 import { queryKeysFor } from "@/lib/queryKeys";
 
-// Scope rule as HostForestScope's: a peer's config caches under its
-// own device id, and a device with no session never fetches.
 export function shigomoriConfigQueryOptions(
   projectId: string | null,
   scope: HostForestScope,
@@ -33,12 +31,7 @@ export function useShigomoriConfig(projectId: string | null) {
   return useQuery(shigomoriConfigQueryOptions(projectId, scope));
 }
 
-// Every project's config at once, for the inbox's per-project display
-// options, aligned with `projects` and combined (combineFanOut) like
-// useAllProjectPullRequests.
-// Shares the cache key with useShigomoriConfig, so a Configure save
-// reaches the sidebar through the same invalidation. That is also why
-// these never refetch on their own: every writer invalidates the key,
+// Never refetched on their own: every writer invalidates the shared key,
 // and the external-change broadcast covers CLI edits.
 export function useAllProjectShigomoriConfigs(projects: readonly Project[]) {
   const scope = useHostScope();
@@ -49,10 +42,8 @@ export function useAllProjectShigomoriConfigs(projects: readonly Project[]) {
       staleTime: Infinity,
       refetchOnWindowFocus: false,
       refetchOnMount: false,
-      // An unreadable project.json would otherwise toast once per
-      // project. The Configure page reports it when opened: a failed
-      // read there is a panel with the reason and a retry, in place of
-      // the form it would otherwise seed from nothing.
+      // An unreadable project.json would otherwise toast once per project.
+      // The Configure page reports it when opened.
       meta: { silentError: true },
     })),
     combine: combineFanOut,

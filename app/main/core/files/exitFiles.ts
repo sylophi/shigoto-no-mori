@@ -1,13 +1,5 @@
-// The shell's files it writes on the way out: the windows to bring back
-// (windows.json), a hidden or minimized app's visibility across a
-// restart (restartVisibility.json), and the crash relaunches' budget
-// (livenessRelaunch.json, written right before app.exit). Synchronous
-// on node:fs on purpose: a write the exit could cut short is no
-// write, and the crash path has no event loop to wait on. Each is
-// whole or not at all, written through a temp sibling and renamed in,
-// and read back schema-checked before the first window, an absent
-// file reading as null. Everything the shell writes while it runs is
-// on FileSystem instead (shared/jsonFile.ts).
+// Synchronous node:fs I/O for quit and crash exit paths where no event loop
+// remains.
 import {
   mkdirSync,
   readFileSync,
@@ -36,12 +28,8 @@ export function readJsonOrNullSync<S extends ContractSchema>(
   }
 }
 
-// A counter so two writes in one instant can't pick the same temp
-// name, and the pid for a second app instance.
 let tempCounter = 0;
 
-// `mode` sets the permission bits on the created file (masked by umask
-// like any create), for a file kept out of the world-readable set.
 export function atomicWriteJsonSync(
   filePath: string,
   value: unknown,

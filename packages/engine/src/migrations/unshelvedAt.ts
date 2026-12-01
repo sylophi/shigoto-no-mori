@@ -4,12 +4,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { watchTable } from "./changes.ts";
 import { registryHint } from "./importJson.ts";
 
-// When each worktree last came off the shelf (`sm unshelve`, adopt, or
-// a listing that saw it worked in), epoch ms. The idle shelf (shelf.ts)
-// counts it as a touch, so an unshelved worktree isn't shelved again by
-// the next listing. A shelve clears the row. A 2.x registry.json keeps
-// the same under `unshelvedAt`, taken from it here as the import took
-// its siblings.
+// The idle shelf counts it as a touch, so an unshelved worktree isn't
+// shelved again by the next listing.
 export const unshelvedAt = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`CREATE TABLE unshelved_at (

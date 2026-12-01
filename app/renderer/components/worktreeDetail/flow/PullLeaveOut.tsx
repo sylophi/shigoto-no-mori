@@ -1,8 +1,3 @@
-// A pull dialog's leave-out step (transplant or mirror): the picker
-// over the source worktree, and under it the way to keep the rule on
-// screen as the project's preset, so the next pull of the repo, on any
-// device, opens on it. The row stays out of the way while the two
-// agree.
 import { Bookmark } from "lucide-react";
 import { Button } from "@shigomori/ui/primitives/button.tsx";
 import type { PullChoiceState } from "./ignoreChoice";
@@ -13,7 +8,6 @@ export function PullLeaveOut({
   worktree,
 }: {
   pull: PullChoiceState;
-  // The source worktree, under the source's scope.
   worktree: { projectId: string; id: string; path: string };
 }) {
   return (

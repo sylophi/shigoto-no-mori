@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import { PortForwards } from "@host/portForward/PortForwards";
 import type { HostServices } from "@host/process/services";
 
-// Thin shell over the engine (host/portForward/PortForwards.ts).
 export const portForwardHandlers = {
   start: (input) =>
     Effect.flatMap(PortForwards, (engine) => engine.startForward(input)),

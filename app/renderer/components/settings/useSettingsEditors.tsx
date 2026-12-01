@@ -7,15 +7,11 @@ import {
   useState,
 } from "react";
 
-// One footer, many forms. The Settings page keeps every device's form
-// mounted once visited (so switching tabs never drops an edit), and the
-// footer's Save and Discard act on all of them at once. Each device
-// form reports itself here. The page reads the flags to render the
-// footer, and calls the functions from its Save and Discard.
+// Every visited device form stays mounted, so the footer's Save and Discard act
+// on all of them at once.
 interface SettingsEditor {
   isDirty: boolean;
-  // Dirty with something to store: a half-typed launcher row alone is
-  // not.
+  // A half-typed launcher row alone is not.
   canSave: boolean;
   isPending: boolean;
   isSuccess: boolean;
@@ -25,7 +21,6 @@ interface SettingsEditor {
   discard: () => void;
 }
 
-// What the footer needs from all the editors at once.
 interface EditorSummary {
   isDirty: boolean;
   canSave: boolean;
@@ -65,10 +60,8 @@ function sameSummary(a: EditorSummary, b: EditorSummary): boolean {
   );
 }
 
-// The page-side half. Editors re-register on every render (their save
-// and discard close over fresh form state), which lands in a ref. Only
-// a change in the summary re-renders the page, so a registration
-// cannot loop the render it came from.
+// Editors re-register every render into a ref. Only a summary change re-renders
+// the page, so a registration can't loop the render it came from.
 export function useSettingsEditorRegistry() {
   const latest = useRef(new Map<string, SettingsEditor>());
   const [summary, setSummary] = useState<EditorSummary>(() => summarize([]));
@@ -89,9 +82,8 @@ export function useSettingsEditorRegistry() {
     };
   });
 
-  // In parallel: each save is a round trip to a different machine, and
-  // every editor settles its own outcome (a refused patch stays dirty
-  // in its panel), so one slow or refusing peer never holds the rest.
+  // In parallel: each editor settles its own outcome, so one slow or refusing
+  // peer never holds the rest.
   const saveAll = async () => {
     const dirty = [...latest.current.values()].filter((e) => e.isDirty);
     await Promise.all(dirty.map((editor) => editor.save()));
@@ -115,10 +107,8 @@ export function SettingsEditorRegistryProvider({
   );
 }
 
-// The editor-side half. No dependency array on the first effect on
-// purpose: the editor object is rebuilt every render and the registry
-// wants the latest closures. The registry's own summary comparison keeps
-// that from re-rendering anything.
+// No dependency array on purpose: the registry wants the latest closures, and
+// its summary comparison keeps that from re-rendering anything.
 export function useRegisterSettingsEditor(
   id: string,
   editor: SettingsEditor,

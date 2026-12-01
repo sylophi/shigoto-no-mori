@@ -1,20 +1,13 @@
-// A posed worktree's files: the folder tree the files page and the
-// mirror picker browse, what the viewer reads for its files, and the
-// blobs a posed diff's image names. Pure data, served by bridge.ts.
 import { COMMIT_ICON_SIDES, COMMIT_ROW_SIDES } from "./patches.ts";
 
-// What the files page's viewer reads for a FAKE_TREE file: something
-// the highlighter can dress by extension, the .env as the ignored file
-// a peer with the grant still reads.
+// The .env is the ignored file a peer with the grant still reads.
 export function fakeFile(path: string) {
   const contents = FAKE_FILES[path];
   if (contents === undefined) return { kind: "missing" as const };
   return { kind: "text" as const, contents, size: contents.length };
 }
 
-// The two sides of FAKE_DIFF's icon.png (pullRequestFixtures.ts) and of
-// its WorktreeRow.tsx, by the blob ids its patch names (patches.ts). SVG
-// drawn as an image, which is all the diff's preview sees.
+// SVG drawn as an image, which is all the diff's preview sees.
 export function fakeBlob(oid: string) {
   const text = FAKE_TEXT_BLOBS[oid];
   if (text !== undefined) {
@@ -57,7 +50,6 @@ export function main(root: HTMLElement): void {
 `,
 };
 
-// The folder tree the mirror picker browses, one posed worktree.
 export const FAKE_TREE: Record<
   string,
   { name: string; isDirectory: boolean; ignored: boolean }[]

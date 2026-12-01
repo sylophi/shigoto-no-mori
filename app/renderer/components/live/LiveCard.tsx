@@ -1,7 +1,3 @@
-// The Live page's surfaces bound to their devices (LiveCardView.tsx
-// draws them). The card is scoped to the device holding the worktree,
-// so its runner and the dialogs it opens drive that device as the
-// worktree's page would.
 import { capitalized } from "@shigomori/contracts/words";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -52,8 +48,6 @@ import {
 import type { LiveCard as LiveCardModel } from "./liveModel";
 import { useViews } from "@/lib/runtime/viewHooks";
 
-// A device's heading over its cards: its mark in its connection tone,
-// its name, where it stands, and how much runs there.
 export function DeviceHeading({
   deviceId,
   summary,
@@ -64,7 +58,6 @@ export function DeviceHeading({
   const icon = useDeviceIcon(deviceId);
   const name = useDeviceProperName(deviceId);
   const device = useDevice(deviceId);
-  // A device the list no longer knows has left the account.
   const status =
     device === undefined
       ? deviceStatusView({ phase: "stopped" })
@@ -80,9 +73,6 @@ export function DeviceHeading({
   );
 }
 
-// The card under its device's scope. A peer out of reach keeps its
-// card (its mirror and forwards are still there), with nothing on it
-// that would need the peer.
 export function LiveCard({ card }: { card: LiveCardModel }) {
   return (
     <DeviceScope deviceId={card.deviceId}>
@@ -100,20 +90,13 @@ function CardBody({
 }) {
   const cardWorktree = useCardWorktree(card);
   const { worktree } = cardWorktree;
-  // The peer's ports this machine forwards already have a block of
-  // their own, so the strip leaves them out.
   const forwarded = card.items.flatMap((item) =>
     item.kind === "forward" ? [item.forward.remotePort] : [],
   );
-  // Ports are polled while on screen, so only where they belong to a
-  // script running here: a card for a mirror or a forward alone has no
-  // dev server of its own to point at.
   const scripts = card.items.some((item) => item.kind === "script");
   const terminals = card.items.filter(
     (item) => item.kind === "terminal",
   ).length;
-  // The worktree's page offers the console and the dialogs too, so a
-  // card that cannot reach its device still leads there.
   return (
     <LiveCardView
       header={
@@ -172,7 +155,6 @@ function CardBody({
           <ForwardItem
             key={item.forward.forwardId}
             forward={item.forward}
-            // Its Ports dialog reads the peer, so only under its scope.
             worktree={reachable ? worktree : undefined}
           />
         ),
@@ -181,16 +163,10 @@ function CardBody({
   );
 }
 
-// Where the card's worktree stands: found in its device's list, the
-// list still loading, the list in without it (removed while something
-// ran there), or no list to be had (the device out of reach, with
-// nothing cached from this window's session).
 type CardWorktree =
   | { kind: "found"; worktree: Worktree }
   | { kind: "loading" | "missing" | "unreachable"; worktree: undefined };
 
-// Whether a device has a host to read now: a peer while it can be
-// asked, this machine only where it hosts projects (not the web client).
 function useHostReachable(deviceId: string): boolean {
   const device = useDevice(deviceId);
   return device !== undefined && device.hostsProjects && isLive(device);
@@ -214,10 +190,6 @@ function useCardWorktree(card: LiveCardModel): CardWorktree {
   };
 }
 
-// The worktree a card is for: its project's icon, its title (else its
-// branch) and its folder and project under it, the whole of it the way to its page.
-// One the device no longer lists (removed while something still ran
-// there) says so.
 function WorktreeHeader({
   deviceId,
   projectId,
@@ -235,8 +207,6 @@ function WorktreeHeader({
     deviceId,
     useHostReachable(deviceId),
   ).data?.find((entry) => entry.id === projectId);
-  // What the work is called, as its sidebar row names it: its PR's
-  // title, the one `sm describe` gave it, else the branch.
   const [prs] = useViews(somePullRequestsAtom, [
     useViewsWanted([deviceId])(deviceId)
       ? pullRequestsKey(deviceId, projectId)
@@ -245,8 +215,6 @@ function WorktreeHeader({
   const workTitle = worktree
     ? worktreeTitle(worktree, mappedPullRequest(prs?.data, worktree))
     : null;
-  // Held as placeholders until the lists are in, rather than read as
-  // a worktree that is gone.
   const pending = state.kind === "loading";
   const unreachable = state.kind === "unreachable";
   return (
@@ -303,11 +271,6 @@ function WorktreeHeader({
   );
 }
 
-// The worktree's ports that answer right now, along the card's foot,
-// once there are any: on this machine a link to each, on a peer a
-// one-click forward to the same local port (the line above takes it
-// over once on). "All ports" opens the worktree's Ports dialog, for
-// everything else a port can do.
 function PortsStrip({
   deviceId,
   worktree,
@@ -315,13 +278,10 @@ function PortsStrip({
 }: {
   deviceId: string;
   worktree: Worktree;
-  // The peer's ports this machine forwards already, which have a line
-  // of their own above.
   forwarded: readonly number[];
 }) {
   const canForwardPorts = useCanForwardPorts();
   const { remote } = useHostScope();
-  // A forward rides the peer's grant, and a browser binds no port.
   const { canCommand } = useCommandAccess();
   const canForward = canForwardPorts && canCommand;
   const [open, setOpen] = useState(false);
@@ -366,8 +326,6 @@ function PortsStrip({
   );
 }
 
-// A peer's port not forwarded yet: one click reaches it at the same
-// local port here.
 function PeerPort({
   deviceId,
   port,

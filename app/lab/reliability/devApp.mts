@@ -1,8 +1,5 @@
 // A dev app on this machine as a device of its own (a dev profile,
-// ../dev-app.md): launched with `pnpm device`, driven over its windows'
-// debugging port, killed, frozen and quit the ways a machine does, and
-// read back through its logs. The lab's host is one, and so are the
-// desktop device under test and the one that dials over the tunnel.
+// ../dev-app.md), driven over its windows' debugging port.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, rmSync, type WriteStream } from "node:fs";
 import { homedir } from "node:os";
@@ -18,15 +15,10 @@ import { appDir, freePort, waitFor, type TraceLine } from "./util.mts";
 export type DevAppOptions = {
   readonly profile: string;
   readonly repoName: string;
-  // What the app is launched with besides its debugging port.
   readonly env: NodeJS.ProcessEnv;
-  // Whether it is up only with its own tunnel (a host a browser
-  // reaches), or with the hub socket alone.
   readonly needsTunnel: boolean;
-  // Runs with no account (the guide's lab): up once its window is.
   readonly signedOut?: true;
   readonly logs: WriteStream;
-  // Where a long wait says how it goes.
   readonly note?: (text: string) => void;
 };
 
@@ -36,9 +28,8 @@ export class DevApp {
   readonly userDataDir: string;
   readonly logDir: string;
   readonly options: DevAppOptions;
-  // Launched this run and read signed out: a device revoked while the
-  // app was off, say, which a kept profile would carry into every run
-  // after.
+  // A device revoked while the app was off, say, which a kept profile would
+  // carry into every run after.
   stuckSignedOut = false;
   private debugPort = 0;
   private launched: ChildProcess | null = null;
@@ -50,7 +41,6 @@ export class DevApp {
     const paths = devProfilePaths(this.profile);
     this.profileDir = paths.dir;
     this.userDataDir = paths.userData;
-    // Electron's logs folder: macOS's own, elsewhere inside userData.
     this.logDir =
       process.platform === "darwin"
         ? join(
@@ -62,10 +52,8 @@ export class DevApp {
         : join(paths.userData, "logs");
   }
 
-  // Its one project: a clone of the host's seed, the same repo by its
-  // root commit, which every client shows as one project under one name.
-  // That is the host's profile's, so two labs on one account never show
-  // a project of the same name.
+  // A clone of the host's seed, under the host profile's name, so two labs on
+  // one account never show a project of the same name.
   get repo(): string {
     return join(this.profileDir, "repos", this.options.repoName);
   }
@@ -74,13 +62,10 @@ export class DevApp {
     return join(this.profileDir, "data");
   }
 
-  // The env `smd` runs in to act on this device's data dir.
   smdEnv(): NodeJS.ProcessEnv {
     return { ...process.env, SHIGOMORI_DATA_DIR: this.dataDir };
   }
 
-  // `fresh`: a profile just seeded, which signs in by cloning the plain
-  // dev app's sign-in and enrolls a device of its own.
   async launch(fresh: boolean): Promise<void> {
     this.debugPort = await freePort();
     const device = [
@@ -89,7 +74,6 @@ export class DevApp {
       this.profile,
       ...(fresh ? ["--clone-login"] : []),
     ];
-    // A machine with no display gives each app a virtual one.
     const [command = "pnpm", ...args] =
       process.platform === "linux" && process.env["DISPLAY"] === undefined
         ? ["xvfb-run", "-a", ...device]
@@ -100,9 +84,8 @@ export class DevApp {
       stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
-        // main.log stamps its lines in local time with no zone, which
-        // the lab's Node and the app's Electron may read by different
-        // rules (their time zone data differ), so both run on UTC.
+        // main.log stamps local time with no zone, and the lab's Node and the
+        // app's Electron may read it by different time zone data.
         TZ: "UTC",
         ...this.options.env,
         SHIGOMORI_DEBUG_PORT: String(this.debugPort),
@@ -113,8 +96,6 @@ export class DevApp {
     await this.attach(fresh);
   }
 
-  // Attaches to the windows' debugging port and waits until the app is
-  // signed in, on the hub, and (for a host) with its tunnel up.
   async attach(fresh: boolean): Promise<void> {
     this.browser = await waitFor(
       `${this.profile}'s debugging port`,
@@ -150,8 +131,7 @@ export class DevApp {
       1000,
     );
     if (!this.options.needsTunnel) return;
-    // A tunnel routes in seconds, a new hostname's too. The bound
-    // leaves room for the tunnel's own restarts (Colibrii's).
+    // The bound leaves room for the tunnel's own restarts.
     const started = Date.now();
     let told = started;
     await waitFor(
@@ -178,7 +158,6 @@ export class DevApp {
     );
   }
 
-  // Its windows, in the order they opened.
   windows(): Page[] {
     return (this.browser?.contexts() ?? [])
       .flatMap((context) => context.pages())
@@ -192,15 +171,12 @@ export class DevApp {
     return context;
   }
 
-  // Runs `fn` in its first window with the window's api.
   async eval<T>(fn: (api: RendererApi) => T | Promise<T>): Promise<T> {
     const page = this.windows()[0];
     if (page === undefined) throw new Error(`no ${this.profile} window`);
     return await withPageApi(page, fn);
   }
 
-  // Its host (the shell's utility process for the profile), which the
-  // shell forks again when it dies.
   hostPid(): number | null {
     const line = psTable("pid=,command=").find(
       (row) =>
@@ -210,9 +186,6 @@ export class DevApp {
     return line === undefined ? null : Number(line.trim().split(/\s+/)[0]);
   }
 
-  // The port its direct listener is bound on (every interface, where
-  // the loopback and port forwards bind 127.0.0.1), or null while none
-  // is.
   listenerPort(): number | null {
     const pid = this.hostPid();
     if (pid === null) return null;
@@ -230,10 +203,8 @@ export class DevApp {
     return match === null ? null : Number(match[1]);
   }
 
-  // Every process of the app: the Electron processes, which name the
-  // profile's userData, their main process, which does not, and what
-  // they run (cloudflared, file-sync, shells). Not the launcher, whose
-  // renderer server other apps of the worktree load from.
+  // Not the launcher, whose renderer server other apps of the worktree load
+  // from.
   appPids(): number[] {
     const rows = psTable("pid=,ppid=,command=").map((row) => {
       const [pid = "", ppid = "", ...command] = row.trim().split(/\s+/);
@@ -270,8 +241,6 @@ export class DevApp {
     return [...ours];
   }
 
-  // The machine asleep: every process of the app stopped where it
-  // stands, its sockets open and silent.
   freeze(): number[] {
     const pids = this.appPids();
     for (const pid of pids) signalIfAlive(pid, "SIGSTOP");
@@ -282,15 +251,14 @@ export class DevApp {
     for (const pid of pids) signalIfAlive(pid, "SIGCONT");
   }
 
-  // The whole app, the launcher and everything under it.
   async stop(): Promise<void> {
     await this.browser?.close().catch(() => {});
     this.browser = null;
     const launched = this.launched;
     this.launched = null;
     if (launched?.pid === undefined) return;
-    // Electron leaves the launcher's process group, so the whole tree
-    // is signalled, found from the launcher down.
+    // Electron leaves the launcher's process group, so the whole tree is
+    // signalled.
     const tree = processTree(launched.pid);
     for (const pid of tree) signalIfAlive(pid, "SIGTERM");
     await waitFor(
@@ -308,9 +276,6 @@ export class DevApp {
     this.reapOrphans();
   }
 
-  // The whole tree at once, for a run ending where nothing can be
-  // awaited (../../../test/testProcesses.mts): its helpers are in it, so none is left
-  // to reap.
   kill(): void {
     const launched = this.launched;
     this.launched = null;
@@ -318,8 +283,6 @@ export class DevApp {
     for (const pid of processTree(launched.pid)) signalIfAlive(pid, "SIGKILL");
   }
 
-  // The app's helpers that outlive a killed app: its cloudflared and
-  // file-sync, once orphaned, from this checkout's builds.
   private reapOrphans(): void {
     for (const row of psTable("pid=,ppid=,command=")) {
       const [pid = "", ppid = "", ...command] = row.trim().split(/\s+/);
@@ -332,8 +295,8 @@ export class DevApp {
     }
   }
 
-  // Off the account. A cloned sign-in keeps the plain dev app's Clerk
-  // session (dev-app.md, "Rules"), so this is the account layer's.
+  // A cloned sign-in keeps the plain dev app's Clerk session, so this is the
+  // account layer's.
   async revoke(): Promise<void> {
     if (this.windows().length === 0) return;
     await this.eval((api) => api.run(api.account.signOut())).catch(() => {});
@@ -344,9 +307,6 @@ export class DevApp {
     rmSync(this.userDataDir, { recursive: true, force: true });
   }
 
-  // What it logged since `at`: main.log (the shell's lines and the
-  // host's, prefixed [host]), and every span the shell or the host
-  // ended in failure, with its error, from their trace logs.
   logSince(at: number, source: string): TraceLine[] {
     const lines: TraceLine[] = [];
     const main = join(this.logDir, "main.log");
@@ -373,7 +333,6 @@ export class DevApp {
       const path = join(this.logDir, file);
       if (!existsSync(path)) continue;
       for (const row of tailOf(path).split("\n")) {
-        // An interrupted span is a view or a call its caller let go.
         if (!row.includes('"outcome":"failed"')) continue;
         let span: {
           name?: string;
@@ -403,7 +362,6 @@ export class DevApp {
   }
 }
 
-// The last few megabytes of a log, which hold any window a run reads.
 function tailOf(path: string): string {
   const text = readFileSync(path, "utf8");
   return text.length > 4_000_000 ? text.slice(-4_000_000) : text;
@@ -416,7 +374,6 @@ function psTable(format: string): string[] {
   }).split("\n");
 }
 
-// The process and every descendant, from the process table.
 function processTree(root: number): number[] {
   return [root, ...descendantsIn(psTable("pid=,ppid=").join("\n"), root)];
 }

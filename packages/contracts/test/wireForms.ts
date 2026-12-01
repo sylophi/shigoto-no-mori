@@ -3,10 +3,9 @@ import * as Schema from "effect/Schema";
 
 export const json = (value: unknown) => JSON.stringify(value);
 
-// A value as the binary codec keeps it: fields in their declared order
-// rather than the sample's, and a lone surrogate (which derived samples
-// hold, and no id, path or text a device reads does) as U+FFFD, since
-// UTF-8 cannot carry one.
+// As the binary codec keeps it: fields in their declared order, and a lone
+// surrogate (which derived samples hold) as U+FFFD, since UTF-8 cannot carry
+// one.
 const wellFormed = (text: string) =>
   text.replace(
     /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g,
@@ -26,12 +25,9 @@ const canonical = (value: unknown): string =>
     );
   });
 
-// The JSON forms a value takes on its way through the schema: its
-// encoding, the decoded value (which an in-process registrar, the web
-// client's or the fake host's, hands over as it is), and the value back
-// through the device link's binary codec. The link's own calls
-// (modules/link.ts) never cross a registrar, and carry
-// bytes, which their samples hold as JSON's base64.
+// An in-process registrar (the web client's or the fake host's) hands the
+// decoded value over as it is. The link's own calls never cross a registrar,
+// and their bytes are held in samples as JSON's base64.
 export function wireForms(
   schema: Schema.Codec<unknown, unknown>,
   value: unknown,

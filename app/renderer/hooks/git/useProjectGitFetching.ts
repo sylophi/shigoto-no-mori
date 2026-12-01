@@ -15,14 +15,9 @@ import { withMember } from "@shigomori/ui/lib/toggleSet.ts";
 
 const NONE: ReadonlySet<string> = new Set();
 
-// Which of a device's projects are fetching refs right now, off its
-// git:fetchActive pushes, read by the worktree page under that device's
-// scope. The boot mounts this machine's where it has a host, and a
-// peer's from the moment its session lands (boot.tsx), so a fetch that
-// starts while no page shows reads as fetching when one opens. It
-// starts over on each new session to the device's host, since a fetch
-// that ended while its session was down, or with its host, never says
-// so, and a peer's with the account.
+// Mounted from boot, so a fetch that starts while no page shows reads as
+// fetching when one opens. Starts over on each new host session, since a
+// fetch that ended while the session was down never says so.
 export const gitFetchingAtom = Atom.family((deviceId: string) =>
   Atom.keepAlive(
     clientAtoms.atom(

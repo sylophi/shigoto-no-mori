@@ -1,35 +1,8 @@
-// The villager data this device holds: each doubutsu villager's face
-// and profile, downloaded from Nookipedia only when the user asks
-// (Settings, Appearance, beside Village life), kept on disk and served
-// to this device's own window from then on, offline included. This
-// module owns all of it: the status, the download (with progress,
-// cancel and resume), removal, and reading a face or the profiles back.
-//
-// It lives in the data dir, <data dir>/villagers, because that is where
-// the host keeps what it fetched for itself (the staged app update in
-// updates/, the project icon cache in iconCache/). Electron's userData
-// belongs to the window's own client state and is out of reach of
-// host/, which never imports Electron. Being there also means
-// SHIGOMORI_DATA_DIR sandboxes it, moving the data dir carries it along,
-// and nuke clears it.
-//
-// Layout:
-//   ready/              a finished download, which only appears whole
-//     meta.json         when, from which manifest, how many
-//     profiles.json     slug → profile
-//     faces/<slug>.png
-//   partial/            a download under way or stopped: the same,
-//                       minus meta.json
-// A download fills partial/: the profiles rewritten whole after each
-// batch, each face written under a temp name and renamed in once its
-// size and sha1 match the manifest. Last it writes meta.json and
-// renames partial/ to ready/, so a half-finished download never looks
-// finished, and a stopped one resumes from what partial/ holds.
-//
-// Politeness: the profiles come from the wiki's API in batches of 50
-// pages, about ten requests in all, and the faces from its image host
-// four at a time, all under the scripts' User-Agent. Nothing retries on
-// its own: a failure stops the download, and trying again resumes it.
+// Downloaded from Nookipedia only when the user asks. Kept in the data dir, not
+// userData, because host/ never imports Electron. A download fills partial/ and
+// last writes meta.json and renames it to ready/, so a half-finished download
+// never looks finished and a stopped one resumes. Nothing retries on its own: a
+// failure stops the download, and trying again resumes it.
 import { createHash } from "node:crypto";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
@@ -64,14 +37,11 @@ import {
 } from "@shared/villagers/wiki";
 import { dataDir } from "@shared/paths";
 
-// Villagers per API request (the API's cap on titles), and faces in
-// flight at once.
+// BATCH is the API's cap on titles per request.
 const BATCH = 50;
 const CONCURRENCY = 4;
-// A request that has not answered by then is given up on.
 const REQUEST_TIMEOUT_MS = 30_000;
 
-// One character as the manifest lists them, with their slug.
 type ManifestEntry = [slug: string, VillagerManifest["villagers"][string]];
 
 const MetaSchema = Schema.Struct({
@@ -81,9 +51,8 @@ const MetaSchema = Schema.Struct({
 });
 type Meta = typeof MetaSchema.Type;
 
-// What stopped a download, in the words the Settings line shows.
-// `subject` is the status or API error code Nookipedia answered with,
-// the page it doesn't have, or the villager whose face didn't match.
+// subject is Nookipedia's status or API error code, the missing page, or the
+// villager whose face didn't match.
 class VillagerDataError extends Schema.TaggedError<VillagerDataError>()(
   "VillagerDataError",
   {
@@ -121,35 +90,25 @@ export class VillagerData extends Context.Service<
   VillagerData,
   {
     readonly status: Effect.Effect<VillagerDataStatus>;
-    // Starts a download, unless one is running or the data is already
-    // here, and answers with the status that leaves: downloading, or
-    // ready.
     readonly start: Effect.Effect<VillagerDataStatus>;
-    // Stops the download under way and drops what it stored.
     readonly cancel: Effect.Effect<VillagerDataStatus>;
-    // Deletes the villager data, stopping a download first.
     readonly remove: Effect.Effect<VillagerDataStatus>;
-    // A villager's face as base64 PNG, or null without one.
     readonly face: (slug: string) => Effect.Effect<string | null>;
-    // Every villager's profile, or null until the download has finished.
     readonly profiles: Effect.Effect<VillagerProfiles | null>;
   }
 >()("sm/host/VillagerData") {}
 
 interface Options {
-  // The folder the data lives in, asked for on each use.
   readonly dir: () => string;
 }
 
-// What a folder holds so far: its profiles and the slugs with a face.
 interface Stored {
   profiles: VillagerProfiles;
   faces: Set<string>;
 }
 
-// Disk work runs to its end even when the download is stopped, so a
-// stop never leaves a file half written or races the folder's removal.
-// Its failures are defects: the download reports them as a failed save.
+// Uninterruptible so a stop never leaves a file half written or races the
+// folder's removal.
 const disk = <A, E, R>(work: Effect.Effect<A, E, R>) =>
   Effect.uninterruptible(Effect.orDie(work));
 
@@ -163,7 +122,6 @@ const make = ({ dir }: Options) =>
     const readyDir = () => path.join(dir(), "ready");
     const partialDir = () => path.join(dir(), "partial");
 
-    // A file whole or not at all: written beside itself, then renamed in.
     const writeWhole = (file: string, data: Uint8Array | string) =>
       Effect.gen(function* () {
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });
@@ -178,8 +136,7 @@ const make = ({ dir }: Options) =>
     const writeJson = (file: string, value: unknown) =>
       writeWhole(file, `${JSON.stringify(value, null, 2)}\n`);
 
-    // A file of ours, or null when it is missing; one that doesn't read
-    // or decode fails.
+    // Null when missing. One that doesn't read or decode fails.
     const readJson = <S extends ContractSchema>(file: string, schema: S) =>
       fs.readFileString(file).pipe(
         Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(schema))),
@@ -188,15 +145,13 @@ const make = ({ dir }: Options) =>
             isAbsent(error) ? Effect.succeed(null) : Effect.fail(error),
         }),
       );
-    // A file of ours, or null when it's missing or damaged (cut short, or
-    // written by a build with another shape): either way it is fetched
-    // again rather than left to block the data behind it.
+    // A damaged file (cut short, or an older shape) is fetched again rather
+    // than left to block the data behind it.
     const readIfValid = <S extends ContractSchema>(file: string, schema: S) =>
       readJson(file, schema).pipe(
         Effect.orElseSucceed((): S["Type"] | null => null),
       );
 
-    // What a folder holds so far, or null when there is no such folder.
     const readStored = (folder: string) =>
       Effect.gen(function* () {
         const files = yield* fs.readDirectory(path.join(folder, "faces")).pipe(
@@ -217,17 +172,14 @@ const make = ({ dir }: Options) =>
         return { profiles, faces } satisfies Stored;
       });
 
-    // The download under way. Closing the layer stops it and leaves
-    // partial/ for the next launch to resume.
+    // Closing the layer leaves partial/ for the next launch to resume.
     const download = yield* FiberHandle.make<void, never>();
-    // Villagers stored by the download under way.
     const done = yield* Ref.make(0);
-    // Start, cancel and remove one at a time, so a remove from one
-    // client can't delete the folder a start from another just made.
+    // So a remove from one client can't delete the folder a start from another
+    // just made.
     const serial = yield* Semaphore.make(1);
-    // Why the last download stopped, until the next one starts. A
-    // partial/ left by a download this process never ran (the app closed
-    // mid-way) has no reason on record.
+    // A partial/ left by a download this process never ran has no reason on
+    // record.
     const lastFailure = yield* Ref.make<string | null>(null);
 
     const countDone = (stored: Stored) =>
@@ -268,9 +220,8 @@ const make = ({ dir }: Options) =>
       return { kind: "absent", villagers: total } satisfies VillagerDataStatus;
     }).pipe(Effect.withSpan("VillagerData.status"));
 
-    // A request to the wiki or its image host, read with `read`, which
-    // fails in the words the Settings line shows (the body too: it can
-    // stall or come back as something else).
+    // The body is read under the same failure handling, as it can stall or come
+    // back as something else.
     const get = <T>(url: string, read: (response: Response) => Promise<T>) =>
       Effect.tryPromise({
         try: async (signal) => {
@@ -304,8 +255,6 @@ const make = ({ dir }: Options) =>
         },
       });
 
-    // The profiles of `batch`, from one request for their pages (more
-    // only if the API splits its answer).
     const fetchProfiles = Effect.fnUntraced(function* (
       batch: readonly ManifestEntry[],
     ) {
@@ -316,7 +265,6 @@ const make = ({ dir }: Options) =>
       >();
       const pageOf = (title: string) =>
         pages.get(title) ?? { wikitext: "", categories: [] };
-      // The asked title of each page the API answered under another name.
       const asked = new Map<string, string>();
       let cont: Record<string, string> = {};
       for (;;) {
@@ -327,7 +275,7 @@ const make = ({ dir }: Options) =>
           prop: "revisions|categories",
           rvprop: "content",
           rvslots: "main",
-          // The lead section, which holds the infobox.
+          // The lead section holds the infobox.
           rvsection: "0",
           clcategories: CHARACTER_CATEGORIES.join("|"),
           cllimit: "max",
@@ -352,8 +300,8 @@ const make = ({ dir }: Options) =>
         }
         for (const page of data.query?.pages ?? []) {
           const title = asked.get(page.title) ?? page.title;
-          // A page moved since the manifest was made: stop rather than
-          // store an empty profile no resume would fetch again.
+          // Stop rather than store an empty profile no resume would fetch
+          // again.
           if (page.missing === true) {
             return yield* new VillagerDataError({
               reason: "no-page",
@@ -377,7 +325,6 @@ const make = ({ dir }: Options) =>
       return profiles;
     });
 
-    // Downloads a face into `folder`, once it matches the manifest.
     const fetchFace = Effect.fnUntraced(function* (
       [slug, { icon }]: ManifestEntry,
       folder: string,
@@ -405,8 +352,7 @@ const make = ({ dir }: Options) =>
             profiles: {},
             faces: new Set(),
           };
-          // Resuming: a face is kept only while it still matches the
-          // manifest, which an app update in between may have moved.
+          // An app update in between may have moved the manifest.
           yield* Effect.forEach(
             [...found.faces],
             (slug) =>
@@ -444,7 +390,6 @@ const make = ({ dir }: Options) =>
           yield* disk(writeJson(path.join(folder, "profiles.json"), profiles));
           yield* tally;
         }
-        // The first failure stops the rest.
         yield* Effect.forEach(
           batch.filter(([slug]) => !faces.has(slug)),
           (entry) =>
@@ -474,7 +419,6 @@ const make = ({ dir }: Options) =>
       );
     });
 
-    // Stops the download under way, dropping what it stored.
     const stop = Effect.gen(function* () {
       if (Option.isNone(yield* FiberHandle.get(download))) return;
       yield* FiberHandle.clear(download);
@@ -547,7 +491,6 @@ const make = ({ dir }: Options) =>
 export const layer = (options: Options) =>
   Layer.effect(VillagerData, make(options));
 
-// This device's villager data, in its data dir.
 export const deviceLayer = layer({
   dir: () => `${dataDir()}/villagers`,
 });

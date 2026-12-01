@@ -12,25 +12,15 @@ import { isSyncConflictsError } from "@shigomori/contracts/errors";
 import { baseRefOf, type Worktree } from "@shigomori/contracts/schemas";
 import { SyncActionButtonView } from "@shigomori/ui/views/worktreeDetail/SyncActionButtonView.tsx";
 
-// Precondition: caller has verified the worktree is eligible
-// (non-primary, non-detached, behindPrimary > 0). It syncs from the
-// branch's own base when it has one. The label still falls back to
-// "primary" defensively in case the primary ref couldn't be resolved on
-// the backend.
-//
-// A sync that conflicts changes nothing, and its toast offers the way
-// on: merge anyway and settle the conflicts here (the Git section's
-// banner takes it from there). None on a peer that takes no commands
-// from here.
+// The caller has verified the worktree is eligible (non-primary, non-detached,
+// behindPrimary > 0).
 export function WorktreePrimarySyncPill({
   worktree,
   label,
   disabledReason,
 }: {
   worktree: Worktree;
-  // A shorter label where the counts are already on screen.
   label?: string;
-  // Why it can't run now (uncommitted changes), shown as its tooltip.
   disabledReason?: string;
 }) {
   const sync = useSyncWithPrimaryWorktree();

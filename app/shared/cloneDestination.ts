@@ -1,9 +1,4 @@
-// Where a repo is cloned on a device that has no checkout of it, when
-// nobody said: the add-project dialog's clone, and every move that
-// clones the repo on its destination first (the flows' review,
-// renderer/components/worktreeDetail/flow/cloneDestination.tsx, and the
-// CLI's send, host/lib/control/ops.ts). Tildified, since the
-// device that clones expands `~` itself.
+// Tildified, since the device that clones expands `~` itself.
 import type { Project } from "@shigomori/contracts/schemas";
 import {
   getBrowseLeafSegment,
@@ -12,11 +7,8 @@ import {
   tildify,
 } from "@shigomori/contracts/projectPaths";
 
-// The folder this device already keeps most of its repos in, so a new
-// one joins its siblings instead of being dropped in the home folder.
-// Counted off the device's own registered projects, which is the only
-// evidence of its layout a peer can see. Ties go to the earliest, the
-// sidebar's order. A device with no projects yet gets its home folder.
+// Counted off the device's registered projects, the only evidence of its
+// layout a peer can see. Ties go to the earliest, the sidebar's order.
 export function defaultCloneParent(
   projects: readonly Pick<Project, "path">[],
   home: string | null,
@@ -37,11 +29,8 @@ export function defaultCloneParent(
   return best === null ? "~/" : tildify(best, home);
 }
 
-// A move's default: the source's own layout, its checkout's parent
-// with the source's home swapped for the destination's, so the two
-// machines end up alike without a pick. A checkout outside the
-// source's home falls back to where the destination keeps its repos.
-// With a trailing separator, the way a folder pick reads.
+// The source's own layout, its home swapped for the destination's. A
+// checkout outside the source's home falls back to defaultCloneParent.
 export function moveCloneParent(input: {
   sourcePath: string;
   sourceHome: string | null | undefined;
@@ -56,8 +45,6 @@ export function moveCloneParent(input: {
     : defaultCloneParent(input.destinationProjects, input.destinationHome);
 }
 
-// The pair a move takes as its `cloneInto`: the parent as submitted,
-// and the source checkout's own folder name.
 export function cloneIntoOf(
   parent: string,
   sourcePath: string,

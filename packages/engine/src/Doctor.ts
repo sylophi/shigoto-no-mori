@@ -1,22 +1,5 @@
-// `sm doctor`: why sm is behaving weirdly. It answers three questions
-// the other commands can only fail at. Is this installation intact
-// (git, gh, the app bundle behind the binary, PATH, the shell hook)? Is
-// the data dir consistent (no lock a crashed process left behind, no
-// project whose repo is gone, git's worktree metadata agreeing with the
-// disk, launchers and carry-over naming things that exist)? And did a
-// crash leave anything behind (a tunnel or dev server still running,
-// update downloads, transfer refs)?
-//
-// The checks only read. A repair whose outcome is unambiguous rides on
-// its finding and runs only when the caller asks for the fix: delete a
-// stale lock, unregister a project whose repo is gone, re-link a moved
-// worktree, `git worktree prune`. Anything with a judgment call in it is
-// reported with a suggested fix and never touched. The document keeps
-// the shape `sm doctor --json` prints, field for field.
-//
-// The terminal's `sm doctor` must answer when the store can't open
-// (`standalone`): the checks that read only files and programs still
-// run, and the file the store refused is named.
+// The checks only read. A fix runs only repairs whose outcome is unambiguous.
+// It must answer when the store can't open (`standalone`).
 import { pluralize } from "@shigomori/contracts/words";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -57,10 +40,8 @@ export type {
 export class Doctor extends Context.Service<
   Doctor,
   {
-    // Every check, in the order the checklist prints. With `fix`, the
-    // repairs the findings offer run in that order and the checks run
-    // again, so the document describes the world after them. A failed
-    // repair is reported and the rest still run.
+    // With `fix`, the repairs run in order and the checks run again, so the
+    // document describes the world after them.
     readonly run: (input: RunInput) => Effect.Effect<DoctorDocument>;
   }
 >()("sm/engine/Doctor") {}
@@ -82,9 +63,7 @@ const make = Effect.gen(function* () {
   const withoutStore = yield* makeWithoutStore({ dataDirChecks, checklist });
   const { finish } = yield* makeFinishing;
   return {
-    // Every check, given the store's services. With `files`, they read
-    // the 2.x files the store refused.
-    // `amend` adds lines of the caller's own.
+    // With `files`, they read the 2.x files the store refused.
     run: (
       input: RunInput,
       files: Option.Option<FileReads>,
@@ -99,11 +78,8 @@ const make = Effect.gen(function* () {
         ),
       ),
     ...fileReads,
-    // The checks that need no state, `failed` when the store wouldn't
-    // open.
     withoutState: (input: RunInput, failed: boolean) =>
       finish(input, withoutStore.checkWithoutState(input, failed)),
-    // Whether there is a data dir the store could open in.
     dataDirUsable: Effect.map(
       dataDirChecks.checkDataDir,
       ({ usable }) => usable,
@@ -140,15 +116,9 @@ const migrated = (imported: boolean) =>
     ];
   });
 
-// The doctor for a data dir the store may not open, as `sm doctor`
-// needs it. `store` provides the store's services and is built inside
-// each run, and `files` the same services over the 2.x files
-// (`Store.fromFiles`). An import the store refused reads the files
-// leniently instead. Any other failure to open, or no data dir to
-// open one in (which building it would create), runs only the checks
-// that need no state. A 2.x data dir the app has yet to migrate
-// (`owed`) is read from its files too, and the fix migrates it first,
-// as the app's start does: the import, then the move into `wt/`.
+// An import the store refused reads the files leniently instead. Any other
+// failure to open, or no data dir (which building the store would create),
+// runs only the checks that need no state.
 export const standalone = <R>(
   store: Layer.Layer<StoreServices, unknown, R>,
   files: Layer.Layer<StoreServices, unknown, R>,
@@ -161,8 +131,6 @@ export const standalone = <R>(
       const checks = yield* make;
       const context = yield* Effect.context<R | Migration.Migration>();
       const { binaryName } = yield* Paths.Paths;
-      // The line a data dir still to be migrated reads, after the data
-      // dir's own.
       const unmigrated = (entries: ReadonlyArray<Entry<StoreServices>>) => {
         const at = entries.findLastIndex(({ group }) => group === "Data dir");
         const line = check("Data dir", "v2-data-dir", "v2 data").warn(

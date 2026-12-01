@@ -1,6 +1,4 @@
-// A settings document and the keys a scope models, the way the CLI
-// reads and edits them: keys are the JSON field names, dotted for
-// nesting (scripts.setup).
+// Keys are the JSON field names, dotted for nesting (scripts.setup).
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 import {
@@ -14,17 +12,12 @@ export type ConfigDoc = { [key: string]: unknown };
 export type ConfigKey = {
   readonly name: string;
   readonly kind: "boolean" | "string" | "enum" | "int" | "list";
-  // An enum's members, or the values `set` takes for a string.
   readonly choices: ReadonlyArray<string>;
-  // The effective value while the key is absent, undefined when the key
-  // is genuinely unset.
+  // Undefined when the key is genuinely unset.
   readonly default: unknown;
-  // The schema requires it: `set` refuses to clear it, and a whole
-  // document must carry it.
+  // `set` refuses to clear it, and a whole document must carry it.
   readonly required: boolean;
-  // A list key's own verbs, which `set` points at.
   readonly verbs: string | undefined;
-  // What is wrong with a list entry, for a whole-document write.
   readonly entryProblem: ((entry: unknown) => string | undefined) | undefined;
 };
 
@@ -38,9 +31,8 @@ const literalsOf = (ast: SchemaAST.AST): ReadonlyArray<string> =>
       ? ast.types.flatMap(literalsOf)
       : [];
 
-// The kind of value a field holds, which decides how `set` reads its
-// text. A field of any other shape fails at load, so a new kind of
-// setting can't slip through as text.
+// A field of any other shape fails at load, so a new kind of setting can't
+// slip through as text.
 function kindOf(
   name: string,
   members: ReadonlyArray<SchemaAST.AST>,
@@ -56,10 +48,8 @@ function kindOf(
   throw new Error(`The setting ${name} has a kind of value sm can't set.`);
 }
 
-// The keys a scope models: every field of its schema, in `order` first
-// (the order the CLI lists them), then any field `order` doesn't name.
-// So a setting the schema gains is listed, readable and clearable with
-// nothing else to update.
+// `order` first, then any field it doesn't name, so a setting the schema
+// gains needs nothing else updated.
 export function settingKeys(
   fields: ReadonlyArray<{
     readonly path: ReadonlyArray<string>;
@@ -83,7 +73,6 @@ export function settingKeys(
     const ast = byName.get(name) as SchemaAST.AST;
     const members = SchemaAST.isUnion(ast) ? ast.types : [ast];
     const present = members.filter((member) => !SchemaAST.isUndefined(member));
-    // A null clears its key like an absent value does.
     const kind = kindOf(
       name,
       present
@@ -105,9 +94,7 @@ export function settingKeys(
   });
 }
 
-// The value at a dotted key, whether it is there, and the parent path
-// that holds a non-object where the key expects one. A null parent
-// clears everything under it, so its fields read as absent.
+// A null parent clears everything under it, so its fields read as absent.
 export function docGet(
   doc: ConfigDoc,
   name: string,
@@ -137,8 +124,7 @@ export function docSet(doc: ConfigDoc, name: string, value: unknown): void {
   current[last] = value;
 }
 
-// Removes a dotted key, and the parents it leaves empty, so clearing
-// scripts.teardown doesn't leave `"scripts": {}` behind.
+// So clearing scripts.teardown doesn't leave `"scripts": {}` behind.
 export function docDelete(doc: ConfigDoc, name: string): void {
   const parts = name.split(".");
   const parents: ConfigDoc[] = [doc];
@@ -156,8 +142,7 @@ export function docDelete(doc: ConfigDoc, name: string): void {
   }
 }
 
-// What a whole-document save stores: the document as saved, a null
-// deleting its key. An object its nulls empty goes too, but an empty
+// A null deletes its key. An object its nulls empty goes too, but an empty
 // object saved stays.
 export function savedConfigDoc(saved: ConfigDoc): ConfigDoc {
   const doc: ConfigDoc = {};
@@ -176,9 +161,6 @@ export function savedConfigDoc(saved: ConfigDoc): ConfigDoc {
   return doc;
 }
 
-// What is wrong with a launcher, a hidden launcher id and a carry-over
-// entry, in the words a refused write uses. The rule is the setting's
-// schema's.
 export const launcherProblem = (entry: unknown) => {
   if (!isObject(entry)) return "entries must be objects";
   if (isLauncherCommand(entry)) return undefined;
@@ -199,9 +181,7 @@ export const carryOverProblem = (entry: unknown) => {
     : "entries need a path inside the project root";
 };
 
-// What keeps a whole document from being written: a required key
-// missing, or a modeled key holding the wrong kind of value. A null
-// clears its key, so it passes wherever the key may be absent.
+// A null clears its key, so it passes wherever the key may be absent.
 export function documentProblem(
   keys: ReadonlyArray<ConfigKey>,
   doc: ConfigDoc,
@@ -227,7 +207,7 @@ function valueProblem(key: ConfigKey, value: unknown): string | undefined {
         : `${key.name} must be a boolean.`;
     case "string":
       if (typeof value !== "string") return `${key.name} must be a string.`;
-      // An empty one reads as no custom base, as an unset one does.
+      // An empty one reads as unset.
       if (
         key.name === "customWorktreePath" &&
         value.trim() !== "" &&

@@ -1,17 +1,6 @@
-// Fetches the pinned cloudflared release into dist-cloudflared/ so the
-// app ships the tunnel connector instead of asking the user to install
-// it. The same shape as build-go.mts, with a download in
-// place of a compile: forge's prePackage hook runs it for the
-// target platform and ships the result via extraResource, and
-// `pnpm start` runs it best-effort so dev builds carry the binary too.
-//
-// Supply-chain discipline: the version AND the sha256 of every asset
-// are committed (shared/packaging/cloudflaredDist.mts). The download
-// (lib/fetchPinned.mts) is refused unless the digest matches, nothing
-// is executed during the fetch, and a bump is an ordinary reviewed
-// change to that one file.
-//
-// Run: node scripts/fetch-cloudflared.mts [--platform darwin] [--arch arm64] [--best-effort]
+// Fetches the pinned cloudflared release into dist-cloudflared/. The
+// version and every asset's sha256 are committed, and the download is
+// refused unless the digest matches.
 import { execFileSync } from "node:child_process";
 import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,9 +23,8 @@ function flag(name: string, fallback: string): string {
 
 const platform = flag("--platform", process.platform);
 const arch = flag("--arch", process.arch);
-// Dev runs never fail the start on a missing download: tunnels simply
-// stay off (the runner reports no-binary) until the next `pnpm start`.
-// Packaging has no such leniency, a build must carry the connector.
+// Dev runs never fail the start on a missing download: tunnels stay off.
+// A packaged build must carry the connector.
 const bestEffort = args.includes("--best-effort");
 
 function fail(message: string): never {

@@ -1,4 +1,3 @@
-// The account's devices as the hub lists them and every side shows them.
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import {
@@ -11,8 +10,8 @@ export const DeviceIdSchema = Schema.NonEmptyString.check(
   Schema.isMaxLength(200),
 );
 
-// A device id as every device mints its own, a UUID: what a device
-// keeps of a stored one, minting afresh for anything else.
+// A device keeps a stored id only if it is a UUID, minting afresh for anything
+// else.
 export const isMintedDeviceId = (value: string): boolean =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 

@@ -1,10 +1,5 @@
-// What a process's layer graph logs and traces through, the shell's and
-// the host's alike. A line goes to the app's logger (shared/log.ts),
-// and one logged inside a span is also an event on it. Every span that
-// ends is a JSON line handed to the process's trace file (the shell's
-// main/electron/logFile.ts, the host's beside it). A dev build run with
-// SHIGOMORI_DEVTOOLS=1 also streams its spans to the Effect devtools on
-// their default port.
+// A dev build run with SHIGOMORI_DEVTOOLS=1 also streams its spans to the
+// Effect devtools on their default port.
 import * as Schema from "effect/Schema";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
@@ -20,13 +15,9 @@ import { logger } from "@shared/log";
 
 const millis = (nanos: bigint) => Number(nanos) / 1_000_000;
 
-// The spans that have started and not ended, each with its start on
-// performance.now().
+// Each with its start on performance.now().
 export type OpenSpans = Map<Tracer.Span, number>;
 
-// One line of a trace log (trace.log, host-trace.log), as the tracer
-// below writes it and main.log's restart detail reads it
-// (main/core/host/restartLog.ts).
 export const TraceLineSchema = Schema.Struct({
   name: Schema.String,
   traceId: Schema.String,
@@ -36,7 +27,6 @@ export const TraceLineSchema = Schema.Struct({
   durationMs: Schema.Number,
   outcome: Schema.Literals(["ok", "interrupted", "failed"]),
   error: Schema.optional(Schema.String),
-  // "unserializable" where they couldn't be written (serialize).
   attributes: Schema.optional(
     Schema.Union([
       Schema.Record(Schema.String, Schema.Unknown),
@@ -82,8 +72,8 @@ function serialize(line: Record<string, unknown>): string {
   }
 }
 
-// A span's duration is measured on performance.now(): its start and end
-// times are the Clock's wall readings, which a clock step moves.
+// Measured on performance.now(): the Clock's wall readings move with a
+// clock step.
 const fileTracer = (
   writeTraceLine: (line: string) => void,
   open: OpenSpans | undefined,

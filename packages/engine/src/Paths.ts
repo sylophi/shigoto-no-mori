@@ -13,22 +13,16 @@ import { rescueStrandedMove } from "./dataDirMoveJournal.ts";
 import { isAbsent, isNotFound } from "./platformErrors.ts";
 import { byFamily } from "./platform.ts";
 
-// The pointer file as it was read: the file, the target it names, and
-// why that target was refused (empty when it wasn't).
+// `problem` says why the target was refused, empty when it wasn't.
 export type PointerFile = {
   readonly file: string;
   readonly target: string;
   readonly problem: string;
 };
 
-// Whether a directory has been used as a data dir: "present" when one
-// of the state files is there, "absent" when none is (or the directory
-// is missing), "unreadable" when it can't be told.
 export type StateProbe = "present" | "absent" | "unreadable";
 
-// How the data dir was found: the SHIGOMORI_DATA_DIR override, the
-// pointer file, a pre-2.0 default adopted in place, or the flavor's
-// default under the home directory.
+// "legacy" is a pre-2.0 default adopted in place.
 export type DataDirSource = "env" | "pointer" | "legacy" | "default";
 
 class RetiredRootVariable extends Schema.TaggedError<RetiredRootVariable>()(
@@ -40,8 +34,6 @@ class RetiredRootVariable extends Schema.TaggedError<RetiredRootVariable>()(
   }
 }
 
-// The files whose presence marks a directory as a used data dir: the
-// store, and the JSON files it imports.
 const STATE_FILES = [
   "store.db",
   "registry.json",
@@ -52,51 +44,32 @@ const STATE_FILES = [
 export class Paths extends Context.Service<
   Paths,
   {
-    // The user's home directory.
     readonly home: string;
     readonly flavor: Flavor;
-    // A `~` or `~/` path under the home directory, cleaned.
     readonly expandHome: (target: string) => string;
     readonly dataDir: string;
     readonly dataDirSource: DataDirSource;
-    // The flavor's name for the data dir (.sm, .smd), which a managed
-    // root on a project's own drive is named after.
+    // A managed root on a project's own drive is named after it.
     readonly dataDirName: string;
-    // The terminal command's name (sm, smd), which messages that point
-    // at a command spell.
     readonly binaryName: string;
-    // The store's database file, in the data dir.
     readonly store: string;
-    // XDG_CONFIG_HOME, else ~/.config.
     readonly configHome: string;
-    // XDG_DATA_HOME, else ~/.local/share, and XDG_STATE_HOME, else
-    // ~/.local/state, where Linux keeps the app's own files
-    // (footprint.ts).
     readonly dataHome: string;
     readonly stateHome: string;
-    // APPDATA, else ~/AppData/Roaming, where Windows keeps the app's own
-    // folders, as Electron's appData reads it.
     readonly appData: string;
-    // Where the pointer file goes, which redirects the data dir away from
-    // the flavor's default: one line holding an absolute path, outside
-    // the data dir (nothing inside it can say where it is). The pre-2.0
-    // name is read only when that one is absent, and never written.
+    // Outside the data dir, since nothing inside it can say where it is. The
+    // pre-2.0 name is read only when this one is absent, and never written.
     readonly pointerFile: string;
     readonly legacyPointerFile: string | null;
-    // The flavor's data dir under the home directory, which needs no
-    // pointer.
     readonly defaultDataDir: string;
-    // The pointer file read while finding the data dir, none when there
-    // was none or SHIGOMORI_DATA_DIR made it moot.
+    // None when SHIGOMORI_DATA_DIR made it moot.
     readonly pointer: Option.Option<PointerFile>;
-    // Where the data dir is found now, which a move committed since this
-    // process found it makes another place than `dataDir`.
+    // Differs from `dataDir` once a move commits after this process found it.
     readonly current: Effect.Effect<string>;
     readonly holdsState: (dir: string) => Effect.Effect<StateProbe>;
   }
 >()("sm/engine/Paths") {}
 
-// An environment variable naming a path, none when unset or empty.
 const env = (name: string) =>
   Config.String(name).pipe(
     Config.option,
@@ -108,7 +81,6 @@ const make = Effect.fn("Paths.make")(function* (flavor: Flavor) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const names = flavorNames(flavor);
-  // Unset reads as the working directory.
   const home = canonicalPath(
     yield* Config.String(
       byFamily({ posix: "HOME", windows: "USERPROFILE" }),
@@ -116,8 +88,7 @@ const make = Effect.fn("Paths.make")(function* (flavor: Flavor) {
   );
   const expandHome = (target: string) => expandHomeAt(home, target);
 
-  // A directory a pointer may aim at: one that doesn't exist yet, is
-  // empty, or already holds sm's state, so a pointer at ~/Documents
+  // Empty, missing or already holding sm's state, so a pointer at ~/Documents
   // falls back to the default instead of adopting unrelated files.
   const looksLikeDataDir = (target: string) =>
     fs.readDirectory(target).pipe(
@@ -149,8 +120,6 @@ const make = Effect.fn("Paths.make")(function* (flavor: Flavor) {
       : path.join(configHome, names.configDir, names.legacyPointer);
   const defaultDataDir = path.join(home, names.dataDir);
 
-  // The pointer file, and why its target is refused when it is. The
-  // pre-2.0 file name is read only when the current one is absent.
   const readPointer = Effect.gen(function* () {
     for (const file of [pointerFile, legacyPointerFile]) {
       if (file === null) continue;
@@ -174,7 +143,6 @@ const make = Effect.fn("Paths.make")(function* (flavor: Flavor) {
     let unreadable = false;
     for (const file of STATE_FILES) {
       const exists = yield* fs.exists(path.join(dir, file)).pipe(
-        // A data dir path that is a file holds nothing.
         Effect.catchIf(isAbsent, () => Effect.succeed(false)),
         Effect.orElseSucceed(() => {
           unreadable = true;
@@ -211,9 +179,8 @@ const make = Effect.fn("Paths.make")(function* (flavor: Flavor) {
       names.legacyDataDir === null
         ? null
         : path.join(home, names.legacyDataDir);
-    // A pre-2.0 dir that still holds state is used where it stands while
-    // the current name holds none, so an upgrade never runs against an
-    // empty data dir beside a full one.
+    // So an upgrade never runs against an empty data dir beside a full pre-2.0
+    // one.
     if (
       legacy !== null &&
       (yield* holdsState(current)) !== "present" &&
@@ -224,14 +191,11 @@ const make = Effect.fn("Paths.make")(function* (flavor: Flavor) {
     return { dataDir: current, source: "default" as const, pointer };
   });
 
-  // The environment as this process found it, which a later read sees
-  // too.
+  // A later read sees the environment as this process found it.
   const provider = yield* ConfigProvider.ConfigProvider;
 
-  // Where the data dir is found, with a move a crash cut before its
-  // pointer moved committed first, and the data dir found again where the
-  // move left it, before any process can make a fresh store at the folder
-  // that left.
+  // A move a crash cut before its pointer moved is committed first, before
+  // any process can make a fresh store at the folder that left.
   const locate = Effect.gen(function* () {
     const found = yield* resolve;
     if (
@@ -246,8 +210,7 @@ const make = Effect.fn("Paths.make")(function* (flavor: Flavor) {
       legacyPointerFile,
       defaultDataDir,
     });
-    // Found again either way: another process may have made the same
-    // rescue first.
+    // Another process may have made the same rescue first.
     return yield* resolve;
   });
   const resolved = yield* locate;
@@ -269,9 +232,8 @@ const make = Effect.fn("Paths.make")(function* (flavor: Flavor) {
     legacyPointerFile,
     defaultDataDir,
     pointer: resolved.pointer,
-    // Its one failure, a retired variable, would have stopped the start.
-    // A rescue that can't commit leaves the folder that left, which is
-    // gone.
+    // Its one failure, a retired variable, would have stopped the start. A
+    // rescue that can't commit leaves the folder that left, which is gone.
     current: Effect.map(locate, ({ dataDir }) => dataDir).pipe(
       Effect.provideService(ConfigProvider.ConfigProvider, provider),
       Effect.provideService(FileSystem.FileSystem, fs),

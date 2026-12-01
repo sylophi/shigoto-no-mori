@@ -9,20 +9,15 @@ import {
   usePaneHasKeys,
 } from "./PaletteItemView.tsx";
 
-// The highlighted row's verbs, drawn (PaletteVerbs.tsx says which a
-// row has and what each runs).
-
 export interface Verb {
   key: string;
   label: string;
   icon: ReactNode;
   run: () => void;
-  // The key that runs it wherever the keys are (a tool's ⌘ digit).
   keys?: string;
-  // The key that runs it from the list (↩, ⌘↩), not shown once the
-  // pane has the keys and ↩ runs whichever verb is highlighted.
+  // Not shown once the pane has the keys and ↩ runs whichever verb is
+  // highlighted.
   listKeys?: string;
-  // What the query matches, when not the label.
   search?: string;
   disabled?: boolean;
   tip?: string;
@@ -33,8 +28,7 @@ export const iconOf = (Icon: ComponentType<SVGProps<SVGSVGElement>>) => (
   <Icon className={ICON_CLASS} />
 );
 
-// A group of verbs, filtered by the query the way the worktree list
-// is, each group on its own so the groups keep their places.
+// Each group filters on its own so the groups keep their places.
 export function VerbGroupView({
   heading,
   query,
@@ -70,8 +64,6 @@ export function VerbGroupView({
   );
 }
 
-// Runs the script and lands on its console, so the output is what you
-// see next. One already running just opens the console.
 export function ScriptVerbView({
   name,
   command,
@@ -82,7 +74,6 @@ export function ScriptVerbView({
 }: {
   name: string;
   command: string;
-  // Running already: the row opens its console.
   busy: boolean;
   disabled: boolean;
   tip: string;

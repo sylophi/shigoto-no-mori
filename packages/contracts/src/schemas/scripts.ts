@@ -46,7 +46,7 @@ export const PackageScriptsResultSchema = Schema.Struct({
   packageManager: PackageManagerSchema,
   groups: Schema.Array(ScriptGroupSchema),
   usage: Schema.Record(Schema.String, PackageScriptUsageSchema),
-  // Project-wide (see readLaunchRow).
+  // Project-wide.
   launchRow: Schema.Array(Schema.String),
 });
 export type PackageScriptsResult = typeof PackageScriptsResultSchema.Type;
@@ -153,9 +153,8 @@ export const ScriptEventSchema = Schema.Union([
     kind: Schema.Literal("error"),
     data: Schema.String,
   }),
-  // Lets the renderer bind runId to slot before data arrives. `pid`, once
-  // there is one, is what the host signals to stop the run, and
-  // `command`, what it records for the next boot's sweep to know it by.
+  // `pid` is what the host signals to stop the run, and `command` what the
+  // next boot's sweep knows it by.
   Schema.Struct({
     runId: Schema.String,
     kind: Schema.Literal("started"),
@@ -216,8 +215,7 @@ export const RunningScriptsSchema = Schema.Struct({
   runs: Schema.Array(RunningScriptSchema),
 });
 
-// Killed because their worktree disappeared from disk. The renderer has
-// no other way to explain why a dev server went down.
+// The renderer has no other way to explain why a dev server went down.
 export const RemovedWorktreeScriptsSchema = Schema.Struct({
   worktreeId: Schema.String,
   worktreeName: Schema.String,

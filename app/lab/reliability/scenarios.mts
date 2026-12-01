@@ -1,14 +1,5 @@
-// The scenarios, and what recovering from one means for a client.
-//
-// A page (a browser tab, or a desktop app's window) has recovered when
-// its hub socket is connected and its session to the host up, the
-// host's indicator reads Connected, and the host's worktrees as listed
-// through the hub and as drawn in the sidebar both match what the host
-// itself says, with no uncaught error and no failed request the page's
-// log says nothing about. The terminal has when `devices` names the
-// host as connected and `list --remote` lists what the host says, both
-// exiting 0. Each scenario changes the host's worktrees while the
-// clients are cut off, so a view that did not catch up shows as stale.
+// Each scenario changes the host's worktrees while the clients are cut off,
+// so a view that did not catch up shows as stale.
 import { execFileSync } from "node:child_process";
 import { type Lab, type Tab } from "./lab.mts";
 import { pageApi, withPageApi } from "./pageApi.mts";
@@ -16,19 +7,15 @@ import { sleep, waitFor, within, type TraceLine } from "./util.mts";
 
 export type Scenario = {
   readonly name: string;
-  // What it does, for the report.
   readonly does: string;
-  // How long the clients get to recover, from the moment the
-  // disruption ends.
+  // From the moment the disruption ends.
   readonly boundMs: number;
-  // Runs the disruption and answers when it ended.
+  // Answers when the disruption ended.
   readonly run: (lab: Lab, random: () => number) => Promise<number>;
-  // Whether this lab's clients give it something to do.
   readonly applies?: (lab: Lab) => boolean;
-  // Leaves the profile signed out, so it runs only when named, last,
+  // Leaves the profile signed out, so it runs only when named and last,
   // and checks its own outcome rather than a recovery.
   readonly destructive?: boolean;
-  // Reaches past the lab, so it runs only when named.
   readonly onlyNamed?: true;
 };
 
@@ -106,8 +93,6 @@ async function showsConnected(lab: Lab, tab: Tab): Promise<boolean> {
   );
 }
 
-// Opens the host's project in the sidebar's Projects layout, so its
-// worktrees are drawn.
 export async function showProject(lab: Lab, tab: Tab): Promise<void> {
   // A desktop window also lists its own device and every other on the
   // account, so it is narrowed to the host's worktrees.
@@ -125,8 +110,7 @@ export async function showProject(lab: Lab, tab: Tab): Promise<void> {
   if ((await layout.count()) > 0 && !(await layout.isChecked())) {
     await layout.click();
   }
-  // A desktop window lists its own device's project of the same name
-  // too: the host's is the one marked as on the host.
+  // A desktop window also lists its own project of the same name.
   const project = tab.page
     .locator('aside [data-slot="sidebar-project-pick"]')
     .filter({
@@ -153,7 +137,6 @@ const escapeRegExp = (text: string) =>
 const same = (a: string[] | null, b: string[]) =>
   a !== null && JSON.stringify(a) === JSON.stringify(b);
 
-// What still stands between a page and recovered, or null.
 function unrecovered(state: PageState, expected: string[]): string | null {
   if (state.socket !== "connected") return `hub socket ${state.socket}`;
   if (!state.session) return "no session to the host";
@@ -171,7 +154,6 @@ type DevicesAnswer = {
   devices: Array<{ name: string; block?: string }>;
 };
 
-// What still stands between the terminal and recovered, or null.
 async function terminalUnrecovered(
   lab: Lab,
   expected: string[],
@@ -210,8 +192,6 @@ function firstLine(run: { stdout: string; stderr: string }): string {
   );
 }
 
-// Waits for every client to recover, answering how long the slowest
-// took from `since`, or throws with what was still wrong at the bound.
 export async function recovered(
   lab: Lab,
   since: number,
@@ -222,8 +202,7 @@ export async function recovered(
     lab.pages().map((tab) => [tab, "not checked yet"]),
   );
   if (lab.has("terminal")) pending.set("term", "not checked yet");
-  // When each page was last asked to open the project, which a reload
-  // closes, so its rows are drawn to compare.
+  // A reload closes the project, so each page is asked to open it again.
   const opened = new Map<Tab, number>();
   let slowest = 0;
   while (pending.size > 0) {
@@ -274,9 +253,6 @@ export async function recovered(
   return slowest;
 }
 
-// The failures in a window of the trace that broke the rules: an
-// uncaught error, or a page whose requests failed while it logged
-// nothing about its connection.
 export function silentFailures(lines: TraceLine[]): string[] {
   const found: string[] = [];
   for (const line of lines) {
@@ -303,12 +279,10 @@ export function silentFailures(lines: TraceLine[]): string[] {
   return found;
 }
 
-// ---- changing the host while the clients cannot see it ----
-
 let worktreeCount = 0;
 
-// Adds a worktree on the host, and removes the oldest the harness made
-// past three, so the list a recovered client shows has to be a new one.
+// Removes the oldest harness worktree past three, so a recovered client's
+// list has to be a new one.
 function changeHost(lab: Lab): void {
   const name = `rel-${Date.now().toString(36)}-${++worktreeCount}`;
   lab.smdRun(["worktrees", "create", name, "--no-cd"]);
@@ -334,12 +308,6 @@ async function forEachPage(lab: Lab, fn: (tab: Tab) => Promise<void>) {
   await Promise.all(lab.pages().map(fn));
 }
 
-// ---- the terminal during an outage and after ----
-
-// What the terminal says while the host is out of reach: each verb
-// must end within the bound, a refusal must exit non-zero in words
-// that name the problem, and a send must leave the worktree where it
-// was. Answers what broke those rules, for the scenario to fail on.
 async function terminalDuringOutage(lab: Lab): Promise<string[]> {
   if (!lab.has("terminal")) return [];
   const broke: string[] = [];
@@ -398,8 +366,6 @@ async function terminalDuringOutage(lab: Lab): Promise<string[]> {
   return broke;
 }
 
-// A send to the host and the bring back, which a recovered link must
-// carry: both exit 0, the worktree lands on the host and then back.
 export async function terminalRoundTrip(lab: Lab): Promise<void> {
   if (!lab.has("terminal") || lab.desk === null) return;
   const name = `term-${Date.now().toString(36)}`;
@@ -439,12 +405,8 @@ export async function terminalRoundTrip(lab: Lab): Promise<void> {
   lab.note(`the terminal sent and brought back ${name}`);
 }
 
-// ---- the scenarios ----
-
-// How long the browser tabs took to stop reading the host as Connected
-// once the network went, which a browser that says it is offline has
-// no reason to wait out. A desktop window has no such word from its
-// host and learns it from the heartbeat, so its time is only noted.
+// A browser that says it is offline has no reason to wait out a heartbeat.
+// A desktop window has no such word from its host, so its time is only noted.
 async function outageShown(lab: Lab, boundMs: number): Promise<number> {
   const since = Date.now();
   await waitFor(
@@ -460,10 +422,8 @@ async function outageShown(lab: Lab, boundMs: number): Promise<number> {
   return Date.now() - since;
 }
 
-// How long the desktop windows took to stop reading the host as
-// Connected once the network went: the OS's offline word, passed to the
-// host, has it probe every link (a verdict within 5 s) instead of
-// waiting out a heartbeat. Answers what broke that bound.
+// The OS's offline word has the host probe every link (a verdict within 5 s)
+// instead of waiting out a heartbeat.
 async function windowsOutageShown(
   lab: Lab,
   since: number,
@@ -543,9 +503,8 @@ const hubRedeploy: Scenario = {
     changeHost(lab);
     const started = Date.now();
     lab.note("deploying the Colibrii instance");
-    // Deploying the same code again is a version the objects survive,
-    // so the deploy carries a variable of its own, which nothing reads,
-    // to make it a version that restarts them.
+    // Redeploying the same code is a version the objects survive, so an
+    // unused variable makes it a version that restarts them.
     execFileSync(
       "pnpm",
       ["run", "deploy", "--var", `REDEPLOYED_AT:${new Date().toISOString()}`],
@@ -553,9 +512,8 @@ const hubRedeploy: Scenario = {
     );
     const deployed = Date.now();
     lab.note("the Colibrii instance is deployed");
-    // A socket of an object that hibernated rides through a deploy, so
-    // when none drops, the flows are cut, and every client dials the
-    // new version, which is what a deploy has to survive.
+    // A hibernated object's socket rides through a deploy, so when none
+    // drops, the flows are cut to make every client dial the new version.
     const dropped = await waitFor(
       "a client to see the redeploy drop its hub socket",
       async () =>
@@ -640,10 +598,8 @@ const laptopSleep: Scenario = {
   },
 };
 
-// How long a page may go on reading a silent host as Connected:
-// Colibrii's link pings every 15 s, and gives up once nothing came for
-// 40 s after a ping and a second one went 5 s unanswered. Then the page
-// has a moment.
+// Colibrii's link pings every 15 s and gives up once nothing came for 40 s
+// after a ping and a second one went 5 s unanswered. Plus a moment.
 const SILENT_HOST_SHOWN_MS = 15_000 + 40_000 + 5_000 + 5_000;
 
 const hostSleep: Scenario = {
@@ -768,8 +724,8 @@ const twoTabsRedial: Scenario = {
     const second = await lab.openTab();
     await recovered(lab, Date.now(), this.boundMs);
     for (let round = 1; round <= 3; round++) {
-      // Past the supervisors' stable threshold, so each round's redial
-      // starts at the bottom of their ladders rather than climbing it.
+      // Past the supervisors' stable threshold, so each redial starts at
+      // the bottom of their backoff ladders.
       await sleep(35_000);
       changeHost(lab);
       lab.network.down();
@@ -860,10 +816,8 @@ const signOutWithSibling: Scenario = {
       });
     }
     const deviceId = await withPageApi(first.page, (api) => api.deviceId);
-    // The account layer's own sign-out, which is what the Sign out
-    // button runs when the tab's Clerk holds no session, and what the
-    // lab's cleanup runs: the browser's Clerk session stays, so the
-    // sibling still holds it.
+    // The account layer's own sign-out keeps the browser's Clerk session,
+    // so the sibling still holds it.
     lab.note(
       `signing ${first.name} out of the account, the Clerk session kept`,
     );

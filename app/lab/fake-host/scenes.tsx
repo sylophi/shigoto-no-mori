@@ -1,8 +1,3 @@
-// The scene viewer: /scenes.html?scene=<name> on the desktop fake
-// host's server draws one scene (@shigomori/ui's src/scenes) at its own size,
-// with the app's own stylesheet and the layout its window takes.
-// Without ?scene it lists them. The appearance poses apply (pose.ts:
-// ?theme, ?doubutsu, ?light, ?dark).
 import { createRoot } from "react-dom/client";
 import "./scenes.css";
 import "@shigomori/ui/styles/fonts.css";
@@ -14,8 +9,6 @@ import { applyPose } from "./pose";
 applyPose();
 const root = document.getElementById("root");
 if (!root) throw new Error("#root missing from scenes.html");
-// The browser's canvas, past a scene's root and under the list, follows
-// the theme.
 document.documentElement.style.colorScheme = root.style.colorScheme;
 const name = new URLSearchParams(location.search).get("scene");
 const scene: Scene | undefined = name

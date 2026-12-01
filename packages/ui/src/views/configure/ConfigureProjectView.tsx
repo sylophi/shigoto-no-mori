@@ -3,7 +3,6 @@ import { PAGE_BODY } from "../shared/PageShellView.tsx";
 import { LoadFailure } from "../../primitives/load-failure.tsx";
 import { ToggleRowView } from "../shared/ToggleRowView.tsx";
 
-// The "All devices" tab's sections, the project's shared settings.
 export function ConfigureSharedView({ children }: { children: ReactNode }) {
   return (
     <div className={PAGE_BODY}>
@@ -12,8 +11,6 @@ export function ConfigureSharedView({ children }: { children: ReactNode }) {
   );
 }
 
-// The switch that keeps the project's settings the same on every
-// device. While it is on, the device tabs give way to one form.
 export function SyncSettingsSectionView({
   checked,
   onCheckedChange,
@@ -33,7 +30,6 @@ export function SyncSettingsSectionView({
   );
 }
 
-// A device's project file that would not load.
 export function ConfigureLoadFailureView({
   message,
   onRetry,

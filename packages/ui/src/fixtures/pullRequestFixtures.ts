@@ -1,9 +1,3 @@
-// The fake host's GitHub fixtures: the repo's pull requests by head branch
-// (three of them a stack across two devices), the detail with its CI
-// rollup posed by ?checks= and its reviews by ?reviews=, the merged
-// stack posed by ?stack=merged, #148's state by ?prState=, and one
-// diff for the diff pages. Pure data plus readers of location.search,
-// served by bridge.ts.
 import {
   type CommitSummary,
   type CreatePullRequestResult,
@@ -41,10 +35,8 @@ const fakePullRequest = (
   ...(stack === undefined ? {} : { stack }),
 });
 
-// The repo's PRs by head branch. Three of them are a stack across two
-// devices (brave-badger and quiet-quail here, gentle-gecko on the
-// MacBook), with the bottom already landed, so the stack list, the
-// pill positions and the "merge up to here" button all pose.
+// Three are a stack across two devices with the bottom landed, so the stack
+// list, pills and "merge up to here" all pose.
 const FAKE_PRS = {
   "v2-exp/remote-ui-flows": fakePullRequest(
     148,
@@ -74,8 +66,6 @@ const FAKE_PRS = {
   ),
 };
 
-// The open PRs the new-worktree form offers as sources, by when they
-// last moved: the repo's open ones, a draft, and one from a fork.
 export function fakePullRequestCandidates(): PullRequestCandidate[] {
   const HOUR = 3_600_000;
   const at = (hoursAgo: number) =>
@@ -123,8 +113,6 @@ export function fakePullRequestCandidates(): PullRequestCandidate[] {
 const FAKE_PR_BRANCH = "v2-exp/remote-ui-flows";
 const FAKE_PR_SLIM = FAKE_PRS[FAKE_PR_BRANCH];
 
-// The PRs the create pull request dialog made this session, by head
-// branch, and their descriptions by number.
 const createdPullRequests: Record<string, typeof FAKE_PR_SLIM> = {};
 const createdBodies: Record<number, string> = {};
 
@@ -145,9 +133,7 @@ export function fakeCreatePullRequest(opts: {
   return { url: pr.url, warning: null };
 }
 
-// Where the create pull request dialog starts: quiet-quail's branch
-// sits on gentle-gecko's in the stack, so that's its base, and the fill
-// is a newest commit's subject. shigoto-no-mori has a short template.
+// quiet-quail's branch sits on gentle-gecko's in the stack, so that's its base.
 export function fakePullRequestDraft(
   projectId: string,
   worktree: { branch: string; recentCommits: readonly CommitSummary[] },
@@ -162,7 +148,6 @@ export function fakePullRequestDraft(
   };
 }
 
-// The row's own commits against any base, with totals that add up.
 export function fakePullRequestCompare(
   commits: readonly CommitSummary[],
 ): PullRequestCompare {
@@ -201,8 +186,6 @@ export const FAKE_PULL_REQUEST_OPTIONS: PullRequestOptions = {
   ],
 };
 
-// ?stack=merged poses the whole stack as landed, so the closed-PR box
-// offers the stack cleanup (the merged layers' worktrees together).
 const FAKE_STACK_BRANCHES = new Set([
   "fix-stale-locks",
   "exp/terrier-sync",
@@ -215,9 +198,6 @@ const FAKE_PRS_MERGED = Object.fromEntries(
   ]),
 );
 
-// ?prState=<pose> poses #148 in a state the CI poses don't reach: a
-// draft, closed without merging, conflicting with its base, or behind
-// it. Unknown or absent keeps it open.
 const FAKE_PR_STATE_POSES: Record<
   string,
   { state?: "CLOSED"; isDraft?: true; mergeState?: PullRequestMergeState }
@@ -233,13 +213,9 @@ function prStatePose(params: URLSearchParams) {
   return key ? FAKE_PR_STATE_POSES[key] : undefined;
 }
 
-// The titles and bodies the worktree's page gave open PRs this session,
-// by head branch.
 const editedPullRequests: Record<string, { title?: string; body?: string }> =
   {};
 
-// What the worktree's page does to the branch's open PR: answers
-// whether there was one to take the edit.
 export function fakeEditPullRequest(
   projectId: string,
   branch: string,
@@ -269,7 +245,6 @@ function posedPullRequestMap(
   }
   const pose = prStatePose(params);
   if (!pose) return prs;
-  // The slim map carries no merge state.
   const { mergeState: _, ...slim } = pose;
   return {
     ...prs,
@@ -277,14 +252,10 @@ function posedPullRequestMap(
   };
 }
 
-// A project's pull requests as they stand unposed, for a picture with
-// no URL to pose by (../scenes).
 export function unposedPullRequests(projectId: string) {
   return FAKE_SM_PROJECT_IDS.has(projectId) ? FAKE_PRS : {};
 }
 
-// The map as the host leaves it, a merge or close made here included (the host
-// writes the page's merged read into it).
 export function fakePullRequests(projectId: string) {
   if (!FAKE_SM_PROJECT_IDS.has(projectId)) return {};
   const map = posedPullRequestMap(new URLSearchParams(location.search));
@@ -294,10 +265,8 @@ export function fakePullRequests(projectId: string) {
     : { ...map, [FAKE_PR_BRANCH]: { ...own, state: fakeState } };
 }
 
-// A branch's PR as a query's poses (?checks=, ?reviews=, ?prState=,
-// ?stack=) give it, for a picture posed without a URL (../scenes).
-// The stacked PRs carry no checks, so the stack poses with and without
-// the checks chip. #148 carries whatever ?checks= poses.
+// The stacked PRs carry no checks, so the stack poses with and without the
+// checks chip.
 export function posedPullRequestDetail(branch: string, query = "") {
   const params = new URLSearchParams(query);
   const slim = posedPullRequestMap(params)[branch];
@@ -323,7 +292,6 @@ export function fakePullRequestDetail(branch: string) {
     : posedPullRequestDetail(branch, location.search);
 }
 
-// The stacked PRs' own descriptions, so each page shows its PR's.
 const FAKE_STACK_BODIES: Record<number, string> = {
   150: "A lock file older than the running daemon is a leftover, so it is refused instead of waited on.",
   151: "Reloads the project list when terrier's registry changes on disk.",
@@ -357,7 +325,6 @@ const fakeChecks = (checkList: PullRequestCheck[]) => ({
   checkList,
 });
 
-// One CI run, all passing: the poses below set a few jobs' buckets.
 const fakeCiRun = (
   buckets: Partial<Record<string, PullRequestCheckBucket>> = {},
 ) => [
@@ -371,10 +338,6 @@ const fakeCiRun = (
   fakeCheck("Vercel", buckets["Vercel"] ?? "passed", false),
 ];
 
-// ?checks=<variant> poses #148's CI rollup, paired with the merge state
-// GitHub would report beside it, and for `auto-merge` the auto-merge
-// armed while the checks run. Unknown or absent keeps the default two
-// passing checks.
 const FAKE_CHECK_POSES: Record<
   string,
   {
@@ -481,8 +444,6 @@ const FAKE_CHECK_POSES: Record<
   },
 };
 
-// ?reviews=<variant> poses #148's reviews. Unknown or absent keeps
-// none, on a branch with no review rule, so the chip stays away.
 const FAKE_REVIEW_POSES: Record<string, PullRequestReviews> = {
   approved: {
     decision: "APPROVED",
@@ -557,7 +518,6 @@ function posedDetail(params: URLSearchParams) {
   };
 }
 
-// #148 as the page's URL poses it, after whatever its merge button did.
 function fakePosedDetail() {
   const posed = posedDetail(new URLSearchParams(location.search));
   return {
@@ -567,9 +527,8 @@ function fakePosedDetail() {
   };
 }
 
-// Every method allowed, so the merge button poses its dropdown, and
-// auto-merge too, so a waiting PR (?checks=pending) poses the
-// auto-merge button.
+// Every method and auto-merge allowed, so the merge dropdown and the auto-merge
+// button pose.
 export const FAKE_REPO_MERGE_CONFIG: RepoMergeConfig = {
   merge: true,
   squash: true,
@@ -577,12 +536,6 @@ export const FAKE_REPO_MERGE_CONFIG: RepoMergeConfig = {
   autoMerge: true,
 };
 
-// What the fake host's merge button does, by the button's own rule: a PR it
-// would arm auto-merge for reads as armed with the method until
-// "Disable auto-merge". Anything else merges, and reads as merged.
-// "Close PR" has it read as closed.
-// Page state, so the flow can be posed and recorded. A reload starts
-// over.
 let fakeAutoMerge: { method: MergeMethod | null } | null = null;
 let fakeState: "MERGED" | "CLOSED" | null = null;
 
@@ -626,8 +579,6 @@ const FAKE_PR_DETAIL = {
   ]),
 };
 
-// Four files, so the diff pages pose a real file index (the list in
-// the sidebar on a wide viewport, the phone's sheet). One is an image,
-// for the preview of its two sides (fakeBlob in filesFixtures.ts).
-// Git's own output (patches.ts).
+// Four files, one an image, so the diff pages pose a file index and an image
+// preview.
 export const FAKE_DIFF = COMMIT_PATCH;

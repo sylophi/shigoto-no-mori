@@ -11,8 +11,6 @@ import {
 } from "@shigomori/contracts/schemas";
 import { WorktreeLocationFieldView } from "@shigomori/ui/views/configure/WorktreeLocationFieldView.tsx";
 
-// The project's worktree location (WorktreeLocationFieldView), off the
-// saved config and this device's layout.
 export function WorktreeLocationField({
   projectId,
   projectPath,
@@ -24,8 +22,7 @@ export function WorktreeLocationField({
   projectPath: string;
   config: ShigomoriConfig | null;
   home: string | null;
-  // The form around it has unsaved edits, which leaving for the
-  // subpage would throw away.
+  // The form has unsaved edits that leaving for the subpage would throw away.
   blocked: boolean;
 }) {
   const { toProjectPage } = useProjectNav();
@@ -33,8 +30,6 @@ export function WorktreeLocationField({
   const layout =
     config?.worktreeLayout ?? PROJECT_CONFIG_DEFAULTS.worktreeLayout;
   const option = LAYOUT_OPTIONS.find((o) => o.value === layout);
-  // A custom layout has no description. Its folder says more, and so
-  // does the one the managed layout keeps on the project's drive.
   const customPath =
     layout === "custom" && device
       ? customBaseOf(config?.customWorktreePath, device.homedir)

@@ -1,25 +1,5 @@
-// Proof for the mirror engine as the host runs it
-// (host/mirror/MirrorEngineLayer.ts), on the real layer over the real
-// daemon supervisor (host/mirror/MirrorDaemon.ts): a mirror never opens
-// onto a folder that isn't its own, and a stop never removes a copy it
-// can't vouch for. The file-sync child is a fake that answers each
-// request as the check says, since what is under test is what the engine
-// does with the daemon's snapshots and answers, which a real engine
-// cannot be made to give on cue. The clock is a TestClock.
-//
-// Asserts:
-//   - a stop's fresh look at git that doesn't finish in its limit times
-//     out, never answering the verdict from before it,
-//   - a worktree made where a moved one was, gone outside the app, ends
-//     its mirror rather than re-opening it on the moved one's folder,
-//   - a moved original's re-open at a start waits, its session paused,
-//     for the peer to take this device's calls, and the mirror ends, its
-//     copy kept and never re-opened, when a worktree is made at the old
-//     folder meanwhile, when the one it became is mirrored meanwhile, or
-//     when the peer comes past 2 minutes, and a Stop while it waits keeps
-//     the copy.
-//
-// Run: pnpm test mirror-engine.
+// The file-sync child is a fake that answers each request as the check says:
+// a real engine cannot be made to give those snapshots and answers on cue.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,8 +49,6 @@ type Answer =
 
 const root = mkdtempSync(join(tmpdir(), "sm-mirror-engine-"));
 
-// The engine over a daemon whose child answers each request with what
-// `answer` says.
 async function harness(answer: (request: Request) => Answer) {
   const requests: Request[] = [];
   const out = Effect.runSync(Queue.unbounded<Uint8Array>());
@@ -84,7 +62,6 @@ async function harness(answer: (request: Request) => Answer) {
     FileSync.FileSync.of({
       spawn: (_args, { stdin }) =>
         Effect.gen(function* () {
-          // The child's exit, at the end of its stdin.
           const exit = yield* Deferred.make<number>();
           yield* stdin.pipe(
             Stream.decodeText(),
@@ -158,7 +135,6 @@ async function harness(answer: (request: Request) => Answer) {
       requests.map((request) =>
         `${request.op} ${request.session ?? ""}`.trim(),
       ),
-    // A state line from the daemon: the sessions it has.
     state: async (sessions: readonly ReturnType<typeof rawMirrorSession>[]) => {
       write({ event: "state", sessions });
       await settleTurns();
@@ -172,7 +148,6 @@ async function harness(answer: (request: Request) => Answer) {
 
 it("a stop's fresh git check that doesn't finish in its limit times out, never answering the verdict from before it", async () => {
   const held = mkdtempSync(join(root, "held-"));
-  // The peer answers the first look, then holds every later one.
   let holding = false;
   standInPeers({
     invoke: (_, channel) =>
@@ -285,13 +260,8 @@ it("a worktree made where a moved one was ends its mirror when it goes, never re
   assert.deepEqual(requests(), ["terminate s1"]);
 });
 
-// A mirror into B of a worktree moved while the app was closed (the
-// store records the move), as the daemon's first snapshot finds it
-// with B not reached yet: the session's root gone and the session
-// trying to connect. The bookkeeping has looked and paused it. `reach`
-// brings B in. The session's id and the worktree's name are the
-// check's own: the ledger's marks (host/mirror/ledger/marks.ts) and the
-// data folder outlive a check.
+// The session's id and the worktree's name are the check's own: the
+// ledger's marks and the data folder outlive a check.
 async function movedOriginalWithPeerAway(id: string) {
   scrubProcessGitEnv();
   const git = sandboxGit();
@@ -309,8 +279,8 @@ async function movedOriginalWithPeerAway(id: string) {
       return reached && deviceId === "B";
     },
   });
-  // The engine opens a session only against both sides, so a create
-  // fails while the peer is out of reach.
+  // The engine opens a session only against both sides, so a create fails
+  // while the peer is out of reach.
   const mirror = await harness((request) =>
     request.op !== "create"
       ? { ok: true }
@@ -327,7 +297,6 @@ async function movedOriginalWithPeerAway(id: string) {
   writeFileSync(join(repo, "a.txt"), "a\n");
   git(repo, "add", ".");
   git(repo, "commit", "-q", "-m", "a");
-  // The original, moved while the app was closed: the store records it.
   const { project, original, moved } = await Effect.runPromiseWith(
     await hostContext(),
   )(
@@ -368,8 +337,6 @@ async function movedOriginalWithPeerAway(id: string) {
     () => asked.includes("B") && mirror.requests().includes(`pause ${id}`),
     "the re-open to wait on the peer, its session paused",
   );
-  // The daemon's next snapshot, which says so, and the look it starts,
-  // which asks after B again.
   const looked = asked.length;
   await mirror.state([raw(true)]);
   await waitFor(
@@ -384,8 +351,7 @@ async function movedOriginalWithPeerAway(id: string) {
       reached = true;
       PubSub.publishUnsafe(admissions, "B");
     },
-    // A worktree made at the old folder, which takes the old id, as ids
-    // are path derived.
+    // Takes the old id, as ids are path derived.
     takeOldFolder: async () => {
       const made = await Effect.runPromiseWith(await hostContext())(
         Effect.flatMap(Worktrees.Worktrees, (worktrees) =>

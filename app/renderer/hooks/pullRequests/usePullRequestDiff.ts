@@ -1,10 +1,8 @@
 import { useQuery, skipToken } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 
-// PR diffs are immutable from the user's POV once fetched (any new
-// commit on the branch produces a different diff but we'd re-fetch on
-// PR data invalidation anyway). Cached per (projectId, number) so
-// reopening the page from the back arrow is instant.
+// Any new commit changes the diff, and PR data invalidation refetches it
+// anyway.
 export function usePullRequestDiff(
   projectId: string,
   number: number | undefined,

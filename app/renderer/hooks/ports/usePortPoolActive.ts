@@ -1,8 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 
-// An undefined worktree id (the caller is still finding the worktree
-// to ask about) holds the read until there is one.
 export function usePortPoolActive(
   projectId: string,
   worktreeId: string | undefined,

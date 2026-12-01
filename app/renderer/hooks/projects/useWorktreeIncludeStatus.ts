@@ -13,10 +13,8 @@ export function useWorktreeIncludeStatus(projectId: string | null) {
               signal,
             })
         : skipToken,
-    // Each fetch spawns two `git ls-files` enumerations on the host. Dampen
-    // the global refetch-on-focus/mount so Cmd-Tabbing around while
-    // Configure is open doesn't re-walk the ignored tree every time.
-    // Reconciliation events invalidate this key explicitly.
+    // Each fetch spawns two `git ls-files` walks on the host, so Cmd-Tabbing
+    // while Configure is open shouldn't re-walk them.
     staleTime: 15_000,
     meta: { errorTitle: "Couldn't read .worktreeinclude" },
   });

@@ -17,10 +17,8 @@ export function BackButton({
       variant="ghost"
       size="xs"
       onClick={onClick}
-      // Negative margin keeps the label aligned with the header column.
-      // The ghost fill only shows on hover, on a phone too: this opts
-      // out of the resting fill there (phone.css). Escape finds it by
-      // this too (useEscapeGoesBack).
+      // Opts out of phone.css's resting fill. useEscapeGoesBack finds it by
+      // this.
       data-back-button
       className={cn(
         "-ml-2 w-fit max-w-full gap-1 text-xs font-normal text-muted-foreground hover:text-foreground",

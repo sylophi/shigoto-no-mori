@@ -1,13 +1,5 @@
-// How the cross-device verbs reach the running app. Another device is
-// reached through the account, the hub socket and the one device link
-// per peer, which the running app holds and a second process
-// must not dial beside it, so these verbs ask the app.
-//
-// The app serves the device link a second time on loopback for the
-// processes on this machine, and publishes it in <dataDir>/loopback.json:
-// the port, and a token minted as the app starts, in an owner-only
-// file. The hello carries the token: loopback traffic never leaves the
-// machine, and the port comes from the same file.
+// Talks to the running app over loopback.json because only the app holds the
+// hub socket and device links.
 import {
   CommandRefusedError,
   errorMessageOf,
@@ -69,8 +61,6 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Socket from "effect/socket/Socket";
 
-// Nothing answers at the address loopback.json names, or what answers
-// isn't the app.
 class AppNotRunning extends Schema.TaggedError<AppNotRunning>()(
   "AppNotRunning",
   { flavor: Schema.String.check(Schema.makeFilter(isFlavor)) },
@@ -99,7 +89,6 @@ class AppNotRunning extends Schema.TaggedError<AppNotRunning>()(
   }
 }
 
-// The app is there, at its cap of connections.
 class AppBusy extends Schema.TaggedError<AppBusy>()("AppBusy", {
   binary: Schema.String,
 }) {
@@ -112,7 +101,6 @@ class AppBusy extends Schema.TaggedError<AppBusy>()("AppBusy", {
   }
 }
 
-// The connection went away after the call was sent.
 class ConnectionLost extends Schema.TaggedError<ConnectionLost>()(
   "ConnectionLost",
   {},
@@ -122,7 +110,6 @@ class ConnectionLost extends Schema.TaggedError<ConnectionLost>()(
   }
 }
 
-// The account's hub turned the app's read of it away for a while.
 class HubRateLimited extends Schema.TaggedError<HubRateLimited>()(
   "HubRateLimited",
   { retryAfterSeconds: Schema.optional(Schema.Number) },
@@ -138,7 +125,6 @@ class HubRateLimited extends Schema.TaggedError<HubRateLimited>()(
   }
 }
 
-// The app turned the call down, in its own words and with its code.
 class ControlRefused extends Schema.TaggedError<ControlRefused>()(
   "ControlRefused",
   {
@@ -163,8 +149,6 @@ export type ControlError =
   | HubRateLimited
   | ControlRefused;
 
-// A view over the loopback is a transfer's: its progress, then its
-// answer.
 type Event =
   | { readonly _tag: "progress"; readonly progress: unknown }
   | { readonly _tag: "result"; readonly result: unknown };
@@ -178,9 +162,6 @@ type ResultOf<A> = Extract<
   { readonly _tag: "result"; readonly result: unknown }
 >["result"];
 
-// A module's invokes, each answered with its output, and its views,
-// each answered with the transfer's result once `onProgress` has seen
-// its progress.
 type ControlClient<M extends ContractModule> = EffectClient<M, ControlError> & {
   readonly [K in ViewKeys<M>]: (
     input: ViewInput<M, K>,
@@ -191,17 +172,10 @@ type ControlClient<M extends ContractModule> = EffectClient<M, ControlError> & {
 export class Control extends Context.Service<
   Control,
   {
-    // A module's calls to the app, each over a fresh connection and
-    // answered with what the RpcClient decoded against LoopbackGroup's
-    // schema.
     readonly client: <M extends ContractModule>(module: M) => ControlClient<M>;
   }
 >()("sm/cli/Control") {}
 
-// The app answers a hello at once, so a dial or a welcome that takes
-// this long, of turns this process ran through, is not the app. One
-// this process was stopped for (a Ctrl-Z, a sleep) is asked again
-// (answerWithin).
 const HANDSHAKE_TIMEOUT_MS = 5_000;
 
 const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
@@ -212,8 +186,6 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
   const makeWebSocket = yield* Socket.WebSocketConstructor;
   const notRunning = new AppNotRunning({ flavor });
 
-  // The listener the app published, none when the file is missing,
-  // unreadable or names nothing.
   const published = fs
     .readFileString(path.join(paths.dataDir, LOOPBACK_FILE))
     .pipe(
@@ -226,8 +198,6 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
       ),
     );
 
-  // A connection to the listener, closed with the scope, and the link's
-  // client over it once the handshake proved both ends hold the token.
   const connect = Effect.fn(function* (
     file: { readonly port: number; readonly token: string },
     deviceId: string,
@@ -245,17 +215,10 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
         (ws) => Effect.sync(() => ws.close(1000)),
       ),
     );
-    // One connection per call: a drop fails the call, as the answer. No
-    // verdict from pings: the app is a process on this machine, whose
-    // socket closes as it goes, and the app's own watchdog is what
-    // judges a host that stops answering, closing this call's socket as
-    // it starts another.
     const client = yield* flatClient(
       LoopbackGroup,
       yield* quietProtocol(socket),
     );
-    // A refusal before the welcome: a listener at its cap says so, and
-    // anything else is a loopback.json this listener didn't write.
     const turnedAway = () =>
       closeCode === CLOSE_TRY_AGAIN
         ? new AppBusy({ binary: paths.binaryName })
@@ -263,7 +226,6 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
 
     const hello = client("link:hello", {
       deviceId,
-      // The loopback holds every caller apart, whatever it says.
       deviceKind: "desktop",
       connectionId: newConnectionId(),
       appVersion: paths.binaryName,
@@ -281,16 +243,11 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
       client,
       call: (tag: string, payload: unknown) =>
         client(tag, payload) as Effect.Effect<unknown, unknown>,
-      // The modules this binary and the app hold at different versions.
       outdated: outdatedModules(versionsOf(LoopbackGroup), welcome.versions),
     };
   });
   type Link = Effect.Success<ReturnType<typeof connect>>;
 
-  // The app and this binary are builds of different releases, on
-  // different cores or with the call's module at different versions.
-  // The older of the two is an app an update replaced and that never
-  // restarted, or another copy of this binary first on PATH.
   const skewed = (channel: string, appOlder: boolean) =>
     new ControlRefused({
       channel,
@@ -302,9 +259,6 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
         : `This ${paths.binaryName} is older than the ${byHostKind({ app: "app", headless: "host" })} running here. Run \`${paths.binaryName} doctor\` to see the ${paths.binaryName} binaries on PATH.`,
     });
 
-  // A call's failure as the verbs read it. A refusal of commands is a
-  // peer's (the loopback's callers pass no gate), and names the device
-  // that refused: this one, when the peer had to reach back into it.
   const refusal = (
     channel: string,
     error: unknown,
@@ -347,16 +301,11 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
     return new ControlRefused({ channel, said: errorMessageOf(error) });
   };
 
-  // One call over a fresh connection: `ask` over the link once the
-  // handshake is through.
   const call = Effect.fn("Control.call")(function* <A>(
     channel: string,
     ask: (link: Link) => Effect.Effect<A, unknown>,
   ) {
     const found = yield* published;
-    // A file left by a crash names a dead pid, or a port nothing (or
-    // something else) listens on: both read as not running, the second
-    // through the dial or the handshake.
     if (Option.isNone(found) || !(yield* pidAlive(found.value.pid))) {
       return yield* notRunning;
     }
@@ -364,8 +313,6 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
     const file = found.value;
     return yield* Effect.scoped(
       Effect.gen(function* () {
-        // Each try in a scope of its own, closed with its socket when
-        // it is set aside, and the one that answered kept for the call.
         const attempt = Effect.gen(function* () {
           const scope = yield* Scope.make();
           return yield* connect(file, ownId).pipe(
@@ -390,12 +337,10 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
         ) {
           return yield* skewed(channel, link.outdated.outdated === "peer");
         }
-        // A transfer takes as long as it takes, so the call is on no
-        // clock.
         return yield* ask(link);
       }).pipe(
-        // A call the app interrupted (it is quitting) is the app gone.
-        // This fiber's own interruption, a Ctrl-C, still ends it.
+        // App-side shutdown interrupts the RPC stream, so map that to
+        // ConnectionLost.
         Effect.catchCause((cause) =>
           Effect.fail(
             Cause.hasInterruptsOnly(cause)
@@ -434,8 +379,6 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
     const calls: Record<string, unknown> = {};
     for (const one of callsOf(module)) {
       const channel = channelOf(one);
-      // Fails closed on a call the app of another release would take
-      // unchecked.
       if (versionOf(one) === undefined) {
         throw new Error(`${channel} names no version for another build`);
       }
@@ -452,6 +395,5 @@ const make = Effect.fn("Control.make")(function* (flavor: Flavor) {
 
 export const layer = (flavor: Flavor) =>
   Layer.effect(Control, make(flavor)).pipe(
-    // Node's and Bun's own WebSocket, the one client both have.
     Layer.provide(Socket.layerWebSocketConstructorGlobal),
   );

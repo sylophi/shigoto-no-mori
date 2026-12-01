@@ -52,22 +52,9 @@ import {
 } from "@shigomori/ui/views/palette/WorktreePaletteView.tsx";
 import { useApi } from "@/lib/runtime/pageApi";
 
-// The palette (⌘K, the keymap's): every worktree on every machine, one
-// fuzzy list, and beside it
-// what the highlighted one offers. ↩ jumps to it, ⌘↩ opens its
-// changes, ⌘1..⌘9 open it in a launch tool, and ⇥ (or → at the end of
-// the query) hands the keys to the rest: its pages, tools, git move and
-// package scripts. A query also finds the projects and the app's pages
-// it names, ahead of the worktrees when it names one best, and offers a
-// worktree on a branch of that name. A peer's worktree or project is one keystroke
-// away like a local one and drawn the same, its device a badge on the
-// row.
 export function WorktreePalette() {
   const api = useApi();
   const { paletteOpen: open, setPaletteOpen: setOpen } = useOverlays();
-  // The worktree page on screen, if any, on this machine or a peer's:
-  // any of its pages (detail, changes, a commit, a console) counts as
-  // a visit, and the palette opens past it.
   const { deviceId, projectId, worktreeId } = useParams({
     strict: false,
   }) as {
@@ -87,9 +74,6 @@ export function WorktreePalette() {
     if (pageKey !== undefined) recordWorktreeVisit(pageKey);
   }, [pageKey]);
 
-  // Where focus was when the palette opened, handed back when it
-  // closes. Captured in the keydown, before the input's autoFocus
-  // takes it.
   const returnFocus = useRef<Element | null>(null);
   useEffect(() => {
     if (open) return;
@@ -98,11 +82,8 @@ export function WorktreePalette() {
     if (previous instanceof HTMLElement) previous.focus();
   }, [open]);
 
-  // Wherever focus sits, a text field and a terminal on macOS included
-  // (a `Mod` chord). Its Ctrl twin on macOS opens it from anywhere but a
-  // text field, where ⌃K is kill-line, and closes it from anywhere.
-  // Opening waits for any other overlay to close, and closing is the
-  // palette's own toggle.
+  // On macOS, skip Ctrl+K in editable targets (kill-line) while still allowing
+  // it to close.
   useKeymapAction(
     "palette",
     (e) => {
@@ -119,7 +100,6 @@ export function WorktreePalette() {
   return (
     <PaletteDialog
       pageKey={pageKey}
-      // This device's project on screen, where a new worktree goes first.
       pageProjectId={deviceId === api.deviceId ? projectId : undefined}
       onClose={() => setOpen(false)}
     />
@@ -146,24 +126,16 @@ function PaletteDialog({
   const [query, setQuery] = useState("");
   const changesKeys = useBinding("paletteChanges");
   const paletteKeys = useBinding("palette");
-  // The row whose verbs have the keys, and the list's query it was
-  // picked from, which the input goes back to. Null on the list.
   const [picked, setPicked] = useState<{
     row: PaletteRow;
     query: string;
   } | null>(null);
-  // Read once per open: a visit recorded while the palette is up can't
-  // happen, and re-reading storage every render would.
   const [visits] = useState(readWorktreeVisits);
   const { toPageOn } = useWorktreeNav();
   const { quickCreate, openCreateForm } = useQuickCreateWorktree();
-  // The create under way, if any: one at a time, and its row says so.
   const [creating, setCreating] = useState<{ branch?: string } | null>(null);
   const now = useNow();
 
-  // The sidebar's own reads, already streaming, so opening doesn't
-  // re-list every project's worktrees in git. Every device's, whatever
-  // the sidebar's device filter shows.
   const {
     projects,
     items,
@@ -182,10 +154,6 @@ function PaletteDialog({
     visits,
   });
 
-  // The list for a query: its worktrees and the projects and pages it
-  // names, those it names best above the worktrees, then the worktree
-  // it could make. A branch a worktree here already has is found, not
-  // offered again, and a pasted path or URL is no branch at all.
   const rowsFor = (listQuery: string): PaletteRow[] => {
     const shown = rankPaletteEntries(listQuery, entries);
     const worktreeRows: PaletteRow[] = shown.map((entry) => ({
@@ -213,8 +181,6 @@ function PaletteDialog({
       page,
     }));
     const leadingPages = leadingCount(listQuery, namedPages, pageFields, shown);
-    // Projects and pages ahead of the worktrees go best first, whichever
-    // kind, so ↩ on "live" opens the page and not a project "lively".
     const namedScore = (row: PaletteRow) =>
       scoreFields(
         listQuery,
@@ -238,8 +204,6 @@ function PaletteDialog({
     const [target, ...others] = hasLocalHost
       ? createTargets(projects, shown, entries, pageProjectId)
       : [];
-    // A name a project, page or device answers to is a lookup, not a
-    // branch.
     const isQuery = (name: string | undefined) =>
       name?.toLowerCase() === listQuery.toLowerCase();
     if (
@@ -265,9 +229,6 @@ function PaletteDialog({
 
   const listQuery = (picked?.query ?? query).trim();
   const rows = rowsFor(listQuery);
-  // Seeded once, from the order the palette opened on (the sidebar's
-  // reads are warm, so it is already filled). A query moves it to the
-  // top match.
   const [highlighted, setHighlighted] = useState(() =>
     initialPaletteKey(
       rankPaletteEntries("", entries),
@@ -275,14 +236,9 @@ function PaletteDialog({
     ),
   );
   const current = rows.find((row) => row.key === highlighted) ?? rows[0];
-  // The picked row as the list has it now, so its verbs follow a
-  // refetch (a push landing, its pull request loading).
   const paneRow = picked
     ? (rows.find((row) => row.key === picked.row.key) ?? picked.row)
     : current;
-  // What the pane loads for a row (its scripts, its git move, a peer's
-  // over the network) waits for the highlight to rest, so arrowing
-  // through the list doesn't read every row it passes.
   const settledKey = useDebouncedValue(paneRow?.key, 150);
   const paneSettled = picked !== null || settledKey === paneRow?.key;
   const warm = useWarmWorktreePage();
@@ -295,11 +251,8 @@ function PaletteDialog({
   });
   useEffect(() => warmResting(), [resting?.key]);
 
-  // The pane's worktree's tools, when it lives here (launch tools open
-  // on the machine showing this window). The palette holds their
-  // ⌘1..⌘9 while it is up, LauncherRow letting go, and holds them here
-  // rather than in the pane, which remounts per row: arrowing between
-  // worktrees then leaves the menu alone unless their tools differ.
+  // Held here rather than in PaletteVerbs (which remounts per row) so arrowing
+  // does not churn shortcuts.
   const launchTarget =
     hasLocalHost && paneRow?.kind === "worktree" && !paneRow.entry.device
       ? paneRow.entry.worktree
@@ -310,7 +263,6 @@ function PaletteDialog({
   const launchers = launchTarget ? launcherData?.entries : undefined;
   useLaunchShortcuts(launchTarget, launchers, onClose);
 
-  // A worktree page on whichever machine the entry lives on.
   const go: GoTo = (entry, page, extra = {}) => {
     onClose();
     toPageOn(entry.deviceId, page, {
@@ -323,8 +275,6 @@ function PaletteDialog({
   const actions: PaletteActions = {
     go,
     close: onClose,
-    // Up until it lands, the row saying so, then on the new page.
-    // A failure toasts and leaves the palette up to try again.
     create: (projectId, branch) => {
       if (creating) return;
       setCreating({ branch });
@@ -343,7 +293,6 @@ function PaletteDialog({
     },
   };
 
-  // What ↩ does on the list: the first of the row's verbs.
   const enter = (row: PaletteRow) => {
     switch (row.kind) {
       case "worktree":
@@ -367,9 +316,6 @@ function PaletteDialog({
     setHighlighted("");
   };
 
-  // Back on the list with its query, the row the verbs were for (or
-  // the one clicked) highlighted again. The Command remounts per stage,
-  // see below.
   const back = (key?: string) => {
     setQuery(picked?.query ?? "");
     setPicked(null);
@@ -378,15 +324,12 @@ function PaletteDialog({
 
   const onQueryChange = (next: string) => {
     setQuery(next);
-    // On the list, the top match leads each new query. cmdk does that
-    // itself for the verbs' input, which it owns.
     if (!picked) setHighlighted(rowsFor(next.trim())[0]?.key ?? "");
   };
 
   const onInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    // cmdk spends ⌃K as its vim bindings' Up before the window's
-    // listener hears it, so the palette's Ctrl twin closes it here. As
-    // in any text field, only a `Mod` chord and its twin leave it.
+    // Handle here because cmdk consumes Ctrl+K as Up before the window listener
+    // sees it.
     if (
       !e.repeat &&
       !e.nativeEvent.isComposing &&
@@ -406,8 +349,8 @@ function PaletteDialog({
         e.preventDefault();
         back();
       } else if (e.key === "Tab") {
-        // Already in the verbs. The shell doesn't trap focus, so a
-        // second Tab would leave for the page underneath.
+        // Prevent Tab from leaving the modal since ModalShell does not trap
+        // focus.
         e.preventDefault();
       }
       return;
@@ -415,8 +358,8 @@ function PaletteDialog({
     if (!current) return;
     const atEnd = e.currentTarget.selectionStart === query.length;
     if (changesKeys.matches(e)) {
-      // Changes, a worktree's alone: on any other row ⌘↩ would reach
-      // cmdk as a plain ↩ and run the row.
+      // Prevent Mod+Enter from falling through to cmdk as a plain Enter on
+      // non-worktree rows.
       e.preventDefault();
       e.stopPropagation();
       if (current.kind === "worktree") go(current.entry, "diff");
@@ -426,16 +369,12 @@ function PaletteDialog({
     }
   };
 
-  // Escape backs out one stage: the verbs to the list, a query to
-  // empty, then the palette itself.
   const onEscape = () => {
     if (picked) back();
     else if (query) onQueryChange("");
     else onClose();
   };
 
-  // Headed runs of one kind, the headings only once there is more
-  // than the worktrees.
   const groups: { heading: string; rows: PaletteRow[] }[] = [];
   for (const row of rows) {
     const heading = GROUP_HEADINGS[row.kind];
@@ -466,8 +405,6 @@ function PaletteDialog({
       still
       onClose={onClose}
       onEscape={onEscape}
-      // As tall as the window allows, and never resized by what it
-      // shows: typing and moving the highlight leave the frame still.
       popoverClassName="h-full max-w-3xl"
     >
       <PaletteDialogView
@@ -498,8 +435,8 @@ function PaletteDialog({
         list={
           groups.length > 1
             ? groups.map((group) => (
-                // A heading can come twice (projects above and below
-                // the worktrees), its first row never.
+                // Headings can repeat above and below worktrees, so key by the
+                // first row.
                 <PaletteGroupView
                   key={group.rows[0]?.key}
                   heading={group.heading}

@@ -8,8 +8,6 @@ export type RowStatus =
 
 interface RowStatusBadgeProps {
   status: RowStatus;
-  // aria-label per state so screen readers describe the action in
-  // progress (e.g. "Moving" / "Converting").
   labels: { running: string; done: string; error: string };
 }
 

@@ -8,10 +8,6 @@ import { useRouteWorktree } from "@/hooks/worktrees/useRouteWorktree";
 import { useStashDiff } from "@/hooks/worktrees/useWorktreeDiff";
 import { DiffPage } from "./DiffPage";
 
-// The Git page's Stashes tab: the branch's stashes in the sidebar, under
-// the way to stash the changes, and the picked one's contents and moves
-// in the pane. Without one picked (none made yet, or the last dropped)
-// the pane says what a stash is for.
 export function StashDiff() {
   const { projectId, hash, worktree, goBack, missing } = useRouteWorktree();
   const diff = useStashDiff(projectId, worktree?.id, hash);

@@ -1,18 +1,3 @@
-// A worktree here re-keyed: its id is path derived, so a move put it
-// under a new one. What is kept under the old id follows: its thread,
-// and each session on it, re-opened on the new path (MirrorEngine's
-// recreate, the git follower's agreement carried across by the replaces
-// label). The engine halted the old session the moment its root went,
-// so nothing crossed meanwhile. The engine opens a session only against
-// both sides, so one whose peer doesn't take this device's calls (not
-// reached at a start, away, or a switch of its off) waits for it,
-// paused, and the sweep runs this again once the peer comes, within 2
-// minutes (sweep.ts). So does every session of a daemon that isn't
-// running: its first snapshot finds the session's root gone and the
-// move recorded. A re-open that fails all the same ends the mirror
-// instead, the copy kept, and the thread says so. A session waiting to
-// re-open into the worktree that moved is the moved one's now
-// (worktreeIdNow).
 import * as Effect from "effect/Effect";
 import { stamp } from "@shigomori/engine/keptAnswers";
 import { PeerReach } from "@host/ipc/PeerReach";
@@ -74,8 +59,6 @@ export const makeMoves = ({
           ),
         );
 
-    // Looked at again when the peer comes (MirrorEngineLayer's
-    // admissions), the wait counted from when it began.
     const waitOnPeer = (
       daemon: MirrorEngine["Service"],
       raw: MirrorSessionRaw,

@@ -1,12 +1,3 @@
-// "Keep this device reachable": the one device fact the account's OTHER
-// machines depend on, so it belongs to THIS device's registry row
-// rather than to a lone section at the bottom of the page. Indented
-// under the row it modifies, it reads as a property of that machine --
-// which is exactly what it is, and what the copy has to keep saying
-// ("applies to this machine only") when the control floats free.
-//
-// Written immediately through the client store, never staged in a form:
-// flipping it is the whole action.
 import { ToggleRowView } from "../shared/ToggleRowView.tsx";
 
 export function KeepReachableToggleView({

@@ -1,8 +1,3 @@
-// A project's worktrees: which checkouts there are (their identities),
-// what each one's row says (its sync, changes, commits and marks), the
-// status card, finding the worktree a command means, and the marks and
-// descriptions the app and agents set. The rows and documents keep the
-// shapes `sm worktrees ... --json` prints, field for field.
 import type { ExpectedHead, MovedSource } from "@shigomori/contracts/schemas";
 import {
   UnknownProjectError,
@@ -100,33 +95,23 @@ export type {
   WorktreeRow,
 } from "./worktrees/documents.ts";
 
-// --- the service ----------------------------------------------------------
-
 export class Worktrees extends Context.Service<
   Worktrees,
   {
-    // The project's checkouts in git's order. git's answer stands while
-    // the files it reads it from do, and the call after any change to
-    // them asks git again: the host lives long, and a checkout git adds
-    // behind its back must show.
     readonly identities: (
       project: RegisteredProject,
     ) => Effect.Effect<ReadonlyArray<WorktreeIdentity>, Git.GitError>;
-    // Every project's identities, primary first, with their marks.
     readonly identityList: (
       projects: ReadonlyArray<RegisteredProject>,
       options: { readonly primaryRef: boolean },
     ) => Effect.Effect<Listing<IdentityRow>>;
-    // One worktree's identity document.
     readonly identityRow: (
       located: Located,
       options: { readonly primaryRef: boolean },
     ) => Effect.Effect<IdentityRow>;
-    // Every project's rows, primary first. Settles the shelf.
     readonly list: (
       projects: ReadonlyArray<RegisteredProject>,
     ) => Effect.Effect<Listing<WorktreeRow>>;
-    // One worktree's row. `settle` settles its shelf as the listing does.
     readonly row: (
       located: Located,
       options?: { readonly settle?: boolean },
@@ -135,26 +120,17 @@ export class Worktrees extends Context.Service<
       located: Located,
       options: { readonly pullRequest: boolean },
     ) => Effect.Effect<StatusCard>;
-    // The worktree's port-pool config and the ports port-pool wrote into
-    // its env files, as the status card reads them.
     readonly poolPorts: (path: string) => Effect.Effect<{
       readonly config: PortPoolConfig;
       readonly ports: ReadonlyArray<PortInfo>;
     }>;
-    // Whether port-pool provisions and releases the worktree. `installed`
-    // answers whether port-pool is on PATH, for a caller that keeps it.
     readonly portPoolActive: (
       worktree: Pick<WorktreeIdentity, "path" | "isExternal">,
       installed?: Effect.Effect<boolean>,
     ) => Effect.Effect<boolean>;
 
-    // Where `cwd` is among the registered projects.
     readonly here: (cwd: string) => Effect.Effect<Here>;
-    // The registered projects, at no checkout, read with no git: where a
-    // caller that names projects and worktrees by id stands.
     readonly nowhere: Effect.Effect<Here>;
-    // The project `ref` names (a name, an id, a path), or the one at the
-    // cwd without one.
     readonly resolveProject: (
       here: Here,
       ref: string | undefined,
@@ -163,8 +139,6 @@ export class Worktrees extends Context.Service<
       here: Here,
       projectId: string,
     ) => Effect.Effect<Registry.ListedProject, UnknownProjectError>;
-    // The project a command names: by --project-id, else by -p, else the
-    // one at the cwd. An empty flag is no flag.
     readonly resolveProjectRef: (
       here: Here,
       ref: Pick<Target, "project" | "projectId">,
@@ -172,15 +146,10 @@ export class Worktrees extends Context.Service<
       Registry.ListedProject,
       TargetError | UnknownProjectError | Git.GitError
     >;
-    // The worktree an id names, in the project another names when given:
-    // an id from before a move is the worktree it moved to.
     readonly resolveById: (
       here: Here,
       ids: { readonly projectId?: string; readonly worktreeId: string },
     ) => Effect.Effect<Located, UnknownProjectError | UnknownWorktreeError>;
-    // The worktree a command means. The reserved names root and primary
-    // are the project's primary checkout, and an id from before a move
-    // is the worktree it moved to.
     readonly resolve: (
       here: Here,
       target: Target,
@@ -197,8 +166,6 @@ export class Worktrees extends Context.Service<
       worktree: WorktreeIdentity,
       on: boolean,
     ) => Effect.Effect<void>;
-    // The branch's own base, measured and synced against in the
-    // primary's place. Null, or the primary branch, clears it.
     readonly setBase: (
       located: Located,
       base: string | null,
@@ -206,12 +173,9 @@ export class Worktrees extends Context.Service<
     readonly description: (
       located: Located,
     ) => Effect.Effect<DescriptionView, DescribeRefused>;
-    // What a script is told about the worktree it runs in.
     readonly scriptContext: (
       located: Located,
     ) => Effect.Effect<Lifecycle.ScriptContext>;
-    // Sets the worktree's own title, description, or both, refused
-    // while an open pull request holds them.
     readonly describe: (
       located: Located,
       change: { readonly title?: string; readonly description?: string },
@@ -219,8 +183,6 @@ export class Worktrees extends Context.Service<
       DescribedOwn,
       DescribeRefused | PullRequestHoldsDescription | PullRequestUnchecked
     >;
-    // The same, but an open pull request takes the change: an edit made
-    // deliberately on the worktree's page, with the whole body in hand.
     readonly describeOrEditPullRequest: (
       located: Located,
       change: { readonly title?: string; readonly description?: string },
@@ -232,8 +194,6 @@ export class Worktrees extends Context.Service<
       | GitHub.GitHubCliError
     >;
 
-    // Where a new worktree named `name` (picked when empty) would go,
-    // and whether a worktree or anything else already sits there.
     readonly destination: (
       project: RegisteredProject,
       name: string,
@@ -241,9 +201,6 @@ export class Worktrees extends Context.Service<
       { readonly name: string; readonly path: string; readonly taken: boolean },
       WorktreeRefused | Git.GitError
     >;
-    // A new managed worktree on a new branch (`branch`, else its name)
-    // from `base`, or with `checkout` on the existing branch `base`, then
-    // carry-over and its setup.
     readonly create: (
       project: RegisteredProject,
       input: {
@@ -252,19 +209,11 @@ export class Worktrees extends Context.Service<
         readonly base?: string | undefined;
         readonly checkout?: boolean | undefined;
         readonly skipSetup?: boolean | undefined;
-        // The agent session that creates the worktree to work in, bound
-        // to it from the start.
         readonly agentSession?:
           | Pick<AgentSession, "harness" | "session" | "state">
           | undefined;
-        // Clone the files from an existing checkout where it can (the
-        // default), instead of having git write them all.
         readonly clone?: boolean | undefined;
-        // A move's files step follows (CarryOver.apply).
         readonly ignoredFilesFollow?: ReadonlyArray<string> | undefined;
-        // How its checkout reads and writes its files, over the
-        // repository's, for as long as it exists (a mirror's copy takes
-        // its original's).
         readonly checkoutConfig?: CheckoutConfig | undefined;
       },
       reporter: Reporter,
@@ -272,9 +221,6 @@ export class Worktrees extends Context.Service<
       Created,
       WorktreeRefused | CheckoutUnfinished | HookFailed | Git.GitError
     >;
-    // Makes an external worktree a managed one: its branch checked out
-    // again under the layout, its marks and title carried, set up as a
-    // new worktree is.
     readonly adopt: (
       located: Located,
       options: { readonly force: boolean },
@@ -288,7 +234,6 @@ export class Worktrees extends Context.Service<
       | HookFailed
       | Git.GitError
     >;
-    // Runs the setup half of making a worktree again.
     readonly setup: (
       located: Located,
       reporter: Reporter,
@@ -296,12 +241,6 @@ export class Worktrees extends Context.Service<
       readonly ran: ReadonlyArray<string>;
       readonly failures: ReadonlyArray<Lifecycle.ScriptFailure>;
     }>;
-    // Port-pool's release and the teardown script, the checkout, what is
-    // kept under its id, and its branch when the device's setting says so.
-    // `preflighted` skips the dirty check a caller already ran with
-    // checkRemovable. The primary checkout is refused regardless. A
-    // checkout a removal left half removed is finished when forced,
-    // without the cleanup that ran before its delete.
     readonly remove: (
       located: Located,
       options: {
@@ -309,14 +248,8 @@ export class Worktrees extends Context.Service<
         readonly keepBranch: boolean;
         readonly skipCleanup: boolean;
         readonly preflighted?: boolean;
-        // A clock on each cleanup script: one that runs past it fails the
-        // cleanup, as a script that failed does.
         readonly cleanupWithin?: Duration.Input;
-        // A transplant's teardown or a mirror's other side: what the
-        // worktree must still hold after its cleanup, right before the
-        // delete (refuseChangedSince).
         readonly expect?: MovedSource;
-        // A mirror's stop: where HEAD must still be then (refuseHeadMoved).
         readonly expectHead?: ExpectedHead;
       },
       reporter: Reporter,
@@ -327,41 +260,27 @@ export class Worktrees extends Context.Service<
       | CleanupFailed
       | OrphanedWorktree
       | Git.GitError
-      // A half-removed checkout's wipe.
       | PlatformError.PlatformError
     >;
-    // Refused ("changed-since-move") unless the worktree still holds
-    // `expect`: HEAD on its branch at its tip, and its uncommitted work
-    // the same tree.
     readonly refuseChangedSince: (
       located: Located,
       expect: MovedSource,
     ) => Effect.Effect<void, WorktreeRefused | Git.GitError>;
-    // The branch HEAD is on and its tip. None for a detached HEAD.
     readonly head: (
       located: Located,
     ) => Effect.Effect<ExpectedHead | undefined, Git.GitError>;
-    // Refused ("changed-since-stop") unless HEAD is still on `expect`'s
-    // branch, at its tip. The uncommitted work isn't looked at.
     readonly refuseHeadMoved: (
       located: Located,
       expect: ExpectedHead,
     ) => Effect.Effect<void, WorktreeRefused | Git.GitError>;
-    // Whether removing the worktree deletes its branch: never an external
-    // or a detached one's, one kept, or the project's primary branch, else
-    // as the device's setting says.
     readonly deletesBranch: (
       located: Located,
       keepBranch: boolean,
     ) => Effect.Effect<boolean>;
-    // The guards every removal shares: never the primary checkout, and no
-    // uncommitted, unreadable or half-removed worktree unless forced.
     readonly checkRemovable: (
       located: Located,
       force: boolean,
     ) => Effect.Effect<void, WorktreeRefused | DirtyWorktree>;
-    // Moves the checkout to `destination` (absolute), across volumes too,
-    // and carries what is kept under its id to the new one.
     readonly move: (
       located: Located,
       destination: string,
@@ -369,8 +288,6 @@ export class Worktrees extends Context.Service<
       { readonly worktree: WorktreeRow; readonly previousId: string },
       WorktreeRefused | Git.GitError
     >;
-    // A move to the same parent under `name`, which is checked as a
-    // custom name is at create.
     readonly rename: (
       project: RegisteredProject,
       worktreeId: string,
@@ -379,17 +296,11 @@ export class Worktrees extends Context.Service<
       { readonly worktree: WorktreeRow; readonly previousId: string },
       WorktreeRefused | UnknownWorktreeError | Git.GitError
     >;
-    // port-pool's lease carried from the folder a checkout left to the
-    // one git lists it at now (`moved`), wherever its path is re-keyed.
     readonly carryLease: (
       fromPath: string,
       moved: WorktreeIdentity,
     ) => Effect.Effect<void>;
-    // The moves a crash or an interrupt cut short, whose process is gone,
-    // finished where git lists the checkout at its destination and undone
-    // elsewhere (worktrees/moving.ts).
     readonly resumeMoves: Effect.Effect<void>;
-    // Those moves, for the doctor to report.
     readonly interruptedMoves: Effect.Effect<
       ReadonlyArray<{
         readonly fromPath: string;
@@ -397,33 +308,23 @@ export class Worktrees extends Context.Service<
         readonly projectId: string;
       }>
     >;
-    // The project's primary ref (the default-branch setting honored),
-    // its remote and local branch when it is a remote-tracking ref, and
-    // the remotes that resolved it. An empty ref when none resolves.
     readonly primaryTarget: (
       project: RegisteredProject,
     ) => Effect.Effect<PrimaryTarget>;
-    // Forgets what is kept under a gone worktree's id in one
-    // transaction, all but its dirty capture, which may hold the only
-    // copy of some work.
+    // Leaves the dirty capture ref because it may hold the only copy of
+    // uncommitted work.
     readonly forgetKept: (
       project: RegisteredProject,
       worktreeId: string,
     ) => Effect.Effect<void>;
-    // Worktrees moved by hand (old path to new) re-linked by git, what
-    // each kept carried to its id there, and a failed repair said after.
     readonly relink: (
       project: RegisteredProject,
       moved: ReadonlyMap<string, string>,
     ) => Effect.Effect<void, Git.GitError | CaptureNotCarried>;
-    // Whether anything is kept under an id (marks, sessions, the shelf,
-    // its data, a dirty capture), the capture read strictly.
     readonly keptUnder: (
       project: RegisteredProject,
       worktreeId: string,
     ) => Effect.Effect<boolean, Git.GitError | Git.RefUnreadable>;
-    // Where each managed worktree would go under `proposed` layout
-    // settings, and whether it is there already, by the folder's identity.
     readonly relocationPlan: (
       project: RegisteredProject,
       proposed: {
@@ -438,14 +339,6 @@ export class Worktrees extends Context.Service<
       }>,
       Git.GitError
     >;
-    // Carries what is kept under `from` to the id a checkout at `toPath`
-    // (absolute) will have, ahead of moving it there. Answers that id.
-    // `expect` names the dirty capture to carry by its commit (null:
-    // none), as its caller saw it: a different one under `from` fails the
-    // re-key (`changed`). `back` is an undo's, which leaves a changed one,
-    // or one kept at `toPath`'s id, where it is. `fromPath`, where the
-    // checkout is now, records the move for what follows the id outside
-    // the store (movedIds).
     readonly rekey: (
       project: RegisteredProject,
       from: string,
@@ -456,23 +349,10 @@ export class Worktrees extends Context.Service<
         readonly fromPath?: string;
       },
     ) => Effect.Effect<string, CaptureNotCarried>;
-    // Where a worktree's folder went, moved by the migration, `worktrees
-    // move`, a rename, an adopt, a project relocate or the data-folder
-    // move (every re-key whose checkout moved, worktrees/kept.ts), for
-    // state kept by its path.
     readonly movedTo: (
       fromPath: string,
     ) => Effect.Effect<Option.Option<string>>;
-    // The id each moved worktree had, to the one it has now, for a peer
-    // or a mirror session that still names it by the old one. A folder
-    // back at the old path keeps the id to itself.
     readonly movedIds: Effect.Effect<ReadonlyMap<string, string>>;
-    // Points a project whose repo was moved or renamed by hand at where
-    // it is now (an absolute path, any folder inside it will do), keeping
-    // its id, and terrier's entry with it. The linked worktrees that moved along are re-linked, and the managed
-    // ones a rename would leave external move to where new ones go.
-    // Answers the project's row and the managed worktrees that couldn't
-    // move.
     readonly relocateProject: (
       project: Registry.ListedProject,
       destination: string,
@@ -512,7 +392,7 @@ const make = Effect.gen(function* () {
     ...moving,
     ...adopting,
     ...relocating,
-    // Not spread: its rekey takes ids, under moving's, which takes a path.
+    // Do not spread kept because kept.rekey would overwrite moving.rekey.
     keptUnder: kept.keptUnder,
     movedTo: kept.movedTo,
     movedIds: kept.movedIds,

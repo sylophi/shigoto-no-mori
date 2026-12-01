@@ -1,6 +1,3 @@
-// The React side of the host views (atoms.ts): a view's state in the
-// shape a container reads a query in, and a wait for a view to show
-// what a mutation just made, before a caller moves into it.
 import { isModuleOutdatedError } from "@shigomori/contracts/errors";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -12,7 +9,6 @@ import { notifyError } from "@/lib/toast";
 import { noView, type ViewState, viewStateOf } from "./atoms";
 
 export type LiveViewState<A> = ViewState<A> & {
-  // Asks the view again from the start (a retry after it failed).
   readonly refetch: () => void;
 };
 
@@ -28,8 +24,7 @@ export function useView<A>(
   };
 }
 
-// A view that failed says so, as a failed query does (its errorTitle):
-// once per failure, for a view this window cannot do without.
+// Once per failure, for a view this window cannot do without.
 export function useViewErrorToast(
   state: Pick<ViewState<unknown>, "error">,
   title: string,
@@ -38,16 +33,14 @@ export function useViewErrorToast(
   // every render.
   const message = state.error?.message ?? null;
   const toast = useEffectEvent(() => notifyError(title, state.error));
-  // A peer on another release refuses the views of what changed, which
-  // its status and the banner over its pages say.
+  // A peer on another release refuses the views of what changed, which its
+  // status and the banner over its pages already say.
   const quiet = isModuleOutdatedError(state.error);
   useEffect(() => {
     if (message !== null && !quiet) toast();
   }, [message, quiet]);
 }
 
-// The view's first value, or undefined if none comes within five seconds
-// (or it fails), for a caller that reads it once.
 export function firstValueOf<A>(
   registry: AtomRegistry.AtomRegistry,
   view: Atom.Atom<AsyncResult.AsyncResult<A, unknown>>,
@@ -59,9 +52,8 @@ export function firstValueOf<A>(
   }).then(() => value);
 }
 
-// Settles once the view's value passes `shows`, or after five seconds
-// whatever it shows (the caller goes on either way, as it would with a
-// list a moment stale).
+// After five seconds it settles whatever the view shows: the caller goes
+// on as it would with a list a moment stale.
 export function whenViewShows<A>(
   registry: AtomRegistry.AtomRegistry,
   view: Atom.Atom<AsyncResult.AsyncResult<A, unknown>>,
@@ -95,9 +87,7 @@ export function useRegistry(): AtomRegistry.AtomRegistry {
   return use(RegistryContext);
 }
 
-// Several views of one kind read together, by key (null for one with
-// nothing to read), as one atom, so the array keeps its identity while
-// none of them changed.
+// One atom, so the array keeps its identity while none of them changed.
 const SEPARATOR = "\u0001";
 
 export function viewsOf<A>(

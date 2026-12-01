@@ -50,30 +50,23 @@ import { canonicalJson } from "./json.ts";
 import * as Paths from "./Paths.ts";
 import * as SharedSettings from "./SharedSettings.ts";
 
-// Which settings document a call reads or writes: the device's, or a
-// project's.
 export type ConfigScope =
   | { readonly kind: "device" }
   | {
       readonly kind: "project";
       readonly projectId: string;
-      // The primary checkout, which a write asks git about.
       readonly path: string;
     };
 
-// A project's settings document.
 export const projectScope = (project: {
   readonly id: string;
   readonly path: string;
 }) => ({ kind: "project", projectId: project.id, path: project.path }) as const;
 
-// `stamp: false` is a write that copies settings rather than edits them
-// (a new project's seed, its repo's settings arriving from another
-// device), which mustn't outrank an edit made elsewhere.
+// Set stamp: false for copies (seeds, incoming sync) so they do not outrank
+// edits made elsewhere.
 export type WriteOptions = { readonly stamp?: boolean };
 
-// One row of a settings listing: the key's effective value, and whether
-// the document sets it (a key it doesn't takes its default, or null).
 export type Setting = {
   readonly key: string;
   readonly value: unknown;
@@ -84,14 +77,11 @@ export class UnknownConfigKey extends Schema.TaggedError<UnknownConfigKey>()(
   "UnknownConfigKey",
   { key: Schema.String, keys: Schema.Array(Schema.String) },
 ) {
-  // The command line was what was wrong.
   get usage(): boolean {
     return true;
   }
 
   override get message(): string {
-    // The settings that moved into the app's client settings get a
-    // pointer to their new home.
     const moved =
       this.key === "theme" || this.key === "doubutsu"
         ? " Appearance moved into the app's client settings (Settings -> Appearance)."
@@ -100,8 +90,6 @@ export class UnknownConfigKey extends Schema.TaggedError<UnknownConfigKey>()(
   }
 }
 
-// A value `set` can't take for its key, or a key `set` and `unset`
-// don't change on their own. The reason is the whole sentence.
 export class InvalidConfigValue extends Schema.TaggedError<InvalidConfigValue>()(
   "InvalidConfigValue",
   {
@@ -117,7 +105,6 @@ export class InvalidConfigValue extends Schema.TaggedError<InvalidConfigValue>()
     choices: Schema.Array(Schema.String),
   },
 ) {
-  // The command line was what was wrong.
   get usage(): boolean {
     return true;
   }
@@ -140,8 +127,6 @@ export class InvalidConfigValue extends Schema.TaggedError<InvalidConfigValue>()
   }
 }
 
-// A list-valued key, which `set` can't change: it has its own verbs, or
-// is edited with `sm config edit` or in the app.
 export class StructuredConfigKey extends Schema.TaggedError<StructuredConfigKey>()(
   "StructuredConfigKey",
   {
@@ -151,7 +136,6 @@ export class StructuredConfigKey extends Schema.TaggedError<StructuredConfigKey>
     binaryName: Schema.String,
   },
 ) {
-  // The command line was what was wrong.
   get usage(): boolean {
     return true;
   }
@@ -162,8 +146,6 @@ export class StructuredConfigKey extends Schema.TaggedError<StructuredConfigKey>
   }
 }
 
-// A write asked for over the settings as they were read, which changed
-// since (the app's save, another command's).
 export class ConfigChangedMeanwhile extends Schema.TaggedError<ConfigChangedMeanwhile>()(
   "ConfigChangedMeanwhile",
   {},
@@ -173,14 +155,9 @@ export class ConfigChangedMeanwhile extends Schema.TaggedError<ConfigChangedMean
   }
 }
 
-// Whether two documents hold the same settings, whatever their keys'
-// order.
 export const sameConfigDoc = (a: unknown, b: unknown): boolean =>
   canonicalJson(a) === canonicalJson(b);
 
-// A project's settings must name its default branch, which a write
-// would leave out and git couldn't name. `project` is its name, or its
-// id when it has none.
 export class MissingDefaultBranch extends Schema.TaggedError<MissingDefaultBranch>()(
   "MissingDefaultBranch",
   {
@@ -194,7 +171,6 @@ export class MissingDefaultBranch extends Schema.TaggedError<MissingDefaultBranc
   }
 }
 
-// A whole-document write whose payload doesn't fit the schema.
 export class InvalidConfigDocument extends Schema.TaggedError<InvalidConfigDocument>()(
   "InvalidConfigDocument",
   { problem: Schema.String },
@@ -207,7 +183,6 @@ export class InvalidConfigDocument extends Schema.TaggedError<InvalidConfigDocum
 export class Config extends Context.Service<
   Config,
   {
-    // Every setting the scope models, in the order the CLI lists them.
     readonly list: (
       scope: ConfigScope,
     ) => Effect.Effect<ReadonlyArray<Setting>>;
@@ -215,31 +190,17 @@ export class Config extends Context.Service<
       scope: ConfigScope,
       key: string,
     ) => Effect.Effect<Setting, UnknownConfigKey>;
-    // The document as stored: no defaults filled in, keys this build
-    // doesn't model included. A project with no settings reads as null.
     readonly read: (scope: ConfigScope) => Effect.Effect<ConfigDoc | null>;
-    // The device's and a project's documents as `read` gives them, as the
-    // contracts read a stored one, less any setting of the wrong type:
-    // the device's is empty with nothing stored, a project's null with
-    // nothing stored or no default branch, when none of it applies.
     readonly readDevice: Effect.Effect<typeof StoredGlobalConfigSchema.Type>;
     readonly readProject: (
       scope: Extract<ConfigScope, { readonly kind: "project" }>,
     ) => Effect.Effect<typeof StoredShigomoriConfigSchema.Type | null>;
-    // A device setting as it applies: the stored value when it is one
-    // of the setting's, else its default.
     readonly device: <K extends keyof DeviceSettingsPatch>(
       key: K,
     ) => Effect.Effect<(typeof DEVICE_SETTINGS_DEFAULTS)[K]>;
-    // The app's save of some device settings: each key given set, or
-    // removed when it equals its default or is null, the rest kept, in
-    // one transaction.
     readonly patch: (
       patch: DeviceSettingsPatch,
     ) => Effect.Effect<void, InvalidConfigDocument>;
-    // A setting from its text form (true/on/yes/1, an enum member, a
-    // number). A value equal to the default is stored by removing the
-    // key. Answers the value stored, none for a cleared one.
     readonly set: (
       scope: ConfigScope,
       key: string,
@@ -259,17 +220,11 @@ export class Config extends Context.Service<
       void,
       UnknownConfigKey | InvalidConfigValue | MissingDefaultBranch
     >;
-    // The app's save of a project's settings, a peer's included: each key
-    // given set, or removed when null, the rest kept, in one transaction.
     readonly patchProject: (
       scope: Extract<ConfigScope, { readonly kind: "project" }>,
       patch: ProjectSettingsPatch,
       options?: WriteOptions,
     ) => Effect.Effect<void, InvalidConfigDocument | MissingDefaultBranch>;
-    // `config edit`'s whole-document save, only over `ifStoredIs`, the
-    // settings as they were read: stored as saved, a null deleting its
-    // key. The edit shows every stored key, so one the save leaves out
-    // was deleted, modeled or not.
     readonly write: (
       scope: ConfigScope,
       payload: ConfigDoc,
@@ -278,23 +233,15 @@ export class Config extends Context.Service<
       void,
       InvalidConfigDocument | MissingDefaultBranch | ConfigChangedMeanwhile
     >;
-    // The document as stored, changed by `change` and written back in
-    // one transaction: the terminal's verbs over the list-valued
-    // settings. A project's default branch is filled in from git when
-    // the document has none. A change that answers null writes nothing.
     readonly change: (
       scope: ConfigScope,
       change: (doc: ConfigDoc) => ConfigDoc | null,
     ) => Effect.Effect<void, MissingDefaultBranch>;
-    // The ids of the projects that have settings stored.
     readonly storedProjectIds: Effect.Effect<ReadonlyArray<string>>;
-    // Drops a project's stored settings.
     readonly forgetProject: (projectId: string) => Effect.Effect<void>;
   }
 >()("sm/engine/Config") {}
 
-// The keys in the order the CLI lists them. A key the schema models and
-// this list misses is still listed, last.
 const deviceKeys = settingKeys(
   modeledKeyFields(DeviceConfigKeysSchema),
   DEVICE_CONFIG_DEFAULTS,
@@ -326,11 +273,8 @@ const deviceKeys = settingKeys(
     hiddenLaunchers: { entryProblem: launcherIdProblem },
   },
 );
-// `sm config` lists the terminals by id, sorted, where Settings lists
-// them in its own order. The editor names a catalog tool marked
-// editor, which the contract's string can't say. `set` holds it to
-// those, and a stored id the catalog no longer lists still reads and
-// writes back.
+// Editor choices come from the launcher catalog and are enforced only on set so
+// removed catalog ids still round-trip.
 for (const key of deviceKeys) {
   if (key.name === "terminal") {
     Object.assign(key, { choices: key.choices.toSorted() });
@@ -376,8 +320,6 @@ const projectKeys = settingKeys(
 const keysOf = (scope: ConfigScope) =>
   scope.kind === "device" ? deviceKeys : projectKeys;
 
-// What is wrong with a stored document, by the keys its scope models:
-// a value of the wrong type, say. None when nothing is.
 export const storedProblem = (scope: ConfigScope, doc: ConfigDoc) =>
   documentProblem(keysOf(scope), doc);
 
@@ -391,8 +333,6 @@ const lookupKey = (scope: ConfigScope, name: string) => {
       );
 };
 
-// What the entries of a project's synced settings would hold for its
-// stored settings.
 export const syncedProjectValues = (
   doc: ConfigDoc | null,
 ): SyncedProjectValues => {
@@ -407,8 +347,6 @@ export const syncedProjectValues = (
   return values as SyncedProjectValues;
 };
 
-// A project's settings as they apply: none until its default branch is
-// set, a blank one counting as unset.
 export const projectSettingsOf = (doc: ConfigDoc | null) => {
   const branch = doc?.["defaultBranch"];
   return doc !== null && typeof branch === "string" && branch.trim() !== ""
@@ -416,9 +354,7 @@ export const projectSettingsOf = (doc: ConfigDoc | null) => {
     : { settings: null, defaultBranch: undefined };
 };
 
-// A stored document less the keys `fields` models whose value isn't of
-// their type: one setting of the wrong type is ignored, as `device`
-// reads it, not the whole document.
+// Drop only invalid keys instead of failing the whole stored config.
 const readable = (
   fields: { readonly [key: string]: Schema.Decoder<unknown> },
   doc: ConfigDoc,
@@ -438,7 +374,6 @@ const listedValue = (key: ConfigKey, doc: ConfigDoc): Setting => {
   return { key: key.name, value: set ? value : (key.default ?? null), set };
 };
 
-// The text forms `set` takes for each kind of key but a list.
 const parseValue = (
   key: ConfigKey,
   kind: Exclude<ConfigKey["kind"], "list">,
@@ -503,7 +438,6 @@ const make = Effect.gen(function* () {
       Effect.orDie,
     );
 
-  // Stores `next` over `before`, top-level key by key.
   const store = (scope: ConfigScope, before: ConfigDoc, next: ConfigDoc) =>
     Effect.forEach(
       new Set([...Object.keys(before), ...Object.keys(next)]),
@@ -526,10 +460,7 @@ const make = Effect.gen(function* () {
       { discard: true },
     );
 
-  // The repo a project write's synced settings are stamped for while
-  // its sync is on, and the device stamping them. Found ahead of the
-  // write, as git is asked outside it. Only a device the app has run on
-  // has an id, and only it reaches other devices.
+  // Resolved before the write transaction because git runs outside the DB lock.
   const stampTarget = Effect.fnUntraced(function* (
     scope: ConfigScope,
     options: WriteOptions,
@@ -545,11 +476,8 @@ const make = Effect.gen(function* () {
       : { identity, deviceId: device.device_id };
   });
 
-  // A project edit's synced settings, stamped into the shared settings
-  // in the edit's own transaction, so edits stamp in the order they are
-  // stored. The app carries them to the repo's other devices. An entry
-  // from before the sync was turned on, which every device passes over,
-  // is stamped again even when the edit sets its value.
+  // Re-stamp entries older than sync.at even when the value matches, because
+  // peers ignore pre-sync entries.
   const stampSynced = Effect.fnUntraced(function* (
     target: { readonly identity: string; readonly deviceId: string },
     before: ConfigDoc,
@@ -586,19 +514,11 @@ const make = Effect.gen(function* () {
     });
   });
 
-  // A read-modify-write of the scope's document in one transaction. A
-  // project's document keeps its default branch, from git when the
-  // write would leave it out, and one on the in-project layout hides
-  // `.shigomori/` from the primary's git status. A change that answers
-  // false changes nothing, and nothing is written or filled in. An edit
-  // to a project's synced settings is stamped with it.
   const update = (
     scope: ConfigScope,
     change: (doc: ConfigDoc) => void | false,
     options: WriteOptions = {},
   ) => {
-    // One try at the write. Without a default branch it fails, unless
-    // git named one to fill in.
     const attempt = (
       target: Effect.Success<ReturnType<typeof stampTarget>>,
       fallbackBranch: Option.Option<string>,
@@ -630,7 +550,8 @@ const make = Effect.gen(function* () {
       );
     return Effect.flatMap(stampTarget(scope, options), (target) =>
       attempt(target, Option.none()).pipe(
-        // Git is asked outside the write, which holds the store's lock.
+        // Run git outside the write transaction to avoid holding the store
+        // lock.
         Effect.catchTags({
           MissingDefaultBranch: (missing) =>
             scope.kind === "project"
@@ -809,7 +730,6 @@ const make = Effect.gen(function* () {
         choices: [],
       });
     }
-    // An empty string clears a text setting, which answers no value.
     if (key.kind === "string" && raw === "") {
       yield* unset(scope, name);
       return undefined;
@@ -835,8 +755,6 @@ const make = Effect.gen(function* () {
     if (problem !== undefined) {
       return yield* new InvalidConfigDocument({ problem });
     }
-    // Compared in the write's own read, so a save landing between a
-    // read and the write isn't written away.
     let stale = false;
     yield* update(scope, (doc) => {
       if (!sameConfigDoc(doc, ifStoredIs)) {

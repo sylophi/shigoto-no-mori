@@ -1,5 +1,3 @@
-// Dashed placeholder panel for a body that has nothing to show yet: a
-// peer's settings before its link is up.
 export function EmptyPanel({ children }: { children: React.ReactNode }) {
   return (
     <div

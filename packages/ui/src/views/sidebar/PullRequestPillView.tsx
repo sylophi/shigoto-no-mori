@@ -4,17 +4,11 @@ import type { PullRequest } from "@shigomori/contracts/schemas";
 import { StatusPillView } from "./StatusPillView.tsx";
 
 interface PullRequestPillProps {
-  // Resolved by the caller: the inbox builder already looked it up to
-  // bucket the row, and the tree row reads it off the per-project map it
-  // subscribes to anyway.
   pr: PullRequest | undefined;
-  // Where the PR sits in its stack, when it is in one
-  // (contracts' pullRequestStack.ts): the pill then reads "#142 2/3",
-  // bottom counted first, the order the stack merges in.
+  // The pill then reads "#142 2/3", bottom counted first, the order the
+  // stack merges in.
   stack?: StackPosition | null;
-  // The row stands on a stack rail that shows every layer
-  // (WorktreeRow), which already says the order: the position then
-  // stays in the tooltip, and the title gets the room.
+  // The row stands on a stack rail that already shows the order.
   hidePosition?: boolean;
 }
 
@@ -29,7 +23,6 @@ export function PullRequestPillView({
   const title = position
     ? `${label} #${pr.number}, ${position} in a stack`
     : `${label} #${pr.number}`;
-  // The number shows outright, since it's what you'd quote to someone.
   const text =
     position && !hidePosition ? `#${pr.number} ${position}` : `#${pr.number}`;
   return (

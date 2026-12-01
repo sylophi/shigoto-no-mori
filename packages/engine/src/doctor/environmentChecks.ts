@@ -1,4 +1,3 @@
-// The doctor's environment checks: git, gh, the shell hook and its wrapper, the programs `sm` runs.
 import { samePath, tildify } from "@shigomori/contracts/projectPaths";
 import { shellName } from "@shigomori/contracts/shellName";
 import * as Effect from "effect/Effect";
@@ -42,7 +41,6 @@ import {
   isAsideName,
 } from "../updater/documents.ts";
 
-// How each OS gets the programs sm runs.
 const INSTALL_HINTS = byPlatform({
   darwin: {
     git: "`xcode-select --install`",
@@ -78,10 +76,7 @@ export const makeEnvironmentChecks = ({
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const { home, binaryName, flavor } = paths;
     const names = flavorNames(flavor);
-    // ZDOTDIR read once, as Paths reads the environment, for a run that
-    // names none.
     const zdotdir = yield* envVar("ZDOTDIR");
-    // The shell wrapper's directive file, set while the hook is active.
     const cdFile = yield* envVar(CD_FILE_ENV);
 
     const { run, statOf, realPath, listDir } = reads;
@@ -159,7 +154,6 @@ export const makeEnvironmentChecks = ({
         ),
       );
 
-    // The app in one of the conventional install locations.
     const findInstalledBundle = Effect.gen(function* () {
       for (const root of appRoots) {
         const candidate = path.join(root, `${names.appName}.app`);
@@ -181,7 +175,6 @@ export const makeEnvironmentChecks = ({
       return Option.none<string>();
     });
 
-    // Empty when it can't be read.
     const bundleVersion = (bundle: string) =>
       run(
         "plutil",
@@ -191,9 +184,8 @@ export const makeEnvironmentChecks = ({
         Effect.orElseSucceed(() => ""),
       );
 
-    // The binary's own identity, and whether the app bundle behind it
-    // agrees: a version mismatch means the sm on PATH is a stray copy
-    // that `sm update` won't carry along.
+    // A version mismatch means the sm on PATH is a stray copy that
+    // `sm update` won't carry along.
     const checkBundle = ({ version, executable }: RunInput) =>
       Effect.gen(function* () {
         const line = check("Environment", "app", "app");
@@ -239,8 +231,6 @@ export const makeEnvironmentChecks = ({
         return line.ok(`${appVersion} at ${tildify(bundle.value, home)}`);
       });
 
-    // On Linux: the install this binary is from, the version `current`
-    // names, and the host's service running it.
     const install = linuxInstall(flavor, paths);
     const checkInstall = ({ version, executable }: RunInput) =>
       Effect.gen(function* () {
@@ -291,8 +281,7 @@ export const makeEnvironmentChecks = ({
         return line.ok(`${installed}, its host running`);
       });
 
-    // On Windows: the install this binary is from, Velopack's folder two
-    // above its resources.
+    // Velopack's folder is two above the binary's resources.
     const checkWindows = Effect.fnUntraced(function* ({
       version,
       executable,
@@ -321,8 +310,7 @@ export const makeEnvironmentChecks = ({
       win32: checkWindows,
     });
 
-    // The file a PATH entry runs: on Windows, a launcher in this binary's
-    // install runs this binary.
+    // On Windows, a launcher in this binary's install runs this binary.
     const resolvedOf = (candidate: string, executable: string) => {
       const runs = byFamily({
         posix: candidate,
@@ -338,9 +326,8 @@ export const makeEnvironmentChecks = ({
       );
     };
 
-    // The binary in PATH order, deduped by the file each entry resolves
-    // to, so a symlink and its target, or a launcher and the binary it
-    // runs, don't read as a conflict.
+    // Deduped by resolved file, so a symlink and its target, or a launcher
+    // and the binary it runs, don't read as a conflict.
     const binariesOnPath = Effect.fnUntraced(function* (executable: string) {
       const searched = yield* envVar("PATH");
       if (searched === "") return [];
@@ -367,9 +354,6 @@ export const makeEnvironmentChecks = ({
       return found;
     });
 
-    // Two binaries on PATH is the quietest way for an install to go wrong:
-    // the one that answers and the one the app updates are different
-    // files, so fixes never seem to land.
     const checkPath = ({ executable }: RunInput) =>
       Effect.gen(function* () {
         const line = check("Environment", "path", "PATH");
@@ -388,9 +372,8 @@ export const makeEnvironmentChecks = ({
         );
       });
 
-    // Installed and current: install refreshes the block in place, so one
-    // from an older vintage was written by a build whose guard line has
-    // since changed.
+    // Install refreshes the block in place, so one from an older vintage was
+    // written by a build whose guard line has since changed.
     const checkShellHook = (input: RunInput) =>
       Effect.gen(function* () {
         const line = check("Environment", "shell-hook", "shell hook");

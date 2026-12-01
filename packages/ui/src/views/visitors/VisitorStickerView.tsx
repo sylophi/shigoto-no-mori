@@ -28,24 +28,12 @@ import {
   type Visits,
 } from "../../lib/villagers/visitors.ts";
 
-// One slot in the Visitors album. A villager who has visited is a
-// sticker stuck in at a slight lean: their face, their name and how
-// often they have come. Pressed, it flips over to their card, which
-// says what kind of villager they are.
-// One who hasn't is an empty slot holding their silhouette. The rarer
-// the character, the more the sticker carries (DESIGN.md, "Village
-// life: rarity"): a regular villager's is plain, a special character's
-// washes in their own color under their name plate, and a legend's is
-// printed on their stationery with their face on a stamp.
-
-// Every slot is one size, so the album lines up and a flip keeps its
-// place, in a grid of as many as fit.
+// One size, so the album lines up and a flip keeps its place.
 export const ALBUM_SLOT = "h-40";
 export const ALBUM_GRID =
   "grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3";
 
-// The first few pop in one after another. Past these they all come at
-// once: nobody waits on the five-hundredth.
+// Past these they all come at once: nobody waits on the five-hundredth.
 const STAGGERED = 24;
 
 export function VisitorSlotView({
@@ -57,17 +45,12 @@ export function VisitorSlotView({
 }: {
   entry: AlbumEntry;
   index: number;
-  // The one villager met most (Album.bestFriend), whose sticker says so.
   bestFriend: boolean;
-  // Their face, once loaded: it loads once the slot is scrolled near.
   face: string | null;
   slotRef?: Ref<HTMLDivElement>;
 }) {
-  // The pop is on the slot and not the sticker: doubutsu takes over a
-  // button's animation while it is hovered or pressed, and handing it
-  // back would play the pop again. The slot is what's hovered too,
-  // since it stays put while the sticker lifts out from under the
-  // pointer.
+  // The pop is on the slot: doubutsu takes over a hovered button's animation,
+  // and handing it back would play the pop again.
   return (
     <div
       ref={slotRef}
@@ -222,8 +205,6 @@ function StickerFront({
   );
 }
 
-// The back of the card: what the guest book knows of them, written on
-// lined paper. How often they came is on the front.
 function StickerBack({
   entry,
   visits,
@@ -238,8 +219,8 @@ function StickerBack({
   const ink = rarity === "legendary" ? stationeryFor(slug).ink : "";
   const catchphrase = villagerCatchphrase(profile);
   const birthday = birthdayLabel(profile.birthday);
-  // Label, value. A special character has a species and no personality,
-  // and a legend may have neither: a row the profile leaves out goes.
+  // A special character has a species and no personality, and a legend may
+  // have neither.
   const rows: [string, string | null | undefined][] = [
     ["Personality", profile.personality],
     ["Species", villagerSpecies(profile)],
@@ -281,8 +262,6 @@ function StickerBack({
   );
 }
 
-// A slot nobody has filled yet: their silhouette and a question mark,
-// and for a regular villager what kind of animal they are, for a hint.
 function EmptySlot({
   entry,
   face,

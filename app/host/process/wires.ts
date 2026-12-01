@@ -1,8 +1,3 @@
-// The wires the host serves on. Its Colibrii device (PeerDevice.ts) is
-// for peers: the links it dials, and the ones its listener takes, which
-// DeviceLink.ts serves. The loopback (host/socket/Loopback.ts) is for
-// this machine's windows, its shell and its terminal. The handlers they
-// serve are layer.ts's to give them (handlers.ts).
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -28,40 +23,27 @@ import { acceptsPeerCommands } from "./account";
 import { hostFacts } from "./facts";
 import { noteDeviceAccount } from "./handlers";
 
-// What a peer's link serves (DeviceLink.ts). Its gates serve a peer
-// nothing while the sharing switch is off and run every call not
-// annotated gated:false only under the command switch
-// (acceptsPeerCommands): every peer is a device of this account, so the
-// switches are the whole verdict.
 export const deviceLinkLayer = DeviceLink.layer({
   isCommandGranted: acceptsPeerCommands,
 });
 
-// This device on Colibrii, listening through deviceLinkLayer.
 export const peerDeviceLayer = Layer.unwrap(
   Effect.sync(() => PeerDevice.layer(serviceConfigOf(hostFacts().packaged))),
 );
 
-// The link server again, on loopback, for the processes on this
-// machine: the windows, the shell, and the terminal's control ops.
 export const loopbackLayer = Layer.unwrap(
   Effect.map(DeviceId.current, (deviceId) =>
     Loopback.layer({
       deviceId,
       appVersion: hostFacts().appVersion,
       file: () => join(dataDir(), LOOPBACK_FILE),
-      // The window's own page dials it, from the renderer scheme.
       allowedOrigin: hostFacts().rendererOrigin,
     }),
   ),
 );
 
-// Each peer as it comes to take this device's calls (PeerReach's
-// admissions), off the status snapshots.
 export const peerAdmissions = Effect.runSync(PeerReach.makeAdmissions);
 
-// The window-facing hub module, which also lends its invokeOnPeer to
-// the host's peer reach (handlers.ts).
 export const hubHandlers = () => {
   const up = plane.now();
   if (up === undefined) {
@@ -70,8 +52,6 @@ export const hubHandlers = () => {
   return up;
 };
 
-// The peer plane (shared/hub/directPlane.ts), for the length of the
-// graph. Closing it closes the peer sessions.
 const plane = layerLatch<HubHandlers>("The device hub");
 export const remotePlanesLayer = Layer.effectDiscard(
   plane.provide(
@@ -94,9 +74,6 @@ export const remotePlanesLayer = Layer.effectDiscard(
   ),
 );
 
-// The device's place on the account, as it moves: the host's account
-// (handlers.ts) and the shell follow it. A device that could not start
-// tells them nothing.
 export const followDeviceAccount = Layer.effectDiscard(
   Effect.gen(function* () {
     const device = yield* PeerDevice.PeerDevice;
@@ -113,10 +90,6 @@ export const followDeviceAccount = Layer.effectDiscard(
   }),
 );
 
-// What follows the device's settings wherever they are written, the
-// Settings form or `sm config` in a terminal: terrier's readiness,
-// re-probed in case its toggle flipped. The device follows its own
-// (PeerDevice.ts).
 export const followDeviceSettings = Layer.effectDiscard(
   Effect.gen(function* () {
     const written = yield* (yield* StoreChanges.StoreChanges).subscribe;

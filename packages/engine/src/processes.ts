@@ -1,9 +1,3 @@
-// What the engine and the host ask of the processes on this machine:
-// whether one is alive, and running a command to its end, keeping what
-// it said. Each command runs in a scope, so a timeout or an interrupted
-// caller ends it with its process group. The long-lived children
-// (cloudflared, the file-sync daemon, the scripts) hold their handles
-// themselves.
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -26,21 +20,16 @@ import { isMissingProgram } from "./platformErrors.ts";
 import * as Shells from "./Shells.ts";
 import { CD_FILE_ENV } from "./shellHook.ts";
 
-// How long a child has after its SIGTERM before it is SIGKILLed. Given
-// none, the platform's spawner waits on the exit for good, so a child
-// that ignores SIGTERM (a user's hook, a stuck helper) held its caller's
-// interrupt or timeout forever.
+// Without forceKillAfter, the platform spawner waits forever on a child that
+// ignores SIGTERM.
 export const KILL_GRACE = "3 seconds";
 
-// A child's environment: `env` less the shell hook's directive file,
-// which is the terminal `sm`'s alone (an editor or a hook writing it
-// would move the user's shell).
+// Strip the shell hook directive env so child processes cannot chdir the user's
+// shell.
 export const childEnv = <V>(
   env: Readonly<Record<string, V | undefined>> | undefined,
 ) => ({ ...env, [CD_FILE_ENV]: undefined });
 
-// What every child gets that its command doesn't say otherwise:
-// KILL_GRACE and childEnv.
 const withDefaults = (command: ChildProcess.Command): ChildProcess.Command =>
   ChildProcess.isStandardCommand(command)
     ? ChildProcess.make(command.command, command.args, {
@@ -55,11 +44,8 @@ const withDefaults = (command: ChildProcess.Command): ChildProcess.Command =>
 const wordText = (word: CommandLine.Word) =>
   Redacted.isRedacted(word) ? Redacted.value(word) : word;
 
-// Windows starts a batch file only through cmd (startable), and Node
-// finds a bare name only as an .exe or a .com, past a batch file
-// earlier on PATH, so a bare name is found as cmd finds it, on the
-// child's PATH (startOnWindows). Looked up again each minute, for a
-// program installed or removed meanwhile.
+// Windows needs cmd for batch files and Node skips them when resolving bare
+// names on PATH.
 const windowsSpawner = Effect.fnUntraced(function* (
   inner: ChildProcessSpawner.ChildProcessSpawner["Service"],
 ) {
@@ -80,8 +66,8 @@ const windowsSpawner = Effect.fnUntraced(function* (
         command.command,
         command.args.map(wordText),
       );
-      // Only a batch file's line is written out, so anything else keeps
-      // its words as given, a Redacted one hidden in what fails.
+      // Keep original args for non-batch commands so Redacted values stay
+      // hidden on failure.
       return yield* inner.spawn(
         ChildProcess.make(
           started.command,
@@ -95,8 +81,6 @@ const windowsSpawner = Effect.fnUntraced(function* (
     });
 });
 
-// The platform's spawner with those defaults, provided once by each
-// graph that spawns: the engine's (`layer.ts`) and the host's.
 export const childDefaults = Layer.effect(
   ChildProcessSpawner.ChildProcessSpawner,
   Effect.gen(function* () {
@@ -109,9 +93,6 @@ export const childDefaults = Layer.effect(
   }),
 );
 
-// Whether a process with the pid exists, whoever owns it. Signal 0
-// delivers nothing but still checks that the process exists, and EPERM
-// means it exists and isn't ours.
 export const isPidAlive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -124,35 +105,21 @@ export const isPidAlive = (pid: number) => {
 export const pidAlive = (pid: number) => Effect.sync(() => isPidAlive(pid));
 
 export function safeKill(pid: number, signal: NodeJS.Signals): void {
-  // kill(-1) signals every process the user may signal, kill(0) our
-  // own group, kill(1) launchd. No real child or group ever maps to
-  // these, so refuse them at the chokepoint every pid source funnels
-  // through.
+  // Refuse pids -1, 0, and 1 to avoid signaling all user processes, our group,
+  // or init.
   if (!Number.isInteger(pid) || Math.abs(pid) < 2) return;
   try {
     process.kill(pid, signal);
-  } catch {
-    // ESRCH (no such process) is the common case once the tree is down.
-    // EPERM means we lost ownership; nothing we can do either way.
-  }
+  } catch {}
 }
 
 const text = <E>(stream: Stream.Stream<Uint8Array, E>) =>
   stream.pipe(Stream.decodeText(), Stream.mkString);
 
-// The shell captureToFiles runs its command under, which opens the
-// files and says the command's exit status on its own stdout, a pipe
-// nothing the command starts holds: `sh -c FILES_SCRIPT <stdout file>
-// <stderr file> command ...args`.
 export const FILES_SCRIPT = 'err=$1; shift; "$@" >>"$0" 2>>"$err"; echo $?';
 
-// A command with its output in files, not pipes, read at its exit to
-// the size each had then: for one that runs the person's hooks. What a
-// hook leaves in the background (a post-checkout `pnpm install &`)
-// holds nothing of this process's, writes on into them unread, and runs
-// on after the command's exit, whatever its status, as in a terminal.
-// An interrupt or a timeout still ends the command's group. `all` takes
-// both streams as one, in the order written, as `stdout`.
+// Captures output to files instead of pipes so background children spawned by
+// hooks do not block exit.
 export const captureToFiles = (
   spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
   command: string,
@@ -160,11 +127,8 @@ export const captureToFiles = (
   options: {
     readonly all?: boolean;
     readonly cwd?: string;
-    // A variable set to undefined is unset.
     readonly env?: Record<string, string | undefined> | undefined;
     readonly stdin?: Stream.Stream<Uint8Array>;
-    // Stderr as it is written, for a command that reports its progress
-    // there (a clone). It is still read whole at the exit.
     readonly onStderr?:
       | ((chunk: Uint8Array) => Effect.Effect<void>)
       | undefined;
@@ -178,7 +142,8 @@ export const captureToFiles = (
       const out = `${dir}/out`;
       const err = options.all === true ? out : `${dir}/err`;
       const { onStderr } = options;
-      // There before the shell opens it, for the tail to open first.
+      // Create the file before spawning so fileUntilExit can open it
+      // immediately.
       if (onStderr !== undefined) yield* fs.writeFile(err, new Uint8Array());
       const sh = yield* shells.containedSh(FILES_SCRIPT, [
         out,
@@ -205,13 +170,12 @@ export const captureToFiles = (
           ? yield* exited
           : yield* fileUntilExit(err, exited, onStderr)
       ).trim();
-      // A shell that ended before saying failed.
       const code = said === "" ? 1 : Number(said);
       const sizeOf = (file: string) =>
         Effect.map(fs.stat(file), ({ size }) => Number(size));
       const [outSize, errSize] = yield* Effect.all([sizeOf(out), sizeOf(err)]);
-      // The shell exited 0, which the spawner's release would end the
-      // group for.
+      // Unref after clean exit so scope cleanup does not kill background
+      // children left by hooks.
       yield* Effect.asVoid(handle.unref);
       const stdout = (yield* fs.readFile(out)).subarray(0, outSize);
       const stderr =
@@ -222,15 +186,9 @@ export const captureToFiles = (
     }),
   );
 
-// How often a running script's output file is read for what it added.
 const TAIL_EVERY = "50 millis";
 const TAIL_CHUNK = 64 * 1024;
 
-// A script's output file read as it grows, each chunk to `onChunk`,
-// until `exit` answers, then to the size it had then: what the script
-// wrote before it exited is all there, so nothing it said is lost and
-// no timer decides, and a child it left in the background, which holds
-// the file and not a pipe of this process, writes on into it unread.
 export const fileUntilExit = <A, E, R>(
   path: string,
   exit: Effect.Effect<A, E, R>,
@@ -241,8 +199,8 @@ export const fileUntilExit = <A, E, R>(
       const fs = yield* FileSystem.FileSystem;
       const file = yield* fs.open(path, { flag: "r" });
       let read = 0;
-      // One read and its report together, so stopping the tail between
-      // two never loses a chunk read.
+      // Keep read and onChunk uninterruptible so interrupting the tail cannot
+      // drop a chunk.
       const step = (upTo: number) =>
         Effect.uninterruptible(
           Effect.flatMap(
@@ -272,33 +230,25 @@ export const fileUntilExit = <A, E, R>(
     }),
   );
 
-// A command in a process group of its own (the spawner's default),
-// `read` (its pipes, read to their end) and its exit code. Its exit ends
-// the group: a child it left running (a hook's under git, or an app an
-// editor's command started) would otherwise hold the pipes open for
-// good. What the command wrote before it exited is all still read.
+// Kill the process group on exit so lingering background children cannot hold
+// pipes open forever. Not on Windows, where a tree ends only while its leader
+// runs.
 export const readToExit = <A, E, R>(
   handle: ChildProcessSpawner.ChildProcessHandle,
   read: Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
     const reading = yield* Effect.forkScoped(read);
-    // A read that fails (past its cap) fails it at once: the command may
-    // be blocked writing to a pipe no one reads.
+    // Abort immediately if the reader fails (e.g. output cap) because the child
+    // may block on a full pipe.
     const code = yield* Effect.raceFirst(
       handle.exitCode,
       Effect.andThen(Fiber.join(reading), Effect.never),
     );
-    // Nothing left to end is no failure. On Windows nothing ever is: the
-    // spawner ends a tree only while its leader runs.
     yield* handle.kill({ forceKillAfter: KILL_GRACE }).pipe(Effect.ignore);
     return { read: yield* Fiber.join(reading), code: Number(code) };
   });
 
-// A command that did not answer. `cause` holds what it said on stderr,
-// or the spawn failure. `command` is the binary's name, never its
-// arguments, which can carry a path or a query. `seconds` is a timed-out
-// command's limit.
 export class CommandError extends Schema.TaggedError<CommandError>()(
   "CommandError",
   {
@@ -327,7 +277,6 @@ export class CommandError extends Schema.TaggedError<CommandError>()(
 
 export const isCommandError = Schema.is(CommandError);
 
-// A command's exit, its stderr the message and its stdout beside it.
 class ExitedError extends Error {
   readonly stdout: string;
   constructor(stderr: string, stdout: string) {
@@ -336,15 +285,11 @@ class ExitedError extends Error {
   }
 }
 
-// What the command wrote to stderr, for a caller that relays it.
-// Only a command that exited carries it.
 export const stderrOf = (error: CommandError): string =>
   error.exitCode !== null && error.cause instanceof Error
     ? error.cause.message
     : "";
 
-// What it wrote to stdout before it failed, for a caller that reads a
-// partial answer. Only a command that exited carries it.
 export const stdoutOf = (error: CommandError): string =>
   error.exitCode !== null && error.cause instanceof ExitedError
     ? error.cause.stdout
@@ -352,7 +297,6 @@ export const stdoutOf = (error: CommandError): string =>
 
 const utf8 = new TextDecoder();
 
-// Node's execFile default, which every caller here grew up with.
 const DEFAULT_MAX_OUTPUT = 1024 * 1024;
 
 interface Read {
@@ -360,9 +304,6 @@ interface Read {
   size: number;
 }
 
-// Reads a pipe to its end as text. Past `limit` bytes it fails with
-// `tooLarge`, or without one keeps the first `limit` bytes and drains
-// the rest.
 export const readAll = <E, E2 = never>(
   stream: Stream.Stream<Uint8Array, E>,
   limit: number,
@@ -378,7 +319,6 @@ export const readAll = <E, E2 = never>(
     Effect.map((bytes) => decoder.decode(bytes)),
   );
 
-// `readAll` for output that isn't text: a blob's contents.
 export const readAllBytes = <E, E2 = never>(
   stream: Stream.Stream<Uint8Array, E>,
   limit: number,
@@ -410,21 +350,14 @@ export const readAllBytes = <E, E2 = never>(
 
 interface ExecOptions {
   readonly cwd?: string | undefined;
-  // The whole environment of the command, or with `extendEnv` what it
-  // sets over the app's own. The app's own when absent.
   readonly env?: Record<string, string | undefined> | undefined;
   readonly extendEnv?: boolean | undefined;
   readonly timeout?: Duration.Input | undefined;
-  // Past it stdout fails the command, and stderr or `all` is cut short.
   readonly maxOutputBytes?: number | undefined;
-  // Both streams as one, in the order written, as `stdout`.
   readonly all?: boolean | undefined;
-  // Any exit answers, with its code.
   readonly anyExit?: boolean | undefined;
 }
 
-// Runs `command` to its exit. Anything but exit 0 fails with what it
-// wrote as the cause (stderrOf, stdoutOf), unless `anyExit`.
 export const exec = Effect.fn("exec")(function* (
   command: string,
   args: readonly string[],
@@ -503,14 +436,12 @@ export const exec = Effect.fn("exec")(function* (
   );
 });
 
-// A process and the folder it works in.
 export type Working = {
   readonly pid: number;
   readonly command: string;
   readonly cwd: string;
 };
 
-// lsof that said nothing and failed.
 class ProcessesUnlisted extends Schema.TaggedError<ProcessesUnlisted>()(
   "ProcessesUnlisted",
   { code: Schema.Int },
@@ -520,17 +451,14 @@ class ProcessesUnlisted extends Schema.TaggedError<ProcessesUnlisted>()(
   }
 }
 
-// Every process lsof can see (the user's own) with the folder it works
-// in, this one left out. lsof runs from the root, so it doesn't list
-// itself in a folder it was asked about.
+// Run from / so lsof does not report itself inside a queried folder.
 export const working = exec("lsof", ["-n", "-w", "+c0", "-d", "cwd", "-Fpcn"], {
   cwd: "/",
   timeout: "10 seconds",
   anyExit: true,
 }).pipe(
   Effect.flatMap(({ stdout, code }) => {
-    // lsof exits 1 when it couldn't read some process, and still lists
-    // the rest.
+    // lsof exits 1 if any process is unreadable while still printing the rest.
     if (stdout === "") return Effect.fail(new ProcessesUnlisted({ code }));
     const found: Working[] = [];
     let pid = 0;

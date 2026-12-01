@@ -8,18 +8,7 @@ import { FOLD_FADE, ShowMoreButton } from "../../primitives/show-more.tsx";
 import { Textarea } from "../../primitives/textarea.tsx";
 import { cn } from "../../lib/utils.ts";
 
-// What the worktree's work is, as its pull request's body says once it
-// has one, else as `sm describe` put it (useWorktreeTitle). Markdown,
-// since a PR body is. A long one starts cut down to a few lines, faded
-// out at the cut, with a toggle to read the rest. No heading: it
-// follows the page's header the way GitHub shows a PR's body under its
-// title. DescriptionSection measures whether it is cut down, and where
-// the pencil goes.
-//
-// The pencil waits for the cursor on the description, like the title's.
-// It takes no width from the text: at the end of a one-line description
-// it lies over the room left there, and otherwise it sits at the right
-// of the row under it, folded or open. Narrowing the text could fold it,
+// The pencil takes no width from the text: narrowing the text could fold it,
 // which would move the pencil and unfold it again.
 export function DescriptionSectionView({
   description,
@@ -32,17 +21,12 @@ export function DescriptionSectionView({
   pencilBeside = false,
 }: {
   description: string;
-  // An image on the project's remotes' hosts (Markdown).
   remoteImage?: (url: string) => Promise<string>;
   expanded: boolean;
   onToggle: () => void;
-  // The text runs past its few lines while folded. Open, nothing is
-  // cut, and the toggle stays to fold it back.
   truncated: boolean;
   bodyRef?: Ref<HTMLDivElement>;
-  // Absent where the description can't be changed from here.
   onEdit?: () => void;
-  // The text is one line with room for the pencil at its end.
   pencilBeside?: boolean;
 }) {
   const showToggle = expanded || truncated;
@@ -86,7 +70,6 @@ export function DescriptionSectionView({
   );
 }
 
-// The description edited as its markdown, in its place.
 export function DescriptionEditorView({
   draft,
   saving,
@@ -100,7 +83,6 @@ export function DescriptionEditorView({
   onChange: (draft: string) => void;
   onSave: () => void;
   onCancel: () => void;
-  // The keymap's save (⌘↩ unless rebound).
   saveKeys: Binding;
 }) {
   return (

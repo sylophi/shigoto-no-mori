@@ -5,16 +5,12 @@ import { terrierMarksHere } from "@/hooks/config/useSidebarMarks";
 import { useHasLocalHost } from "@/lib/localHost";
 import { SidebarSectionView } from "@shigomori/ui/views/settings/SidebarSectionView.tsx";
 
-// The sidebar settings (SidebarSectionView), with what the account and
-// this device's terrier switch allow.
 export function SidebarSection({
   terrier,
   ...props
 }: {
   form: ClientFormState;
   setForm: Dispatch<SetStateAction<ClientFormState>>;
-  // This device's terrier toggle as staged, so switching it on in the
-  // device's own section unlocks this at once.
   terrier: boolean;
 }) {
   const { data: status } = useAccountStatus();

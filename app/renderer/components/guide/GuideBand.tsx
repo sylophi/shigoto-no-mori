@@ -4,7 +4,6 @@ import { useGuide } from "@/hooks/useGuide";
 import { notifyError } from "@/lib/toast";
 import { useApi } from "@/lib/runtime/pageApi";
 
-// The band over the page while a guide drives this window.
 export function GuideBand() {
   const api = useApi();
   const guide = useGuide();

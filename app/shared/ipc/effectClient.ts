@@ -1,6 +1,3 @@
-// A module's invokes as effects over a link (shared/ipc/transport.ts
-// Link): each the link's RPC client's own call, which decodes the
-// answer with the call's output schema.
 import {
   type ContractModule,
   callsOf,

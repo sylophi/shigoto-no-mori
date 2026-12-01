@@ -1,15 +1,5 @@
-// "Add to device": the project menu's way onto a machine that doesn't
-// hold the repo yet. It lists the devices that register projects and
-// aren't among the group's members, and a pick opens a dialog naming
-// where the clone lands there: the member's own layout with the two
-// homes swapped, or a folder picked on that device. The project is
-// cloned there from a member's checkout, settings and carry-over files
-// included (projects:cloneFromDevice, what `sm projects clone` runs
-// too).
-//
-// The clone runs on the picked device, which asks the member for the
-// repo itself: the member needs to take commands from that device, not
-// from this one.
+// The clone runs on the picked device, which asks the member for the repo, so
+// the member needs to take commands from that device, not from this one.
 import { useState } from "react";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
@@ -40,10 +30,7 @@ import {
 } from "@/hooks/remote/useHostScope";
 import type { GroupMember } from "./ProjectGroupActions";
 
-// The pick: the member the project is cloned from, and the device it
-// goes to. Held here and drawn once beside the app's other overlays
-// (AddToDeviceDialog), so the dialog outlives the menu and the row
-// that opened it.
+// Drawn beside the app's other overlays, so the dialog outlives the menu.
 interface AddPick {
   source: GroupMember;
   deviceId: string;
@@ -62,8 +49,6 @@ export function AddToDeviceSubmenu({
   const setPick = useAtomSet(pickAtom);
   const holders = new Set(members.map((member) => member.deviceId));
   const candidates = tabs.filter((tab) => !holders.has(tab.deviceId));
-  // A member this device reaches and commands goes ahead of one that may
-  // not serve the clone.
   const source =
     members.find((member) => {
       const tab = tabs.find((each) => each.deviceId === member.deviceId);
@@ -75,8 +60,6 @@ export function AddToDeviceSubmenu({
       <DropdownMenuSubTrigger>Add to device</DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
         {candidates.map((tab) => (
-          // A device that is away, or takes no commands from here, stays
-          // listed but inert, the way the Remove submenu keeps its own.
           <DropdownMenuItem
             key={tab.deviceId}
             disabled={tab.block !== undefined}
@@ -96,8 +79,6 @@ export function AddToDeviceSubmenu({
   );
 }
 
-// The dialog for the pick. Its reads are the flows' clone destination's,
-// the member as the source and the picked device as the destination.
 export function AddToDeviceDialog() {
   const pick = useAtomValue(pickAtom);
   const setPick = useAtomSet(pickAtom);
@@ -209,8 +190,7 @@ function AddToDeviceForm({
   );
 }
 
-// The toast's bar, following the clone itself, so a frame redraws the
-// bar and not the toast.
+// Its own component, so a progress frame redraws the bar and not the toast.
 function CloneProgressBar({
   api,
   deviceId,

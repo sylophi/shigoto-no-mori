@@ -3,7 +3,6 @@ import { useClientConfig } from "@/hooks/config/useClientConfig";
 import { useKeepReachableUpdate } from "@/hooks/config/useKeepReachableUpdate";
 import { KeepReachableToggleView } from "@shigomori/ui/views/remote/KeepReachableToggleView.tsx";
 
-// Written immediately through the client store.
 export function KeepReachableToggle() {
   const { data: clientConfig } = useClientConfig();
   const keepReachableUpdate = useKeepReachableUpdate();

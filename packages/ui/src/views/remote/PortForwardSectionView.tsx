@@ -1,27 +1,3 @@
-// Forward any port from a peer to this machine.
-// The worktree detail's port row covers the port a worktree already
-// has. This is the arbitrary-port arm, and the two share the list and
-// the start/stop pair in usePortForwards.
-//
-// Drawn as a strip of chips under the device, like the Launch chips on
-// a worktree page: each live forward is a chip that opens in the
-// browser, with its own Stop, and one quiet "Forward a port" chip
-// unfolds into the port field only when asked. Nothing here is a form
-// until the user wants one.
-//
-// The two halves have DIFFERENT preconditions, which is why the block
-// renders on either one alone:
-//   - Starting a forward drives a grant-gated verb on the peer, so it
-//     needs command access there (`canStart`, resolved for every row at
-//     once by the registry rather than per row).
-//   - A live forward is a listener on THIS machine. It outlives the peer
-//     going to sleep, and stopping it never touches the peer -- so the
-//     list stays, with its Stop, even once `canStart` is false. Dropping
-//     it there would strand the local port bound until the app quit,
-//     with nothing left in the UI to release it.
-// Both halves are app-only, since the engine binds a real TCP listener
-// in this machine's host process and the web client's local registrar
-// rejects the portForward channels. The caller gates that.
 import { KEYS } from "../../lib/keys.ts";
 import { useState } from "react";
 import {
@@ -49,10 +25,8 @@ export function PortForwardSectionView({
   onStop,
 }: {
   canStart: boolean;
-  // The live forwards against this peer.
   forwards: readonly PortForwardSummary[];
   startPending: boolean;
-  // Starts one, calling `done` once it is up.
   onStart: (remotePort: number, done: () => void) => void;
   stopPending: boolean;
   onStop: (forwardId: string) => void;
@@ -61,20 +35,17 @@ export function PortForwardSectionView({
   const [adding, setAdding] = useState(false);
   const parsedPort = parsePortNumber(port);
 
-  // Folding the field away always drops the draft: a half-typed port
-  // has no meaning once the chip is back.
   function close(): void {
     setAdding(false);
     setPort("");
   }
 
-  // The peer withdrawing the grant hides the field, and the draft goes with
-  // it, so a later re-grant does not reopen a stale field and steal
-  // focus. Reset during render, the shape React documents for state
-  // that depends on a prop.
+  // Clear draft when grant is revoked so a later re-grant doesn't reopen and
+  // steal focus.
   if (!canStart && (adding || port !== "")) close();
 
-  // Nothing to offer and nothing to release: stay out of the row.
+  // Keep rendering live forwards when canStart is false so local listeners can
+  // still be stopped.
   if (!canStart && forwards.length === 0) return null;
 
   return (
@@ -131,8 +102,6 @@ export function PortForwardSectionView({
             onSubmit={(event) => {
               event.preventDefault();
               if (parsedPort !== undefined) {
-                // Folding the field is this form's business, not the
-                // shared mutation's.
                 onStart(parsedPort, close);
               }
             }}
@@ -147,9 +116,8 @@ export function PortForwardSectionView({
               value={port}
               onChange={(event) => setPort(event.target.value)}
               onKeyDown={(event) => {
-                // Cancel is disabled while the start is in flight, and
-                // Escape follows it: folding mid-flight would let the
-                // success handler close a field the user had reopened.
+                // Disable Escape while pending so a late success callback can't
+                // close a reopened field.
                 if (event.key === "Escape" && !startPending) {
                   event.preventDefault();
                   close();
@@ -157,8 +125,6 @@ export function PortForwardSectionView({
               }}
               placeholder="Remote port"
               aria-label="Remote port to forward"
-              // The spinner is noise on a chip strip. Typing the port is
-              // the only sensible way to enter one.
               className="h-6 w-28 [appearance:textfield] px-2 text-xs [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
             <Button

@@ -1,8 +1,3 @@
-// The desktop window's entry: the page's api over the window's links to
-// its shell and its host (lib/runtime/desktop.ts), on the window's
-// runtime, then the shared boot with the Electron flavor of Clerk and a
-// memory history (a window has no address bar) starting on the page the
-// shell opened the window on.
 import { listenForReactGrab } from "./lib/reactGrab";
 import { ClerkProvider } from "@clerk/electron/react";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -24,8 +19,8 @@ async function boot() {
   pageRoot().dataset["sidebarSide"] = sidebarSide;
   const client = await startClient(Desktop.layer(bridge));
   disposeWithPage(client);
-  // The device id is the host's, read from its store. A host that can't
-  // open it, stuck on the import, leaves the window the migration's page.
+  // A host stuck on the import can't open its store, so the window shows the
+  // migration's page.
   const first = await Promise.race([
     client.api.run(client.api.window.hostAddress()),
     stuckImport(client.api).then((progress) => ({ progress })),
@@ -42,7 +37,7 @@ async function boot() {
     ClerkProvider,
     history: createMemoryHistory({ initialEntries: [route] }),
   });
-  // The page it shows, which a quit remembers it on.
+  // A quit reopens the window on the page it showed.
   router.subscribe("onResolved", ({ toLocation }) => {
     void api.run(api.window.showing({ route: toLocation.href }));
   });

@@ -6,8 +6,6 @@ import type { AgentHarnessStatus } from "@shigomori/contracts/schemas";
 import { AgentsSectionView } from "@shigomori/ui/views/settings/AgentsSectionView.tsx";
 import { PeerReadError, peerStaleTime } from "./peerReads";
 
-// The agent hooks section (AgentsSectionView), installed and removed
-// through the scoped device right away.
 export function AgentsSection() {
   const { api, keys, remote } = useHostScope();
   const queryClient = useQueryClient();

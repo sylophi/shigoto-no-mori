@@ -1,6 +1,3 @@
-// The Live page over the fixtures: what runs on this Mac and the
-// MacBook, an agent waiting, the scripts, the terminals open, a mirror
-// each way and a forwarded port, and the page with nothing running.
 import type { ReactNode } from "react";
 import {
   DeviceHeadingView,
@@ -91,7 +88,6 @@ function script(worktreeId: string) {
   );
 }
 
-// The worktree's open terminals, named as the drawer's tabs are.
 function terminals(worktreeId: string) {
   return fakeOpenTerminals[LOCAL_DEVICE_ID]
     ?.filter((terminal) => terminal.worktreeId === worktreeId)
@@ -124,7 +120,6 @@ function livePage(
   );
 }
 
-// Two devices' live things.
 export function LivePageScene() {
   const waiting = QUAIL.agentSessions?.find((s) => s.state === "waiting");
   return livePage(
@@ -221,7 +216,6 @@ export function LivePageScene() {
   );
 }
 
-// Nothing running anywhere.
 export function LiveQuietScene() {
   return livePage("quiet", null, "Nothing running");
 }

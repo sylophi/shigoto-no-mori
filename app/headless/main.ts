@@ -1,10 +1,3 @@
-// The host on a machine with no windows: the host's run in this process,
-// over a Shell of its own (shell.ts), served to the terminal on the
-// loopback and to the account's other devices over Colibrii. A
-// packaged one runs under the systemd user unit `sm service` installs,
-// which starts it at boot and again whenever it exits but for a stop.
-// A stop is a SIGTERM, and a Ctrl-C at a dev run's terminal a SIGINT:
-// either is a quit.
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { HARNESSES } from "@shigomori/engine/agentHooks";
@@ -21,9 +14,8 @@ import { finishNuke, nuking, runNuke } from "./nuke";
 import { followSharedSettings } from "./sharedSettings";
 import * as HeadlessShell from "./shell";
 
-// One host per flavor on this machine: a database in its userData,
-// locked for as long as this process runs. SQLite's locks are the
-// kernel's, so the hold goes with the process however it ends.
+// Kernel-held SQLite lock enforces one host per flavor and releases
+// automatically on exit.
 function holdInstanceLock(userData: string): boolean {
   const db = new DatabaseSync(join(userData, "host.lock"));
   try {
@@ -32,24 +24,18 @@ function holdInstanceLock(userData: string): boolean {
     db.close();
     return false;
   }
-  // Kept to the end: a connection collected as garbage lets go of it.
+  // Keep db referenced until exit so GC doesn't release the lock.
   process.once("exit", () => db.close());
   return true;
 }
 
-// A stop. A nuke's start stopped part way didn't finish: only
-// finishNuke's exit says it did.
+// Interrupted nuke exits non-zero. Only finishNuke signals completion.
 const stopped = () => quit(false, nuking ? 1 : 0);
 
 async function main(): Promise<void> {
-  // A test build's update stand-ins, before anything is spawned.
   takeUpdateEndpointOverrides();
-  // A unit starts with the service manager's environment, not the
-  // owner's shell's: rebuilt from the login shell (shared/shellEnv.ts).
-  // A dev run starts from the developer's terminal and keeps it, but for
-  // an agent session's id when an agent started it: nothing the host
-  // spawns is that session. Both before the first config read (the
-  // paths, below): Effect keeps the environment that read saw.
+  // Rebuild shell env for packaged units and clear agent session vars before
+  // Effect reads config.
   if (__SM_HEADLESS_PACKAGED__) await applyUserShellEnv();
   for (const harness of HARNESSES) delete process.env[harness.sessionEnv];
   const facts = await headlessFacts();
@@ -57,8 +43,8 @@ async function main(): Promise<void> {
     log.error("[host] another host of this build is running on this machine");
     process.exit(nuking ? NUKE_EXIT.running : 1);
   }
-  // A nuke's files, before anything opens one: with the lock held, so
-  // no other host is using them.
+  // Finish pending nuke while holding the instance lock and before opening
+  // state files.
   const nuked = finishPendingNuke(facts.userDataPath);
   if (nuked !== null) finishNuke(nuked.left);
   process.on("SIGTERM", stopped);

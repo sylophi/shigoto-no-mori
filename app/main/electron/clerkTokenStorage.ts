@@ -1,6 +1,3 @@
-// ClerkTokens' Promise adapter (EFFECT.md, section 3), the storage the
-// Clerk bridge is created with before app ready (clerk.ts), well before
-// the graph is built. A call waits for the graph to build ClerkTokens.
 import type { TokenStorage } from "@clerk/electron";
 import type * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -33,8 +30,6 @@ export const clerkTokenStorage: TokenStorage = {
     run(ClerkTokens.ClerkTokens.use((tokens) => tokens.removeItem(key))),
 };
 
-// Filled once and kept: the bridge outlives no graph, and a graph whose
-// later layers failed to build still built this one.
 export const layer = (userData: string) =>
   Layer.effectDiscard(
     Effect.context<ClerkTokens.ClerkTokens>().pipe(

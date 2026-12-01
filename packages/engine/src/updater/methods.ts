@@ -1,4 +1,3 @@
-// The updater's methods: check, stage, update and the install's finish.
 import type { UpdateRequest } from "@shigomori/contracts/schemas/runtime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -106,9 +105,8 @@ export const makeMethods = ({
       if (Option.isNone(staged)) return upToDate(running);
       let app = yield* runningApp;
       if (Option.isNone(app) && (yield* appRunning)) {
-        // A live instance that hasn't published its state yet (a fresh
-        // launch, updater.json still naming the last run's pid). Swapping
-        // now would leave it running a deleted bundle.
+        // Swapping under a live instance would leave it running a deleted
+        // bundle.
         yield* report(input, { phase: "waiting-for-app" });
         app = yield* runningApp.pipe(
           Effect.repeat({
@@ -235,9 +233,7 @@ export const makeMethods = ({
       );
     });
 
-    // The staged update put in place now, by the app it replaces, which
-    // restarts into it on its own: a Linux host, which its unit starts
-    // again once it exits.
+    // For a Linux host, which its unit starts again once it exits.
     const install = Effect.fn("Updater.install")(function* (running: Running) {
       return yield* installStaged(
         yield* installedOf(running.executable),

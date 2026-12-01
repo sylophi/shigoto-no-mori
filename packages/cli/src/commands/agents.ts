@@ -1,8 +1,5 @@
-// sm agents: coding agents' sessions bound to worktrees, and the hooks
-// their harnesses report the sessions' state through (the engine's
-// Agents). None of these binds the calling session on its own, as
-// every other command run in a managed worktree does: they change
-// bindings themselves.
+// None of these binds the calling session on its own, as every other command in
+// a managed worktree does: they change bindings themselves.
 import * as Agents from "@shigomori/engine/Agents";
 import { HARNESSES } from "@shigomori/engine/agentHooks";
 import { shortSession } from "@shigomori/engine/agentSessions";
@@ -18,7 +15,6 @@ import { cwd, given, resolveWorktree, rest, worktreeArgs } from "../here.ts";
 import { alignRows, emit, note, out, Output, styles } from "../output.ts";
 import { readStdin } from "../stdin.ts";
 
-// No session to act on: neither flags nor a harness's shell name one.
 class NoAgentSession extends Schema.TaggedError<NoAgentSession>()(
   "NoAgentSession",
   { verb: Schema.String },
@@ -33,7 +29,6 @@ const sessionFlags = {
   session: Flag.String("session").pipe(Flag.optional),
 };
 
-// The session --harness and --session name, or the calling shell's.
 const sessionOf = (
   input: {
     readonly harness: Option.Option<string>;
@@ -62,7 +57,6 @@ const bind = Command.make(
   { ...worktreeArgs, ...sessionFlags },
   (input) =>
     Effect.gen(function* () {
-      // The worktree first: outside one, that is the error.
       const { located } = yield* resolveWorktree(input);
       const ref = yield* sessionOf(input, "bind");
       yield* (yield* Agents.Agents).bind(located.worktree, ref);
@@ -142,9 +136,9 @@ const resume = Command.make(
     }),
 );
 
-// What the installed hooks run. Always exits 0 with nothing on stdout:
-// a hook's exit code and output are instructions to its harness (2
-// blocks the action), and a missed state change must never be one.
+// Always exits 0 with nothing on stdout: a hook's exit code and output are
+// instructions to its harness (2 blocks the action), and a missed state change
+// must never be one.
 const event = Command.make(
   "event",
   { harness: Flag.String("harness").pipe(Flag.optional), rest },
@@ -158,7 +152,7 @@ const event = Command.make(
         );
       }
       const raw = yield* readStdin.pipe(Effect.orElseSucceed(() => ""));
-      // A hook's event, which a data dir still v2's doesn't take.
+      // A data dir still v2's doesn't take hook events.
       yield* unlessUnmigrated(
         (yield* Agents.Agents).event(harness.value, raw, yield* cwd),
       );

@@ -1,10 +1,3 @@
-// A link to this machine's host: the loopback's dialer (deviceLink.ts),
-// with the loopback's token. The desktop window dials it with the address its shell
-// answers (window:hostAddress), and the shell with the one its host
-// reported. A link that drops is dialed again, at the address answered
-// then, so a host that went away (and came back on another port) is a
-// reconnect: calls made meanwhile wait for it, and push subscriptions
-// carry over. A view ends with the link it ran on.
 import type { HostAddress } from "@shigomori/contracts/modules/window";
 import { errorMessageOf } from "@shigomori/contracts/errors";
 import * as Deferred from "effect/Deferred";
@@ -20,7 +13,6 @@ import { log } from "@shared/log";
 import { dialHost, type OpenClientSocket } from "./deviceLink";
 import { pushFanOut } from "./rpcTransport";
 
-// How long one dial may take, and the waits between failed ones.
 const DIAL_DEADLINE_MS = 10_000;
 const REDIAL = Schedule.min([
   Schedule.exponential("100 millis", 2.5),
@@ -28,18 +20,12 @@ const REDIAL = Schedule.min([
 ]);
 
 export const hostLink = Effect.fnUntraced(function* (options: {
-  // Asked again on every dial.
   readonly address: Effect.Effect<HostAddress, unknown>;
   readonly appVersion: string;
   readonly openSocket: OpenClientSocket;
-  // Told when a link drops under its caller (the host stopped, or was
-  // stopped by the shell's watchdog) and when a dial lands again. A
-  // reconnect asked for is no drop.
   readonly onAnswering?: (answering: boolean) => void;
 }): Effect.fn.Return<
   Link & {
-    // Drops the link and dials again: the shell's, when a host it forked
-    // says it is up, since the one it had is gone with the last.
     readonly reconnect: Effect.Effect<void>;
   },
   never,
@@ -49,13 +35,10 @@ export const hostLink = Effect.fnUntraced(function* (options: {
   const current = yield* Ref.make(yield* Deferred.make<Link>());
   const reconnects = yield* Queue.sliding<void>(1);
 
-  // One link at a time, each in a scope of its own, which closes as it
-  // drops, as a reconnect is asked for, or as its dial fails.
   yield* Effect.gen(function* () {
     const { port, token, deviceId } = yield* options.address;
-    // A reconnect asked while no link was up is moot: this dial is to
-    // the address answered now. Kept, it would close the link this dial
-    // makes (a shell's, as its restarted host says it is up).
+    // Drop stale reconnect signals queued before this dial so they don't
+    // immediately close the new link.
     yield* Queue.clear(reconnects);
     const dialed = yield* dialHost({
       url: `ws://127.0.0.1:${port}`,
@@ -99,7 +82,6 @@ export const hostLink = Effect.fnUntraced(function* (options: {
   };
 });
 
-// The link for as long as the process lives: the shell's to its host.
 export function connectHost(options: {
   readonly address: () => Promise<HostAddress>;
   readonly appVersion: string;

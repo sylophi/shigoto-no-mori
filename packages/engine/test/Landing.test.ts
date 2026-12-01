@@ -1,9 +1,3 @@
-// land's removal guard: the branch goes with the land, so commits the
-// PR's head never had (made after its last push, or under a name an
-// older PR merged with) are refused, named, before anything is merged or
-// removed, and again after a merge GitHub answered at once. Also done's
-// delete of a branch, refused unless a merged PR holds it whole. Against
-// real git and a scripted gh.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -22,10 +16,8 @@ beforeEach(() => {
 });
 afterEach(() => box.remove());
 
-// One read's answer: the PR's state, its verdict and review decision,
-// whether auto-merge is armed, and its checks as name=conclusion pairs,
-// an empty conclusion for a running check and a trailing ! for a
-// required one.
+// Checks are name=conclusion pairs: an empty conclusion for a running check,
+// a trailing ! for a required one.
 function poll(
   state: string,
   verdict: string,
@@ -60,10 +52,8 @@ function poll(
   });
 }
 
-// A gh for a one-PR land on a repo that allows auto-merge: the fox
-// branch's PR #5, blocked on its checks. Each read of the PR's progress
-// takes the next of `polls`, the last one answering every read after
-// it. `onMerge` runs as gh merges. Every merge is logged.
+// Each read takes the next of `polls`, the last one answering every read
+// after it.
 function fakeGh(
   polls: ReadonlyArray<string>,
   options: { readonly onMerge?: string } = {},
@@ -95,11 +85,8 @@ esac`,
   };
 }
 
-// Where the fakes read the commit PR #5's head is at on GitHub.
 const headFile = () => join(box.home, "pr-5-head");
 
-// A project cloned from an upstream, with a worktree `fox` a commit
-// ahead on its own branch, pushed: PR #5's head is that commit.
 async function landFixture() {
   const upstream = box.repo("upstream", { "README.md": "hi\n" });
   const repo = join(box.home, "repo");
@@ -223,8 +210,7 @@ describe("commits the pull request never had", () => {
 esac`,
     );
 
-  // On the primary checkout, where done's checkout of main frees the
-  // branch for its `branch -D`: a linked worktree can't check main out.
+  // On the primary checkout: a linked worktree can't check main out.
   it("done refuses a branch its merged PR doesn't hold whole, and one GitHub couldn't be asked about", async () => {
     const upstream = box.repo("upstream", { "README.md": "hi\n" });
     const repo = join(box.home, "repo");
@@ -263,8 +249,7 @@ esac`,
     kept();
   });
 
-  // git reads a bare name as a tag first, and a tag of the branch's name
-  // on main is merged.
+  // git reads a bare name as a tag first.
   it("done refuses a branch only a tag of its name is merged as", async () => {
     const upstream = box.repo("upstream", { "README.md": "hi\n" });
     const repo = join(box.home, "repo");

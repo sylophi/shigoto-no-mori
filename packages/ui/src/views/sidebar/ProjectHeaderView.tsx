@@ -8,48 +8,28 @@ import { TerrierPawView } from "../shared/TerrierPawView.tsx";
 
 interface ProjectHeaderProps {
   project: Project;
-  // The project's icon (ProjectIcon): a project only peers hold reads
-  // it off one of them.
   icon: React.ReactNode;
-  // The merged tree's device badge cluster, rendered after the name.
   badges?: React.ReactNode;
-  // Some checkout in the header's group is terrier-sourced and Mark
-  // terrier projects is on (useSidebarMarks), which puts the paw after
-  // the name. Only the open (or inline, an unfolded) project is given
-  // it.
   terrier?: boolean;
-  // Pinned to the top of the list, which puts the pin after the name.
   pinned?: boolean;
-  // The open project, heading the tree on its own: a title, with
-  // nothing left for it to open.
+  // The open project heading the tree: a title with nothing left to open.
   expanded?: boolean;
-  // On the inline list, whether the project is folded to its header,
-  // which picking flips in place.
   folded?: boolean;
-  // On the list: the page on screen belongs to this project.
   current?: boolean;
-  // Picked off the list.
   onToggle?: () => void;
   missing?: boolean;
-  // A relocation of the missing project is under way.
   relocating?: boolean;
-  // Picking a missing project locates it, when its device takes commands
-  // from here.
   onLocate?: () => void;
   listeners?: DraggableSyntheticListeners;
   onContextMenu?: (event: React.MouseEvent) => void;
   arrangeMode?: boolean;
-  // False for a row arrange mode renders but won't let you drag (a
-  // peer's project, whose order isn't this machine's to store).
+  // False for a peer's project, whose order isn't this machine's to store.
   reorderable?: boolean;
 }
 
 const baseClass =
   "flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs font-medium";
 
-// Header row shared by the healthy and missing-project branches. The
-// project name is `truncate`d, and its tooltip only opens while it is
-// cut off.
 export function ProjectHeaderView({
   project,
   icon,
@@ -68,7 +48,6 @@ export function ProjectHeaderView({
   arrangeMode,
   reorderable = true,
 }: ProjectHeaderProps) {
-  // The same lead and name in every branch.
   const lead = missing ? (
     <AlertTriangle className="size-3 shrink-0 text-destructive/70" />
   ) : (
@@ -139,12 +118,10 @@ export function ProjectHeaderView({
       {badges}
     </div>
   ) : (
-    // A disclosure arrow only inline: elsewhere picking a project goes
-    // into it, and an arrow would promise it opens in place. The row's
-    // fill (ProjectRow) is what says it can be picked.
+    // An arrow only inline: elsewhere picking a project goes into it, and an
+    // arrow would promise it opens in place.
     <button
       type="button"
-      // Dragged into a folder (ProjectFolder's folderDrop).
       {...listeners}
       onClick={onToggle}
       onContextMenu={onContextMenu}
@@ -160,8 +137,6 @@ export function ProjectHeaderView({
           : folded === undefined
             ? "text-muted-foreground group-hover/project:text-foreground"
             : "text-foreground",
-        // Inline, a project heads its rows like the open project's
-        // title, under its owner's quieter label.
         folded !== undefined && "font-semibold",
       )}
     >

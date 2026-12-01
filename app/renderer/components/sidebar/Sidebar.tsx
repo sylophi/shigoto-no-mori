@@ -55,18 +55,6 @@ import type { RowHandlers } from "./VirtualRow";
 import { SidebarTakeoverSlot, useSidebarTakenOver } from "./SidebarTakeover";
 import { useForestFolds } from "./useForestFolds";
 
-// The app sidebar, one for both shells: the brand header, the forest
-// (or, while a page with a list of its own is open, that list:
-// SidebarTakeover), and the footer. The forest is this machine's
-// project tree with every peer's forest merged in, in either of its
-// two views. A hostless client (the web shell) has no projects of its
-// own, so its forest is the peers' alone, through the very same
-// component, builders and list, so a peer's worktree row looks the
-// same wherever it is drawn and the inbox files it beside a local one.
-// The phone layout draws it as a page (ForestPage) and drops the
-// footer, whose cluster the tab bar carries there (the two views
-// included, each as a tab of its own), so the page pins the view
-// instead of reading the preference.
 export function Sidebar({
   footer = true,
   view,
@@ -75,13 +63,8 @@ export function Sidebar({
   view?: SidebarView;
 }) {
   const [arrangeMode, setArrangeMode] = useState(false);
-  // While a page holds the sidebar (Settings, the diff and files pages)
-  // the tree steps aside for its list and comes back when the page
-  // goes. The footer goes with it, since none of its actions belong to
-  // the page.
   const takenOver = useSidebarTakenOver();
-  // Whether a page has held the sidebar yet, so the tree and the footer
-  // arrive back from it but not on the first paint.
+  // Avoid running the return transition on initial mount.
   const [handedOver, setHandedOver] = useState(false);
   if (takenOver && !handedOver) setHandedOver(true);
 
@@ -114,20 +97,13 @@ function Forest({
 }: {
   arrangeMode: boolean;
   onArrange: () => void;
-  // Pins the view (a phone tab). Absent, the saved preference decides.
   pinnedView: SidebarView | undefined;
 }) {
   const hasLocalHost = useHasLocalHost();
-  // A hostless client reaches its forest only through the account:
-  // signed out there is nothing to list. A machine with projects of
-  // its own lists them whatever the account says.
   const { data: status } = useAccountStatus();
   const signedIn = hasLocalHost || status?.signedIn === true;
   const preferredView = useSidebarView();
   const inbox = (pinnedView ?? preferredView) === "inbox";
-  // The inbox's extra facts are asked for only while it shows. The
-  // New worktree menu keeps offering every machine whatever the filter
-  // narrows: creating is not browsing.
   const {
     projects,
     loading,
@@ -149,29 +125,20 @@ function Forest({
   const markAgentsWaiting = useClientFlag("markAgentsWaiting");
   const viewSettled = useSidebarViewSettled() || pinnedView !== undefined;
   const reorderProjects = useReorderProjects();
-  // Off arranging, the drag files projects into folders.
   const filing = useFolderDragging();
   const folds = useForestFolds();
   const [activeId, setActiveId] = useState<string | null>(null);
-  // Stepped aside for a page's list (SidebarTakeover).
   const takenOver = useSidebarTakenOver();
-  // The Tab flip only means something where the preference is what
-  // shows. A pinned view has its tab bar.
   useSidebarViewHotkey(!arrangeMode && !takenOver && pinnedView === undefined);
 
-  // SidebarList's, kept here so a takeover's unmount doesn't reset it.
+  // Held here so SidebarTakeover unmounting SidebarList does not reset it.
   const foldsOpenedForRef = useRef<string | null>(null);
 
-  // The tree shows the list of projects or one project on its own, and
-  // goes into the project of the page on screen (openProject.ts).
-  // Inline, it shows every project's worktrees under it instead, each
-  // project folding in place.
   const { openKey, onScreenKey } = useOpenProject(items);
   const inline = useClientFlag("inlineWorktrees");
   const worktreeSort = useWorktreeSorts();
-  // The level last asked for here, by picking a project or going back,
-  // as opposed to one the tree reached by following the page: only the
-  // first is a move made in the sidebar, for the list to play.
+  // Track explicit sidebar navigation separately from route-driven changes for
+  // transitions.
   const [askedLevel, setAskedLevel] = useState<string | null>();
   const goTo = (groupKey: string | null) => {
     setAskedLevel(groupKey);
@@ -211,20 +178,14 @@ function Forest({
         deviceBadges,
       });
   const { rows, pinned, level } = view;
-  // A pinned view has its tab bar, and a worktree's page replaces it.
   const pageInbox = inbox && pinnedView === undefined;
   useLeaveInboxForPage({
     inbox: pageInbox,
     settled: viewSettled,
     leftOut: view.leftOut,
   });
-  // For leaving a page (a delete) to land in this list.
   useShareInboxOrder(rows, pageInbox);
   const inProject = typeof level === "string";
-  // Failed listings, local or remote, surface here whether or not the
-  // filter shows their rows. Without it a peer's project would
-  // silently vanish from the tree, and a narrowed forest must not also
-  // mute a failure behind it.
   useFanOutErrorToast(failedListings);
   useUnreachedDevicesToast(devicesFailed);
 
@@ -237,9 +198,7 @@ function Forest({
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveId(null);
-    // Reorder writes the stored (manual) order, so it must only run while the
-    // displayed order is the stored order. Any other sort means the dragged
-    // indices wouldn't line up with `projects`, so bail rather than corrupt.
+    // Only persist manual order when the displayed order matches it.
     if (sortMode !== "manual") return;
     if (!over || active.id === over.id) return;
     const draggedId = String(active.id);
@@ -266,14 +225,10 @@ function Forest({
     hasLocalHost,
   });
 
-  // The list unmounts while a page holds the sidebar, rather than
-  // hiding: a hidden virtualizer would measure its rows at zero. The
-  // queries above stay subscribed, so the way back costs no refetch.
+  // Unmount while taken over because a hidden virtualizer measures rows at
+  // zero. Queries above stay subscribed so returning costs no refetch.
   if (takenOver) return null;
   if (!signedIn) {
-    // The phone layout lands a hostless client here (the inbox tab),
-    // where the way in is the Devices page, so say so rather than
-    // leaving a sentence with nothing to press.
     return (
       <SidebarEmptyStateView message="Sign in to reach this account's devices.">
         <Link
@@ -292,10 +247,6 @@ function Forest({
     currentGroupKey: onScreenKey,
     arrangeMode,
   };
-  // Over the scroller, so it stays put as the rows scroll. It has no
-  // hover to track: the open project's title wears its actions at rest.
-  // The gap under it keeps the rows scrolling up from being cut off
-  // flush against the name.
   const pinnedRow = pinned && (
     <PinnedRowView kind={pinned.kind}>
       <RowContent row={pinned} {...handlers} isHovered={false} />
@@ -309,8 +260,8 @@ function Forest({
         openFold={folds.openFold}
         foldsOpenedForRef={foldsOpenedForRef}
         scrollerRef={scrollerRef}
-        // Not while the forest is still listing: the level it settles on
-        // is then where it starts, not a move from the list.
+        // Wait until loaded so the initial level does not animate as a
+        // navigation.
         level={loading ? undefined : level}
         asked={askedLevel === level}
         handlers={handlers}
@@ -321,19 +272,8 @@ function Forest({
 
   return (
     <>
-      {/* The device filter comes first, above each view's own controls:
-          which machine is showing frames everything under it. Both
-          views, one pick. */}
       {!arrangeMode && <DeviceFilterBar {...filter} />}
       <ViewPaneView inbox={inbox} settled={viewSettled}>
-        {/* Each view puts what it actually needs above its list. The inbox
-            has no project headers to hang a + off, so creating lives here.
-            The tree instead gets the controls that only apply to it: the
-            way back out of a project and sorting its worktrees, or, on
-            the list, sorting this machine's own projects, which a
-            hostless client's tree skips.
-            Both end in add project. Arranging takes over the whole
-            sidebar, so neither shows. */}
         {arrangeMode ? null : inbox ? (
           <InboxCreateRowView
             button={
@@ -359,10 +299,6 @@ function Forest({
             }
           />
         )}
-        {/* Dragging reorders projects, or files them into folders,
-            which the inbox doesn't show, so it doesn't mount the DnD
-            context at all. The context holds the pinned header too,
-            since every project row is a sortable. */}
         {inbox ? (
           scroller
         ) : (
@@ -401,14 +337,6 @@ function Forest({
   );
 }
 
-// "Nothing configured" and "configured but nothing to show" are
-// different answers, and neither should flash while its list is still
-// resolving: `loading` covers the peers too, since with zero local
-// projects the rows can still be about to arrive from a peer, and a
-// slow device hub must not read as "no projects". A forest narrowed to
-// one machine with nothing in it says which machine it looked at,
-// since the rows it hides are the obvious thing to go looking for. A
-// failed listing has its toast, so the view says nothing over it.
 function emptyForestMessage({
   loading,
   narrowedTo,
@@ -419,7 +347,6 @@ function emptyForestMessage({
   hasLocalHost,
 }: {
   loading: boolean;
-  // The device filter's pick, by label. Undefined for All.
   narrowedTo: string | undefined;
   empty: boolean;
   noProjects: boolean;

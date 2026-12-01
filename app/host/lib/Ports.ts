@@ -1,9 +1,3 @@
-// A worktree's ports (packages/contracts/src/modules/ports.ts): the ones
-// port-pool wrote into the worktree's env files, then the user-added
-// entries from its data, each probed on this machine's loopback. Which
-// ports port-pool wrote is the engine's reading (Worktrees.poolPorts),
-// the one `sm worktrees status` prints; whether sm provisions and
-// releases them there is Worktrees.portPoolActive.
 import { findExecutable } from "@shigomori/engine/executables";
 import * as EngineConfig from "@shigomori/engine/Config";
 import * as Worktrees from "@shigomori/engine/Worktrees";
@@ -30,31 +24,22 @@ export class Ports extends Context.Service<
   {
     readonly list: (worktree: Worktree) => Effect.Effect<WorktreePort[]>;
     readonly portPoolInstalled: Effect.Effect<boolean>;
-    // Whether sm provisions and releases port-pool's ports in the
-    // worktree: the preflight and the Scripts section's rows. A stale
-    // worktree id reads false.
     readonly portPoolActive: (worktree: Worktree) => Effect.Effect<boolean>;
   }
 >()("sm/host/Ports") {}
 
 const INSTALLED_TTL = Duration.seconds(30);
-// Resolving an id to its checkout reads the project's worktree list,
-// and the list polls. A worktree's path is fixed for its id (the id IS
-// a hash of the path, relocation mints a new one), so it is safe to
-// hold: a deleted worktree's page is gone before the entry matters.
+// A worktree's path is fixed for its id (the id is a hash of the path), so it
+// is safe to hold.
 const IDENTITY_TTL = Duration.minutes(1);
-// A worktree's port list polls every few seconds while shown (its page,
-// the Ports dialog, a Live card): its config and env files are read once
-// per window across every open list, and a fresh provision still shows
-// within it.
+// Shared across every open list, and short enough that a fresh provision still
+// shows.
 const POOL_TTL = Duration.seconds(10);
 
-// A loopback dial answers in microseconds when something listens and
-// is refused just as fast when nothing does. The deadline only matters
-// for a wedged listener, and a short one keeps the list snappy.
+// A loopback dial answers in microseconds either way. The deadline only matters
+// for a wedged listener.
 const PROBE_TIMEOUT_MS = 400;
 
-// A worktree's key, for the caches keyed by one.
 function worktreeKey(projectId: string, worktreeId: string): string {
   return `${projectId}:${worktreeId}`;
 }
@@ -71,8 +56,7 @@ function parseWorktreeKey(key: string): {
 }
 
 const make = Effect.gen(function* () {
-  // The engine the reads below go through. A failed one is a defect:
-  // the list has no failure of its own.
+  // A failed read is a defect: the list has no failure of its own.
   const engine = yield* Effect.context<Engine.Services>();
   const read = <A, E>(effect: Effect.Effect<A, E, Engine.Services>) =>
     effect.pipe(Effect.provide(engine), Effect.orDie);
@@ -95,7 +79,6 @@ const make = Effect.gen(function* () {
       Effect.orDie,
     );
 
-  // In the project's declared order, the order the user thinks in.
   const poolPorts = yield* keptAnswers(
     (dir: string) =>
       read(
@@ -114,7 +97,7 @@ const make = Effect.gen(function* () {
     POOL_TTL,
   );
 
-  // The toggle first, before anything forks git: off is the default.
+  // The toggle first, before anything forks git.
   const active = Effect.fn("Ports.portPoolActive")(function* (
     worktree: Worktree,
   ) {

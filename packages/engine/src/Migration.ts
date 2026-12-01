@@ -1,9 +1,5 @@
-// The v3 migration as it goes: what this start of the engine owes a
-// 2.x data dir and how far it is, for the app's migration screen and
-// the terminal's lines. The store reports its import as it opens
-// (Store.ts), and the move into `wt/` each worktree as it goes
-// (WtFolder.ts). It is built before them, so a process can show it
-// while the store is still opening.
+// Built before the store and WtFolder, so a process can show it while the
+// store is still opening.
 import type {
   MigrationProgress,
   WorktreeMoveStep,

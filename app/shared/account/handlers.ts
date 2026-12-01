@@ -1,8 +1,3 @@
-// The account calls the shells serve (accountContract): the desktop's
-// (main/electron/account.ts), the web bridge's (web/ipc/register.ts)
-// and the headless host's (headless/account.ts) give only what differs:
-// where their device is, their profile's store, the device's defaults,
-// their platform, and what follows a change.
 import * as Colibrii from "@colibrii/sdk";
 import type { AccountServiceConfig } from "@shigomori/contracts/accountServiceConfig";
 import { isConfigured } from "@shigomori/contracts/accountServiceConfig";
@@ -27,9 +22,6 @@ import { joinInFlight } from "@shared/inFlight";
 import { log } from "@shared/log";
 import type { Profile, ProfileStore } from "./profile";
 
-// The device's account calls, wherever the device runs: the host's
-// (over the session calls, or in the headless shell's own process), or
-// the web client's tab.
 export type DevicePort = {
   readonly account: () => Promise<DeviceAccount>;
   readonly enroll: (input: {
@@ -37,7 +29,6 @@ export type DevicePort = {
     readonly name: string;
     readonly data: DeviceData;
   }) => Promise<void>;
-  // Whether the service has let the device go, so nothing is owed.
   readonly signOut: () => Promise<boolean>;
   readonly listDevices: () => Promise<readonly DeviceInfo[]>;
   readonly renameDevice: (input: {
@@ -56,35 +47,23 @@ export type AccountShell = {
   readonly device: DevicePort;
   readonly profile: () => ProfileStore;
   readonly deviceId: () => Promise<string>;
-  // The name a device that never enrolled goes by. A provisional one
-  // (the system didn't say in time) is asked for again before an enroll
-  // keeps it.
   readonly defaultName: () => Promise<{
     readonly name: string;
     readonly provisional: boolean;
   }>;
   readonly detectedIcon: () => Promise<DeviceIcon>;
-  // What sm keeps on the device's record beside its icon.
   readonly platform: string;
-  // Whether this device signed in by copying another's sign-in.
   readonly sharedSignIn: () => boolean;
-  // Whether a window signs in with a code (account:startCodeSignIn).
   readonly codeSignIn: boolean;
-  // This device's name or icon, or the account's devices, changed here,
-  // its account the same.
   readonly changed: () => Promise<void> | void;
-  // The account the command switch is on for (null: off), at every
-  // flip.
   readonly acceptsCommandsChanged: (
     accountId: string | null,
   ) => Promise<void> | void;
 };
 
-// The account an account state is of, null signed out.
 export const accountIdOf = (state: DeviceAccount): string | null =>
   Predicate.isTagged(state, "SignedOut") ? null : state.accountId;
 
-// The switch for the account signed in now.
 export const switchFor = (
   profile: Profile,
   state: DeviceAccount,
@@ -95,8 +74,6 @@ export const switchFor = (
     : null;
 };
 
-// Clerk's device grant, which a window and the terminal's `sm login`
-// sign in with.
 const codeOptionsOf = (
   config: AccountServiceConfig,
 ): Effect.Effect<Colibrii.CodeSignInOptions, RemoteCallError> =>
@@ -122,7 +99,6 @@ export const startCodeSignIn = (config: AccountServiceConfig) =>
     Effect.provide(FetchHttpClient.layer),
   );
 
-// The access token Clerk gives once the person approved the code.
 export const accessTokenFor = (config: AccountServiceConfig, code: LoginCode) =>
   codeOptionsOf(config).pipe(
     Effect.flatMap((options) =>
@@ -134,7 +110,6 @@ export const accessTokenFor = (config: AccountServiceConfig, code: LoginCode) =>
     Effect.provide(FetchHttpClient.layer),
   );
 
-// The session token an enroll was asked with, which the run reads.
 class EnrollToken extends Context.Service<EnrollToken, string>()(
   "sm/account/EnrollToken",
 ) {}
@@ -142,8 +117,6 @@ class EnrollToken extends Context.Service<EnrollToken, string>()(
 export function makeAccountHandlers(
   shell: AccountShell,
 ): Handlers<typeof accountContract> {
-  // The listing last answered, kept for the shell's life with the
-  // account it was for (lastListedDevices).
   let lastListed: {
     readonly accountId: string;
     readonly devices: readonly DeviceInfo[];
@@ -177,8 +150,6 @@ export function makeAccountHandlers(
     return accountId;
   };
 
-  // A change to this device's name or icon, kept here too, so the next
-  // enrollment wears it.
   const keep = async (change: {
     readonly deviceName?: string;
     readonly deviceIcon?: DeviceIcon | undefined;
@@ -190,13 +161,12 @@ export function makeAccountHandlers(
     await shell.changed();
   };
 
-  // The icon kept as a pick, or none when it is what the device detects.
   const pickOf = async (icon: DeviceIcon) =>
     icon === (await shell.detectedIcon()) ? undefined : icon;
 
-  // An enrollment starts with the command switch off, however the last
-  // one ended.
   const enroll = async (token: string): Promise<AccountStatus> => {
+    // An enrollment starts with the command switch off, however the last one
+    // ended.
     const { acceptsCommandsFor, ...profile } = shell.profile().read();
     if (acceptsCommandsFor !== undefined) {
       shell.profile().write(profile);
@@ -230,8 +200,7 @@ export function makeAccountHandlers(
     }
   };
 
-  // A concurrent enroll (a re-fired renderer effect, two windows) rides
-  // the one under way, its own token unused.
+  // Concurrent enrolls join the in-flight run, ignoring their own tokens.
   const enrollOnce = joinInFlight(
     Effect.flatMap(EnrollToken, (token) => Effect.promise(() => enroll(token))),
   );
@@ -260,8 +229,8 @@ export function makeAccountHandlers(
       );
     },
 
-    // Removing this device reads as removed, which signs it out. One
-    // that is offline changes no roster, so the windows hear it here.
+    // Revoking an offline peer changes no roster, so notify listeners
+    // explicitly.
     revokeDevice: async (deviceId) => {
       await shell.device.removeDevice(deviceId);
       await shell.changed();
@@ -274,8 +243,8 @@ export function makeAccountHandlers(
       const askedWith = shell.profile().read();
       const devices = await shell.device.listDevices();
       lastListed = { accountId, devices };
-      // A peer's change to this device's name or icon, taken from the
-      // listing, unless one made here while it was asked for is newer.
+      // Adopt peer-made name or icon changes unless a local write happened
+      // during the fetch.
       const self = await shell.deviceId();
       const listed = devices.find((device) => device.deviceId === self);
       if (listed === undefined) return [...devices];
@@ -284,7 +253,7 @@ export function makeAccountHandlers(
         askedWith.deviceName === undefined
           ? (await shell.defaultName()).name
           : undefined;
-      // Nothing is awaited from this read to keep's write.
+      // Must stay synchronous from this read through keep()'s write.
       const now = shell.profile().read();
       const takeName =
         now.deviceName === askedWith.deviceName &&
@@ -319,8 +288,6 @@ export function makeAccountHandlers(
       return status();
     },
 
-    // The whole of sm's data goes with it: the platform beside it is
-    // the device's own, or the one its listing said.
     setDeviceIcon: async ({ deviceId, icon }) => {
       await signedInAs();
       const self = deviceId === (await shell.deviceId());

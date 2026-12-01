@@ -1,12 +1,5 @@
-// Automation hook: SHIGOMORI_DEBUG_PORT=<port> opens
-// Chromium's remote-debugging (CDP) endpoint so tooling can drive the
-// renderer (screenshots, theme checks, exercising flows end-to-end).
-// `electron-forge start -- --remote-debugging-port=...` can't do this:
-// forge puts app args after Electron's `--` separator, where Chromium
-// stops parsing switches. A relaunch passes the port on
-// (engine/relaunchEnv.ts), so a driven session keeps it across
-// restarts. A packaged build takes it only as a test flavor (flavor.ts
-// debuggable), which the lab drives the same way.
+// Uses an env var because electron-forge places app args after --, where
+// Chromium stops parsing switches.
 import { app } from "electron";
 import { RELAUNCH_ENV } from "@shigomori/engine/relaunchEnv";
 import { envSetting } from "@shared/config";
@@ -22,6 +15,5 @@ export function enableDevCdpPort(): void {
   }
 }
 
-// The port opened, for a relaunch to hand the app it brings back: the
-// environment rebuild at launch drops the variable.
+// Saved for relaunches because the login shell env rebuild drops the env var.
 export const debugPortOpened = (): string | undefined => opened;

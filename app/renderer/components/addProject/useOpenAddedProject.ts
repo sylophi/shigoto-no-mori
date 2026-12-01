@@ -4,13 +4,7 @@ import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import { worktreeListKey, worktreesAtom } from "@/hooks/worktrees/useWorktrees";
 import { firstValueOf, useRegistry } from "@/lib/runtime/viewHooks";
 
-// Lands on a just-added project's primary checkout, so every way in
-// ends somewhere useful instead of wherever the app happened to be.
-// It reads the project's worktrees view, which the always-mounted
-// sidebar may already be streaming (mid-bulk-add). Best-effort: if
-// listing fails, the project is added either way.
-// Both navs follow the scope, so a project added on a peer opens under
-// that peer's device route.
+// Best-effort: if listing fails, the project is added either way.
 export function useOpenAddedProject(): (projectId: string) => Promise<void> {
   const registry = useRegistry();
   const scope = useHostScope();
@@ -21,10 +15,8 @@ export function useOpenAddedProject(): (projectId: string) => Promise<void> {
       registry,
       worktreesAtom(worktreeListKey(scope.deviceId, projectId)),
     );
-    // With none, stay wherever we are. The add itself already succeeded.
     if (worktrees === undefined) return;
-    // A bare repo registers fine but has no primary checkout, so offer
-    // worktree creation instead.
+    // A bare repo has no primary checkout, so offer worktree creation instead.
     const primary = worktrees.find((w) => w.isPrimary);
     if (primary) worktreeNav.toWorktree(projectId, primary.id);
     else projectNav.toProjectPage("new", projectId);

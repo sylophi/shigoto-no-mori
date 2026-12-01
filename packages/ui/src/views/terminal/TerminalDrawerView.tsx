@@ -1,15 +1,6 @@
-// The drawer a worktree's terminals sit in, on its pages' surface:
-// docked at the bottom, under the page, or at the side, beside it. A
-// handle along its inner edge drags its size, by pointer or touch.
-// Opened on the page, it slides out of the edge it is docked to. On a
-// phone it is a sheet over the whole page instead (the page is
-// `relative` for it), where a console has the room a script's output
-// needs, and its tabs' hide button closes it.
 import { useRef, type ReactNode } from "react";
 import { cn, dragRegion } from "../../lib/utils.ts";
 
-// Its shortest and narrowest, the share of the window's height it may
-// take, and the room it leaves the page beside it.
 const MIN_HEIGHT = 120;
 const MIN_WIDTH = 320;
 const MAX_SHARE = 0.8;
@@ -23,13 +14,10 @@ export function TerminalDrawerView({
   children,
 }: {
   side?: boolean;
-  // Its height at the bottom, its width at the side. Null until the
-  // handle is dragged: half the window's height, or 40% of the page's
-  // width.
+  // Null until the handle is dragged.
   size: number | null;
   // Opened just now on this page, not shown open by a page change.
   slideIn?: boolean;
-  // A drag of the handle: the size it asks for, within its limits.
   onSize: (size: number) => void;
   children: ReactNode;
 }) {
@@ -70,8 +58,8 @@ export function TerminalDrawerView({
           const section = sectionRef.current;
           const startSize =
             (side ? section?.offsetWidth : section?.offsetHeight) ?? 0;
-          // Its row with the page, `relative` for the phone sheet. Its
-          // parent element can be a box-less theme scope.
+          // `relative` for the phone sheet. Its parent can be a box-less theme
+          // scope.
           const [min, max] = side
             ? [MIN_WIDTH, (section?.offsetParent?.clientWidth ?? 0) - PAGE_ROOM]
             : [MIN_HEIGHT, window.innerHeight * MAX_SHARE];
@@ -91,9 +79,8 @@ export function TerminalDrawerView({
           );
         }}
       />
-      {/* Clipped, so the slide comes out from behind the edge. The box
-          keeps its size meanwhile: only a transform moves, and the
-          terminal does not refit on every frame. */}
+      {/* Clipped, so the slide comes from behind the edge. Only a transform
+          moves, so the terminal does not refit on every frame. */}
       <div className="min-h-0 flex-1 overflow-hidden">
         <div
           className={cn(

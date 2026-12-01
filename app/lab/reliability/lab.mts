@@ -1,21 +1,6 @@
-// The lab a run works in: a dev app on this machine as the host (B),
-// and the clients that reach it, each behind a switch the harness
-// throws (networkSwitch.mts):
-//
-// - web: the web client's dev server and a Chrome profile of its own
-//   holding its tabs, reaching B over B's tunnel, which the Colibrii
-//   instance introduces.
-// - desktop: a second dev app (A), two windows, reaching B over the
-//   LAN, its hub behind a front.
-// - tunnel: a third (C), one window, dialing B's tunnel only
-//   (SHIGOMORI_DIAL_KINDS=tunnel), as a device on another network does.
-// - terminal: the terminal (`smd`) against A, whose cross-device verbs
-//   ride A's link to B.
-//
-// Every client's link to B passes B's listener front, so the clients'
-// network going down is the browser's proxy, the hub front and B's
-// listener front going down together, while B itself stays online.
-// Everything a run starts it stops (Lab.close).
+// B is the host, a dev app on this machine. Clients reach it through switches
+// (networkSwitch.mts): web (Chrome), A (desktop, LAN), C (tunnel only), and
+// `smd` against A.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import {
   createWriteStream,
@@ -56,10 +41,7 @@ import {
 export const CLIENT_KINDS = ["web", "desktop", "tunnel", "terminal"] as const;
 export type ClientKind = (typeof CLIENT_KINDS)[number];
 
-// What the harness injects into every page: a visibility it controls
-// (headless Chrome never hides a page), a wall-clock offset (a device
-// whose clock is off, for clock-skew), and each toast as a console
-// line, so what reached the user is in the trace.
+// Headless Chrome never hides a page, so the harness owns visibility.
 const PAGE_HOOKS = `(() => {
   if (window.harnessSetHidden !== undefined) return;
   let hidden = false;
@@ -100,8 +82,6 @@ const PAGE_HOOKS = `(() => {
   }).observe(document, { childList: true, subtree: true });
 })();`;
 
-// What the harness reaches in a page besides its api: its own hooks
-// (PAGE_HOOKS), and the part of Clerk's global it and sign-in.mts use.
 declare global {
   interface Window {
     harnessSetHidden(hidden: boolean): void;
@@ -122,11 +102,9 @@ declare global {
   }
 }
 
-// A page a client shows: a browser tab, or a desktop app's window.
 export class Tab {
   readonly name: string;
   readonly page: Page;
-  // The app whose window it is, none for a browser tab.
   readonly app: DevApp | null;
   cdp: CDPSession | null = null;
 
@@ -141,10 +119,8 @@ export class Tab {
     return this.cdp;
   }
 
-  // The network gone or back, as the page's OS reports it. A window
-  // hears only the event: Chromium's offline emulation also cuts the
-  // window's loopback to its own host, which no real outage does, and
-  // leaves its views frozen on their last value.
+  // A window hears only the event: Chromium's offline emulation also cuts
+  // the window's loopback to its own host, which no real outage does.
   async setOffline(offline: boolean): Promise<void> {
     if (this.app !== null) {
       await this.page.evaluate((gone) => {
@@ -166,10 +142,8 @@ export class Tab {
     await this.page.evaluate((next) => window.harnessSetHidden(next), hidden);
   }
 
-  // Stops the page's script in its tracks, timers, events and all, the
-  // way a sleeping machine does. Chrome's own frozen lifecycle state
-  // does not hold for a page it shows, and a headless one shows them
-  // all, so the page is paused in the debugger instead.
+  // Chrome's frozen lifecycle state does not hold for a shown page, and
+  // headless shows every page, so it is paused in the debugger instead.
   async setFrozen(frozen: boolean): Promise<void> {
     const session = await this.session();
     if (frozen) {
@@ -180,9 +154,7 @@ export class Tab {
       await session.send("Debugger.disable").catch(() => {});
     }
   }
-  // Moves the page's wall clock ahead of the other devices'. Only ahead:
-  // a clock that goes back is nothing a machine does, and Effect's
-  // schedules read it. A reload puts it right.
+  // Only ahead: a real clock does not go back, and Effect's schedules read it.
   async advanceClock(ms: number): Promise<void> {
     await this.page.evaluate((offset) => window.harnessShiftClock(offset), ms);
   }
@@ -198,17 +170,12 @@ export type HostFacts = {
 export type LabOptions = {
   readonly headed: boolean;
   readonly out: string;
-  // Keep the profiles and the devices enrolled at the end, for the
-  // next run.
+  // Keep the profiles and enrolled devices for the next run.
   readonly keep: boolean;
-  // Sign B out and delete its profile at the end too, which is kept
-  // otherwise.
   readonly revokeHost: boolean;
   readonly clients: ReadonlySet<ClientKind>;
 };
 
-// A run of the terminal: what it printed, how it exited, how long it
-// took.
 export type TerminalRun = {
   readonly code: number | null;
   readonly stdout: string;
@@ -218,9 +185,7 @@ export type TerminalRun = {
 
 export class Lab {
   readonly trace: TraceLine[] = [];
-  // The browser's tabs.
   readonly tabs: Tab[] = [];
-  // The desktop apps' windows (A's, then C's).
   readonly windows: Tab[] = [];
   readonly tag = basename(repoDir)
     .toLowerCase()
@@ -233,9 +198,7 @@ export class Lab {
   readonly smd = join(appDir, "dist-cli", "smd");
   readonly network = new Network();
   host!: HostFacts;
-  // B, the host every client reaches.
   readonly hostApp: DevApp;
-  // A, the desktop device under test, and C, the one on the tunnel.
   readonly desk: DevApp | null;
   readonly remote: DevApp | null;
   context!: BrowserContext;
@@ -281,10 +244,6 @@ export class Lab {
     console.log(`[reliability] ${text}`);
   }
 
-  // ---- the network ----
-
-  // The fronts every client but the browser reaches B and the hub
-  // through. The browser's switch comes with the browser.
   async startNetwork(): Promise<void> {
     const frontPort = await freePort();
     this.network.add(
@@ -310,8 +269,6 @@ export class Lab {
     );
   }
 
-  // ---- the web client's dev server ----
-
   async startWeb(): Promise<void> {
     if (await answers(this.origin)) return;
     this.note(`starting the web client on ${this.origin}`);
@@ -324,8 +281,6 @@ export class Lab {
     this.webServer.stderr?.pipe(this.logs, { end: false });
     await waitFor("the web client", () => answers(this.origin), 60_000);
   }
-
-  // ---- the devices ----
 
   smdJson<T>(args: string[], app: DevApp = this.hostApp): T {
     return JSON.parse(
@@ -345,8 +300,6 @@ export class Lab {
     });
   }
 
-  // The terminal against A, with its exit, its words and its time, each
-  // run a line in the trace. Never left running past `timeoutMs`.
   terminal(args: string[], timeoutMs = 90_000): Promise<TerminalRun> {
     const app = this.desk;
     if (app === null) throw new Error("the terminal needs the desktop device");
@@ -377,8 +330,8 @@ export class Lab {
     });
   }
 
-  // A repo the devices share (matched by root commit), made once per
-  // profile: B's from a seed, A's a clone of the same seed.
+  // The devices match a repo by root commit: B's from a seed, A's a clone of
+  // it.
   private seed(app: DevApp, origin: string | null): boolean {
     if (existsSync(app.dataDir)) return false;
     this.note(`seeding the profile ${app.profile}`);
@@ -398,9 +351,8 @@ export class Lab {
     return true;
   }
 
-  // Seeds and launches every device. A goes first when it runs: the
-  // first window of a worktree is the primary, which serves the
-  // renderer the others load, and B must be free to quit and relaunch.
+  // A goes first: a worktree's first window serves the renderer the others
+  // load, and B must be free to quit and relaunch.
   async startDevices(): Promise<void> {
     if (!existsSync(this.smd)) {
       execFileSync(process.execPath, ["scripts/dev-cli.mts"], {
@@ -447,8 +399,7 @@ export class Lab {
     if (this.remote !== null) await this.adoptWindows(this.remote, "tun", 1);
   }
 
-  // Takes `count` of the app's windows as clients, opening more or
-  // closing extras (a relaunch restores the windows a quit left).
+  // A relaunch restores the windows a quit left, so extras are closed.
   private async adoptWindows(
     app: DevApp,
     prefix: string,
@@ -485,7 +436,6 @@ export class Lab {
     return tab;
   }
 
-  // A new window of A's, as a client.
   async openWindow(app: DevApp, prefix: string): Promise<Tab> {
     const before = new Set(app.windows());
     await app.eval((api) => api.run(api.window.open({ route: "/" })));
@@ -502,7 +452,6 @@ export class Lab {
     this.windows.splice(this.windows.indexOf(tab), 1);
   }
 
-  // What every device logged since `at`, with B's lines as "host".
   devicesLogSince(at: number): TraceLine[] {
     return [
       ...this.hostApp.logSince(at, "host"),
@@ -511,7 +460,6 @@ export class Lab {
     ];
   }
 
-  // What the host itself says about the project's worktrees.
   hostBranches(): string[] {
     const rows = this.smdJson<Array<{ branch: string | null }>>([
       "worktrees",
@@ -521,8 +469,6 @@ export class Lab {
     return rows.map((row) => row.branch ?? "").toSorted();
   }
 
-  // ---- the browser ----
-
   async startBrowser(): Promise<void> {
     const browserSwitch = this.network.add(await startNetworkSwitch());
     mkdirSync(this.browserDir, { recursive: true });
@@ -530,9 +476,8 @@ export class Lab {
       channel: "chrome",
       headless: !this.options.headed,
       viewport: { width: 1440, height: 900 },
-      // The harness's own handler cleans up on a signal: Playwright's
-      // would close the browser under it and end the run before the
-      // apps are stopped.
+      // The harness cleans up on a signal itself. Playwright's handler
+      // would close the browser and end the run before the apps stop.
       handleSIGINT: false,
       handleSIGTERM: false,
       handleSIGHUP: false,
@@ -591,9 +536,6 @@ export class Lab {
     this.tabs.splice(this.tabs.indexOf(tab), 1);
   }
 
-  // Signs the browser profile in when it holds no Clerk session, to the
-  // dev account B is on: a one-time sign-in token (../devSignIn.mts),
-  // which the tab redeems for a session of its own.
   async ensureSignedIn(tab: Tab): Promise<void> {
     const signedIn = () =>
       tab.page.evaluate(() => {
@@ -624,8 +566,8 @@ export class Lab {
     const apps = [this.remote, this.desk, this.hostApp].filter(
       (each): each is DevApp => each !== null,
     );
-    // Each step on its own, so one that fails or hangs (a sign-out on
-    // an app already signed out) leaves the rest to run.
+    // One failing or hanging step (signing out an app already signed out)
+    // must not stop the rest.
     const step = async (what: string, run: () => unknown) => {
       try {
         await within(30_000, what, Promise.resolve().then(run));
@@ -638,10 +580,8 @@ export class Lab {
       await step(`thawing ${app.profile}`, () => app.thaw(app.appPids()));
     }
     await step("the network", () => this.network.restore({ cut: true }));
-    // B is kept, unless asked or it read signed out, which the next run
-    // would only wait on again. An app goes only once it is up to sign
-    // itself out, or its device would stay enrolled with no profile to
-    // revoke it from.
+    // B is kept unless asked or it read signed out. An app goes only once
+    // it is up to sign out, or its device would stay enrolled with no profile.
     const going = (app: DevApp) =>
       !this.options.keep &&
       (app !== this.hostApp || this.options.revokeHost || app.stuckSignedOut);
@@ -657,8 +597,7 @@ export class Lab {
       }
     }
     if (!this.options.keep) {
-      // The web client's device, and each app's. The browser keeps its
-      // Clerk session, so the next run enrolls it again.
+      // The browser keeps its Clerk session, so the next run enrolls it again.
       const [tab] = this.tabs;
       if (tab !== undefined) {
         await step("signing the browser out", () =>

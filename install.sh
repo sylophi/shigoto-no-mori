@@ -1,14 +1,4 @@
 #!/bin/sh
-# Installs Shigoto no Mori on a Linux machine: the latest release's
-# Linux build, its host run by the user's systemd, and its terminal
-# command. Run again, it installs the latest over what is there.
-#
-#   curl -fsSL https://raw.githubusercontent.com/sylophi/shigoto-no-mori/main/install.sh | sh
-#
-# With a release's tarball as its argument it installs that one
-# instead. The layout is packages/engine/src/linuxInstall.ts's: each
-# version in a folder under versions/, `current` linking the one that
-# runs, and the command linked to current's.
 set -eu
 
 repo=sylophi/shigoto-no-mori
@@ -33,8 +23,7 @@ if [ $# -gt 0 ]; then
   tarball=$1
   [ -f "$tarball" ] || fail "no file at $tarball."
 else
-  # The latest release's Linux asset, and the digest GitHub keeps of it.
-  # The API pretty-prints, an asset's digest before its URL.
+  # GitHub's pretty-printed release JSON emits an asset's digest line before its browser_download_url.
   release=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest") ||
     fail "couldn't read the latest release."
   found=$(printf '%s\n' "$release" | awk -F'"' '
@@ -55,27 +44,21 @@ else
     fail "the download doesn't match the release's digest."
 fi
 
-# <configDir>-linux-x64-<version>.tar.gz, holding one folder of that name.
 name=$(basename "$tarball" .tar.gz)
 config_dir=${name%%-linux-x64-*}
 version=${name#*-linux-x64-}
 [ "$config_dir" != "$name" ] && [ -n "$version" ] ||
   fail "$(basename "$tarball") isn't a release's Linux build."
-# Prod's command is sm, a test flavor's sm<word>, and the spelled-out
-# one beside it is named as the folders are.
 binary=sm${config_dir#shigomori}
 binary=$(printf '%s' "$binary" | tr -d -)
 
 root=${XDG_DATA_HOME:-$HOME/.local/share}/$config_dir
 bin=${XDG_BIN_HOME:-$HOME/.local/bin}
-# The user's alone, as the host makes it: the account's credential is
-# kept here.
+# 700 because account credentials live under this directory.
 mkdir -p -m 700 "$root"
 mkdir -p "$root/versions" "$bin"
 
-# Unpacked beside versions/, where the updater's pruning doesn't look,
-# and moved in whole. A version names one build, so one already there
-# is kept.
+# Unpack outside versions/ so the updater's pruner does not touch a partial install.
 if [ ! -d "$root/versions/$version" ]; then
   incoming=$root/.incoming-$$
   mkdir "$incoming"

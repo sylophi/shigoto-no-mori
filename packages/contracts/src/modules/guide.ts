@@ -5,42 +5,30 @@ import { VoidSchema } from "../schemas/index.ts";
 import { TerminalIdSchema } from "../schemas/launchers.ts";
 import { strict } from "../schemas/strict.ts";
 
-// A user's own agent, opened from the Help menu, drives the window it was
-// opened from: `sm guide mcp` calls the host, which passes the call to its
-// shell, which drives the window.
-
 const GuideHarnessSchema = Schema.Literals(KNOWN_HARNESS_IDS);
 export type GuideHarness = typeof GuideHarnessSchema.Type;
 export const isGuideHarness = Schema.is(GuideHarnessSchema);
 
-// What the guide is for, as the sidebar's question mark and its menu
-// say it, and the Help menu's item for a harness.
 export const GUIDE_QUESTION = "Ask a question about the app";
 export const askAboutTheApp = (harness: GuideHarness): string =>
   `Ask ${harnessLabel(harness)} about the app`;
 
-// A terminal app the guide can open in. While the `terminal` setting is
-// the app's own, the guide's menus ask which: the app's drawer belongs to
-// a worktree, and the agent would be working on the app it runs in.
+// The app's own terminal drawer belongs to a worktree, and the agent would
+// be working on the app it runs in, so the guide's menus ask which app.
 const GuideTerminalSchema = Schema.Struct({
   id: TerminalIdSchema,
   label: Schema.String,
 });
 
-// What the guide's menus offer: the harnesses installed here, and the
-// terminals to ask between, none when the setting names one.
 export const GuideChoicesSchema = Schema.Struct({
   harnesses: Schema.Array(GuideHarnessSchema),
   terminals: Schema.Array(GuideTerminalSchema),
 });
 export type GuideChoices = typeof GuideChoicesSchema.Type;
 
-// What the menus draw from the choices, to tell a change by.
 export const guideChoicesKey = ({ harnesses, terminals }: GuideChoices) =>
   `${harnesses.join()};${terminals.map(({ id }) => id).join()}`;
 
-// A guide to open, in the terminal picked from the menu, else the
-// setting's.
 const GuideStartFields = {
   harness: GuideHarnessSchema,
   terminal: Schema.optional(TerminalIdSchema),

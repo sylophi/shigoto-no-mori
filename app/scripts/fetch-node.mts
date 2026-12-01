@@ -1,8 +1,3 @@
-// Fetches the pinned node (shared/packaging/nodeDist.mts) into
-// dist-node/: its binary and its license, which a Linux package ships
-// (scripts/package-linux.mts).
-//
-// Run: node scripts/fetch-node.mts
 import { execFileSync } from "node:child_process";
 import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

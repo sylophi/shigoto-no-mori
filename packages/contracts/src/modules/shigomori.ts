@@ -21,8 +21,7 @@ export const shigomoriContract = defineContract(
     ...gatedBy("runCommands"),
     tracksProjectUsage: true,
   }),
-  // Switches the sync of the project's repo's settings across every
-  // device holding it. Turned on, the others take this project's.
+  // Turned on, the other devices take this project's settings.
   invoke(
     "syncSettings",
     SyncProjectSettingsPayloadSchema,

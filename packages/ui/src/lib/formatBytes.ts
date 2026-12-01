@@ -1,9 +1,5 @@
-// Formats a byte count for inline display ("48 B", "9.4 MB", "1.2 GB").
-// Base 1024 with short unit names, matching what `du -h` prints and what
-// a developer looking at a node_modules figure expects.
-//
-// One decimal below 10 in each unit, none above, so a column of sizes
-// stays about the same width without a monospace font.
+// Base 1024, as `du -h` prints. One decimal below 10 in each unit, none above,
+// so a column of sizes stays about the same width without a monospace font.
 const UNITS = ["KB", "MB", "GB", "TB"] as const;
 
 export function formatBytes(bytes: number): string {

@@ -1,7 +1,3 @@
-// The bundled file-sync engine (file-sync/, built by
-// scripts/build-go.mts) for the host's FileSync service
-// (host/fileSync/FileSync.ts). Addressed directly like the CLI binary:
-// Resources/ when packaged, dist-file-sync/ in dev.
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import {

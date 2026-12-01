@@ -17,14 +17,11 @@ export function ScriptRowView({
 }: {
   label: string;
   command: string;
-  // The script's last run, and whether one is under way.
   state: ScriptRunState;
   busy: boolean;
-  // Set while the run/stop toggle is dead.
   disabledReason: string | undefined;
   onRun: () => void;
   onStop: () => void;
-  // Its output, once it has run.
   onOpenConsole: () => void;
 }) {
   const hasHistory = state.status !== "idle";
@@ -32,8 +29,7 @@ export function ScriptRowView({
 
   return (
     <div className={cn("flex items-stretch text-xs")}>
-      {/* The name over the command it runs: the name can be cut off in
-          a narrow column. */}
+      {/* The name can be cut off in a narrow column. */}
       <SimpleTooltip
         tip={disabledReason ?? (command ? `${label}\n${command}` : undefined)}
       >
@@ -62,9 +58,7 @@ export function ScriptRowView({
         </button>
       </SimpleTooltip>
 
-      {/* Capped at half the row so a long status (a failed run's exit
-          code and age) in a narrow grid column truncates instead of
-          squeezing the script's name out. */}
+      {/* Capped at half the row, so a long status doesn't squeeze the name out. */}
       {hasHistory && (
         <button
           type="button"

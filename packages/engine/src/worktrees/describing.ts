@@ -1,15 +1,3 @@
-// Worktrees' marks and descriptions: shelved and auto-pull, and the
-// title and description the app and agents set. While the branch has an
-// open pull request, its title and body are the worktree's, and
-// describe refuses, since the text would replace the PR's body, while
-// describeOrEditPullRequest edits the PR (gh pr edit). A merged or
-// closed one (an old PR on a reused branch name, too) still names the
-// worktree in the app, but no longer holds its description, and both
-// write the worktree's own again. A lookup that can't be made (no gh,
-// no GitHub remote, gh not signed in) writes the worktree's own, since
-// the app can't find the PR then either and shows the local text. One
-// that fails otherwise (gh timing out, GitHub erroring) changes nothing:
-// an open PR it missed would hide the write.
 import { hasWorktreeData } from "@shigomori/contracts/schemas";
 import { isRealBranch } from "@shigomori/contracts/schemas/project";
 import * as Effect from "effect/Effect";
@@ -74,9 +62,6 @@ export const makeDescribing = ({
       yield* registry.setMark("autoPull", worktree.id, on);
     });
 
-    // The branch's own base, set as the branch a ref names (`feat` for
-    // `origin/feat`), which is what gh reads. Null and the primary branch
-    // clear it.
     const setBase = Effect.fn("Worktrees.setBase")(function* (
       located: Located,
       base: string | null,
@@ -111,8 +96,8 @@ export const makeDescribing = ({
       );
     });
 
-    // The open pull request that owns the description: never one on the
-    // primary branch, which a fork's branch of the same name would be.
+    // Never treat a PR on the primary branch (e.g. from a fork) as owning the
+    // worktree description.
     const owningPullRequest = Effect.fn(function* (located: Located) {
       const { project, worktree } = located;
       if (worktree.detached || !isRealBranch(worktree.branch)) {
@@ -128,8 +113,6 @@ export const makeDescribing = ({
       return yield* github.owningPullRequest(project.path, worktree.branch);
     });
 
-    // The change written to the open pull request that holds the
-    // worktree's title and description, and the PR as it now reads.
     const editPullRequest = Effect.fn(function* (
       located: Located,
       pr: GitHub.OwningPullRequest,
@@ -142,7 +125,8 @@ export const makeDescribing = ({
         "pr",
         "edit",
         String(pr.number),
-        // Inline values, so text that starts with a dash isn't a flag.
+        // Use inline = flags so values starting with "-" are not parsed as
+        // options.
         ...(change.title === undefined ? [] : [`--title=${change.title}`]),
         ...(change.description === undefined
           ? []
@@ -178,8 +162,6 @@ export const makeDescribing = ({
       };
     });
 
-    // The change, checked, and the open pull request that holds the
-    // description, if any.
     const prepareDescribe = Effect.fn(function* (
       located: Located,
       change: { readonly title?: string; readonly description?: string },
@@ -201,8 +183,8 @@ export const makeDescribing = ({
         }
       }
       if (text !== undefined) {
-        // Blank lines and trailing space go. A first line's indentation
-        // stays: in markdown it can make a code block.
+        // Preserve leading indentation on the first line so markdown code
+        // blocks stay valid.
         text = text.replace(/^[\r\n]+/, "").replace(GO_SPACE_END, "");
         if ([...text].length > MAX_DESCRIPTION) {
           return yield* new DescribeRefused({
@@ -211,8 +193,9 @@ export const makeDescribing = ({
           });
         }
       }
-      // Last, once the input is known good: it asks GitHub.
       const pr = yield* owningPullRequest(located);
+      // A failed lookup changes nothing: an open PR it missed would hide the
+      // write.
       if (pr.uncertain) {
         return yield* new PullRequestUnchecked({
           reason: pr.unavailable ?? "gh failed",

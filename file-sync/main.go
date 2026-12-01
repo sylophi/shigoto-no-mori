@@ -1,9 +1,5 @@
 package main
 
-// The argv shell over engine.go. Two subcommands, both app plumbing
-// (see the engine header): `serve` and `daemon`. Exit status 2 is a
-// usage error, 1 a runtime failure.
-
 import (
 	"context"
 	"flag"
@@ -22,12 +18,6 @@ func main() {
 	os.Exit(run(os.Args[1:]))
 }
 
-// The parent-death tripwire (see the lifecycle note in engine.go):
-// both roles are children of the host and must not outlive it, so
-// watchParent (parent_unix.go, parent_windows.go) ends this process
-// once the host is gone. Stdin EOF usually wins the race anyway, and
-// this catches the cases where it cannot (a host that leaked the
-// pipe's write end to another child, say).
 func hostGone() {
 	fmt.Fprintln(os.Stderr, "file-sync: host process is gone, exiting")
 	os.Exit(0)
@@ -61,13 +51,8 @@ func run(args []string) int {
 			return 1
 		}
 		go housekeeping.Housekeep()
-		// stdout IS the protocol stream here, so nothing else may print
-		// to it. Diagnostics go to stderr.
 		err := serveMirrorEndpoint(stdioStream{in: os.Stdin, out: os.Stdout}, *root, os.Stderr)
-		// The client hanging up is how every stream ends (the session was
-		// terminated, the peer went away, the app quit), and Mutagen
-		// reports it as a read hitting EOF. That is a clean exit, not an
-		// error to print.
+		// Mutagen reports normal client hangup as an EOF error.
 		if err != nil && !strings.Contains(err.Error(), "EOF") {
 			fmt.Fprintln(os.Stderr, "file-sync serve:", err)
 			return 1

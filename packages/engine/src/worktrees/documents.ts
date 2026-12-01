@@ -1,6 +1,3 @@
-// Worktrees' documents, errors and the pure helpers the areas share
-// (EFFECT.md, section 2). `Worktrees.ts` re-exports what consumers use,
-// so they import it from there.
 import { isValidWorktreeDirName } from "@shigomori/contracts/predicates/worktreeDirName";
 import type {
   CarryOverReport,
@@ -30,53 +27,35 @@ import type { RegisteredProject } from "../Registry.ts";
 import type * as WorktreeData from "../WorktreeData.ts";
 import { errorMessageOf } from "@shigomori/contracts/errors";
 
-// --- the documents --------------------------------------------------------
-
-// A checkout as `git worktree list` and the layout name it, with no
-// probes behind it.
 export type WorktreeIdentity = {
   readonly id: string;
   readonly projectId: string;
   readonly name: string;
-  // The branch checked out, the short hash when detached, or
-  // UNKNOWN_BRANCH.
   readonly branch: string;
   readonly path: string;
   readonly isPrimary: boolean;
-  // Outside every managed base. Never true together with isPrimary in a
-  // row's flags, though the primary also sits outside them.
   readonly isExternal: boolean;
   readonly detached: boolean;
-  // `git worktree lock`ed: git keeps it while its directory is missing.
   readonly locked: boolean;
 };
 
-// A worktree and the project it belongs to.
 export type Located = {
   readonly project: RegisteredProject;
   readonly worktree: WorktreeIdentity;
 };
 
-// A row of `sm worktrees list --json`: the contract's worktree, with
-// its agent fields always there, the sessions as kept, and the project's
-// name. The optional fields are left out when empty.
 export type WorktreeRow = Omit<Worktree, "agentWorking" | "agentSessions"> & {
-  // Whether a bound agent session is working (Agents.ts).
   readonly agentWorking: boolean;
   readonly agentSessions: ReadonlyArray<AgentSession>;
   readonly projectName: string;
 };
 
-// A row of `sm worktrees list --identities --json`: the contract's
-// identity, its agent mark always there.
 export type IdentityRow = Omit<WorktreeIdentityRow, "agentWorking"> & {
   readonly agentWorking: boolean;
 };
 
-// The divergence of HEAD from a ref.
 type Sync = { readonly ahead: number; readonly behind: number };
 
-// `sm worktrees status --json`: one worktree's card.
 export type StatusCard = {
   readonly id: string;
   readonly projectId: string;
@@ -91,18 +70,13 @@ export type StatusCard = {
   readonly title?: string;
   readonly description?: string;
   readonly git: {
-    // Null without an upstream (never pushed, or detached).
     readonly upstream: Sync | null;
-    // The branch's own base, else the primary ref. Null when that
-    // doesn't resolve here.
     readonly base: (Sync & { readonly ref: string }) | null;
     readonly staged: number;
     readonly unstaged: number;
     readonly untracked: number;
     readonly conflicted: number;
-    // Null when git status couldn't be read, the counts above then 0.
     readonly changedCount: number | null;
-    // Repo-wide: git keeps one stash stack per repository.
     readonly stashCount: number;
     readonly lastCommit: CommitSummary | null;
   };
@@ -113,8 +87,6 @@ export type StatusCard = {
     readonly configured: boolean;
   };
   readonly scripts: { readonly setup?: string; readonly teardown?: string };
-  // Null when the branch has no PR, when the lookup couldn't run
-  // (prUnavailable says why), or when it was skipped (prSkipped).
   readonly pr: GitHub.PullRequestCard | null;
   readonly prUnavailable?: string;
   readonly prSkipped?: true;
@@ -123,27 +95,19 @@ export type StatusCard = {
   readonly primaryBranch?: string;
 };
 
-// What `sm worktrees describe` shows: the worktree's own pair, beside
-// the open pull request that takes their place when there is one.
 export type DescriptionView = {
   readonly title: string;
   readonly description: string;
   readonly pullRequest: GitHub.OwningPullRequest | null;
-  // Why the pull request couldn't be looked up, when that is worth a
-  // word (a repository off GitHub isn't).
   readonly pullRequestUnavailable?: string;
 };
 
-// What a describe wrote: the worktree's own pair as stored, with why the
-// pull request couldn't be looked up when that is worth a word.
 export type DescribedOwn = {
   readonly described: WorktreeData.Description;
   readonly pullRequest: null;
   readonly pullRequestUnavailable?: string;
 };
 
-// What an edit from the worktree's page wrote: as a describe, or the
-// open pull request it edited instead, as it now reads.
 export type Described =
   | DescribedOwn
   | {
@@ -151,8 +115,6 @@ export type Described =
       readonly pullRequest: GitHub.OwningPullRequest;
     };
 
-// A listing over several projects: the rows of each that could be read,
-// in project order, and the projects that couldn't.
 export type Listing<A> = {
   readonly rows: ReadonlyArray<A>;
   readonly skipped: ReadonlyArray<{
@@ -161,9 +123,6 @@ export type Listing<A> = {
   }>;
 };
 
-// Where a command runs: the registered projects, the worktree the
-// directory sits in when a registered project owns it, else the root
-// of the unregistered repository it sits in.
 export type Here = {
   readonly cwd: string;
   readonly projects: ReadonlyArray<Registry.ListedProject>;
@@ -171,8 +130,6 @@ export type Here = {
   readonly unregisteredRepo: string | undefined;
 };
 
-// How a command names its worktree: by the ids the app holds, or by a
-// name, a <project>/<name>, a path, or nothing (the one at the cwd).
 export type Target = {
   readonly ref?: string | undefined;
   readonly project?: string | undefined;
@@ -180,7 +137,6 @@ export type Target = {
   readonly projectId?: string | undefined;
 };
 
-// The worktree as `rm` and `land` report it removed.
 export type Removed = {
   readonly id: string;
   readonly name: string;
@@ -189,46 +145,36 @@ export type Removed = {
   readonly projectName: string;
 };
 
-// Where a project's primary branch is, as primaryTarget reads it.
 export type PrimaryTarget = {
   readonly remotes: ReadonlyArray<string>;
   readonly primaryRef: string;
-  // primaryRef in full, for git to read where a tag shares its name.
+  // Full ref name to disambiguate when a tag shares the short name.
   readonly primaryFullRef: string;
   readonly remote: string;
   readonly primaryBranch: string;
 };
 
-// What making or removing a worktree reports as it goes, each event the
-// document `sm --json` prints for it.
 export type WorktreeEvent =
   | Lifecycle.LifecycleEvent
   | { readonly event: "carryOver"; readonly report: CarryOverReport }
   | { readonly event: "cloned"; readonly cloned: Cloned }
   | { readonly event: "created"; readonly worktree: WorktreeRow };
 
-// Where the events go, and whether a script's output may be truecolor
-// (it is shown in the app's console).
 export type Reporter = {
   readonly report: (event: WorktreeEvent) => Effect.Effect<void>;
   readonly color: boolean;
 };
 
-// How a new worktree's files were cloned: from which checkout, and how
-// the clone went or why it gave way to git's own checkout.
 export type Cloned = {
   readonly from: Source;
   readonly outcome: Result.Result<CloneReport, CloneFailed>;
 };
 
-// A new worktree and the lifecycle scripts that failed on it.
 export type Created = {
   readonly worktree: WorktreeRow;
   readonly failures: ReadonlyArray<Lifecycle.ScriptFailure>;
 };
 
-// A project pointed at where its repo is now, and the managed worktrees
-// that couldn't move to where new ones go, each left where it was.
 export type Relocated = {
   readonly project: ProjectRow;
   readonly stayed: ReadonlyArray<{
@@ -238,18 +184,11 @@ export type Relocated = {
   }>;
 };
 
-// --- errors ---------------------------------------------------------------
-
-// What a command that can't tell the project says about the ones there
-// are.
 export const projectsHint = (names: ReadonlyArray<string>) =>
   names.length === 0
     ? "No projects are registered yet. Add the repo in the Shigoto no Mori app first."
     : `Registered projects: ${names.join(", ")}.`;
 
-// A ref that names no single project or worktree. `usage` is whether
-// the command line was what was wrong (the terminal exits 2), and
-// `projects` are the registered names the hint lists.
 export class TargetError extends Schema.TaggedError<TargetError>()(
   "TargetError",
   {
@@ -314,8 +253,6 @@ export class TargetError extends Schema.TaggedError<TargetError>()(
   }
 }
 
-// The shelf takes only a managed worktree, refusing the primary
-// checkout or an external one.
 export class MarkRefused extends Schema.TaggedError<MarkRefused>()(
   "MarkRefused",
   { reason: Schema.Literals(["primary", "external"]) },
@@ -327,8 +264,7 @@ export class MarkRefused extends Schema.TaggedError<MarkRefused>()(
   }
 }
 
-// GitHub's own limits for a pull request's title and body, so a
-// description the worktree outgrows still fits the PR it becomes.
+// GitHub's limits for PR title and body.
 export const MAX_TITLE = 256;
 export const MAX_DESCRIPTION = 65536;
 
@@ -344,7 +280,6 @@ export class DescribeRefused extends Schema.TaggedError<DescribeRefused>()(
     binary: Schema.String,
   },
 ) {
-  // The command line was wrong, not the worktree.
   get usage(): boolean {
     return this.reason !== "external";
   }
@@ -363,8 +298,6 @@ export class DescribeRefused extends Schema.TaggedError<DescribeRefused>()(
   }
 }
 
-// A describe while the branch has an open pull request, whose title
-// and body stand for the worktree's.
 export class PullRequestHoldsDescription extends Schema.TaggedError<PullRequestHoldsDescription>()(
   "PullRequestHoldsDescription",
   { number: Schema.Int },
@@ -374,13 +307,10 @@ export class PullRequestHoldsDescription extends Schema.TaggedError<PullRequestH
   }
 }
 
-// A describe that takes the open pull request's title away: GitHub
-// refuses a PR without one.
 export class PullRequestNeedsTitle extends Schema.TaggedError<PullRequestNeedsTitle>()(
   "PullRequestNeedsTitle",
   { number: Schema.Int },
 ) {
-  // The command line was wrong, not the worktree.
   get usage(): boolean {
     return true;
   }
@@ -390,8 +320,6 @@ export class PullRequestNeedsTitle extends Schema.TaggedError<PullRequestNeedsTi
   }
 }
 
-// A describe while gh couldn't tell whether the branch has an open pull
-// request: a write it missed would sit hidden under the PR's text.
 export class PullRequestUnchecked extends Schema.TaggedError<PullRequestUnchecked>()(
   "PullRequestUnchecked",
   { reason: Schema.String },
@@ -401,8 +329,6 @@ export class PullRequestUnchecked extends Schema.TaggedError<PullRequestUnchecke
   }
 }
 
-// What `projects relocate` won't do: point a project that is still
-// there, or one terrier lists, at another path.
 export class RelocateRefused extends Schema.TaggedError<RelocateRefused>()(
   "RelocateRefused",
   {
@@ -424,10 +350,6 @@ export class RelocateRefused extends Schema.TaggedError<RelocateRefused>()(
   }
 }
 
-// A worktree whose uncommitted changes would go with it, or whose status
-// can't be read (which must not pass for clean), a half-removed one's
-// included. `verb` is the command that refused, `destroys` set when the
-// changes would be lost with it.
 export class DirtyWorktree extends Schema.TaggedError<DirtyWorktree>()(
   "DirtyWorktree",
   {
@@ -462,7 +384,6 @@ export class DirtyWorktree extends Schema.TaggedError<DirtyWorktree>()(
   }
 }
 
-// What a worktree command won't do, the reason in its message.
 export class WorktreeRefused extends Schema.TaggedError<WorktreeRefused>()(
   "WorktreeRefused",
   {
@@ -492,7 +413,6 @@ export class WorktreeRefused extends Schema.TaggedError<WorktreeRefused>()(
       "adopt-locked",
       "adopt-moved",
     ]),
-    // The name or path the refusal is about.
     subject: Schema.String,
     cause: Schema.optional(Schema.Defect()),
   },
@@ -508,7 +428,6 @@ export class WorktreeRefused extends Schema.TaggedError<WorktreeRefused>()(
     }
   }
 
-  // The command line was what was wrong (the terminal exits 2).
   get usage(): boolean {
     return [
       "reserved-name",
@@ -577,11 +496,6 @@ export class WorktreeRefused extends Schema.TaggedError<WorktreeRefused>()(
   }
 }
 
-// A worktree's rows went to its new id but its dirty capture's ref
-// didn't follow: the capture is kept under the old id. A re-key asked
-// again carries one that failed. One `occupied`, by another capture
-// under the new id, stays until that one is restored or dropped. One
-// `changed` since the caller looked stays for the caller to look again.
 export class CaptureNotCarried extends Schema.TaggedError<CaptureNotCarried>()(
   "CaptureNotCarried",
   {
@@ -602,8 +516,6 @@ export class CaptureNotCarried extends Schema.TaggedError<CaptureNotCarried>()(
   }
 }
 
-// A cleanup script that failed during a removal, which left the worktree
-// in place. The run id ties the failure to the script's output.
 export class CleanupFailed extends Schema.TaggedError<CleanupFailed>()(
   "CleanupFailed",
   {
@@ -621,15 +533,12 @@ export class CleanupFailed extends Schema.TaggedError<CleanupFailed>()(
   }
 }
 
-// The document's account of a failed cleanup, which the app reads.
 export const cleanupErrorOf = (error: CleanupFailed) => ({
   phase: error.phase,
   exitCode: error.exitCode,
   runId: error.runId,
 });
 
-// A removal git finished on its side (its admin entry is gone) whose
-// checkout is still on disk because the sweep after it failed.
 export class OrphanedWorktree extends Schema.TaggedError<OrphanedWorktree>()(
   "OrphanedWorktree",
   { path: Schema.String, git: Schema.String, wipe: Schema.String },
@@ -639,8 +548,6 @@ export class OrphanedWorktree extends Schema.TaggedError<OrphanedWorktree>()(
   }
 }
 
-// --- helpers --------------------------------------------------------------
-
 export const deriveBranch = (entry: WorktreeEntry): string => {
   if (entry.branch !== "") return entry.branch.replace(/^refs\/heads\//, "");
   if (entry.detached) {
@@ -649,10 +556,8 @@ export const deriveBranch = (entry: WorktreeEntry): string => {
   return UNKNOWN_BRANCH;
 };
 
-// Which listed checkout is the project's primary, none for a bare repo,
-// whose checkouts are all linked worktrees (crowning one would make it
-// unremovable). The checkout at the project path wherever git lists it,
-// else the first.
+// Bare repos have no primary checkout because crowning a linked worktree would
+// make it unremovable.
 export const primaryCheckoutPath = (
   entries: ReadonlyArray<WorktreeEntry>,
   projectPath: string,
@@ -664,8 +569,8 @@ export const primaryCheckoutPath = (
   );
 };
 
-// A leaf that only repeats the repo's folder name (the Codex layout)
-// takes its parent's name instead, when that passes as a folder name.
+// Use the parent folder when the leaf just repeats the repo name (Codex
+// layout).
 export const externalWorktreeName = (
   path: Path.Path,
   worktreePath: string,
@@ -679,9 +584,7 @@ export const externalWorktreeName = (
   return isValidWorktreeDirName(parent) ? parent : leaf;
 };
 
-// What Go's unicode.IsSpace calls space, which its TrimSpace trims.
-// JavaScript's trim differs at the edges: it keeps U+0085 and drops
-// U+FEFF.
+// Matches Go's unicode.IsSpace. JS trim differs on U+0085 and U+FEFF.
 const GO_SPACE_START =
   /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/;
 export const GO_SPACE_END =
@@ -689,8 +592,7 @@ export const GO_SPACE_END =
 export const trimGoSpace = (text: string) =>
   text.replace(GO_SPACE_START, "").replace(GO_SPACE_END, "");
 
-// `{ [key]: value }`, or nothing when the value is empty: the fields
-// Go's omitempty leaves out.
+// Omits empty values to match Go's omitempty wire format.
 export const nonEmpty = <K extends string, V extends string | number>(
   key: K,
   value: V,
@@ -709,8 +611,6 @@ export const NO_CHANGES = {
 export const isPrimaryKeyword = (name: string) =>
   ["root", "primary"].includes(name.toLowerCase());
 
-// A ref meant as a path. Names come from a directory's basename, so
-// never hold a separator.
 export const looksLikePath = (ref: string) =>
   ref.includes("/") || ref.includes("\\") || ref === "." || ref === "..";
 
@@ -723,12 +623,9 @@ export const primaryFirst = <A extends { readonly isPrimary: boolean }>(
 
 export const RECENT_COMMITS = 4;
 
-// Each row starts five gits, and the app lists every project at once,
-// so rows are built a few at a time.
+// Each row spawns several git processes, so cap concurrency across projects.
 export const ROW_SLOTS = 6;
 
-// Only managed worktrees are shelved and have agent sessions: the
-// primary checkout and externals never do.
 export const isShelfable = (worktree: WorktreeIdentity) =>
   !worktree.isPrimary && !worktree.isExternal;
 export const isShelved = (
@@ -745,7 +642,6 @@ export const isAgentWorking = (
   marked: { readonly agentSessions: Registry.BoundSessions },
 ) => anyWorking(sessionsOf(worktree, marked));
 
-// Each project's rows, a project git can't list skipped.
 export const across = <A>(
   projects: ReadonlyArray<RegisteredProject>,
   rows: (
@@ -772,9 +668,6 @@ export const across = <A>(
     })),
   );
 
-// --- make -----------------------------------------------------------------
-
-// The project's folder names, lowercased: what a new one must not
-// collide with (case-insensitively, as the default volume is).
+// Lowercased to avoid collisions on case-insensitive filesystems.
 export const namesUsed = (found: ReadonlyArray<WorktreeIdentity>) =>
   new Set(found.map((worktree) => worktree.name.toLowerCase()));

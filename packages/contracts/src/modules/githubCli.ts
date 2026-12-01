@@ -89,9 +89,8 @@ export const githubCliContract = defineContract(
     Schema.NullOr(RepoMergeConfigSchema),
     ungated,
   ),
-  // The GitHub user a commit is by. Null when gh can't be asked, off
-  // GitHub, or for a commit GitHub doesn't have (not pushed) or can't
-  // tie to a user.
+  // Null when gh can't be asked, off GitHub, or for a commit GitHub doesn't
+  // have or can't tie to a user.
   invoke(
     "commitLogin",
     Schema.Struct({

@@ -9,15 +9,9 @@ import {
 } from "@/store/commitDraft";
 import type { CommitDraft } from "@shigomori/ui/views/diff/CommitComposerView.tsx";
 
-// What amend mode does to the composer's draft. On the way in, the
-// commit's own message is loaded into an empty draft (a draft with text
-// in it is left alone). On the way out, whatever was there before comes
-// back. Done once the message arrives, so it behaves the same whether
-// amend mode was entered from the strip's button or from a commit row's
-// menu, and before paint, so the box never shows empty in between.
-//
-// Returns a reset for after the amend lands, when there is nothing to
-// put back.
+// A draft with text in it is left alone, and on the way out whatever was
+// there before comes back. Done before paint, so the box never shows empty
+// in between.
 export function useAmendDraft({
   projectId,
   worktreeId,
@@ -27,7 +21,6 @@ export function useAmendDraft({
   projectId: string;
   worktreeId: string;
   amending: boolean;
-  // The commit being amended. Only read while `amending`.
   hash: string | undefined;
 }): () => void {
   const scope = useHostScope();
@@ -36,9 +29,8 @@ export function useAmendDraft({
     ...commitMessageQueryOptions(scope, projectId, worktreeId, hash ?? ""),
     enabled: amending && hash !== undefined,
   });
-  // The draft that was in the box before amend mode replaced it, keyed
-  // by the commit so a HEAD that changes underneath seeds again from
-  // that draft, not from the old commit's message.
+  // Keyed by the commit so a HEAD that changes underneath seeds again from
+  // the parked draft, not from the old commit's message.
   const parked = useRef<{ hash: string; draft: CommitDraft } | null>(null);
 
   useLayoutEffect(() => {
@@ -53,8 +45,7 @@ export function useAmendDraft({
     }
   }, [deviceId, projectId, worktreeId, amending, hash, message]);
 
-  // Leaving the page mid-amend puts the draft back too, since the draft
-  // outlives the page.
+  // The draft outlives the page, so leaving mid-amend puts it back too.
   useLayoutEffect(
     () => () => {
       if (parked.current) {

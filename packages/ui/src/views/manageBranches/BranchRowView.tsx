@@ -9,8 +9,6 @@ import { sanitizeBranchName } from "@shigomori/contracts/git/branches";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { IconButton } from "../../primitives/icon-button.tsx";
 
-// One local branch: its name, renamed in place, the worktree it is
-// checked out in, and its removal (BranchRow.tsx binds them).
 export function BranchRowView({
   name,
   worktree,
@@ -25,10 +23,7 @@ export function BranchRowView({
   deleteDialog,
 }: {
   name: string;
-  // The worktree it is checked out in.
   worktree: Worktree | undefined;
-  // That worktree's kind (WorktreeKindIcon), for a primary or external
-  // one.
   kindIcon: ReactNode;
   editing: boolean;
   onEditingChange: (editing: boolean) => void;
@@ -37,7 +32,6 @@ export function BranchRowView({
   onOpenWorktree: () => void;
   onDelete: () => void;
   deletePending: boolean;
-  // The delete's confirm, while it is up.
   deleteDialog: ReactNode;
 }) {
   const checkedOut = !!worktree;
@@ -111,9 +105,6 @@ export function BranchRowView({
   );
 }
 
-// The delete's confirm: a safe delete first, and once git refuses it
-// for unmerged commits, a force delete (BranchRow puts it in a
-// ModalShell).
 export function BranchDeleteDialogView({
   name,
   needsForce,
@@ -124,8 +115,6 @@ export function BranchDeleteDialogView({
 }: {
   name: string;
   needsForce: boolean;
-  // The delete's failure: git's refusal over unmerged commits, or any
-  // other.
   error: { notMerged: boolean; message: string } | null;
   pending: boolean;
   onCancel: () => void;

@@ -6,10 +6,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { countDropped, fileSyncDocument } from "./fileSyncFile.ts";
 
-// Each mirror's thread of events (MirrorHistory.ts), by the local
-// worktree it is keyed by, as the JSON array of its events, newest
-// first. A 2.x data dir keeps them in file-sync/mirror-history.json,
-// taken from it here: a thread that doesn't parse is skipped.
+// Newest first.
 const ThreadSchema = Schema.Array(MirrorEventSchema);
 const decodeThread = Schema.decodeUnknownOption(ThreadSchema);
 

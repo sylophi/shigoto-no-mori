@@ -25,11 +25,8 @@ const MENU_CHECKBOX_ITEM_CLASS =
   "relative flex cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-2 text-xs outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5";
 const MENU_SEPARATOR_CLASS = "-mx-1 my-1 h-px bg-border";
 
-// A menu drawn open in place, for a scene (src/scenes): Base UI's parts
-// need an open menu and a portal, neither of which draws on a server,
-// so under this surface the parts below draw their own markup, with the
-// live menu's slots and classes. Placed by its parent, where the live
-// one floats under its trigger.
+// For scenes: Base UI's parts need an open menu and a portal, neither of
+// which draws on a server, so the parts draw their own markup instead.
 const StaticMenuContext = createContext(false);
 
 export function StaticMenu({
@@ -58,10 +55,8 @@ function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
 
-// No data-slot: Base UI merges a trigger's props over the element in
-// its render prop, so a slot set here would replace the rendered
-// Button's data-slot="button", and doubutsu.css would stop styling it
-// as a button.
+// No data-slot: it would replace the rendered Button's own, and
+// doubutsu.css would stop styling it as a button.
 function DropdownMenuTrigger({
   ...props
 }: WithoutTitle<MenuPrimitive.Trigger.Props>) {
@@ -74,11 +69,8 @@ type MenuPopupSurfaceProps = MenuPrimitive.Popup.Props &
     "align" | "alignOffset" | "side" | "sideOffset"
   >;
 
-// Portal, Positioner, Popup: the surface every menu popup renders.
-// Base UI's ContextMenu parts are the same components, so
-// primitives/context-menu.tsx renders this too, with placement left unset,
-// which is how Base UI knows to anchor at the pointer. It sets no
-// minimum width, so a menu is as wide as its widest item.
+// Shared with context menus, which leave placement unset so Base UI
+// anchors at the pointer.
 export function MenuPopupSurface({
   align,
   alignOffset,
@@ -189,9 +181,8 @@ function DropdownMenuItem({
   );
 }
 
-// The label of an item that asks for a second click, swapping to its
-// confirm prompt once armed. Both are laid out, one hidden, so the
-// menu keeps its width through the swap.
+// Both labels are laid out, one hidden, so the menu keeps its width
+// through the swap.
 function DropdownMenuArmedLabel({
   armed,
   label,
@@ -305,8 +296,6 @@ function DropdownMenuRadioItem({
   );
 }
 
-// An item that is on or off, its check at the end. Sized like the
-// plain item, since it sits in the same lists.
 function DropdownMenuCheckboxItem({
   className,
   children,

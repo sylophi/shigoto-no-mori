@@ -5,14 +5,10 @@ interface PreferenceContext<T> {
   previous?: T;
 }
 
-// One optimistic write for a single-value preference: cancel, snapshot,
-// apply, roll back on failure. The cancelQueries is the load-bearing
-// part. It stops an in-flight read clobbering the optimistic value.
-// It takes effect without being awaited (a cancelled read's result is
-// dropped), and onMutate stays synchronous so the new value is in the
-// cache when mutate() returns: dnd-kit measures a dropped item right
-// after onDragEnd, and a value applied a tick later makes the drop
-// animate back to the old slot before blinking into the new one.
+// cancelQueries stops an in-flight read clobbering the optimistic value, and
+// works without being awaited. onMutate stays synchronous so the value is in
+// the cache when mutate() returns: dnd-kit measures a dropped item right
+// after onDragEnd, and a later value makes the drop animate back first.
 export function useOptimisticPreference<T>(
   queryKey: QueryKey,
   write: (value: T) => Promise<void>,
@@ -32,10 +28,8 @@ export function useOptimisticPreference<T>(
         queryClient.setQueryData(queryKey, ctx.previous);
       }
     },
-    // The host's answer wins in the end. A rollback restores the value
-    // from when this write started, which a later write may have moved
-    // past, and a write the host merges (the scripts order) isn't the
-    // value it stores.
+    // The host's answer wins: a rollback may restore a value a later write
+    // moved past, and a merged write (the scripts order) isn't what it stores.
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
     meta: { errorTitle },
   });

@@ -1,6 +1,5 @@
-// The floating surface menus and popovers share: Base UI's Menu and
-// Popover parts are different components, so the look is lifted to
-// constants rather than a shared wrapper, and the two can't drift.
+// Constants, not a wrapper: Base UI's Menu and Popover parts are
+// different components.
 export const FLOATING_POSITIONER_CLASS = "isolate z-50 outline-none";
 
 export const FLOATING_SURFACE_CLASS =

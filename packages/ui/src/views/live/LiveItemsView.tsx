@@ -27,12 +27,6 @@ import { pluralize } from "@shigomori/contracts/words";
 import { cn } from "../../lib/utils.ts";
 import { OpenLocalhostButtonView } from "../worktreeDetail/ports/OpenLocalhostButtonView.tsx";
 
-// The live things a card lists, each a block with its status and its
-// actions as labelled buttons (LiveBlockView, at the end). LiveItems.tsx
-// binds each to its runner, terminal, mirror or forward.
-
-// How long something has been up, coarse like the app's relative
-// times: "up 12m", "up 3h 5m", "up 2d", or "just started".
 function uptime(since: number, now: number): string {
   const minutes = Math.floor(Math.max(0, now - since) / 60_000);
   if (minutes < 1) return "just started";
@@ -53,7 +47,6 @@ function UptimeView({ since }: { since: number }) {
   );
 }
 
-// A device inline: its glyph and its name.
 export function DeviceNameView({
   icon,
   name,
@@ -71,10 +64,6 @@ export function DeviceNameView({
   );
 }
 
-// An agent waiting on you: the icon of the prompt it waits on, what it
-// wants and what about, and since when. Answering happens where the
-// agent runs, so the card's header (the way to the worktree) is the one
-// thing to do about it.
 export function AgentItemView({ session }: { session: AgentSession }) {
   const { Icon, sentence, text } = needView(session);
   return (
@@ -98,9 +87,6 @@ export function AgentItemView({ session }: { session: AgentSession }) {
   );
 }
 
-// A running script: its name, how long it has been up, and its output,
-// restart and stop, or on a device that takes no commands from here,
-// only a note saying so.
 export function ScriptItemView({
   label,
   mono,
@@ -112,14 +98,10 @@ export function ScriptItemView({
   onStop,
 }: {
   label: string;
-  // A package script's name is code.
   mono: boolean;
   since: number;
   readOnlyNote: string | null;
   onOutput: () => void;
-  // A package script starts again the way its button starts it. The
-  // lifecycle scripts belong to a create or a removal, so they only
-  // stop.
   restart: { pending: boolean; onClick: () => void } | null;
   stopping: boolean;
   onStop: () => void;
@@ -138,9 +120,6 @@ export function ScriptItemView({
         </SimpleTooltip>
       }
       status={<UptimeView since={since} />}
-      // A device that takes no commands from here lets nothing be done
-      // about its runs, its output included (attaching rides the same
-      // grant), so the block only says so.
       detail={
         readOnlyNote === null ? undefined : (
           <SimpleTooltip tip={readOnlyNote}>
@@ -186,9 +165,6 @@ export function ScriptItemView({
   );
 }
 
-// An open terminal: its tab's name, how long it has been open, the way
-// to it (its worktree's page, the drawer open on its tab) and its close,
-// the drawer's.
 export function TerminalItemView({
   label,
   since,
@@ -230,12 +206,10 @@ export function TerminalItemView({
   );
 }
 
-// A mirror into this worktree from a peer, and since when.
 export function MirrorStreamItemView({
   peer,
   since,
 }: {
-  // The device it comes from (DeviceNameView).
   peer: ReactNode;
   since: number;
 }) {
@@ -255,8 +229,6 @@ export function MirrorStreamItemView({
   );
 }
 
-// A mirror from this worktree to a peer: how it is doing, and its
-// manage dialog.
 export function MirrorSessionItemView({
   peer,
   tone,
@@ -271,7 +243,6 @@ export function MirrorSessionItemView({
   spinning: boolean;
   label: string;
   detail: string | undefined;
-  // Unset while the device running it is out of reach.
   onManage: (() => void) | undefined;
   dialog: ReactNode;
 }) {
@@ -313,8 +284,6 @@ export function MirrorSessionItemView({
   );
 }
 
-// A forward of a peer's port: the local address it answers on, how
-// busy it is, and its open, port change and stop.
 export function ForwardItemView({
   localPort,
   remotePort,
@@ -327,7 +296,6 @@ export function ForwardItemView({
   localPort: number;
   remotePort: number;
   connCount: number;
-  // Through the Ports dialog of the worktree it was switched on from.
   onChangePort: (() => void) | null;
   stopping: boolean;
   onStop: () => void;
@@ -342,7 +310,6 @@ export function ForwardItemView({
             localhost:{localPort}
           </span>
         }
-        // The Ports dialog's own words for a forward in use.
         status={
           <SimpleTooltip
             tip={
@@ -376,8 +343,6 @@ export function ForwardItemView({
             </Button>
           </>
         }
-        // The port it reaches, when it is not the local one's number.
-        // The card's device heading says on which device.
         detail={
           remotePort !== localPort ? (
             <span className="shrink-0">
@@ -391,10 +356,6 @@ export function ForwardItemView({
   );
 }
 
-// One live thing inside a card, as a block of two rows: what it is
-// and how it stands (its mark, its name, the status at the end), then
-// what can be done about it, as labelled buttons, with any further
-// detail at the end of that row.
 function LiveBlockView({
   mark,
   title,
@@ -424,9 +385,6 @@ function LiveBlockView({
         )}
       </div>
       {(actions || detail) && (
-        // Under the title, so the buttons line up with the name above
-        // them rather than with the mark. A phone has no room for the
-        // indent: there the buttons share the row's width.
         <div className="-ml-2 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 pl-6.5 phone:ml-0 phone:pl-0">
           {actions && (
             <span className="flex items-center gap-1 phone:grid phone:w-full phone:auto-cols-fr phone:grid-flow-col">

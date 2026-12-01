@@ -1,9 +1,5 @@
-// A queued move's run (MoveQueue.ts), once the other device is back:
-// what the dialog would have started, on the choices it was queued
-// with, the leave-out rule resolved now over the source's own rules,
-// then a transplant's source settled as asked, the way the terminal's
-// send and bring settle theirs (receipts.ts). Nobody is watching,
-// so the progress goes nowhere: the outcome is the queue's state.
+// Nobody is watching, so the progress goes nowhere: the outcome is the
+// queue's state.
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { pullWorktreeName } from "@shigomori/contracts/git/branches";
@@ -27,7 +23,6 @@ import { startMirrorFrom, startMirrorTo } from "@host/mirror/sessions";
 import { pullWorktree, sendWorktree } from "./move";
 import { pullSettle, sendSettle, settleSource } from "./receipts";
 
-// The source is not what the review queued: gone, or on another branch.
 class QueuedSourceChangedError extends Schema.TaggedError<QueuedSourceChangedError>()(
   "QueuedSourceChangedError",
   { gone: Schema.Boolean },
@@ -39,14 +34,11 @@ class QueuedSourceChangedError extends Schema.TaggedError<QueuedSourceChangedErr
   }
 }
 
-// What the queue keeps of a run that went through.
 type QueuedOutcome = Omit<
   Extract<SyncQueuedMove["state"], { status: "done" }>,
   "status"
 >;
 
-// A run with no caller: its pushes reach nobody, and nothing aborts it
-// but the queue's own drop.
 const unattended: HandlerContext = {
   notifier: () => () => {},
   connection: new AbortController().signal,

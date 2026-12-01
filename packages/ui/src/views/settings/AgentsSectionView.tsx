@@ -5,14 +5,6 @@ import { StatusDot } from "../../primitives/status-dot.tsx";
 import type { AgentHarnessStatus } from "@shigomori/contracts/schemas";
 import { shownPath } from "../../lib/devicePaths.ts";
 
-// The hooks each agent harness runs to report its sessions (`sm agents
-// install`), which is what tells the app an agent is working in a
-// worktree. Installed and removed right away, like the CLI's link:
-// the hooks file is the harness's, not a setting of ours.
-//
-// Host-scoped: the hooks belong to whichever device the section is
-// mounted for. A peer's is mounted only once it allows commands, since
-// the statuses name its home.
 export function AgentsSectionView({
   harnesses,
   home,
@@ -20,7 +12,6 @@ export function AgentsSectionView({
   onSetHooks,
 }: {
   harnesses: readonly AgentHarnessStatus[];
-  // The device's home, for the hooks' paths.
   home: string | null;
   busy: boolean;
   onSetHooks: (harness: string, install: boolean) => void;

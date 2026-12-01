@@ -1,6 +1,3 @@
-// A script's console as a tab of the terminal drawer: Run or Stop at the
-// end of the tab row, and under it the command and how its run stands
-// over the run's terminal.
 import type { ReactNode } from "react";
 import { Play, Square, Trash2 } from "lucide-react";
 import { ScriptStatusBadgeView } from "../shared/ScriptStatusBadgeView.tsx";
@@ -25,20 +22,14 @@ export function ScriptConsoleView({
   command: string;
   state: ScriptRunState;
   busy: boolean;
-  // Set for a peer that takes no commands from here: nothing runs,
-  // stops or shows.
   readOnlyNote: string | null;
-  // Set while a run can't start (the worktree still being set up).
   runDisabledReason: string | undefined;
   onRun: () => void;
   onStop: () => void;
-  // Set while a finished run's output can be dropped.
   onClear: (() => void) | null;
-  // The run's terminal (TerminalView).
   terminal: ReactNode;
 }) {
-  // Lifecycle scripts the engine ran for the app stream here too, but
-  // no PTY of the host's sits behind them.
+  // Lifecycle scripts the engine ran stream here too, with no PTY behind them.
   const outputOnly = busy && !state.interactive;
   return (
     <div className="flex h-full flex-col">

@@ -28,8 +28,7 @@ import type { Worktree } from "@shigomori/contracts/schemas";
 import { TerminalScope } from "./TerminalScope";
 import { TerminalDrawerView } from "@shigomori/ui/views/terminal/TerminalDrawerView.tsx";
 
-// How much wider the window is kept for the drawer at its side, sent
-// once per commit, so a page change between two worktrees with it open
+// Sent once per commit, so a page change between two worktrees with it open
 // leaves the window be.
 let widening: number | null = null;
 function widenWindow(api: RendererApi, width: number): void {
@@ -42,21 +41,12 @@ function widenWindow(api: RendererApi, width: number): void {
   widening = width;
 }
 
-// xterm comes with the first terminal opened, not with the page.
 const TerminalTabs = lazy(() =>
   import("./TerminalTabs").then((module) => ({
     default: module.TerminalTabs,
   })),
 );
 
-// A worktree's terminals and the script consoles opened in it, in the
-// drawer its pages share, while it is open. Closing the last tab closes
-// the drawer. The keymap's terminal (Ctrl+`) opens it and its terminal
-// takes focus as it attaches. Open, the keys focus it, or close it when
-// it has focus. A terminal moved to another worktree is followed there.
-// Kept by the worktree's key: another worktree's drawer is another
-// mount. With the setting on, the window widens by the drawer's width
-// while it shows at the side.
 export function TerminalDrawer({ worktree }: { worktree: Worktree }) {
   const api = useApi();
   const hasLocalHost = useHasLocalHost();
@@ -149,7 +139,6 @@ export function TerminalDrawer({ worktree }: { worktree: Worktree }) {
                       scripts: drawer.scripts,
                       ...(drawer.picked !== null && { tab: drawer.picked }),
                     });
-                    // Its tabs move to the window.
                     forgetDrawer(ref);
                   }
                 : undefined

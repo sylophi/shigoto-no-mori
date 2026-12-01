@@ -1,12 +1,3 @@
-// Everything running right now, across the account, on one page: the
-// agents waiting on you, the scripts and terminals each device runs,
-// the ports this machine forwards from its peers, and the mirrors
-// keeping worktrees in step between devices.
-// What a worktree page shows one worktree at a time, gathered so a dev
-// server left running or a forgotten forward can be found (and
-// stopped) without walking the forest. Each worktree with something
-// live is a card (liveModel.ts), filed under its device. Every list is
-// kept live by its own broadcast (hooks/live/useLiveActivity.ts).
 import { useMutation } from "@tanstack/react-query";
 import { Square } from "lucide-react";
 import { ConfirmDestructiveButton } from "@shigomori/ui/primitives/confirm-destructive-button.tsx";
@@ -43,12 +34,10 @@ export function LivePage() {
     mirrors,
     forwards,
   });
-  // Which device a card is on only says something once there is more
-  // than one.
   const multiDevice = hosts.length > 1;
   const summary = summarize(devices);
-  // Until every reachable device has answered, an empty page would
-  // claim a quiet it does not know.
+  // Until every reachable device has answered, an empty page would claim a
+  // quiet it does not know.
   const loading = [...hosts, ...terminals].some((host) => host.loading);
 
   return (
@@ -84,9 +73,6 @@ export function LivePage() {
   );
 }
 
-// Every running script this window may stop, on every device, in one
-// go: the end of a day's work, or a machine bogged down by dev servers
-// left behind. Armed by a first click, like the app's other removals.
 function StopAllScripts({ hosts }: { hosts: readonly HostScripts[] }) {
   const atoms = useRegistry();
   const { armed, trigger } = useConfirmTwice();
@@ -100,9 +86,7 @@ function StopAllScripts({ hosts }: { hosts: readonly HostScripts[] }) {
           scriptRunsOf(atoms, deviceId).stopRun(run),
         ),
       ),
-    // The rows go as each script ends, so the outcome is said once,
-    // here, rather than left to the page emptying.
-    // A stop the host refused, or could not be asked for, is not one.
+    // The rows go as each script ends, so the outcome is said once here.
     onSuccess: (results) => {
       const stopped = results.filter(
         (r) => r.status === "fulfilled" && r.value,

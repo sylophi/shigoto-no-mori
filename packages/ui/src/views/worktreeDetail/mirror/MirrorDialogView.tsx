@@ -1,6 +1,3 @@
-// The mirror flow's own words and its last step, drawn: the dialog's
-// headline at each stage, and the live copy (MirrorDialog.tsx binds
-// them).
 import type { ReactNode } from "react";
 import { Button } from "../../../primitives/button.tsx";
 import { Chip } from "../../../primitives/chip-button.tsx";
@@ -13,8 +10,8 @@ import { CARD } from "../flow/FlowChromeView.tsx";
 import { DialogBody, DialogFooter } from "../../../primitives/dialog.tsx";
 import type { FlowStage } from "../flow/pullSteps.ts";
 
-// A primary checkout's copy lands on a branch of its own
-// (contracts' git/branches.ts), which the words say when the two differ.
+// A primary checkout's copy lands on a branch of its own, which the words
+// say when the two differ.
 export function MirrorHeadlineView({
   stage,
   branch,
@@ -27,9 +24,7 @@ export function MirrorHeadlineView({
   branch: string;
   landingBranch: string;
   sourceDeviceLabel: string;
-  // Where the copy lands, in words ("here", "on MacBook").
   on: string;
-  // The running stage's line, off the progress frames.
   running: string;
 }) {
   const renamed = landingBranch !== branch;
@@ -69,7 +64,6 @@ export function MirrorHeadlineView({
   );
 }
 
-// Step 3: the copy has landed and the session is up.
 export function MirrorLiveView({
   branch,
   path,
@@ -82,17 +76,14 @@ export function MirrorLiveView({
   onDone,
 }: {
   branch: string;
-  // Where the copy landed (LandedPath).
   path: ReactNode;
-  // The session's status, null until it is in hand.
   status: { tone: StatusTone; label: string } | null;
   summary: string | null;
   sourceDeviceLabel: string;
-  // The device holding the copy, and the words for that.
   thisDeviceLabel: string;
   dirtyApplied: boolean;
-  // The copy's scripts carry the Windows original's CRLF, and the
-  // copy's device isn't Windows.
+  // The copy's scripts carry the Windows original's CRLF on a non-Windows
+  // device.
   crlfScripts: boolean;
   onDone: () => void;
 }) {
@@ -131,7 +122,6 @@ export function MirrorLiveView({
           )}
         </section>
       </DialogBody>
-      {/* One way out, to the copy's page (finish). */}
       <DialogFooter>
         <Button size="sm" onClick={onDone}>
           Done

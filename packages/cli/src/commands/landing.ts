@@ -1,9 +1,3 @@
-// The finish line, over the engine's Landing: pr opens a worktree's
-// pull request, merge merges it (arming auto-merge, or letting a queue
-// take it, and waiting for GitHub to merge it), land merges and cleans
-// up, done puts a checkout back on the primary branch, and rm --stack
-// cleans up a landed stack. The engine answers each with what it did,
-// which a person's lines are read from, and renders its --json document.
 import { cdHintFor, cdNote, removeFlags } from "../removal.ts";
 import {
   type MergeMethod,
@@ -58,7 +52,6 @@ const methodOf = (flag: Option.Option<string>) => {
 
 const stackFlag = Flag.Boolean("stack").pipe(Flag.withDefault(false));
 
-// A merge as a person reads it: merged, queued, or auto-merge armed.
 const mergeLine = (
   outcome: {
     readonly number: number;
@@ -84,10 +77,6 @@ const mergeLine = (
     );
   });
 
-// The landing reporter: the worktree events as the other verbs report
-// them, each layer of a stack as it merges, the wait for GitHub to
-// merge a PR that didn't on the spot (said under --json too), and a
-// land's cleanup as it goes.
 const landingReporter = Effect.gen(function* () {
   const base = yield* reporter();
   const output = yield* Effect.service(Output);
@@ -130,7 +119,6 @@ const landingReporter = Effect.gen(function* () {
   } satisfies Landing.Reporter;
 });
 
-// A checkout put back on the primary branch.
 const reportDone = (done: Landing.Done) =>
   Effect.flatMap(Effect.service(Output), ({ stdoutColor }) => {
     const { dim, green } = styles(stdoutColor);
@@ -141,9 +129,6 @@ const reportDone = (done: Landing.Done) =>
     );
   });
 
-// How land and rm --stack end: this checkout removed or put back on the
-// primary branch, or the document `render` makes under --json. The steps
-// before it were said as they happened (landingReporter).
 const reportCleanup = (
   cleanup: Landing.Cleanup,
   located: Worktrees.Located,
@@ -160,7 +145,6 @@ const reportCleanup = (
         return yield* new ExitCode({ code: 1 });
       case "removed": {
         const { removed } = cleanup;
-        // A shell standing in the removed folder is told where to go.
         const hint = cdHintFor(removed.path, located.project.path);
         if (json) {
           return yield* emit(
@@ -234,7 +218,7 @@ export const merge = Command.make(
           options,
           report,
         );
-        // A person was told how it ended (landingReporter).
+        // A person was already told how it ended (landingReporter).
         if (json) yield* emit(Landing.mergeDocument(merged));
         return;
       }
@@ -321,7 +305,6 @@ export const done = Command.make(
     }),
 ).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
 
-// rm --stack: the cleanup half of a stack land.
 export const removeStack = (
   located: Worktrees.Located,
   options: {

@@ -1,7 +1,3 @@
-// The folder picker (FolderPickerView) in a modal, over the scope's
-// disk: browsing a peer's works the same as this one's. A peer that
-// can't be asked right now can't list its folders, so there it takes
-// the path as typed.
 import { useState, type KeyboardEvent } from "react";
 import { FolderPickerView } from "@shigomori/ui/views/shared/FolderPickerView.tsx";
 import { isBrowseRow } from "@shigomori/ui/views/shared/BrowseListPartsView.tsx";
@@ -28,22 +24,17 @@ export function FolderPickerModal({
   initialPath?: string;
   title?: string;
   confirmLabel?: string;
-  // One line under the input explaining what the picked folder is for.
-  // Also shown by the native dialog (its message).
   hint?: string;
   onPick: (path: string) => void;
   onClose: () => void;
 }) {
   const api = useApi();
   const confirmKeys = useBinding("confirm");
-  // Seed the input value with the caller's path, otherwise drop into ~/.
-  // When an initialPath is provided we append a separator (matching the
-  // path's own style) so the listing fires immediately rather than
-  // treating the basename as a leaf filter.
+  // The trailing separator makes the listing fire at once rather than treat the
+  // basename as a leaf filter.
   const seed = initialPath ? ensureTrailingSep(initialPath) : "~/";
   const [query, setQuery] = useState<string>(seed);
-  // The native dialog is this machine's window manager: it can only
-  // ever pick a path here.
+  // The native dialog can only pick a path on this machine.
   const { deviceId, remote } = useHostScope();
   const reach = useDeviceReach(deviceId).kind;
   const browsable = reach === "this" || reach === "live";
@@ -57,11 +48,8 @@ export function FolderPickerModal({
   const { paths, listingEnabled, listing, leafFilter, error, canBrowseUp } =
     browse;
 
-  // The folder we'd confirm, off the listing's resolved path where
-  // there is one: the listed folder itself when the input ends in "/"
-  // (the user is "inside" it), and the typed name under it otherwise.
-  // The listing is of that name's parent then, never the folder asked
-  // for. With nothing listed it's whatever they've typed verbatim.
+  // With the input ending in "/" it's the listed folder, otherwise the typed
+  // name under it, whose parent is what's listed.
   const confirmTarget =
     listingEnabled && listing
       ? `${leafFilter ? ensureTrailingSep(listing.path) : listing.path}${leafFilter}`
@@ -102,7 +90,6 @@ export function FolderPickerModal({
   };
 
   const pickViaDialog = async () => {
-    // Opens where the picker is, not at ~.
     const defaultPath = listing?.path;
     let picked: string | null;
     try {
@@ -115,8 +102,7 @@ export function FolderPickerModal({
         }),
       );
     } catch (err) {
-      // Cancelling resolves to null, so a rejection is a real
-      // dialog/IPC failure.
+      // Cancelling resolves to null, so a rejection is a real failure.
       notifyError("Couldn't open the folder picker", err);
       return;
     }
@@ -124,8 +110,7 @@ export function FolderPickerModal({
   };
 
   return (
-    // Escape is owned by the input's handler above so it can also exit
-    // typeahead state. The input swallows it before the shell sees it.
+    // The input's handler owns Escape so it can also exit typeahead.
     <ModalShell label={title} onClose={onClose} closeOnEscape={false}>
       <FolderPickerView
         title={title}

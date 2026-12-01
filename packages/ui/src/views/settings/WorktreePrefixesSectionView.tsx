@@ -1,10 +1,5 @@
-// A worktree prefix list. Hidden: a worktree whose name or branch
-// starts with one of them folds away like a shelved one, behind its
-// project's "N hidden" toggle (and the inbox's Hidden shelf). Grouped:
-// it sits under a header for its prefix in its project's tree (and in
-// the inbox, when it is live work). Shared
-// settings, so each applies the moment it changes (outside the page's
-// Save) and holds on every device.
+// Shared settings, so each applies the moment it changes (outside the
+// page's Save).
 import { KEYS } from "../../lib/keys.ts";
 import { useState } from "react";
 import { X } from "lucide-react";
@@ -43,7 +38,6 @@ export function WorktreePrefixesSectionView({
   // Every edit writes the whole list, so none may be made off a list
   // not read yet: it would replace the stored one everywhere.
   settled: boolean;
-  // Writes the list, false when it could not.
   commit: (next: string[]) => boolean;
 }) {
   const copy = COPY[list];

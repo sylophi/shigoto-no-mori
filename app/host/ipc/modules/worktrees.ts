@@ -36,23 +36,10 @@ import * as Engine from "@host/lib/Engine";
 import * as Agents from "@shigomori/engine/Agents";
 import * as Landing from "@shigomori/engine/Landing";
 
-// The changes page's views of one worktree share this key prefix, so
-// a refresh reads them all.
 const treeViews = (input: { projectId: string; worktreeId: string }) =>
   `worktrees:tree:${input.projectId}:${input.worktreeId}:`;
 
-// One of the changes page's views of a worktree (`part` its name and
-// input), read again as the tree moves: its project's git, an edit in
-// its files (or a window looking again), a mirror staging into it. A
-// view of what the index holds (`index`: the changes, staged or not,
-// and an operation's conflicts and squash) also follows its project's
-// index writes, as a stage in a terminal makes one. A view of refs
-// alone (`refsOnly`: the branch's history, the stashes) follows its
-// project's git only: an edit, a window looking again and a mirror's
-// index rewrite can't move it, and the first and last come as often as
-// a mirror or an agent writes. A read git refuses for a moment (a lock
-// held) is tried again three times, a second apart and doubling,
-// before the view fails.
+// Retries transient git lock errors before failing the view.
 const treeView = <A, R>(
   input: { projectId: string; worktreeId: string },
   part: string,
@@ -93,8 +80,6 @@ const gitMoved = (projectId: string) =>
     }),
   );
 
-// A file edited in one of the project's working trees, or a window
-// looking again (a focus here, a peer's sweep that is no renewal).
 const filesChanged = (projectId: string) =>
   Views.pushed(worktreesContract, "filesChanged", (changed) => {
     return changed.projectId === projectId;
@@ -116,7 +101,7 @@ export const worktreesViews: ViewHandlers<
           "shelf_snapshots",
           "worktree_data",
           "agent_sessions",
-          // Codex-style names and the idle shelf.
+          // Naming style and idle shelf settings.
           "device_config",
         ),
         gitMoved(projectId),
@@ -197,11 +182,8 @@ export const worktreesViews: ViewHandlers<
 };
 
 export const worktreesHandlers = {
-  // The rows are the engine's (`sm worktrees list`), which also answers
-  // an unknown project id with the entity-gone error.
   list: ({ projectId }) => listWorktrees(projectId),
 
-  // Lifecycle mutations run the engine a terminal runs.
   create: (
     { projectId, worktreeName, branchName, base, checkout, cloneFiles },
     ctx,
@@ -260,11 +242,6 @@ export const worktreesHandlers = {
       ),
     ),
 
-  // A flag flip only, like setShelved, answered with the refreshed row.
-  // The pull itself has one entry point, the fetch scheduler's sweep
-  // (host/lib/BackgroundFetch.ts): the renderer follows a mark with
-  // git:refreshProject so the first pull happens right away, through
-  // the same path as every later one.
   setAutoPull: ({ projectId, worktreeId, autoPull }) =>
     rowAfter({ projectId, worktreeId }, (located) =>
       Effect.flatMap(EngineWorktrees.Worktrees, (worktrees) =>
@@ -279,7 +256,6 @@ export const worktreesHandlers = {
       ),
     ),
 
-  // Every agent session bound to the worktree goes idle.
   idleAgents: ({ projectId, worktreeId }) =>
     rowAfter({ projectId, worktreeId }, (located) =>
       Effect.flatMap(Agents.Agents, (agents) => agents.idle(located.worktree)),
@@ -292,8 +268,8 @@ export const worktreesHandlers = {
       ),
     ),
 
-  // In the user's terminal. It writes no state, so it is no change the
-  // busy prompt counts, while macOS may hold it on an Automation prompt.
+  // Does not wrap in Engine.changing because opening a terminal writes no state
+  // and may block on macOS Automation.
   resumeAgent: ({ projectId, worktreeId, harness, session }) =>
     inAppTerminal(
       Effect.gen(function* () {
@@ -302,10 +278,6 @@ export const worktreesHandlers = {
       }),
     ),
 
-  // The open pull request's title or description while one holds them,
-  // else the worktree's own. A gh that fails says so in the words `sm`
-  // prints. An edit made to the open PR's title moves the project's PR
-  // map.
   describe: ({ projectId, worktreeId, title, description }) =>
     Effect.gen(function* () {
       const located = yield* findProjectAndWorktree(projectId, worktreeId);
@@ -603,9 +575,8 @@ export const worktreesHandlers = {
     mutateAndDescribe(input, (wt) =>
       withGit((git) => git.abortOperation(wt.path)),
     ),
-  // Not forced: the cleanup box shows for a merged PR, but the branch
-  // can hold commits made since, which only `done`'s own proof refuses
-  // to delete.
+  // Keep force: false so Landing.done refuses to delete commits made after a PR
+  // merge.
   switchToPrimaryAndDeleteBranch: (input) =>
     Engine.asCall(
       Engine.changing(
@@ -637,13 +608,8 @@ export const worktreesHandlers = {
   | Views.ViewShares
 >;
 
-// How many of a branch's own commits the Git timeline is handed. A
-// branch rarely has more, and past this it says there are more.
 const BRANCH_HISTORY_COUNT = 50;
 
-// What a worktree's branch is measured against: its own base, else the
-// primary ref, for a branch of its own. The primary checkout, the
-// primary branch checked out elsewhere and a detached HEAD have none.
 function branchBaseOf(identity: WorktreeIdentity): string | undefined {
   if (identity.isPrimary || identity.detached) return undefined;
   if (!identity.base && identity.branch === identity.primaryBranch)
@@ -651,8 +617,6 @@ function branchBaseOf(identity: WorktreeIdentity): string | undefined {
   return baseRefOf(identity);
 }
 
-// The ref a sync from primary takes in (the branch's own base when it
-// has one), refusing the worktrees it has no meaning for.
 const primaryRefToSync = Effect.fnUntraced(function* (
   target: EngineWorktrees.WorktreeIdentity,
   project: Registry.RegisteredProject,
@@ -678,7 +642,6 @@ const primaryRefToSync = Effect.fnUntraced(function* (
   return ref;
 });
 
-// A call on the engine's Git.
 const withGit = <A, E, R>(
   call: (git: Git.Git["Service"]) => Effect.Effect<A, E, R>,
 ) => Effect.flatMap(Git.Git, call);
@@ -688,15 +651,8 @@ const atPath = <A, E, R>(
   action: (path: string) => Effect.Effect<A, E, R>,
 ) => Effect.flatMap(findWorktreePath(scope), action);
 
-// Worktree mutations (remote syncs, local branch ops, commits) all share
-// the same shape: resolve the worktree, run a git action, return the
-// freshly-described worktree (the engine's row) so the renderer can
-// replace its cached row in one round trip. The `With` form also hands
-// back what the action produced (a commit hash, a snapshot ref) for the
-// calls that have one. The id resolved names the worktree throughout,
-// so a call by one it had before a move describes it too. The row is
-// read off the worktree resolved again, as the action can have moved
-// its branch.
+// Re-resolve after action because branch renames or moves change the worktree
+// row.
 const mutateAndDescribeWith = <T, E, R>(
   { projectId, worktreeId }: { projectId: string; worktreeId: string },
   action: (
@@ -726,8 +682,6 @@ const mutateAndDescribe = <T, E, R>(
   ) => Effect.Effect<T, E, R>,
 ) => Effect.map(mutateAndDescribeWith(scope, action), (done) => done.worktree);
 
-// A worktree's row after `edit` changed what is kept for it, its shelf
-// left unsettled.
 const rowAfter = <E, R>(
   { projectId, worktreeId }: { projectId: string; worktreeId: string },
   edit: (located: EngineWorktrees.Located) => Effect.Effect<void, E, R>,

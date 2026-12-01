@@ -16,9 +16,6 @@ export type GridSize = typeof GridSizeSchema.Type;
 // host's copy of the screen that a client starting over is sent.
 export const TERMINAL_SCROLLBACK = 5_000;
 
-// The syntax a terminal's shell reads, which every line typed into it
-// is written in (typedLines.ts): a Mac's and Linux's login shell reads
-// POSIX sh, and Windows' terminal runs PowerShell.
 const ShellSyntaxSchema = Schema.Literals(["posix", "powershell"]);
 export type ShellSyntax = typeof ShellSyntaxSchema.Type;
 
@@ -42,13 +39,11 @@ export const TerminalsSchema = Schema.Struct({
 
 export const OpenTerminalPayloadSchema = Schema.Struct({
   ...WorktreeScopedPayloadSchema.fields,
-  // The grid the opening client has room for.
   size: Schema.optional(GridSizeSchema),
 });
 
 export const CloseTerminalPayloadSchema = TerminalIdPayloadSchema;
 
-// Another worktree of the terminal's project to hand it to.
 export const MoveTerminalPayloadSchema = Schema.Struct({
   ...TerminalIdPayloadSchema.fields,
   worktreeId: Schema.NonEmptyString,
@@ -63,16 +58,12 @@ const TerminalMarkSchema = Schema.Struct({
 
 export const AttachTerminalPayloadSchema = Schema.Struct({
   ...TerminalIdPayloadSchema.fields,
-  // The last chunk the client holds, when it is reconnecting.
   after: Schema.optional(TerminalMarkSchema),
 });
 
-// What an attach streams, in order: the size, the history (after
-// `after` when the ring still holds it in the same incarnation, else the
-// screen as it is with `reset`, and the client starts over), then
-// output and size changes as they come, then the exit. A chunk's `seq` counts the
-// incarnation's output chunks, so a reconnect asks for what came after
-// the last one it holds.
+// History is after `after` when the ring still holds it in the same
+// incarnation, else the screen as it is with `reset`, and the client starts
+// over.
 export const TerminalEventSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("history"),

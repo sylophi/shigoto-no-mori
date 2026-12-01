@@ -39,10 +39,8 @@ import { villagersContract } from "./modules/villagers.ts";
 import { windowContract } from "./modules/window.ts";
 import { worktreesContract } from "./modules/worktrees.ts";
 
-// Every contract module the app serves or calls, in one list: the api
-// is built from it, the device link's group (link.ts), and a binding
-// that needs the full channel inventory (the web bridge's stub fallback
-// walks every call to answer unhandled channels with a typed default).
+// The web bridge's stub fallback walks every call here to answer unhandled
+// channels.
 export const allContractModules = [
   accountContract,
   agentsContract,

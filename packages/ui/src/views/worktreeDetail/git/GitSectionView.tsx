@@ -15,16 +15,8 @@ import type {
   Worktree,
 } from "@shigomori/contracts/schemas";
 
-// How many changed files the Changes row names before it just counts.
 const NAMED_FILES = 3;
 
-// The worktree page's way into the Git page, where git is done: a row
-// per tab of it (Changes, Stashes, History), each saying what is there
-// and opening it, and in the heading the moves worth a click from here,
-// pushing and syncing from the primary branch. A merge or rebase
-// stopped on conflicts shows above, since nothing else moves until it
-// is settled. Everything here reads, and opens the Git page to act
-// (GitSection reads it all).
 export function GitSectionView({
   worktree,
   files,
@@ -38,31 +30,20 @@ export function GitSectionView({
   warm,
 }: {
   worktree: Worktree;
-  // The uncommitted changes, the stashes, newest first, and the
-  // newest commits.
   files: readonly ChangedFile[];
   stashes: readonly StashEntry[];
-  // Undefined until the branch's history is read: none is shown rather
-  // than commits that may not be the branch's own.
   commits: readonly CommitSummary[] | undefined;
-  // How the branch stands against its base: its own commits
-  // and whether there are more than were read.
   branch?: { base: string; own: number; more: boolean };
-  // In place of the base's name where it can be changed.
   basePicker?: ReactNode;
-  // The heading's moves (WorktreeSyncPill, WorktreePrimarySyncPill),
-  // and a merge or rebase stopped on conflicts (OperationBanner).
   syncPills: ReactNode;
   operationBanner: ReactNode;
   nav: {
     toDiff: () => void;
     toStash: (hash: string) => void;
     toCommit: (hash: string) => void;
-    // The History tab's list, from `hash`.
     toHistory: (hash: string) => void;
     toBranchDiff: () => void;
   };
-  // The reads each way in opens on, started as the pointer rests on it.
   warm?: {
     changes: () => void;
     stash: (hash: string) => void;
@@ -79,8 +60,7 @@ export function GitSectionView({
 
   return (
     <section className="space-y-2">
-      {/* Held at the heading's height: the pills overhang it, so the
-          rows don't shift when one appears. */}
+      {/* Reserve heading height so appearing sync pills don't shift rows below. */}
       <div className="flex min-h-4 flex-wrap items-center gap-x-2 gap-y-1">
         <SectionHeading>Git</SectionHeading>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
@@ -94,8 +74,8 @@ export function GitSectionView({
           onOpen={nav.toDiff}
           warm={warm?.changes}
           trailing={
-            // With not one file counted (binaries, or more new files than
-            // the host counts) there is no total, not "+0 −0".
+            // Omit stats when no file has counts (binaries, or more new files
+            // than the host counts) instead of showing +0 -0.
             files.some((file) => file.counts) && (
               <DiffStats
                 additions={sum("additions")}
@@ -117,7 +97,6 @@ export function GitSectionView({
             </>
           ) : count > 0 ? (
             <>
-              {/* The sidebar's mark for uncommitted work, in its tone. */}
               <FileDiff
                 aria-hidden
                 className={cn(
@@ -191,9 +170,6 @@ export function GitSectionView({
   );
 }
 
-// One way into the Git page: the tab's name (on its first row), what
-// it holds, a trailing figure, and the chevron that says where the row
-// leads. Without `onOpen` it only says.
 function EntryRow({
   label,
   onOpen,
@@ -245,8 +221,6 @@ function EntryRow({
   );
 }
 
-// A commit under History: whether a remote has it yet, its subject,
-// and in fixed columns its hash, age and size, so they line up.
 function CommitRow({
   label,
   commit,
@@ -290,9 +264,6 @@ function CommitRow({
   );
 }
 
-// Under the newest commits: how the branch stands against its base
-// ("5 commits ahead of origin/main, 4 behind"), and the ways to
-// the whole history and to everything the branch changes at once.
 function HistoryLine({
   behind,
   branch,
@@ -302,7 +273,6 @@ function HistoryLine({
   onBranch,
 }: {
   behind: number;
-  // `more`: more commits than the history read returned.
   branch: { base: string; own: number; more: boolean } | undefined;
   basePicker: ReactNode;
   onHistory: () => void;
@@ -357,8 +327,6 @@ function LineLink({
   );
 }
 
-// A commit's mark: the accent while it exists only here, muted once a
-// remote has it.
 function CommitDot({ local }: { local: boolean }) {
   return (
     <span
@@ -374,8 +342,6 @@ function Muted({ children }: { children: ReactNode }) {
   return <span className="text-muted-foreground">{children}</span>;
 }
 
-// What follows a row's figure, set apart by space and tone rather than
-// a separator.
 function Aside({ children }: { children: ReactNode }) {
   return <span className="ml-2 text-muted-foreground">{children}</span>;
 }

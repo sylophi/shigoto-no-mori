@@ -1,6 +1,3 @@
-// Worktrees' listing: which checkouts a project has (their identities),
-// the marks on them, and what each one's row says (its sync, changes,
-// commits and marks), the base every other area builds on.
 import { hasWorktreeData } from "@shigomori/contracts/schemas";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -55,16 +52,12 @@ import { mtimeOf } from "../entries.ts";
 
 const NO_RELATION = { behindPrimary: 0, mergedIntoPrimary: false };
 
-// A branch's own base: the branch git config names and the ref it
-// resolves to.
 type ResolvedBase = {
   readonly ref: string;
   readonly fullRef: string;
   readonly branch: string;
 };
 
-// A worktree's base among the resolved ones (measuredRefsOf): none for
-// the primary checkout and a detached HEAD.
 export const baseOf = (
   bases: ReadonlyMap<string, ResolvedBase>,
   worktree: Pick<WorktreeIdentity, "branch" | "isPrimary" | "detached">,
@@ -102,13 +95,8 @@ const identityRowOf = (
     refs,
   );
 
-// What a row's counts are read from, as one key: HEAD's commit, its
-// upstream's, the primary's, and `graph`, every remote's with the
-// shallow boundary and the grafts. No setting changes a count, so the
-// same key reads the same counts. Undefined when a commit isn't among
-// the tips (an unborn branch, an upstream outside the branches and
-// remotes), or a replacement ref is, which core.useReplaceRefs can turn
-// off.
+// Cache key for ref-derived counts. None while a replace ref exists, since
+// core.useReplaceRefs can turn replacement off.
 const countsKeyOf = (
   entry: WorktreeEntry,
   worktree: Pick<WorktreeIdentity, "isPrimary">,
@@ -152,12 +140,10 @@ const countsKeyOf = (
   };
 };
 
-// Whether counts were read in full at their key's commits. The probes
-// answer a failed read with what looks like an answer, which kept
-// would outlive the failure: a log beside them that isn't HEAD's, an
-// upstream other than the one the key saw, a relation or count that
-// wasn't read. A diverged branch's are never kept: its merge check
-// reads the merge settings and attributes.
+// Whether the counts were read in full at the key's commits: the probes answer
+// a failed read with what looks like an answer, which a cache would keep.
+// Diverged branches are not cached because their merge check depends on git
+// config and attributes.
 const readAt = (
   counts: {
     readonly sync: UpstreamSync;
@@ -191,26 +177,13 @@ export const makeListing = Effect.gen(function* () {
   const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
   const deviceFlag = config.device;
 
-  // The project's settings and its default branch, which count only
-  // once it is configured (it has one).
   const projectSettings = (project: RegisteredProject) =>
     config
       .read(Config.projectScope(project))
       .pipe(Effect.map(Config.projectSettingsOf));
 
-  // What `git worktree list` reads, read with no git: where the common
-  // dir really is, its HEAD and config, the names under `worktrees/`,
-  // and each linked worktree's gitdir, HEAD and lock, with the reftable
-  // stacks a repository in that format keeps HEAD in. A branch's commit
-  // isn't among them, and no identity carries one (a detached one's is
-  // its HEAD). Each by its content, inode and mtime: a change undone (a
-  // rebase back on its branch, a checkout and back) reads the same, but
-  // git renames a new HEAD, config or table list into place and
-  // rewrites a gitdir in place, with a later mtime. And the names by
-  // their directory's mtime too, which moves with one added and removed
-  // between two reads beside another (git drops the directory with its
-  // last). None when one can't be read, or the common dir isn't found
-  // this way.
+  // Fingerprints the files git worktree list reads (with inode and mtime so an
+  // undone change still invalidates).
   const worktreeFilesOf = (projectPath: string) =>
     Effect.gen(function* () {
       const common = yield* Git.commonDirOf(projectPath);
@@ -261,8 +234,6 @@ export const makeListing = Effect.gen(function* () {
       Effect.orElseSucceed(() => Option.none<string>()),
     );
 
-  // The shallow boundary and the grafts of a project's repository, read
-  // off its common dir. None when they can't be read this way.
   const graftsOf = (projectPath: string) =>
     Effect.gen(function* () {
       const common = yield* Git.commonDirOf(projectPath);
@@ -283,12 +254,8 @@ export const makeListing = Effect.gen(function* () {
       Effect.orElseSucceed(() => Option.none<string>()),
     );
 
-  // git's last `worktree list` of each project and the files it was read
-  // from, answered again while they say the same. Kept only when they
-  // read the same before git ran and after: a change git saw as it ran,
-  // which they could read as undone later, is asked of git again. One
-  // that comes and goes within the run and leaves them as they were (a
-  // lock, a project's only linked worktree) goes unseen.
+  // Cache only when the fingerprint matches before and after git runs to avoid
+  // concurrent races.
   const lastListed = new Map<
     string,
     { readonly files: string; readonly entries: ReadonlyArray<WorktreeEntry> }
@@ -313,7 +280,6 @@ export const makeListing = Effect.gen(function* () {
     return entries;
   });
 
-  // Each checkout with the entry git listed it as.
   const checkoutsOf = Effect.fn(function* (project: RegisteredProject) {
     const entries = yield* listWorktrees(project.path);
     const bases = yield* layout.managedBases(project);
@@ -327,7 +293,6 @@ export const makeListing = Effect.gen(function* () {
       if (entry.bare) continue;
       const isPrimary = entry.path === primaryPath;
       const isExternal = !isManagedPath(entry.path, bases);
-      // The primary keeps its folder's name.
       const name =
         isExternal && !isPrimary && (yield* codexNames)
           ? externalWorktreeName(path, entry.path, project.path)
@@ -356,8 +321,6 @@ export const makeListing = Effect.gen(function* () {
     return (yield* checkoutsOf(project)).map(({ worktree }) => worktree);
   });
 
-  // The project's primary ref, the default-branch setting honored, and
-  // its remotes alongside.
   const primaryRefOf = Effect.fn(function* (project: RegisteredProject) {
     const [remotes, { settings, defaultBranch }] = yield* Effect.all(
       [git.listRemotes(project.path), projectSettings(project)],
@@ -368,9 +331,6 @@ export const makeListing = Effect.gen(function* () {
       () => "",
     );
     const primaryRef = shortRefName(fullRef);
-    // The ref's local branch: "main" for "origin/main", and for a remote
-    // ref whose remote is gone, its name past the first segment. So the
-    // branch equals the ref exactly when the ref is a local branch.
     const primaryBranch = fullRef.startsWith("refs/remotes/")
       ? (splitRemoteRef(primaryRef, remotes)?.branch ??
         primaryRef.slice(primaryRef.indexOf("/") + 1))
@@ -384,11 +344,6 @@ export const makeListing = Effect.gen(function* () {
     };
   });
 
-  // The primary ref, and the bases of the branches `worktrees` have out
-  // (every branch's without them), each resolved to its ref. None is
-  // kept that doesn't resolve or is the primary branch, which a branch
-  // without one is measured against anyway. The refs are read only when
-  // one has a base.
   const measuredRefsOf = Effect.fn(function* (
     project: RegisteredProject,
     worktrees?: ReadonlyArray<Pick<WorktreeIdentity, "branch">>,
@@ -422,10 +377,8 @@ export const makeListing = Effect.gen(function* () {
     return { ...primary, bases };
   });
 
-  // The marks, with any worktree shelved the shelf's snapshots, and with
-  // the idle shelf on the unshelve times, read before the probes: a
-  // snapshot taken after a row's probes started must not be compared
-  // against them, and an unshelve after them wins over the idle shelf.
+  // Read marks and snapshots before probes so a concurrent shelve or unshelve
+  // wins over stale probe results.
   const marks = Effect.gen(function* () {
     const [shelved, autoPull, agentSessions, idleAfter] = yield* Effect.all(
       [
@@ -462,8 +415,6 @@ export const makeListing = Effect.gen(function* () {
     };
   });
 
-  // What every row of one project is built against, read once.
-  // `worktrees` narrows the bases read to theirs.
   const contextOf = Effect.fn(function* (
     project: RegisteredProject,
     marked: Effect.Success<typeof marks>,
@@ -477,9 +428,6 @@ export const makeListing = Effect.gen(function* () {
   });
   type RowContext = Effect.Success<ReturnType<typeof contextOf>>;
 
-  // The mtime of a file in a linked worktree's admin dir, epoch ms. 0
-  // for the primary checkout, whose .git is a directory, and when there
-  // is none to read.
   const adminMtime = (worktreePath: string, ...file: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const admin = yield* git.adminDirOf(worktreePath);
@@ -488,19 +436,13 @@ export const makeListing = Effect.gen(function* () {
       return Math.max(mtimeOf(info), 0);
     }).pipe(Effect.orElseSucceed(() => 0));
 
-  // When the linked worktree was added: its commondir file, which `git
-  // worktree add` writes once.
+  // commondir is written once by git worktree add.
   const createdAtOf = (worktreePath: string) =>
     adminMtime(worktreePath, "commondir");
 
-  // When HEAD last moved: its HEAD reflog, which every commit, checkout,
-  // rebase and reset appends to.
   const headMovedAt = (worktreePath: string) =>
     adminMtime(worktreePath, "logs", "HEAD");
 
-  // The branch a rebase replays in a detached checkout, read off its
-  // files with no git: the primary's git dir is its .git, a linked
-  // one's the admin dir its .git names. Null when none is under way.
   const rebasingOf = (worktree: WorktreeIdentity) =>
     worktree.detached
       ? git
@@ -519,8 +461,6 @@ export const makeListing = Effect.gen(function* () {
       ? data.description(worktree.projectId, worktree.id)
       : Effect.succeed(WorktreeData.NO_DESCRIPTION);
 
-  // How the branch sits against the primary, with how far behind
-  // measured against its own base when it has one.
   const relationOf = (worktree: WorktreeIdentity, context: RowContext) => {
     if (context.primaryRef === "" || worktree.isPrimary || worktree.detached)
       return Effect.succeedSome(NO_RELATION);
@@ -545,8 +485,6 @@ export const makeListing = Effect.gen(function* () {
     );
   };
 
-  // What of a row only its refs decide: how it sits against its
-  // upstream, the primary, its own base and every remote.
   const countsOf = (worktree: WorktreeIdentity, context: RowContext) =>
     Effect.all(
       {
@@ -558,7 +496,6 @@ export const makeListing = Effect.gen(function* () {
     );
   type Counts = Effect.Success<ReturnType<typeof countsOf>>;
 
-  // A row, and when its probes started, which the shelf compares at.
   const probe = (
     worktree: WorktreeIdentity,
     context: RowContext,
@@ -617,7 +554,6 @@ export const makeListing = Effect.gen(function* () {
         detached: worktree.detached,
         ...nonEmpty("rebasing", probes.rebasing ?? ""),
         shelved: isShelved(worktree, context.shelved),
-        // Unlike the shelf, any checkout can follow its upstream.
         autoPull: context.autoPull.has(worktree.id),
         agentWorking: isAgentWorking(worktree, context),
         agentSessions: sessionsOf(worktree, context),
@@ -629,18 +565,8 @@ export const makeListing = Effect.gen(function* () {
     });
   type Probed = Effect.Success<ReturnType<typeof probe>>;
 
-  // Settles every row of one listing against the shelf its marks read,
-  // in one transaction: a shelved row without a snapshot gets one, a
-  // shelved row worked in since comes back unshelved, and a row the idle
-  // shelf takes goes on the shelf with its snapshot. A row whose status
-  // failed is left alone. The listing read the marks before its probes
-  // and acts after them, so each write checks again: a shelve or
-  // unshelve in between (which drops the snapshot) wins over the
-  // listing's stale view. An idle shelve lands only while the worktree
-  // is still unmarked and hasn't been unshelved since the listing read
-  // the unshelve times, a seed only while the worktree is still marked
-  // and has none, and a retire only while the snapshot is the one
-  // compared against. A retire counts as an unshelve.
+  // Each write re-checks pre-probe state so concurrent shelve or unshelve
+  // actions win.
   const settle = (
     probed: ReadonlyArray<Probed>,
     marked: Pick<
@@ -726,15 +652,9 @@ export const makeListing = Effect.gen(function* () {
           ? row
           : Object.assign({}, row, { shelved });
       });
-    }).pipe(
-      // A failed write changes no row: the next listing tries again.
-      Effect.catchTags({ SqlError: () => Effect.succeed(rows) }),
-    );
+    }).pipe(Effect.catchTags({ SqlError: () => Effect.succeed(rows) }));
   };
 
-  // Each project's last listing's counts by worktree path, under the key
-  // read before their probes: a ref that moved while they ran reads a
-  // new key next time. A row the listing no longer has drops out.
   const keptCounts = new Map<
     string,
     ReadonlyMap<string, { readonly key: string; readonly counts: Counts }>
@@ -757,8 +677,8 @@ export const makeListing = Effect.gen(function* () {
     const entries = new Map(
       found.map(({ worktree, entry }) => [worktree.path, entry]),
     );
-    // A worktree's own config can give its branch another upstream than
-    // the tips read, so with it on (or unread) nothing is kept.
+    // Disable caching when extensions.worktreeConfig is on because per-worktree
+    // config can override upstreams.
     const graph = Option.flatMap(
       Option.filter(tips, () => Option.exists(worktreeConfig, (on) => !on)),
       (all) =>
@@ -834,9 +754,6 @@ export const makeListing = Effect.gen(function* () {
     return settled ?? probed.row;
   });
 
-  // The project's primary ref and each branch's own base as the
-  // identity rows carry them, asked for or not. `worktrees` narrows the
-  // bases read to theirs.
   const refsOf = (
     project: RegisteredProject,
     withPrimaryRef: boolean,

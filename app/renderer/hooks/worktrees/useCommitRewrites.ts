@@ -8,10 +8,8 @@ import {
 } from "@shigomori/ui/lib/commitRewrite.ts";
 import type { CommitRewrite } from "@shigomori/ui/lib/commitRewrite.ts";
 
-// What each of `commits` (newest first, from HEAD) allows, with the
-// branch's merges from its history read. Nothing while a merge, rebase
-// or squash waits on the user: git would refuse, or worse, go along.
-// Nothing either on a peer that takes no commands from here.
+// Nothing while a merge, rebase or squash waits on the user: git would
+// refuse, or worse, go along.
 export function useCommitRewrites(
   worktree: Worktree,
   commits: readonly CommitSummary[],
@@ -20,7 +18,6 @@ export function useCommitRewrites(
   const { data: operation } = useWorktreeOperation(worktree);
   const { canCommand } = useCommandAccess();
   const merges = new Map(history?.merges.map((m) => [m.hash, m.firstParent]));
-  // The uncut history's own list sits on where the branch left its base.
   const below =
     commits === history?.commits && !history.more
       ? history.base?.hash

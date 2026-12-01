@@ -1,4 +1,3 @@
-// The folders a browse lists, for the fs handlers.
 import { access, readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { callFailureOf } from "@shigomori/contracts/errors";
@@ -15,8 +14,6 @@ async function listDirectory(path: string) {
   const dirs = entries.filter(
     (e) => e.isDirectory() && !e.name.startsWith("."),
   );
-  // Async check in parallel beats `existsSync` per entry: same logic,
-  // doesn't block the event loop on slow filesystems.
   const checked = await Promise.all(
     dirs.map(async (e) => {
       try {
@@ -56,8 +53,8 @@ async function listDrives() {
   };
 }
 
-// The folders in `path`, its failure as it crosses a wire. Windows has a
-// root per drive, so a browse up from one lists them all under "/".
+// Windows has a root per drive, so a browse up from one lists them all under
+// "/".
 export const listFolder = (path: string) =>
   Effect.tryPromise({
     try: () =>
@@ -69,11 +66,9 @@ export const listFolder = (path: string) =>
     catch: callFailureOf,
   });
 
-// A line of a Mac's `mount`: `<what> on <where> (<options>)`.
 const MOUNT_LINE = / on (.+) \(([^()]*)\)$/;
 
-// The volumes under /Volumes that Finder lists: not the ones it hides,
-// like Recovery (`nobrowse`).
+// Not the ones Finder hides, like Recovery (nobrowse).
 const macVolumes = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const output = yield* spawner.string(ChildProcess.make("mount"));
@@ -86,9 +81,8 @@ const macVolumes = Effect.gen(function* () {
   });
 });
 
-// Where a Linux desktop mounts what a person plugs in. A mount point in
-// /proc/self/mounts writes a space (or a tab, a newline, a backslash)
-// as an octal escape.
+// /proc/self/mounts writes a space, tab, newline or backslash as an octal
+// escape.
 const linuxVolumes = Effect.tryPromise(() =>
   readFile("/proc/self/mounts", "utf8"),
 ).pipe(
@@ -105,9 +99,8 @@ const linuxVolumes = Effect.tryPromise(() =>
   ),
 );
 
-// The volumes a browse offers to jump to, its failure as it crosses a
-// wire. Windows's are its drives but the home's, as a Mac's boot volume
-// isn't among its mounts under /Volumes.
+// Windows leaves out the home's drive, as a Mac's boot volume isn't among its
+// mounts under /Volumes.
 export const listVolumes = byPlatform({
   darwin: macVolumes,
   linux: linuxVolumes,

@@ -1,23 +1,3 @@
-// The `+` and `…` a project header wears, for a group that may span
-// several devices: this machine's checkout with the peers' merged into
-// it, or the peers' alone. Every member is a (device, project) pair
-// with the api its actions run over, and each action mounts under a
-// member's scope so quick create, the form and every menu page land on
-// the right device with no remote-awareness of their own.
-//
-// The `+` creates instantly, on the group's designated device
-// (useQuickCreateDeviceId, picked on the Configure page) when it is
-// live, else the first live member, this machine first. The `…` is one
-// action list however many devices the group spans: its create pair
-// follows the `+`, and the pages open for this machine's copy (the
-// `+`'s device on a header with no local checkout). Every page carries
-// a device tab bar (ProjectDevicePage), so the menu offers no device
-// choice of its own, save for the entries with no page to make the
-// choice on, which open a submenu naming devices instead: Unregister
-// and Delete from disk, on a group spanning devices, name each member,
-// and Add to device names the machines that don't hold the repo yet
-// (AddToDeviceSubmenu). A member with no session gets no actions, the
-// same as a missing local project.
 import { useState } from "react";
 import {
   DropdownMenuItem,
@@ -54,20 +34,12 @@ export interface GroupMember {
   deviceLabel: string;
   deviceIcon: DeviceIcon;
   project: Project;
-  // Undefined while the device has no session (a peer that is asleep),
-  // or while it has not granted this device control: either way its
-  // actions would only be refused.
   api: HostApi | undefined;
   isThisDevice: boolean;
 }
 
 export type LiveMember = GroupMember & { api: HostApi };
 
-// The group as the actions see it: this machine's checkout first when
-// there is one, then every peer's with the api its session provides,
-// where that peer lets this device command it (the same reading the
-// new-worktree picker uses, and until its session reports the peer is
-// assumed granted rather than flashing actions in and out).
 function useGroupMembers(
   peers: readonly RemoteProjectMember[],
   localProject: Project | undefined,
@@ -98,12 +70,8 @@ function useGroupMembers(
   ];
 }
 
-// Whose icon a peer-only project shows: the repo's own, read from the
-// first live member (projects:icon sits on the ungated read surface, so
-// a read-only peer serves it). When every member is asleep the row
-// keeps reading the member that last served it, because that is the
-// key the cached icon lives under. A group that never had a live member
-// reads its first. Undefined for a local project, which reads its own.
+// Keep the last live device id while peers sleep so the cached icon query key
+// stays stable.
 function useIconMember(
   group: readonly GroupMember[],
   local: boolean,
@@ -111,7 +79,6 @@ function useIconMember(
   const live = local
     ? undefined
     : group.find((member) => member.api !== undefined);
-  // Kept by device id: the members are rebuilt every render.
   const [lastLiveId, setLastLiveId] = useState(live?.deviceId);
   if (live !== undefined && live.deviceId !== lastLiveId) {
     setLastLiveId(live.deviceId);
@@ -127,9 +94,6 @@ export interface ProjectGroupIcon {
   deviceId: string | undefined;
 }
 
-// A project row's group (useGroupMembers) and the checkout its icon is
-// read from (useIconMember), as the tree's header, the home page's
-// tile and the inbox's create menu all draw it.
 export function useProjectGroup({
   project,
   local,
@@ -153,11 +117,6 @@ export function useProjectGroup({
   };
 }
 
-// Where the group's quick create lands, as quickCreateTarget lands
-// one: the pick (useQuickCreateDeviceId) or the first live member
-// whose checkout's folder is there (this machine leads the list when
-// it is one). Shared by the `+` and the inbox's New worktree menu, so
-// the two land on the same device.
 export function useGroupCreator(
   members: readonly GroupMember[],
   identity: string | null | undefined,
@@ -174,23 +133,15 @@ export function useGroupCreator(
 
 interface ProjectGroupActionsProps {
   name: string;
-  // The group's repo identity, which the designation is keyed by.
   identity: string | null | undefined;
-  // The group's key (projectGroupKey), which its pin and folder are
-  // kept by.
   groupKey: string;
   pinned: boolean;
-  // Its folder, and the ones it can move to.
   folder: string | null;
   folders: readonly string[];
   members: readonly GroupMember[];
   isHovered: boolean;
-  // The `…` trigger, so the header's right-click can pop the same menu.
   triggerRef: React.RefObject<HTMLButtonElement | null>;
-  // Set while the header's project is missing and can be located.
   onLocate?: () => void;
-  // Offers the project's worktree sort, which the toolbar holds for a
-  // project stepped into (the inline list's headers).
   sortsWorktrees?: boolean;
 }
 
@@ -209,10 +160,7 @@ export function ProjectGroupActions({
 }: ProjectGroupActionsProps) {
   const creator = useGroupCreator(members, identity);
   const setPinned = useSetProjectPinned(groupKey);
-  // Whose copy the pages open for (and, on a group of one, the remove
-  // acts on): this machine's, or the `+`'s device on a header with no local checkout.
   const primary = members.find((member) => member.isThisDevice) ?? creator;
-  // One arm for the whole menu, keyed by device in the submenus.
   const { removeArm, onOpenChange } = useProjectMenuRemoveArm();
   const spansDevices = members.length > 1;
   if (primary === undefined) return null;
@@ -294,13 +242,6 @@ export function ProjectGroupActions({
   );
 }
 
-// Unregister and Delete from disk are the entries with no page to pick
-// a device on, so on a header spanning devices each opens onto the pick
-// itself: every member by name, each a two-step remove of that device's
-// copy. A member with no session stays listed but inert, so the list
-// always matches the header's badges, which already say it is away.
-// Leaving the submenu drops a half-confirmed remove, the same as
-// closing the menu.
 function RemoveSubmenu({
   members,
   removeArm,

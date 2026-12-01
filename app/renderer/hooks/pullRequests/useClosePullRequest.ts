@@ -20,9 +20,8 @@ export function useClosePullRequest() {
     mutationKey: pullRequestMutationKey(keys),
     mutationFn: ({ projectId, number, comment }) =>
       api.run(api.githubCli.closePullRequest({ projectId, number, comment })),
-    // Written after, not ahead: a closed PR swaps the merge box (and the
-    // dialog in it) for the cleanup one, which would take a failure's
-    // banner with it.
+    // Written after, not ahead: a closed PR swaps the merge box for the
+    // cleanup one, which would take a failure's banner with it.
     onSuccess: (_data, { projectId, branch }) => {
       const key = keys.worktreePullRequest(projectId, branch);
       const prev = qc.getQueryData<PullRequestDetail | null>(key);

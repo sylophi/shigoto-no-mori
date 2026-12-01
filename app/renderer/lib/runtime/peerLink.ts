@@ -1,23 +1,13 @@
-// A peer's host over the hub hop: its calls through hub:invokePeer, its
-// views through hub:watchPeer and its pushes out of hub:peerPush, on the
-// link to the side that holds the peer's session (the shell in a window,
-// the tab itself in the web client). Nothing here dials: sessions are
-// supervised desired state owned by the direct keeper
-// (shared/hub/directKeeper.ts), so a call that lands on no session
-// rejects, and a push needs only the session the keeper already holds.
-// A refusal it answers names the peer (refusalNamed), which the peer
-// itself never sends, so a toast can say which device said no. What
-// the peer answers, views and pushes comes decoded already: the side
-// that holds the session reads it with this build's schemas (its
-// device link's RPC client), so nothing here decodes it again.
+// Nothing here dials: a call that lands on no session rejects. A refusal
+// is named for the peer, which the peer itself never sends. What the
+// peer answers comes decoded already by the side holding the session.
 import { refusalNamed } from "@shigomori/contracts/errors";
 import type { HubPeerPush } from "@shigomori/contracts/modules/hub";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import type { Link } from "@shared/ipc/transport";
 
-// The input is left out when there is none, so a void contract input
-// crosses the bridge as an absent field.
+// A void contract input crosses the bridge as an absent field.
 const hop = (deviceId: string, channel: string, input: unknown) =>
   input === undefined ? { deviceId, channel } : { deviceId, channel, input };
 

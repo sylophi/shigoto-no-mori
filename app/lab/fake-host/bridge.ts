@@ -1,13 +1,5 @@
-// The fake host's page api: the same surface the desktop builds,
-// served entirely from fixtures.ts. The real renderer
-// boots on top of it unmodified: startRemoteDeviceSync, HostScope, the
-// sidebar tree and every remote view all derive from these answers
-// exactly as they would from a live device hub. Channels no fixture
-// handler covers fall back to schema-derived stubs (fabricated arms
-// allowed: this is a design tool, not a product surface).
-//
-// window.fakeHost carries the posing controls: flip a peer's presence,
-// change the socket phase, navigate the memory router.
+// The fake host's page api, served from fixtures.ts. Channels no fixture
+// handler covers fall back to schema-derived stubs.
 import { normalizeRemoteUrl } from "@shigomori/contracts/predicates/remoteUrl";
 import {
   errorMessageOf,
@@ -172,15 +164,13 @@ import { devicePaths } from "@shigomori/ui/lib/devicePaths.ts";
 import { villagerHandlersFor } from "./villagerData";
 import { storedClientConfig } from "./pose";
 
-// The launch row's tools that run in a terminal.
 const FAKE_TERMINAL_TOOLS: ReadonlySet<string> = new Set([
   "app:claude-code",
   "app:neovim",
   "app:lazygit",
 ]);
 
-// A worktree id the contracts accept (12 hex), the same for the same
-// seed: FNV-1a over it, twice with different offsets for 48 bits.
+// A contracts-valid worktree id (12 hex), stable per seed.
 function worktreeIdOf(seed: string): string {
   const half = (offset: number) => {
     let hash = offset;
@@ -192,12 +182,8 @@ function worktreeIdOf(seed: string): string {
   return half(2166136261) + half(84696351);
 }
 
-// A fixture table: a handler for each channel it answers, typed by the
-// contracts. A channel the table leaves out falls back to a
-// schema-derived stub.
 export type FixtureHandlers = Partial<ChannelHandlers<AllContractModule>>;
 
-// The posing controls on window.fakeHost.
 interface FakeHostControls {
   setPeer(deviceId: string, state: "connected" | "online" | "offline"): void;
   setSocket(phase: HubStatus["socket"]): void;
@@ -209,26 +195,16 @@ interface FakeHostControls {
     options?: {
       projectId?: string;
       changedCount?: number;
-      // Any other row fields, for posing a git state (`detached`,
-      // `hasUpstream`, `behind`, …) on an added or an existing row.
       fields?: Partial<Worktree>;
     },
   ): void;
   emitClient: FixtureWire["emit"];
   emitHost: FixtureWire["emit"];
-  // The patch a commit, branch, stash or pull request diff opened from
-  // now on reads, in place of FAKE_DIFF: one git printed for a
-  // repository of the caller's.
   setPatch(patch: string): void;
-  // Every answer from now on comes this many milliseconds late, for
-  // what a screen shows while it waits on its host.
   setLatency(ms: number): void;
-  // Set by boot.tsx once the memory router is up.
   navigate?: (to: string) => void;
 }
 
-// Present only once the fake host bridge is installed, so the renderer
-// cannot lean on them.
 declare global {
   interface Window {
     fakeHost?: FakeHostControls;
@@ -237,9 +213,6 @@ declare global {
 
 type FixtureWire = {
   link: Link;
-  // A call's answer, for the hub hop's fixture (hub:invokePeer), after
-  // which `touch` has the wire's views read again, as a call over its
-  // link does.
   answer: (
     channel: string,
     input: unknown,
@@ -249,14 +222,9 @@ type FixtureWire = {
   emit: (channel: string, payload: unknown) => void;
 };
 
-// Handlers are built from the wire's own emitter, so a fixture that
-// streams (the pull's progress frames) broadcasts on the wire it
-// answers on.
 function createFixtureWire(
   scope: ContractScope,
   handlersFor: (emit: FixtureWire["emit"]) => FixtureHandlers,
-  // A view the wire serves itself (the hub hop's), in place of the one
-  // emulated below.
   ownView?: (
     channel: string,
     input: unknown,
@@ -264,7 +232,6 @@ function createFixtureWire(
 ): FixtureWire {
   const fanOut = pushFanOut();
   const index = invokeIndexFor(scope, true);
-  // Every push on the wire, whatever its channel, for the views.
   const moved = new Set<() => void>();
   const touch = () => {
     for (const listener of moved) listener();
@@ -273,9 +240,8 @@ function createFixtureWire(
     fanOut.emit(channel, payload);
     touch();
   };
-  // Read by channel name off the wire, which loses the link between a
-  // channel and its input type. The parse below restores it. A handler
-  // that takes a while hears its call's interruption on the signal.
+  // Indexed by channel name, which loses the input type. The parse below
+  // restores it.
   const handlers = handlersFor(emit) as Record<
     string,
     ((input: unknown, signal?: AbortSignal) => unknown) | undefined
@@ -292,12 +258,8 @@ function createFixtureWire(
     if (fakeLatency > 0) await sleep(fakeLatency);
     const handler = handlers[channel];
     if (handler !== undefined) {
-      // Parsed the way the real registrar parses it, so a handler sees
-      // the contract's shape and a bad fixture call fails. The answer is
-      // copied the way the real wire's serializing copies it, so
-      // handlers can hand back the fixture world's own rows and change
-      // them in place later: a cached answer that is the same object as
-      // the next one would never look changed.
+      // Copied as the real wire's serializing does: a cached answer that is the
+      // same object as the next one would never look changed.
       return structuredClone(
         await handler(Schema.decodeUnknownSync(inputOf(call))(input), signal),
       );
@@ -309,12 +271,8 @@ function createFixtureWire(
     return stub;
   };
   return {
-    // The lab's own fixtures, local and peer alike, read as given. What
-    // a fixture rejects with (a posed contract error) is the call's
-    // failure as it is.
     link: {
-      // A call may move the fixture world the way a host's store write
-      // does, so the views read again after it.
+      // A call may move the fixture world, so the views read again after it.
       call: (channel, input) =>
         Effect.callback<unknown, unknown>((resume, signal) => {
           answer(channel, input, signal).then(
@@ -325,11 +283,6 @@ function createFixtureWire(
             (error: unknown) => resume(Effect.fail(error)),
           );
         }),
-      // A host view (host/lib/Views.ts) reads again on what moved: its
-      // own fixture, else its request form (`worktrees:watchChangeStatus`
-      // reads `worktrees:changeStatus`), else the module's list (or its
-      // settings' read), on any push or call on the wire, sent on when
-      // it changed.
       view: (channel, input) => {
         const own = ownView?.(channel, input);
         if (own !== undefined) return own;
@@ -376,11 +329,6 @@ function createFixtureWire(
   };
 }
 
-// ---- per-device host fixtures ----
-
-// One device's copy of the shared settings, in memory, over the real
-// copy rule, so a pick made in the fake host stamps, announces and converges
-// the way it does between machines.
 function sharedSettingsHandlersFor(
   deviceId: string,
   emit: FixtureWire["emit"],
@@ -405,12 +353,8 @@ function sharedSettingsHandlersFor(
   } satisfies FixtureHandlers;
 }
 
-// A Windows PC's disk (?windows=), its home on a drive.
 const onWindows = (disk: FakeDisk) => isWindowsPath(disk.home);
 
-// A typed path as the device's disk spells it: `~` expanded against
-// that device's home, trailing separators dropped but a root's. A
-// Windows PC's reads `\` as `/`, as its host does.
 function resolveOnDisk(disk: FakeDisk, typed: string): string {
   return normalizeForSubmit(
     expandHome(disk.home, devicePaths(disk.home).read(typed)),
@@ -424,9 +368,6 @@ function isRepoOnDisk(disk: FakeDisk, path: string): boolean {
   );
 }
 
-// What registering a checkout does to the fixture world: the project
-// joins the device's list with a primary worktree on main, so the add
-// flow has somewhere to land and the sidebar shows it.
 function registerProject(
   disk: FakeDisk,
   forest: DeviceForest,
@@ -469,14 +410,10 @@ function hostHandlersFor(
 ): FixtureHandlers {
   const disk = fakeDisks[forest.deviceId] ?? { home: "/Users/rin", dirs: {} };
   mirrorWires.set(forest.deviceId, emit);
-  // The worktree data files, seeded from the fixtures and mutated by
-  // worktreeData:patchPorts so adding and removing ports shows its
-  // outcome.
   const worktreeData = new Map<string, ShigomoriWorktreeData>(
     Object.entries(fakeCustomPorts).map(([id, ports]) => [id, { ports }]),
   );
   const allWorktrees = () => Object.values(forest.worktrees).flat();
-  // Claude Code's hooks in, Codex's waiting on a fresh install.
   let agentHarnesses = fakeAgentHarnesses(disk.home);
   let shellStatus = onWindows(disk)
     ? fakeWindowsShellStatus(disk.home)
@@ -484,7 +421,6 @@ function hostHandlersFor(
   const findWorktree = (worktreeId: string) =>
     allWorktrees().find((worktree) => worktree.id === worktreeId);
   const changes = createFakeChanges(findWorktree);
-  // One more posed terminal in the worktree.
   const openFakeTerminal = (projectId: string, worktreeId: string) => {
     const terminalId = `t-${Date.now().toString(36)}`;
     fakeOpenTerminals[forest.deviceId] = [
@@ -500,8 +436,6 @@ function hostHandlersFor(
     ];
     return terminalId;
   };
-  // A sync's handler. Cancelled in its beat, it leaves the worktree as
-  // it was.
   const syncAfter =
     (move: (worktree: FakeWorktree) => void) =>
     async (
@@ -521,10 +455,6 @@ function hostHandlersFor(
       .filter((worktree) => !worktree.isPrimary && !worktree.detached)
       .map((worktree) => worktree.branch),
   ];
-  // Stands in for the restart into the staged build: the device says
-  // it is restarting, then a peer drops off and comes back a few seconds
-  // later running it. This window's own device stays restarting, where
-  // the real window would close.
   const updaterState = (): UpdaterState => {
     const updating = updatingDevices.has(forest.deviceId);
     return stagedUpdates.has(forest.deviceId)
@@ -554,7 +484,6 @@ function hostHandlersFor(
       stagedUpdates.delete(deviceId);
       updatingDevices.delete(deviceId);
       updatedDevices.add(deviceId);
-      // It restarted into this device's release.
       outdatedPeers.delete(deviceId);
       coreOutdatedPeers.delete(deviceId);
       window.fakeHost?.setPeer(deviceId, presence);
@@ -579,10 +508,6 @@ function hostHandlersFor(
     "projects:list": () => forest.projects,
     "projects:add": ({ path }) =>
       registerProject(disk, forest, resolveOnDisk(disk, path)),
-    // Takes a moment, as a clone of a large repo does, reporting each
-    // step as git would, so the cloning stage is seen. An interrupted
-    // call (the dialog's Cancel) stops it with nothing made, as the
-    // host's git does.
     "projects:clone": async (
       { url, parentDir, name },
       signal?: AbortSignal,
@@ -625,7 +550,6 @@ function hostHandlersFor(
         )?.[0] ?? `remote:${normalizeRemoteUrl(url)}`;
       return registerProject(disk, forest, `${parent}/${folder}`, identity);
     },
-    // Quick, as a new repository is, but long enough to see the stage.
     "projects:create": async ({ parentDir, name }) => {
       await sleep(600);
       const parent = resolveOnDisk(disk, parentDir);
@@ -637,8 +561,6 @@ function hostHandlersFor(
       entries.push({ name, isGitRepo: true });
       return registerProject(disk, forest, `${parent}/${name}`);
     },
-    // Points the project at a repo on the fake disk, the primary row
-    // with it, so a missing project (?missing=1) comes back.
     "projects:relocate": ({ id, path }) => {
       const resolved = resolveOnDisk(disk, path);
       if (!isRepoOnDisk(disk, resolved)) {
@@ -652,8 +574,8 @@ function hostHandlersFor(
       const before = forest.projects[at];
       if (before === undefined)
         throw new UnknownProjectError({ projectId: id });
-      // New objects, not edits: the query cache holds the old ones, and
-      // an edit in place would read to it as nothing changed.
+      // New objects: the query cache holds the old ones, and an edit in place
+      // would read as nothing changed.
       const project = {
         ...before,
         name: resolved.slice(resolved.lastIndexOf("/") + 1),
@@ -673,12 +595,8 @@ function hostHandlersFor(
       }
       return project;
     },
-    // Any image a description names on a remote's host, as a swatch.
     "projects:remoteImage": () =>
       `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120"><rect width="320" height="120" rx="12" fill="#7fb069"/></svg>')}`,
-    // Takes a moment, reporting its bytes, as a clone does, and lands
-    // where the other device keeps it, the two homes swapped, as the
-    // host's default does.
     "projects:cloneFromDevice": async ({ deviceId, projectId, parentDir }) => {
       const totalBytes = 186_000_000;
       for (let tick = 0; tick <= 40; tick += 1) {
@@ -759,13 +677,8 @@ function hostHandlersFor(
       remote: ["origin/main"],
     }),
     "projects:pickWorktreeName": () => "tender-tanuki",
-    // No fixture repo has an icon, so every project wears the app's
-    // letter tile, as the scenes draw it.
     "projects:icon": () => null,
     "worktrees:list": ({ projectId }) => forest.worktrees[projectId] ?? [],
-    // The host plans by the folders on disk, the lab by the preview's
-    // path math over its fixture data dir, a path in place when it reads
-    // the same.
     "worktrees:relocationPlan": ({ projectId, layout, customPath }) => {
       const project = forest.projects.find(({ id }) => id === projectId);
       if (project === undefined) return [];
@@ -810,7 +723,6 @@ function hostHandlersFor(
         worktree.agentSessions?.some((s) => s.state === "working") ?? false;
       return worktree;
     },
-    // Any name is a branch here, its remote prefix dropped.
     "worktrees:setBase": ({ worktreeId, base }) => {
       const worktree = findWorktree(worktreeId);
       if (!worktree) throw new Error("Unknown worktree");
@@ -824,7 +736,6 @@ function hostHandlersFor(
     "worktrees:resumeAgent": ({ projectId, worktreeId }) => ({
       terminalId: openFakeTerminal(projectId, worktreeId),
     }),
-    // An open PR takes the edit instead, as on the real host.
     "worktrees:describe": ({ worktreeId, title, description }) => {
       const worktree = findWorktree(worktreeId);
       if (!worktree) throw new Error("Unknown worktree");
@@ -867,17 +778,12 @@ function hostHandlersFor(
       (forest.worktrees[projectId] ??= []).push(created);
       return { worktree: created };
     },
-    // Removing really removes, so the row goes and its villager, if it
-    // has one, moves out.
     "worktrees:delete": ({ projectId, worktreeId }) => {
       forest.worktrees[projectId] = (forest.worktrees[projectId] ?? []).filter(
         (w) => w.id !== worktreeId,
       );
       return { ok: true };
     },
-    // The stack cleanup takes the merged layers' worktrees the way the
-    // page reads them: those of the stack's merged PRs, this device's
-    // rows. With none, it refuses as the engine does.
     "worktrees:deleteStack": ({ projectId, worktreeId }) => {
       const rows = forest.worktrees[projectId] ?? [];
       const own = rows.find((w) => w.id === worktreeId);
@@ -899,9 +805,6 @@ function hostHandlersFor(
       forest.worktrees[projectId] = rows.filter((w) => !removed.includes(w.id));
       return { ok: true, removed };
     },
-    // A rename moves the folder, so the row comes back under a new id,
-    // as the host's does, and what the fixtures keep by the old id
-    // stays there.
     "worktrees:rename": ({ projectId, worktreeId, name }) => {
       const rows = forest.worktrees[projectId] ?? [];
       const row = rows.find((w) => w.id === worktreeId);
@@ -913,7 +816,6 @@ function hostHandlersFor(
       }
       const renamed = {
         ...row,
-        // An id of the new path, as the host's is.
         id: worktreeIdOf(`${worktreeId}/${name}`),
         name,
         path: `${row.path.slice(0, row.path.lastIndexOf("/"))}/${name}`,
@@ -929,16 +831,11 @@ function hostHandlersFor(
       changes.fileDiff(worktreeId, paths),
     "worktrees:readFile": ({ path }) => fakeFile(path),
     "worktrees:readBlob": ({ oid }) => fakeBlob(oid),
-    // The working tree is kept per worktree (changesFixtures.ts), so
-    // committing and discarding show their outcome, and a commit leaves
-    // something to push.
     "worktrees:changeStatus": ({ worktreeId }) => changes.status(worktreeId),
     "worktrees:commit": ({ worktreeId, summary, paths, hunks, amend }) =>
       changes.commit(worktreeId, { summary, paths, hunks, amend }),
     "worktrees:discardChanges": ({ worktreeId, paths }) =>
       changes.discard(worktreeId, paths),
-    // The sync verbs move the counts the way the real ones would, after
-    // a beat so their pending state shows.
     "worktrees:push": syncAfter(pushed),
     "worktrees:publish": syncAfter((w) => {
       w.hasUpstream = true;
@@ -947,16 +844,11 @@ function hostHandlersFor(
     "worktrees:pull": syncAfter((w) => {
       w.behind = 0;
     }),
-    // Taking both sides and either side winning all leave the branch
-    // even with its upstream.
     "worktrees:pullAndPush": syncAfter(evened),
     "worktrees:pushForce": syncAfter(evened),
     "worktrees:overwrite": syncAfter(evened),
     "worktrees:commitDiff": () => fakePatch,
     "worktrees:branchDiff": () => fakePatch,
-    // The Git timeline's reads: the row's own commits, from a fork on
-    // the primary branch for any worktree but the primary, one stash on
-    // happy-hummingbird, nothing stopped, and a hunk per picked file.
     "worktrees:watchBranchHistory": ({ worktreeId }) => {
       const w = findWorktree(worktreeId);
       return {
@@ -986,7 +878,6 @@ function hostHandlersFor(
     }),
     "worktrees:watchFileHunks": ({ worktreeId, path }) =>
       changes.hunks(worktreeId, path),
-    // For an amend's prefill: the subject the row carries, no body.
     "worktrees:commitMessage": ({ worktreeId, hash }) => ({
       summary:
         findWorktree(worktreeId)?.recentCommits.find((c) => c.hash === hash)
@@ -1004,7 +895,6 @@ function hostHandlersFor(
         ports: patchedPorts(stored?.ports ?? [], patch),
       });
     },
-    // The host's own merge, with the posed liveness mapped on.
     "ports:list": ({ worktreeId }) => ({
       ports: mergeWorktreePorts(
         fakePoolPorts[worktreeId] ?? [],
@@ -1013,9 +903,6 @@ function hostHandlersFor(
         Object.assign(entry, { listening: fakeListeningPorts.has(entry.port) }),
       ),
     }),
-    // The stub's shape with a full create lifecycle on it (carry-over,
-    // a setup script, and ports below), so the pull dialogs' setup
-    // switch and their running steps have every phase to name.
     "shigomori:read": () => ({
       defaultBranch: "main",
       scripts: { setup: "pnpm install" },
@@ -1026,8 +913,6 @@ function hostHandlersFor(
       launchers: [],
     }),
     "portPool:isActive": () => true,
-    // The switch ?notSharing poses, which this device's account page
-    // flips.
     "sharing:read": () => !notSharing.has(forest.deviceId),
     "sharing:set": (on) => {
       if (on) notSharing.delete(forest.deviceId);
@@ -1036,12 +921,6 @@ function hostHandlersFor(
     },
     "globalConfig:read": () => fakeGlobalConfig,
     "globalConfig:writeDeviceSettings": () => undefined,
-    // The devices ?updates poses (none by default) have an
-    // update staged, so the restart-to-update buttons on their Settings
-    // General sections have something to show, and the ones ?downloading poses
-    // are fetching it. Installing stands in for the restart into the
-    // new build (restartIntoUpdate). Updating one with nothing staged
-    // downloads it first, then restarts.
     "updater:get": updaterState,
     "updater:check": () => undefined,
     "updater:install": () => restartIntoUpdate(),
@@ -1060,8 +939,6 @@ function hostHandlersFor(
     },
     "launchers:detect": () =>
       onWindows(disk) ? [...FAKE_WINDOWS_DETECTED] : [...FAKE_DETECTED],
-    // A terminal tool runs in a posed terminal, as the terminal
-    // setting's default has it.
     "launchers:launch": ({ projectId, worktreeId, launcherId }) =>
       FAKE_TERMINAL_TOOLS.has(launcherId)
         ? { terminalId: openFakeTerminal(projectId, worktreeId) }
@@ -1115,8 +992,6 @@ function hostHandlersFor(
       "dittofleet/port-pool",
       "rin/notes",
     ],
-    // Takes the push's moment, and gives the project the remote it
-    // would have.
     "githubCli:publish": async ({ projectId, owner = "rin" }) => {
       await sleep(1500);
       const at = forest.projects.findIndex((entry) => entry.id === projectId);
@@ -1128,15 +1003,11 @@ function hostHandlersFor(
       };
     },
     "terrier:readiness": () => ({ installed: true, readable: true }),
-    // One repo, one set of PRs: every checkout of shigoto-no-mori
-    // answers with the same map, as the real sweep would on each
-    // device, so a stack reads the same from every device's rows.
     "githubCli:watchProjectPullRequests": ({ projectId }) =>
       fakePullRequests(projectId),
     "githubCli:worktreePullRequest": ({ branch }) =>
       fakePullRequestDetail(branch),
     "githubCli:pullRequestDiff": () => fakePatch,
-    // None without a gh signed in, as the host reads none then.
     "githubCli:repoMergeConfig": () =>
       new URLSearchParams(location.search).has("gh")
         ? null
@@ -1145,8 +1016,6 @@ function hostHandlersFor(
       repoDescriptionFor(
         forest.projects.find((project) => project.id === projectId)?.name ?? "",
       ),
-    // The merge button's outcome, and the PR reading as armed or
-    // merged after it, so the flow can be walked in the fake host.
     "githubCli:mergePullRequest": ({ method }) => fakeMergePullRequest(method),
     "githubCli:disablePullRequestAutoMerge": () => fakeDisableAutoMerge(),
     "githubCli:closePullRequest": () => fakeClosePullRequest(),
@@ -1158,19 +1027,14 @@ function hostHandlersFor(
     "githubCli:pullRequestCompare": ({ worktreeId }) =>
       fakePullRequestCompare(findWorktree(worktreeId)?.recentCommits ?? []),
     "githubCli:pullRequestOptions": () => FAKE_PULL_REQUEST_OPTIONS,
-    // Takes a beat per chunk, so a paste shows its upload.
     "githubCli:stageAttachment": async () => {
       await sleep(150);
     },
-    // Takes the time a download would, and every link is a PNG.
     "githubCli:stageAttachmentFromUrl": async ({ stem }) => {
       await sleep(900);
       return { name: `${stem}.png`, type: "image/png" };
     },
     "githubCli:discardAttachment": () => {},
-    // Pushes the branch the way a publish does, then opens the PR, which
-    // the PR lookups answer with from then on. Who it names and what it
-    // attaches go nowhere.
     "githubCli:createPullRequest": async (
       { worktreeId, base, title, body, draft },
       signal?: AbortSignal,
@@ -1193,9 +1057,6 @@ function hostHandlersFor(
       total: FAKE_IGNORED_PATHS.length,
       patterns: [...FAKE_IGNORED_PATHS],
     }),
-    // The mirror picture is host-scoped: the forest holding the
-    // original reports the session it runs, and the copy's forest the
-    // stream it serves. Both refresh off mirror:changed.
     "mirror:list": () => ({
       daemon: posedMirrorEngine(),
       sessions: fakeMirrors.sessions.filter(
@@ -1206,13 +1067,9 @@ function hostHandlersFor(
         .map(({ deviceId: _device, ...stream }) => stream),
       starting: [],
     }),
-    // The posed running scripts. A stop ends the run at once and says
-    // so the way the host does, so the Live page's row goes.
     "scripts:list": () => ({
       runs: [...(fakeRunningScripts[forest.deviceId] ?? [])],
     }),
-    // A console opened on a posed run replays a posed log, then the
-    // run keeps printing a line every few seconds while it is listed.
     "scripts:attach": ({ runId }) => {
       const run = (fakeRunningScripts[forest.deviceId] ?? []).find(
         (entry) => entry.runId === runId,
@@ -1221,8 +1078,6 @@ function hostHandlersFor(
       fakeScriptTicker(forest.deviceId, runId, emit);
       return { output: fakeScriptLog(run), streaming: false };
     },
-    // A package script started (its button, the Live page's restart):
-    // listed as running, with a log of its own.
     "packageScripts:run": ({ projectId, worktreeId, scriptName }) => {
       const runId = `run-${Date.now().toString(36)}`;
       const run = {
@@ -1260,9 +1115,6 @@ function hostHandlersFor(
       }
       return { cancelled };
     },
-    // The posed terminals. An attach replays a posed prompt, an open
-    // lists one more, a move hands one to another worktree and a close
-    // drops it.
     "terminals:list": () => ({
       terminals: [...(fakeOpenTerminals[forest.deviceId] ?? [])],
     }),
@@ -1290,8 +1142,6 @@ function hostHandlersFor(
     "mirror:history": ({ localWorktreeId }) => ({
       events: [...(fakeMirrors.history[localWorktreeId] ?? [])],
     }),
-    // The controls of a session this forest runs (the manage dialog
-    // re-scopes to the runner).
     "mirror:stop": ({ session }) => {
       const entry = findFakeSession(session);
       fakeMirrors.sessions = fakeMirrors.sessions.filter(
@@ -1308,8 +1158,6 @@ function hostHandlersFor(
       const copyForest = entry && forests[entry.deviceId];
       if (entry) noteMirrorEvent(entry.localWorktreeId, "stopped", "");
       if (entry && copyForest) {
-        // The stop takes the copy on the runner's peer with it, as
-        // the host's forced delete does.
         copyForest.worktrees[entry.projectId] = (
           copyForest.worktrees[entry.projectId] ?? []
         ).filter((w) => w.id !== entry.worktreeId);
@@ -1343,21 +1191,12 @@ function hostHandlersFor(
       mirrorChanged();
       return { session: entry.session };
     },
-    // "Mirror to…" from this forest's own worktree: it runs the start
-    // and sends the copy to the peer. ("Mirror here" is the local
-    // forest's mirror:startFrom, below.)
     "mirror:startTo": (input) => fakeMirrorStartTo(forest, input),
-    // The cancel, on every forest: the local one for a pull or a send,
-    // a peer for the mirror it runs towards here. The posed pull reads
-    // the mark between its steps.
     "sync:cancelMove": (input) => {
       const move = posedMoves.get(input.sourceWorktreeId);
       if (move !== undefined) move.cancelled = true;
       return { cancelled: move !== undefined };
     },
-    // Local-orchestrator sync verbs, mutating the fixture world so the
-    // outcome is visible: the worktree lands in the identity-matched
-    // local project, and a teardown removes the source row.
     ...(forest.deviceId === LOCAL_DEVICE_ID
       ? {
           "sync:pullWorktree": (input) => fakeSyncPull(forest, emit, input),
@@ -1370,8 +1209,6 @@ function hostHandlersFor(
           "sync:dropQueuedMove": (ref) => {
             fakeQueue.delete(queuedMoveKey(ref));
           },
-          // "Mirror here" as the app runs it: the local start asks the
-          // forest holding the original to run the mirror towards here.
           "mirror:startFrom": (input) => {
             const runner = forests[input.sourceDeviceId];
             if (runner === undefined) {
@@ -1387,8 +1224,6 @@ function hostHandlersFor(
             });
           },
           "sync:teardownSource": (input) => {
-            // The source is the peer's worktree after a pull, this
-            // device's own after a send.
             const source =
               input.direction === "pull" ? forests[input.deviceId] : forest;
             if (source !== undefined) {
@@ -1405,8 +1240,6 @@ function hostHandlersFor(
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// An install or uninstall, as the CLI answers it: a fresh Codex
-// install isn't trusted yet.
 function setHooks(
   harnesses: AgentHarnessStatus[],
   id: string,
@@ -1421,7 +1254,6 @@ function setHooks(
   });
 }
 
-// The login shell's hook installed, or every installed hook removed.
 function setShellHooks(
   status: ShellIntegrationStatus,
   install: boolean,
@@ -1440,8 +1272,6 @@ function setShellHooks(
   };
 }
 
-// What a push or a publish leaves: every commit on the branch is on the
-// remote now.
 function pushed(worktree: FakeWorktree): void {
   worktree.ahead = 0;
   worktree.unpushedCount = 0;
@@ -1452,13 +1282,8 @@ function evened(worktree: FakeWorktree): void {
   pushed(worktree);
 }
 
-// The posed moves under way, by source worktree, and whether each was
-// asked to stop, so the dialogs' Cancel has something to cancel here.
 const posedMoves = new Map<string, { cancelled: boolean }>();
 
-// The moves queued on Studio Mac for a device that was offline
-// (host/lib/sync/MoveQueue.ts), each run when setPeer connects its
-// device, the way the host runs one on that device's admission.
 const fakeQueue = new Map<string, SyncQueuedMove>();
 
 function settleFakeQueued(key: string, state: SyncQueuedMove["state"]) {
@@ -1543,8 +1368,6 @@ function runFakeQueuedFor(deviceId: string) {
   }
 }
 
-// What git ignores on the posed worktree (FAKE_TREE's ignored entries,
-// folders collapsed), serving as its gitignore rules too.
 const FAKE_IGNORED_PATHS = [
   ".cache/",
   ".env",
@@ -1564,10 +1387,6 @@ const FAKE_IGNORED_PATHS = [
   "tsconfig.tsbuildinfo",
 ];
 
-// ---- running script fixtures ----
-
-// What a posed run has printed so far: a dev server's start-up, or a
-// setup's install.
 function fakeScriptLog(run: RunningScript): string {
   const lines =
     run.slot.kind === "package"
@@ -1588,8 +1407,6 @@ function fakeScriptLog(run: RunningScript): string {
   return lines.join("\r\n") + "\r\n";
 }
 
-// A line every few seconds from a posed run while it is listed, so an
-// open console is seen following it.
 const fakeTickers = new Set<string>();
 function fakeScriptTicker(
   deviceId: string,
@@ -1616,21 +1433,14 @@ function fakeScriptTicker(
   }, 4_000);
 }
 
-// ---- mirror fixtures ----
-//
-// One mirror world for the whole fake host, since a session on Studio
-// Mac and the stream MacBook serves for it are two views of the same
-// fact. Each forest's emitter is remembered so mirror:changed reaches
-// every page, a peer's riding the client wire's peer push
-// (installFakeHostBridge).
-// The posed sessions change in place as their fake engine cycles.
+// One mirror world for the whole fake host: a session on Studio Mac and the
+// stream MacBook serves for it are two views of the same fact.
 type FakeMirrorSession = Types.Mutable<MirrorSession>;
 const fakeMirrors: {
   sessions: FakeMirrorSession[];
   serving: (MirrorServing & { deviceId: string })[];
   history: Record<string, MirrorEvent[]>;
 } = { sessions: [], serving: [], history: {} };
-// The forest running each session, the one holding the original.
 const fakeRunners = new WeakMap<FakeMirrorSession, string>();
 const mirrorWires = new Map<string, FixtureWire["emit"]>();
 let pushFromPeer: (
@@ -1656,9 +1466,6 @@ function noteMirrorEvent(
   fakeMirrors.history[localWorktreeId] = thread.slice(0, MIRROR_HISTORY_LIMIT);
 }
 
-// ?mirrorEngine=running|starting|stopped|unavailable: every device's
-// mirror engine, for the start buttons' disabled reasons. Running by
-// default, so the start flows can be walked.
 const MIRROR_ENGINE_STATES = [
   "running",
   "starting",
@@ -1684,11 +1491,6 @@ function setMirrorPaused(session: string, paused: boolean) {
   mirrorChanged();
 }
 
-// A posed mirror, run by the forest holding the original: the send
-// lands the copy on the target's forest, then a session opens on top and
-// settles. Afterwards a cycle runs every few seconds so the status is
-// seen moving, and the thread gets a conflict once, for the history
-// to have more than its start.
 async function fakeMirrorStartTo(
   runner: DeviceForest,
   input: {
@@ -1709,8 +1511,6 @@ async function fakeMirrorStartTo(
   if (!target || !emit || !project?.identity || !sourceWorktree) {
     throw new Error("[fake-host] no such worktree to mirror");
   }
-  // ?mirrorRefused=1: the copy's device can't make the symlinks the
-  // original tracks, and its landing refuses before anything lands.
   if (new URLSearchParams(location.search).get("mirrorRefused") === "1") {
     await sleep(600);
     const disk = fakeDisks[input.targetDeviceId];
@@ -1721,9 +1521,6 @@ async function fakeMirrorStartTo(
       )}`,
     });
   }
-  // The rule is the session's, not the send's: a mirror start brings
-  // the files through its own session, so the landing poses no files
-  // step. A primary's copy lands on its mirror branch and folder.
   const landed = await fakeSyncPull(
     target,
     emit,
@@ -1810,7 +1607,6 @@ async function fakeMirrorStartTo(
   return {
     ...landed,
     session: session.session,
-    // ?crlfScripts=1: the original's scripts have CRLF #! lines.
     crlfScripts:
       new URLSearchParams(location.search).get("crlfScripts") === "1" &&
       !isWindowsPath(landed.worktree.path),
@@ -1826,20 +1622,13 @@ async function fakeSyncPull(
     sourceWorktreeId: string;
     sourceIdentity: string;
     branch: string;
-    // The copy's branch and folder when they are not the source's.
     landBranch?: string;
     worktreeName?: string;
     runSetup?: boolean;
     ignoreMode?: MirrorSession["ignoreMode"];
   },
-  // The wire of the device running the dialog, which hears the
-  // progress (the real host relays a send's): the landing's own unless
-  // the landing is on a peer.
   report: FixtureWire["emit"] = emit,
 ) {
-  // A posed pull: each step lingers long enough to be seen, and the
-  // transfer counts up in chunks like the real one. A cancel lands
-  // between two of its waits, and the pull fails as the real one does.
   const progress = (frame: Record<string, unknown>) =>
     report("sync:pullProgress", {
       sourceWorktreeId: input.sourceWorktreeId,
@@ -1850,7 +1639,6 @@ async function fakeSyncPull(
     await sleep(ms);
     if (move.cancelled) throw new Error(MOVE_CANCELLED);
   };
-  // A byte-counted step, counted up in chunks like the real one.
   const countUp = async (
     step: "transfer" | "files",
     totalBytes: number,
@@ -1882,7 +1670,6 @@ async function fakeSyncPull(
     }
     progress({ step: "apply" });
     await wait(700);
-    // The files step, a leave-out rule that admits something.
     if (files) await countUp("files", 92_400_000, 11_550_000, 200);
   } finally {
     posedMoves.delete(input.sourceWorktreeId);
@@ -1900,7 +1687,6 @@ async function fakeSyncPull(
   const home = fakeDisks[local.deviceId]?.home ?? "/Users/rin";
   const landed = worktreeFixture({
     ...sourceWorktree,
-    // One per source and forest, so two sources land as two worktrees.
     id: worktreeIdOf(`${local.deviceId} ${input.sourceWorktreeId}`),
     projectId: project.id,
     name,
@@ -1910,7 +1696,6 @@ async function fakeSyncPull(
     behind: 0,
     changedCount: sourceWorktree?.changedCount ?? 0,
     recentCommits: sourceWorktree?.recentCommits ?? [],
-    // A fresh local checkout, whatever the source's flags said.
     hasRemote: true,
     divergedClean: false,
     behindPrimary: 0,
@@ -1924,9 +1709,7 @@ async function fakeSyncPull(
     agentSessions: [],
   });
   (local.worktrees[project.id] ??= []).push(landed);
-  // The real host broadcasts this on the store write a landing makes
-  // (host/process/layer.ts), and the always-mounted sidebar refreshes
-  // off it.
+  // As the real host broadcasts on a landing's store write.
   emit("git:externalChange", undefined);
   return {
     worktree: landed,
@@ -1936,41 +1719,21 @@ async function fakeSyncPull(
   };
 }
 
-// ---- account and presence state the fake host can change ----
-
-// Whether Studio Mac accepts commands from the account's other devices
-// (the account page switch on this device's row).
 let acceptsCommands = true;
-// Devices revoked in this fake host session: the fixture registry is static,
-// so the revoke handler records the id here and the list filters it.
+// The fixture registry is static, so revokes are recorded here.
 const revoked = new Set<string>();
 let deviceName = "Studio Mac";
-// This device's icon pick: null is "what it detected",
-// which depends on the shell posed (set at install, so read late).
 let deviceIcon: DeviceIcon | null = null;
 const detectedIcon = (): DeviceIcon => (WEB_SHELL ? "browser" : "mini");
-// A peer's registry entry, where a rename or icon pick made for it
-// lands, as the hub write would.
 const peerEntry = (deviceId: string) =>
   accountDevices.find((device) => device.deviceId === deviceId);
 
-// The web-shell pose (web-main.tsx): this page is an enrolled
-// BROWSER device, every machine forest (Studio Mac included) is a
-// peer, and nothing is local. Passed into installFakeHostBridge rather than
-// read from a global, since import hoisting evaluates this module
-// before any entry-file code runs.
+// Passed into installFakeHostBridge, not read from a global, since import
+// hoisting evaluates this module before any entry-file code runs.
 let WEB_SHELL = false;
 const WEB_DEVICE_ID = "dev_beefcafe01";
-// Village life on in this window's client config: ?villageLife=1, or
-// the villager contact sheet's say. Off otherwise, as a fresh install
-// has it. The villager data itself is villagerData.ts.
 let villageLife = false;
 
-// Presence the fake host can pose: which peers are in the roster, and which
-// of those have an established direct session. ?peers=mb:connected,
-// mini:online,imac:offline overrides the default (MacBook connected,
-// the rest offline, and the web shell also defaults Studio Mac
-// connected).
 const PEER_KEYS: Record<string, string> = {
   sm: LOCAL_DEVICE_ID,
   mb: MACBOOK_ID,
@@ -1979,17 +1742,10 @@ const PEER_KEYS: Record<string, string> = {
 };
 const roster = new Set<string>();
 const directSessions = new Set<string>();
-// ?updates=sm,mb,mini: the devices holding a staged update, and
-// ?downloading=sm,mb,mini the ones fetching it.
 const stagedUpdates = new Set<string>();
 const downloadingUpdates = new Set<string>();
-// The devices on their way into the update, and the ones that
-// restarted into it, which then run it.
 const updatingDevices = new Set<string>();
 const updatedDevices = new Set<string>();
-// ?migration=waiting|moving|stuck|done: the v3 migration in that state
-// (stepsFixtures.ts), for its page (?to=/migration). Without it there is
-// nothing to migrate.
 let migrationContinued = false;
 function posedMigration(): MigrationProgress {
   const pose = new URLSearchParams(location.search).get("migration");
@@ -1998,19 +1754,11 @@ function posedMigration(): MigrationProgress {
     : { planned: true, import: null, worktrees: null };
 }
 
-// ?notSharing=mb,mini: the devices with sharing off, which then serve
-// this page nothing.
 const notSharing = new Set<string>();
-// ?outdated=mb:terminals.scripts,mini:core: the devices on another
-// release of the app, each with the modules it holds at another
-// version, or `core` for one this device can't link with at all.
-// ?outdatedSide=this poses this device as the one on the older build.
 const outdatedPeers = new Map<string, readonly string[]>();
 const coreOutdatedPeers = new Set<string>();
 let outdatedSide: OutdatedSide = "peer";
 
-// The link's refusal of a call into a module posed outdated on a peer
-// (shared/remote/deviceLink.ts).
 function outdatedRefusal(
   deviceId: string,
   channel: string,
@@ -2047,14 +1795,11 @@ function initPresence(): void {
     if (id === undefined) continue;
     if (modules === "core") {
       coreOutdatedPeers.add(id);
-      // No session lands between two cores.
       directSessions.delete(id);
     } else {
       outdatedPeers.set(id, (modules ?? "").split("."));
     }
   }
-  // ?hubBlocked=update-required: this device's hub socket blocked for
-  // that reason, in the app's words for it.
   const blocked = pose.get("hubBlocked");
   if (blocked !== null && blocked in BLOCKED) {
     const reason = blocked as keyof typeof BLOCKED;
@@ -2062,14 +1807,6 @@ function initPresence(): void {
   }
 }
 
-// ?crowd=<n>: that many more projects on Studio Mac, for the forest at
-// the size where finding a project gets hard. Most hold their primary
-// checkout alone, the way most real ones do, and every fourth has a
-// worktree or two in flight. With ?crowdShared=1 terrier lists them
-// all and most are cloned on the MacBook too, the way a registry kept
-// on every machine fills the list: nearly every project then carries a
-// paw and a device: every row shows the device, and the open
-// project's header the paw too.
 const CROWD_NAMES = [
   "lichen",
   "terrier",
@@ -2095,8 +1832,6 @@ const CROWD_NAMES = [
 const CROWD_ANIMALS = ["sly-stoat", "plain-plover"];
 const CROWD_OWNERS = ["sylophi", "rin", "kaiju-labs"];
 
-// ?fresh=1: Studio Mac a fresh install, with no project yet, for the
-// home it opens on.
 function initFresh(): void {
   const local = forests[LOCAL_DEVICE_ID];
   if (new URLSearchParams(location.search).get("fresh") !== "1") return;
@@ -2114,8 +1849,6 @@ function initCrowd(): void {
     pose.get("crowdShared") === "1" ? forests[MACBOOK_ID] : undefined;
   const shared = macbook !== undefined;
   CROWD_NAMES.slice(0, posed).forEach((name, i) => {
-    // One checkout of the crowd's project on a device, its primary
-    // worktree first and the given ones after it.
     const checkout = (
       forest: DeviceForest,
       id: string,
@@ -2128,7 +1861,6 @@ function initCrowd(): void {
         path,
         pathExists: true,
         identity: shared ? `root:crowd${String(i).padStart(12, "0")}` : null,
-        // A few owners to group by, and every seventh with no remote.
         remote:
           i % 7 === 6 ? null : `github.com/${CROWD_OWNERS[i % 3]}/${name}`,
         source: shared ? "terrier" : undefined,
@@ -2159,23 +1891,18 @@ function initCrowd(): void {
           }),
       ),
     );
-    // Every fifth stays on this machine alone, so the projects differ.
     if (shared && i % 5 !== 4) {
       checkout(macbook, `mb_crowd_${i}`, `/Users/rtakeda/dev/${name}`);
     }
   });
 }
 
-// ?missing=1: a project on Studio Mac whose repo was moved by hand, so
-// the sidebar lists it as missing. The repo sits under ~/dev now, for
-// Locate… to find.
 function initMissing(): void {
   const local = forests[LOCAL_DEVICE_ID];
   const disk = fakeDisks[LOCAL_DEVICE_ID];
   const pose = new URLSearchParams(location.search);
   if (pose.get("missing") !== "1" || local === undefined || !disk) return;
   disk.dirs["/Users/rin/dev"]?.push({ name: "tanuki-notes", isGitRepo: true });
-  // Listed, so the folder picker can open it.
   disk.dirs["/Users/rin/dev/tanuki-notes"] = [];
   const path = "/Users/rin/projects/tanuki-notes";
   local.projects.push({
@@ -2200,10 +1927,6 @@ function initMissing(): void {
   ];
 }
 
-// ?windows=sm,mb: those devices Windows PCs, under names a PC goes by,
-// with their paths on drive C: and the drives listed above it, as a
-// Windows host lists them. Posing Studio Mac poses this window's own
-// machine, which the desktop entry runs as Windows too (viewer.ts).
 const WINDOWS_NAMES: Record<string, string> = {
   [LOCAL_DEVICE_ID]: "Studio PC",
   [MACBOOK_ID]: "ThinkPad",
@@ -2257,7 +1980,6 @@ function initWindows(): void {
   }
 }
 
-// A pose's comma-separated device keys, into their ids.
 function posedDevices(keys: string, into: Set<string>): void {
   for (const key of keys.split(",")) {
     const id = PEER_KEYS[key.trim()];
@@ -2300,8 +2022,6 @@ export function installFakeHostBridge(
   opts: {
     webShell?: boolean;
     villageLife?: boolean;
-    // A dev build (the badge, the theme hotkeys), as the fake host is
-    // unless it stands in for the released app (frames.tsx).
     dev?: boolean;
   } = {},
 ): { api: RendererApi } {
@@ -2314,20 +2034,12 @@ export function installFakeHostBridge(
   initFresh();
   initMissing();
   initWindows();
-  // Remote hosts: one fixture wire per device, reached only through
-  // hub:invokePeer exactly like the real hub bridge, and broadcasting
-  // the way it delivers a peer's: as a peer push on the client wire.
-  // Under the web shell every machine forest (Studio Mac included) is
-  // a peer of the browser device, while on desktop Studio Mac is the
-  // local host.
   const selfDeviceId = WEB_SHELL ? WEB_DEVICE_ID : LOCAL_DEVICE_ID;
   const peerWires = new Map<string, FixtureWire>();
   for (const forest of Object.values(forests)) {
     if (forest.deviceId === selfDeviceId) continue;
     peerWires.set(
       forest.deviceId,
-      // Heard on the peer's own wire (its views) and, the way the real
-      // bridge delivers a peer's, as a peer push on the client wire.
       createFixtureWire("host", (emit) =>
         hostHandlersFor(forest, (channel, payload) => {
           emit(channel, payload);
@@ -2336,26 +2048,20 @@ export function installFakeHostBridge(
       ),
     );
   }
-  // A hop to a peer: the peer's wire, or what refuses the hop.
   const peerHop = (deviceId: string, channel: string): FixtureWire | Error => {
     const wire = peerWires.get(deviceId);
     if (wire === undefined) {
       return new Error(`[fake-host] unknown peer ${deviceId}`);
     }
-    // The peer's SharingGate.
     if (notSharing.has(deviceId)) return new NotSharingError();
     return outdatedRefusal(deviceId, channel) ?? wire;
   };
 
-  // The web shell has no local forest: its host wire serves nothing, so
-  // every host read falls back to the schema stubs (empty lists),
-  // matching the real browser bridge's shape.
   const localForest = forests[LOCAL_DEVICE_ID];
   if (localForest === undefined) throw new Error("[fake-host] no local forest");
   const localHost = createFixtureWire("host", (emit) =>
     WEB_SHELL
-      ? // A browser still keeps its own copy of the shared settings.
-        sharedSettingsHandlersFor(WEB_DEVICE_ID, emit)
+      ? sharedSettingsHandlersFor(WEB_DEVICE_ID, emit)
       : hostHandlersFor(localForest, emit),
   );
 
@@ -2373,8 +2079,6 @@ export function installFakeHostBridge(
       (device) => !revoked.has(device.deviceId),
     );
 
-  // ?signedOut=1 poses the desktop signed out (the web shell has no
-  // signed-out window to show), for the settings that need an account.
   const signedOut =
     !WEB_SHELL && new URLSearchParams(location.search).get("signedOut") === "1";
   const accountStatus = () => ({
@@ -2388,9 +2092,6 @@ export function installFakeHostBridge(
     codeSignIn: false,
   });
 
-  // The engine's forward table, mutated by start/stop so the switches
-  // on a remote worktree's ports really flip. One forward pre-posed so
-  // the live state is visible without a click.
   const forwards = new Map<string, PortForwardSummary>([
     [
       "a3f19c2e77b04d5586e1f20c9ab34d61",
@@ -2404,9 +2105,6 @@ export function installFakeHostBridge(
       },
     ],
   ]);
-  // ?liveEdge=1 (see addLiveEdgeRuns): a forward switched on from the
-  // account page, so tied to no worktree, at another local port than
-  // its own and with nothing connected.
   if (new URLSearchParams(location.search).get("liveEdge") === "1") {
     addLiveEdgeRuns();
     forwards.set("b7e0aa9c1d2f4e6081b3c5d7e9f1a2b4", {
@@ -2428,9 +2126,6 @@ export function installFakeHostBridge(
       client.emit("account:commandAccessChanged", enabled);
     },
     "account:revokeDevice": (deviceId) => {
-      // Mirrors the real handler's registry effect: the device leaves
-      // the account list and account:changed fans out the refetch.
-      // Fixture presence is untouched, matching the device hub's lag.
       revoked.add(deviceId);
       client.emit("account:changed", { accountId: accountStatus().accountId });
     },
@@ -2458,7 +2153,6 @@ export function installFakeHostBridge(
       icon: DeviceIcon;
     }) => {
       if (deviceId === selfDeviceId) {
-        // The store's rule: the detected icon is no pick.
         deviceIcon = icon === detectedIcon() ? null : icon;
       } else {
         const entry = peerEntry(deviceId);
@@ -2472,16 +2166,12 @@ export function installFakeHostBridge(
       migrationContinued = true;
       client.emit("migration:changed", null);
     },
-    // A pose holds still, so a retry leaves a stuck move stuck.
     "migration:retry": () => {},
     "account:enroll": () => accountStatus(),
     "account:signOut": () => undefined,
-    // ?view=inbox poses the sidebar layout over whatever the fake host session
-    // has saved, so a shot can open on either view.
     "clientConfig:read": () => {
       const posedView = new URLSearchParams(location.search).get("view");
       const stored = storedClientConfig();
-      // The web shell has no Village life to pose.
       const posed =
         villageLife && !WEB_SHELL ? { ...stored, villageLife } : stored;
       return posedView === "inbox" || posedView === "projects"
@@ -2496,7 +2186,6 @@ export function installFakeHostBridge(
       for (const key of clear) delete next[key];
       localStorage.setItem("sm.fakeHost.clientConfig", JSON.stringify(next));
     },
-    // A pose holds still, so its palette never turns.
     "clientConfig:rotate": () => null,
     "hub:status": hubSnapshot,
     "hub:invokePeer": ({ deviceId, channel, input }, signal?: AbortSignal) => {
@@ -2518,17 +2207,12 @@ export function installFakeHostBridge(
     }) => {
       await sleep(500);
       const bound = localPort ?? remotePort;
-      // One local port posed as taken, so the inline bind error can be
-      // seen: node's EADDRINUSE, as the engine's call failure carries it.
       if (bound === 3000) {
         throw new RemoteCallError({
           text: `listen EADDRINUSE: address already in use 127.0.0.1:${bound}`,
           code: "EADDRINUSE",
         });
       }
-      // The engine's rule: one forward per (device, remote port), and a
-      // start naming another local port moves it. Either way the
-      // worktree asking claims it.
       let claimed = worktree;
       for (const [id, forward] of forwards) {
         if (
@@ -2591,8 +2275,6 @@ export function installFakeHostBridge(
     ),
   );
   disposeWithPage(fixtureClient);
-  // Typed as the page's api, the proof the fake host bridge has the
-  // same surface.
   const api: RendererApi = {
     deviceId: selfDeviceId,
     appVersion: FAKE_APP_VERSION,
@@ -2628,9 +2310,6 @@ export function installFakeHostBridge(
     setLatency(ms) {
       fakeLatency = ms;
     },
-    // Holds the given roots still on every posed mirror, each changed
-    // on both sides, so the conflict chip and its list can be posed.
-    // No roots clears them.
     setMirrorConflicts(roots) {
       for (const session of fakeMirrors.sessions) {
         session.conflicts = roots.map((root) => ({
@@ -2641,13 +2320,6 @@ export function installFakeHostBridge(
       }
       mirrorChanged();
     },
-    // A worktree created or removed behind the app's back, the way
-    // `sm` in a terminal (this device) or another device's user does
-    // it: the fixture world moves, then the host says so the way its fs
-    // watcher would. `projectId` defaults to the device's first
-    // project, and `changedCount` gives an added one changes to commit.
-    // "update" changes an existing row in place (by name), the way a
-    // commit, push or checkout in a terminal would.
     worktree(
       deviceId,
       action,
@@ -2698,8 +2370,6 @@ export function installFakeHostBridge(
     emitHost: localHost.emit,
   };
 
-  // ?mirrored=1: a mirror running from boot, Studio Mac's brave-badger
-  // kept in step with a copy on MacBook, through the posed start.
   if (new URLSearchParams(location.search).get("mirrored") === "1") {
     void fakeMirrorStartTo(localForest, {
       targetDeviceId: MACBOOK_ID,

@@ -4,8 +4,6 @@ import type { PullRequest } from "@shigomori/contracts/schemas";
 import { STATE_LABEL } from "./pullRequestShared.ts";
 import { TONE_MARK, TONE_FILL } from "../../../primitives/status-dot.tsx";
 
-// The PR's state in its tone: as text in a row, or as a pill that
-// stands on its own beside a heading.
 export function PullRequestStateLabelView({
   pr,
   pill = false,

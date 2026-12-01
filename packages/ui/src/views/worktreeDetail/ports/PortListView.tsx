@@ -1,4 +1,3 @@
-// A worktree's ports as a list, and its actions (PortList binds them).
 import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import {
@@ -12,8 +11,7 @@ import { SimpleTooltip } from "../../../primitives/tooltip.tsx";
 import { cn } from "../../../lib/utils.ts";
 import { PortFormView } from "./PortFormView.tsx";
 
-// `plain`: rows without the cards' borders and fills (PortRowView), and
-// an add form without its fill, set out as far as the rows.
+// `plain`: rows without the cards' borders and fills.
 export function PortListView({
   pending,
   failed,
@@ -25,12 +23,9 @@ export function PortListView({
   plain = false,
 }: {
   pending: boolean;
-  // Why there are no rows: the read failed, in a sentence.
   failed: string | undefined;
-  // The rows (PortRow).
   rows: ReactNode[];
   adding: boolean;
-  // Every listed port, for the add form's duplicate check.
   taken: readonly WorktreePort[];
   onAdd: (entry: CustomPort) => Promise<unknown>;
   onAddDone: () => void;
@@ -73,12 +68,9 @@ export function PortActionsView({
   canAdd,
   onAdd,
 }: {
-  // The bulk forwards (ForwardAllButton), on a peer where this client
-  // can forward.
   forwardAll?: ReactNode;
   canEdit: boolean;
   adding: boolean;
-  // The worktree holds as many custom ports as it may.
   atCap: boolean;
   canAdd: boolean;
   onAdd: () => void;

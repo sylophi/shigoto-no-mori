@@ -13,21 +13,16 @@ function Popover({ ...props }: PopoverPrimitive.Root.Props) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 
-// No data-slot: it would replace the wrapped element's own (see
-// DropdownMenuTrigger).
+// No data-slot: it would replace the wrapped element's own.
 function PopoverTrigger({
   ...props
 }: WithoutTitle<PopoverPrimitive.Trigger.Props>) {
   return <PopoverPrimitive.Trigger {...props} />;
 }
 
-// The dropdown menu's floating surface (floating-surface.ts), for
-// content that isn't a menu: a list of links, a readout. Scrolls
-// inside the space the window has left rather than running off it.
-// A click or tap focuses the surface itself: Base UI would focus the
-// first link, and Chrome rings a programmatic focus even after a
-// click. A keyboard open still lands on the first link. That needs the
-// popup's own ref, so the wrapper takes none from its caller.
+// A pointer open focuses the surface itself: Base UI would focus the
+// first link, and Chrome rings a programmatic focus even after a click.
+// That needs the popup's own ref, so the wrapper takes none.
 function PopoverContent({
   className,
   align = "start",
@@ -68,7 +63,6 @@ function PopoverContent({
   );
 }
 
-// Closes the popover it sits in: a row that hands off to a dialog.
 function PopoverClose({
   ...props
 }: WithoutTitle<PopoverPrimitive.Close.Props>) {
@@ -86,10 +80,8 @@ function PopoverClose({
   return <PopoverPrimitive.Close {...props} />;
 }
 
-// A popover drawn open in place, for a scene (src/scenes): Base UI's
-// popup needs an open popover and a portal, neither of which draws on a
-// server, so this is its surface, and a close inside draws as a plain
-// button. Placed by its parent, where the live one floats.
+// For scenes: Base UI's popup needs a portal, which draws nothing on a
+// server.
 const StaticPopoverContext = createContext(false);
 
 function StaticPopover({

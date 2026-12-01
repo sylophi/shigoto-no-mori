@@ -1,9 +1,5 @@
-// The guide's how-tos: twenty questions a new user asks, each run
-// headless through Claude Code and Codex against a dev app on this
-// machine, on a session the app launched the way its Help menu's item
-// does, the question typed as the person would. A tour passes when
-// the window shows the guide pointing at the control that answers the
-// question. README.md has what it reports.
+// The guide's how-tos, each run headless through Claude Code and Codex
+// against a dev app on this machine. README.md has what it reports.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import {
   closeSync,
@@ -26,23 +22,18 @@ import { pageApi, withPageApi } from "../reliability/pageApi.mts";
 import { isolateGit } from "../../../test/gitIsolation.ts";
 import { appDir, git, repoDir, sleep, waitFor } from "../reliability/util.mts";
 
-// The fixture repository's git, the app's and the agents' off this
-// repository and this machine's config (../../../test/gitIsolation.ts).
 isolateGit();
 
 type Harness = "claude" | "codex";
 
 type HowTo = {
   readonly question: string;
-  // What a pointed-at control is called (its accessible name or text)
-  // when it answers the question.
   readonly point: RegExp;
 };
 
 const HOW_TOS: readonly HowTo[] = [
   {
     question: "How do I rename a worktree's folder?",
-    // The pencil is named for the folder it renames.
     point: /^Rename (?!branch)|Folder name/i,
   },
   { question: "How do I rename a branch?", point: /Rename branch/i },
@@ -94,7 +85,6 @@ const HOW_TOS: readonly HowTo[] = [
   },
   {
     question: "How do I turn off sharing with my other devices?",
-    // Signed out, nothing is shared: the way there is to sign in.
     point: /Share with other devices|Sign in|account/i,
   },
   {
@@ -123,8 +113,6 @@ const logs = createWriteStream(join(out, "app.log"));
 const smd = join(appDir, "dist-cli", "smd");
 const TOUR_LIMIT_MS = 300_000;
 
-// A fresh profile with one project of one commit, seeded before the app
-// starts, so it opens on the project and not on the empty home.
 const app = new DevApp({
   profile,
   repoName: "forest-demo",
@@ -139,7 +127,6 @@ mkdirSync(app.repo, { recursive: true });
 git(app.repo, "init", "-q", "-b", "main");
 git(app.repo, "commit", "-q", "--allow-empty", "-m", "Initial");
 execFileSync(smd, ["projects", "add", app.repo], { env: app.smdEnv() });
-// And a worktree besides the primary checkout, which a folder rename needs.
 execFileSync(smd, ["worktrees", "create", "--no-cd"], {
   cwd: app.repo,
   env: app.smdEnv(),
@@ -157,8 +144,6 @@ function running(name: string): boolean {
   }
 }
 
-// When each of the shell's guide actions began, from its trace, read
-// as it grows.
 const drives: { at: number; action: string }[] = [];
 let traceRead = 0;
 let traceRest = "";
@@ -191,13 +176,10 @@ function driveStarts(since: number): { at: number; action: string }[] {
   return drives.filter((span) => span.at >= since);
 }
 
-// What the guide points at in the window now, by name.
 const pointedAt = (page: Page) =>
   page.evaluate(() => {
     const target = document.querySelector("[data-guide-target]");
     if (target === null) return null;
-    // Its accessible name: its label, the text of what labels it (by id
-    // or a <label for>), or its own text.
     const labelledBy = target
       .getAttribute("aria-labelledby")
       ?.split(/\s+/)
@@ -213,7 +195,6 @@ const pointedAt = (page: Page) =>
     return name.trim().slice(0, 120);
   });
 
-// The window as a new user opens it: reloaded, on its first page.
 async function fresh(page: Page): Promise<void> {
   await page.reload();
   await waitFor(
@@ -227,9 +208,7 @@ async function fresh(page: Page): Promise<void> {
   );
 }
 
-// The session the Help menu's item launches, read off the agent it
-// opened, which then goes by SIGKILL, so its server can't end the
-// session as it stops.
+// The agent goes by SIGKILL, so its server can't end the session as it stops.
 async function launch(page: Page, harness: Harness): Promise<string> {
   const before = sessionsRunning();
   await (
@@ -247,7 +226,6 @@ async function launch(page: Page, harness: Harness): Promise<string> {
   return session;
 }
 
-// Every process whose command line holds `text`.
 function kill(text: string, signal: NodeJS.Signals): void {
   const table = execFileSync("ps", ["-Ao", "pid=,command="], {
     encoding: "utf8",
@@ -260,7 +238,6 @@ function kill(text: string, signal: NodeJS.Signals): void {
   }
 }
 
-// The guide sessions the agents running now were opened on.
 function sessionsRunning(): string[] {
   const table = execFileSync("ps", ["-Ao", "command="], { encoding: "utf8" });
   return [...table.matchAll(/"--session", ?"([\w-]{43})"/g)].flatMap(
@@ -268,9 +245,7 @@ function sessionsRunning(): string[] {
   );
 }
 
-// The Terminal the launches opened, when the run started it: its
-// windows closed and it quit, so none come back at its next launch (a
-// killed Terminal restores them). Their agents are gone by then.
+// A killed Terminal restores its windows at the next launch.
 function quitTerminal(): void {
   if (!terminalWasRunning && running("Terminal")) {
     execFileSync("osascript", [
@@ -282,9 +257,6 @@ function quitTerminal(): void {
   }
 }
 
-// The launch line the app types, run headless on `question`: the same
-// role, server and tools, with each harness's flags for a run with no
-// one at it.
 function headless(harness: Harness, session: string, question: string): string {
   const { line } = guideCommand("posix", {
     harness,
@@ -298,8 +270,6 @@ function headless(harness: Harness, session: string, question: string): string {
     : asked.replace(/^codex /, "codex exec --json --skip-git-repo-check ");
 }
 
-// The harness run headless on a session, in the guide folder: its end,
-// and what it answered.
 function run(harness: Harness, session: string, question: string) {
   const child = spawn("/bin/sh", ["-c", headless(harness, session, question)], {
     cwd: guideFolder,
@@ -331,8 +301,7 @@ type Tour = {
   timedOut: boolean;
 };
 
-// One how-to on a session of its own, since the agent's server ends its
-// session as it stops.
+// A session per how-to, since the agent's server ends its session as it stops.
 async function tour(page: Page, harness: Harness, howTo: HowTo): Promise<Tour> {
   await fresh(page);
   const session = await launch(page, harness);
@@ -429,7 +398,6 @@ function codexOutput(stdout: string) {
   return { answer, tokens: total === 0 ? null : { total, output } };
 }
 
-// Round trips through `sm guide mcp` itself, as an agent makes them.
 async function roundTrips(session: string) {
   const server = spawn(smd, ["guide", "mcp", "--session", session], {
     env: app.smdEnv(),
@@ -441,7 +409,6 @@ async function roundTrips(session: string) {
     number,
     { resolve: (value: unknown) => void; reject: (error: Error) => void }
   >();
-  // A server that ends fails what it was asked.
   server.once("exit", (code) => {
     for (const { reject } of waiting.values()) {
       reject(new Error(`sm guide mcp exited (${code}) before answering`));
@@ -518,9 +485,6 @@ function median(values: readonly number[]): number | null {
     : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }
 
-// What the run started, ended however it ends (../../../test/testProcesses.mts): the
-// agents' and the guide server's processes, the Terminal it opened, the
-// app with its helpers.
 const children = new Set<ChildProcess>();
 function own(child: ChildProcess): void {
   children.add(child);

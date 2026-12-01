@@ -1,7 +1,5 @@
-// What a layer hands code that reads it from outside the graph's
-// context (a handler's module state): a call that comes before the
-// layer is up waits for it, and is refused only when the layer failed
-// to start or has stopped with the app.
+// For code reading a layer from outside the graph: a call before the
+// layer is up waits for it.
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -29,12 +27,8 @@ export const layerLatch = <T>(name: string) => {
     }
   };
   return {
-    // The value, once the layer is up.
     get: Effect.suspend(() => Deferred.await(ready)),
-    // The value now, for a reader that cannot wait.
     now: (): T | undefined => current,
-    // The layer, wrapping its acquisition: opens the latch with what it
-    // built, refuses with why it failed, and refuses from its close on.
     provide: <E, R>(acquire: Effect.Effect<T, E, R>) =>
       acquire.pipe(
         Effect.tap((value) =>

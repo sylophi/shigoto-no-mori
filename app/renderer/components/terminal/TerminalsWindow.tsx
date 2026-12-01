@@ -1,8 +1,3 @@
-// A worktree's terminals in a window of their own, popped out of its
-// page's drawer: the tabs fill the window, their row its title bar.
-// Its script consoles and pick live in the route's search, so a
-// relaunch reopens the window as it was left. The window closes with
-// its last tab, or when its worktree is gone.
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { WorktreeMissingView } from "@shigomori/ui/views/shared/WorktreeMissingView.tsx";

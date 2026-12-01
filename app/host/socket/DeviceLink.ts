@@ -1,19 +1,3 @@
-// The host side of a link (shared/remote/link.ts): every contract call
-// the far end's group holds over Effect RPC, the pushes as streams, and
-// the byte channels. The handlers (hostRpc.ts) are the layer's, there
-// from boot whether or not the device is enrolled.
-//
-// A peer's link is Colibrii's (@colibrii/sdk), which proved the device
-// at its other end before `admit` reads its greeting: the dialer's core
-// must be this build's. A call annotated gated:false then runs for the
-// peer, and any other only under the host's live command switch
-// (CommandGate). Above both sits the sharing switch: off, every call is
-// refused, reads included, and a push reaches a peer only where the
-// host still lets it (SharingGate).
-//
-// The loopback's (Loopback.ts) is a WebSocket from a process on this
-// machine, whose hello carries the host's token. Its callers command
-// this machine as its owner.
 import {
   decodeFrame,
   frameWords,
@@ -81,15 +65,11 @@ import { secretsMatch } from "@host/lib/util/secretCompare";
 import * as Sharing from "@host/lib/Sharing";
 import { type HostChannels, makeHostChannels } from "./channels";
 
-// The sharing switch as a peer's link reads it (SharingGate). The
-// loopback has none: its callers are this machine's own.
 type LinkSharing = Pick<
   Sharing.Sharing["Service"],
   "current" | "now" | "changes"
 >;
 
-// The calls the shell makes of its host (modules/session.ts), which no
-// other caller on the loopback may.
 const SHELL_SESSION = new Set(callsOf(sessionContract).map(channelOf));
 
 const COMMAND_ACCESS_CHANGED = channelOf(
@@ -98,45 +78,34 @@ const COMMAND_ACCESS_CHANGED = channelOf(
 
 const SHARING_CHANGED = channelOf(callOf(sharingContract, "changed"));
 
-// The host's word on its switches, which a peer hears either way.
 const SWITCHES = new Set([SHARING_CHANGED, COMMAND_ACCESS_CHANGED]);
 
-// Lets a refusal's answer flush before the socket is cut.
+// Lets refusal replies flush before closing the socket.
 const REJECT_TERMINATE_DELAY_MS = 250;
 
-// Close codes a connection is cut with, for the far end's log line.
 const CLOSE_GOING_AWAY = 1001;
 const CLOSE_HELLO_FAILED = 4002;
-// The standard code for data a socket can't take.
 const CLOSE_UNREADABLE = 1007;
 
 type Push = { readonly channel: string; readonly payload: unknown };
 
-// The answer for a call the link carries and nothing here serves.
 const unserved = (tag: string) =>
   new RemoteCallError({ text: `No handler registered for channel "${tag}"` });
 
-// Where a connection is in its life: a loopback socket yet to say hello,
-// linked (a peer's from the start), dead once kill() ran. Only a socket
-// yet to say hello is admitted, so a hello after its cut links nothing.
 type Phase =
   | { readonly kind: "preAuth" }
   | {
       readonly kind: "linked";
       readonly deviceId: string;
-      // The loopback's: whether the hello carried the shell's token.
       readonly shell: boolean;
     }
   | { readonly kind: "dead" };
 
-// One connection, from its accept to its close.
 type Connection = {
   readonly wire: Socket.WebSocketLike;
   readonly parser: RpcSerialization.Parser;
-  // Where it came from, for the log.
   readonly from: string;
   readonly channels: HostChannels;
-  // The pushes for this peer alone (a move's progress).
   readonly pushes: PubSub.PubSub<Push>;
   readonly closed: AbortController;
   phase: Phase;
@@ -144,8 +113,6 @@ type Connection = {
 };
 
 type LinkServer = {
-  // Serves `wire` until it closes: a peer's linked from the start, a
-  // loopback socket once its hello is admitted. `cut` ends the wire.
   readonly accept: (
     wire: Socket.WebSocketLike,
     options: {
@@ -156,19 +123,11 @@ type LinkServer = {
   ) => Effect.Effect<void>;
 };
 
-// A link server. A peer's serves LinkGroup to the devices Colibrii let
-// in. `tokens` makes it the loopback's: the processes on this machine
-// its token admits, each its own caller with no device of its own,
-// hearing every host push.
 export const makeServer = (options: {
   readonly group?: typeof LinkGroup | typeof LoopbackGroup;
   readonly tokens?: { readonly token: string; readonly shellToken: string };
   readonly deviceId: string;
   readonly appVersion: string;
-  // Whether this host runs gated calls from its peers at all: every
-  // peer is a device of the same account, so this one switch is the
-  // whole verdict. Read at every call and every channel write, so
-  // flipping it takes effect without a reconnect.
   readonly isCommandGranted: () => boolean;
   readonly sharing?: LinkSharing;
 }) =>
@@ -179,10 +138,7 @@ export const makeServer = (options: {
     const local = tokens !== undefined;
     const sharingNow =
       sharing === undefined ? Effect.succeed(true) : sharing.current;
-    // The pushes every peer hears.
     const hostPushes = yield* HostPushes.HostPushes;
-    // The server's context, whose RPC handlers are the host's
-    // (hostRpc.ts).
     const served = yield* Effect.context<Rpc.Handler<string>>();
     const connections = new Map<number, Connection>();
     let nextClientId = 0;
@@ -204,8 +160,6 @@ export const makeServer = (options: {
     });
     const { protocol } = server;
 
-    // The connection a call came on, which is there for as long as
-    // its calls run: they are interrupted as it closes.
     const connectionOf = (clientId: number) =>
       Effect.suspend(() => {
         const connection = connections.get(clientId);
@@ -214,7 +168,6 @@ export const makeServer = (options: {
           : Effect.succeed(connection);
       });
 
-    // A refusal answered, then the socket cut once it flushed.
     const killSoon = (connection: Connection, reason: string) =>
       Effect.sync(() =>
         setTimeout(
@@ -223,9 +176,6 @@ export const makeServer = (options: {
         ).unref(),
       );
 
-    // The loopback's hello: this build's core, and the token, or the
-    // shell's, which alone opens the shell's session calls too. A
-    // peer's link is linked from the start, and says none.
     const hello = (
       payload: {
         readonly deviceId: string;
@@ -268,9 +218,8 @@ export const makeServer = (options: {
         };
       });
 
-    // The bytes the switches gave: gone the moment either is off.
-    // Dropped as the switch turns (below), and again at a read or
-    // write, for a channel a call attached as it turned.
+    // Re-check on read/write in case a channel attached while a switch was
+    // turning off.
     const underSwitch = (connection: Connection) =>
       Effect.gen(function* () {
         const shared = yield* sharingNow;
@@ -324,15 +273,13 @@ export const makeServer = (options: {
         ),
     };
 
-    // What of the host's pushes on `channel` this peer hears while
-    // sharing is off: the switches alone.
     const heard = (channel: string) =>
       sharing === undefined || SWITCHES.has(channel)
         ? (pushes: Stream.Stream<unknown>) => pushes
         : Stream.filterEffect(() => sharing.current);
 
-    // A switch's value now, which a peer hears first as it subscribes:
-    // one that flipped after the welcome reaches it no other way.
+    // Emit current switch state on subscribe so flips after welcome are not
+    // missed.
     const switchNow: Record<string, Effect.Effect<boolean>> = local
       ? {}
       : {
@@ -340,7 +287,6 @@ export const makeServer = (options: {
           [SHARING_CHANGED]: sharingNow,
         };
 
-    // The host's pushes on `channel`, a switch's from its value now.
     const hostStream = (channel: string) => {
       const now = switchNow[channel];
       return now === undefined
@@ -358,8 +304,6 @@ export const makeServer = (options: {
           );
     };
 
-    // A push: the host's own when it is one every peer may hear
-    // (annotated `remote`), and the ones for this peer alone.
     const push =
       (channel: string, toEveryPeer: boolean) =>
       (_: undefined, { client }: Options) =>
@@ -377,8 +321,6 @@ export const makeServer = (options: {
           ),
         ).pipe(boundedMessages);
 
-    // What the link answers itself: its own calls, the pushes, and
-    // every call the host's handlers don't serve.
     const servedKeys = served.mapUnsafe;
     const own: Record<string, unknown> = { ...linkHandlers };
     for (const call of group.requests.values()) {
@@ -403,7 +345,6 @@ export const makeServer = (options: {
           return Effect.fail(new LinkUnauthenticatedError());
         }
         const { deviceId, shell } = connection.phase;
-        // The shell's session is the shell's alone.
         if (SHELL_SESSION.has(channelOf(rpc as ContractCall)) && !shell) {
           return Effect.fail(new LinkUnauthenticatedError());
         }
@@ -426,18 +367,14 @@ export const makeServer = (options: {
 
     const commandGate = Layer.succeed(CommandGate, (effect, { rpc }) =>
       Effect.gen(function* () {
-        // The loopback's callers command this machine as its owner.
         if (local) return yield* effect;
         const peer = yield* LinkPeer;
-        // Only an explicit gated:false is a read. A missing
-        // annotation is gated like a command.
+        // Default to gated when the annotation is absent.
         if (annotation(rpc as ContractCall, Gated) === false) {
           return yield* effect;
         }
-        // Subscribed before the switch is read, so a flip in
-        // between is heard: a call or a view under way ends as the
-        // switch turns off, and what it set going (a script's
-        // console) reaches the peer only while it is on.
+        // Subscribe before reading the switch so a concurrent turn-off is not
+        // missed.
         return yield* Effect.scoped(
           Effect.gen(function* () {
             const pushes = yield* hostPushes.subscribe;
@@ -481,8 +418,6 @@ export const makeServer = (options: {
           return yield* new NotSharingError();
         }
         const shared = sharing;
-        // A call or a view under way ends as the switch turns off,
-        // and what it set going reaches the peer only while it is on.
         const off = shared.changes.pipe(
           Stream.filter((on) => !on),
           Stream.runHead,
@@ -506,8 +441,8 @@ export const makeServer = (options: {
 
     yield* RpcServer.make(group, {
       spanPrefix: "DeviceLink",
-      // A handler's defect fails its own call, not every call on
-      // the link.
+      // Isolate handler defects to the single call instead of crashing the RPC
+      // server.
       disableFatalDefects: true,
     }).pipe(
       Effect.provide(
@@ -523,7 +458,6 @@ export const makeServer = (options: {
       Effect.forkScoped,
     );
 
-    // A connection's frames into the RPC server, until it closes.
     const serveConnection = (clientId: number, connection: Connection) =>
       Effect.gen(function* () {
         const socket = yield* Socket.fromWebSocket(
@@ -535,10 +469,8 @@ export const makeServer = (options: {
           for (const frame of frames) {
             if (connection.phase.kind === "dead") return;
             const messages = decodeFrame(connection.parser, frame);
-            // A socket is a stream: a parser that failed can't find
-            // the next frame, so every later one would fail while the
-            // link stayed up answering nothing. The connection goes,
-            // and the far end dials again.
+            // Desynced stream framing cannot recover on this socket, so force a
+            // reconnect.
             if (Result.isFailure(messages)) {
               log.warn(
                 `[link] an unreadable frame, closing the connection (${frameWords(frame, messages.failure)})`,
@@ -615,7 +547,6 @@ export const makeServer = (options: {
             },
           };
           connections.set(clientId, connection);
-          // A hello arriving after this does not count.
           if (peer === undefined) {
             setTimeout(() => {
               if (connection.phase.kind === "preAuth") {
@@ -631,12 +562,9 @@ export const makeServer = (options: {
 export class DeviceLink extends Context.Service<
   DeviceLink,
   {
-    // A dialer's greeting answered: this host's welcome, or its refusal
-    // of a build on another core.
     readonly admit: (
       hello: IncomingHello,
     ) => Effect.Effect<Uint8Array, AppRefusal>;
-    // A peer's link, served until it closes.
     readonly serve: (link: Link) => Effect.Effect<void>;
   }
 >()("sm/host/DeviceLink") {}

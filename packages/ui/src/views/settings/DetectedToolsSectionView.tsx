@@ -11,10 +11,6 @@ interface DetectedToolsSectionProps {
   onToggle: (id: string) => void;
 }
 
-// Every detected tool is shown in the launcher row by default. Each pill is
-// a toggle: filled (secondary) = shown, dimmed outline = hidden. Same
-// selected/unselected vocabulary as AppearanceSection, so doubutsu picks it
-// up through the existing button slots.
 export function DetectedToolsSectionView({
   tools,
   hidden,

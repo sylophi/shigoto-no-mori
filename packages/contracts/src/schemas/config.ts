@@ -56,8 +56,6 @@ const LauncherCommandSchema = Schema.Struct({
 export type LauncherCommand = typeof LauncherCommandSchema.Type;
 export const isLauncherCommand = Schema.is(LauncherCommandSchema);
 
-// Files carried from the primary checkout into new worktrees: `symlink`
-// keeps state shared, `copy` snapshots.
 const CarryOverPathSchema = Schema.NonEmptyString.check(
   Schema.makeFilter(
     (path: string) =>
@@ -71,12 +69,6 @@ const CarryOverEntrySchema = Schema.Struct({
 export type CarryOverEntry = typeof CarryOverEntrySchema.Type;
 export const isCarryOverEntry = Schema.is(CarryOverEntrySchema);
 
-// - managed-root: <dataDir>/wt/<projectName>/<worktreeName>, the default
-// - in-project: <projectPath>/.shigomori/wt/<worktreeName>, inside the
-//   primary, so tools that walk up to a workspace root (Turbopack) accept
-//   carried-over symlinked node_modules
-// - custom: <customWorktreePath>/<worktreeName>, which can collide with
-//   other repos
 export const WorktreeLayoutSchema = Schema.Literals([
   "managed-root",
   "in-project",
@@ -84,7 +76,6 @@ export const WorktreeLayoutSchema = Schema.Literals([
 ]);
 export type WorktreeLayout = typeof WorktreeLayoutSchema.Type;
 
-// Strips keys it does not model. Reads use the Stored variant.
 export const ShigomoriConfigSchema = Schema.Struct({
   scripts: Schema.optional(
     Schema.Struct({
@@ -110,7 +101,7 @@ export const ShigomoriConfigSchema = Schema.Struct({
   carryOver: Schema.optional(Schema.Array(CarryOverEntrySchema)).annotateKey({
     description: "Files carried into new worktrees (`carryover` verbs)",
   }),
-  // Absent = honored.
+  // Absent means true.
   useWorktreeInclude: Schema.optional(Schema.Boolean).annotateKey({
     description: "Honor the repo's .worktreeinclude file",
   }),
@@ -129,12 +120,9 @@ export const ShigomoriConfigSchema = Schema.Struct({
 });
 export type ShigomoriConfig = typeof ShigomoriConfigSchema.Type;
 
-// In a module of its own, so the layout math can import it without the
-// schema library.
+// Separated so layout code can import defaults without effect/Schema.
 export { PROJECT_CONFIG_DEFAULTS } from "./projectConfigDefaults.ts";
 
-// Seen through an optional or nullable union, or null for a node that
-// isn't a struct.
 function structFieldsOf(
   ast: SchemaAST.AST,
 ): ReadonlyArray<SchemaAST.PropertySignature> | null {
@@ -151,7 +139,6 @@ function structFieldsOf(
     : null;
 }
 
-// Every leaf field a schema models, by its key path (["scripts", "setup"]).
 export function modeledKeyFields(
   schema: Schema.Top,
 ): Array<{ path: string[]; ast: SchemaAST.AST }> {
@@ -178,18 +165,12 @@ function walkKeyFields(
   });
 }
 
-// Loose, so a key a newer build left in the store isn't stripped. A save
-// needn't carry it back: the app's saves are patches, which keep the
-// keys they don't name.
+// Loose so keys from newer builds survive round-trips.
 export const StoredShigomoriConfigSchema = loose(ShigomoriConfigSchema);
 
-// The repo's .worktreeinclude (Claude Code's convention: gitignore-syntax
-// patterns whose ignored matches are copied into new worktrees).
 export const WorktreeIncludeStatusSchema = Schema.Struct({
   fileExists: Schema.Boolean,
-  // Matched and gitignored, in git's shape (an ignored directory keeps
-  // its trailing slash), as creation sees them. Empty when resolution
-  // fails.
+  // Ignored directories keep a trailing slash.
   matchedPaths: Schema.Array(Schema.String),
 });
 export type WorktreeIncludeStatus = typeof WorktreeIncludeStatusSchema.Type;
@@ -198,22 +179,18 @@ const isCarryOverPath = Schema.is(CarryOverPathSchema);
 
 export const CarryOverListingPayloadSchema = Schema.Struct({
   ...ProjectScopedPayloadSchema.fields,
-  // "" for the root: one string rather than a union of two, which a
-  // binary codec could not tell apart.
+  // Single string instead of a union so binary codecs can distinguish it.
   relative: Schema.String.check(
     Schema.makeFilter(
       (relative) => relative === "" || isCarryOverPath(relative),
       { expected: 'a root-relative path, or "" for the root' },
     ),
   ),
-  // Also call a folder ignored when a rule names it though it holds a
-  // force-added file (what a mirror leaves out, where carry-over wants
-  // git's own verdict).
+  // Treat rule-matched directories as ignored even if they contain a
+  // force-added file.
   ruleIgnored: Schema.optional(Schema.Boolean),
 });
 
-// One name in the browsed folder, across checkouts. `worktrees` names the
-// non-primary checkouts holding it.
 export const CarryOverCandidateSchema = Schema.Struct({
   name: Schema.String,
   isDirectory: Schema.Boolean,
@@ -235,8 +212,7 @@ export const CarryOverStatSchema = Schema.Struct({
 });
 export type CarryOverStat = typeof CarryOverStatSchema.Type;
 
-// describedAt orders a mirror's describes (on the epoch's scale, not a
-// date), so its two sides keep the later pair.
+// Ordering stamp for mirror last-write-wins, not a wall-clock date.
 const WorktreeDescriptionSchema = Schema.Struct({
   title: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
@@ -244,69 +220,47 @@ const WorktreeDescriptionSchema = Schema.Struct({
 });
 export type WorktreeDescription = typeof WorktreeDescriptionSchema.Type;
 
-// Kept for managed worktrees only.
 export const ShigomoriWorktreeDataSchema = Schema.Struct({
   ...WorktreeDescriptionSchema.fields,
-  // Ports the user added beside port-pool's.
   ports: Schema.optional(
     Schema.Array(CustomPortSchema).check(Schema.isMaxLength(MAX_CUSTOM_PORTS)),
   ),
 });
 export type ShigomoriWorktreeData = typeof ShigomoriWorktreeDataSchema.Type;
 
-// Per-device config: what this machine does, read by the host and the
-// CLI. How a window looks is ClientConfigSchema. Reads use the loose
-// Stored variant: an imported v2 document can still carry client keys.
 const GlobalConfigSchema = Schema.Struct({
   launchers: Schema.optional(Schema.Array(LauncherCommandSchema)),
-  // Launcher ids (`app:cursor`, `custom:<uuid>`). One that no longer
-  // resolves never matches and is harmless to keep.
   hiddenLaunchers: Schema.optional(Schema.Array(Schema.String)),
   launchScripts: Schema.optional(Schema.Boolean),
   terminal: Schema.optional(Schema.Literals(TERMINAL_CHOICES)),
-  // Absent (or null in a patch) opens a file with its default app.
+  // Absent or null opens files with the OS default app.
   editor: Schema.optional(Schema.NullOr(Schema.NonEmptyString)),
   deleteBranchOnRemove: Schema.optional(Schema.Boolean),
   autoPopulateInstall: Schema.optional(Schema.Boolean),
   autoPullNew: Schema.optional(Schema.Boolean),
   autoPullPrimaryOnly: Schema.optional(Schema.Boolean),
-  // Days untouched (no commit, edit, agent session, creation or unshelve)
-  // before a managed worktree is shelved. Absent, or null in a patch, is
-  // off.
   autoShelveDays: Schema.optional(
     Schema.NullOr(Schema.Int.check(Schema.isGreaterThan(0))),
   ),
-  // Absent reads as off, so an install from before it defaulted on keeps
-  // its names. A fresh store is seeded with `true`.
+  // Absent reads as false for existing installs. Fresh stores seed true.
   doubutsuNames: Schema.optional(Schema.Boolean),
-  // Names an external worktree laid out as <name>/<repo> (Codex) after its
-  // parent folder. Off by default: a worktree that merely shares the
-  // repo's folder name would take whatever folder it sits in.
   codexWorktreeNames: Schema.optional(Schema.Boolean),
-  // Managed worktrees of a project on an external drive go on that drive
-  // (<volume>/<dataDirName>/wt/…). Ones made before the switch stay until
-  // moved.
   managedOnProjectDrive: Schema.optional(Schema.Boolean),
   portPool: Schema.optional(Schema.Boolean),
   terrier: Schema.optional(Schema.Boolean),
   githubCli: Schema.optional(Schema.Boolean),
-  // When false, this device runs no direct listener and isn't advertised
-  // (its own dials are unaffected). Absent = on. `sm config` only.
   directConnections: Schema.optional(Schema.Boolean),
-  // When false, the link refuses every peer call and pushes nothing.
-  // Absent = on. Never in the Settings patch, so no peer can write it.
+  // Absent means on. Excluded from DeviceSettingsPatchSchema so peers cannot
+  // write it.
   shareWithDevices: Schema.optional(Schema.Boolean),
-  // For a cloudflared not on PATH. `sm config` only.
   cloudflaredPath: Schema.optional(Schema.String),
 });
 export type GlobalConfig = typeof GlobalConfigSchema.Type;
 
 export const StoredGlobalConfigSchema = loose(GlobalConfigSchema);
 
-// What the Settings form writes, a peer's included. Strict, so no
-// unmanaged key (directConnections, cloudflaredPath) can ride a write. A
-// new managed setting must be named here and in DEVICE_SETTINGS_DEFAULTS
-// or it can't be written. A patch: only the keys given change.
+// Strict so unmanaged keys (directConnections, cloudflaredPath,
+// shareWithDevices) cannot be written by peers.
 export const DeviceSettingsPatchSchema = strict(
   Schema.Struct({
     launchers: GlobalConfigSchema.fields.launchers.annotateKey({
@@ -376,8 +330,7 @@ export const WriteDeviceSettingsPayloadSchema = Schema.Struct({
   patch: DeviceSettingsPatchSchema,
 });
 
-// The value of an absent key. A key written equal to its default is
-// stored as absent.
+// Values equal to defaults are stored as absent.
 export const DEVICE_SETTINGS_DEFAULTS: Required<DeviceSettingsPatch> = {
   launchers: [],
   hiddenLaunchers: [],
@@ -397,8 +350,6 @@ export const DEVICE_SETTINGS_DEFAULTS: Required<DeviceSettingsPatch> = {
   githubCli: true,
 };
 
-// The device's keys `sm config` lists and sets: the Settings form's,
-// and the ones only it writes, which no peer may, so never in the patch.
 export const DeviceConfigKeysSchema = Schema.Struct({
   ...DeviceSettingsPatchSchema.struct.fields,
   directConnections: GlobalConfigSchema.fields.directConnections.annotateKey({
@@ -415,27 +366,18 @@ export const DEVICE_CONFIG_DEFAULTS = {
   directConnections: true,
 };
 
-// Which rows wear the badges of the other devices they're on: none,
-// worktrees, or worktrees and project headers (the home grid's tiles
-// among them).
 const ShowDeviceIconsSchema = Schema.Literals(["none", "worktrees", "all"]);
 export type ShowDeviceIcons = typeof ShowDeviceIconsSchema.Type;
 
-// How this app instance looks, owned by the main process. The CLI never
-// reads it. Must not become strict: a newer build's key has to pass
-// through.
+// Must stay non-strict so keys from newer builds pass through.
 export const ClientConfigSchema = Schema.Struct({
   theme: Schema.optional(ThemeSchema),
-  // Mirrored to localStorage so startup paints without a flash, as are
-  // the palettes.
+  // Mirrored to localStorage so startup paints without a flash.
   doubutsu: Schema.optional(Schema.Boolean),
   lightTheme: Schema.optional(LightThemeSchema),
   darkTheme: Schema.optional(DarkThemeSchema),
-  // The stamp is when the picks last changed, which timed rotations
-  // count from.
   themeRotation: Schema.optional(ThemeRotationSchema),
   themeRotatedAt: Schema.optional(Schema.Finite),
-  // Desktop only: it needs villager data in this device's data dir.
   villageLife: Schema.optional(Schema.Boolean),
   villageNews: Schema.optional(Schema.Boolean),
   markTerrierProjects: Schema.optional(Schema.Boolean),
@@ -446,42 +388,30 @@ export const ClientConfigSchema = Schema.Struct({
   notifyAgentDone: Schema.optional(Schema.Boolean),
   inlineWorktrees: Schema.optional(Schema.Boolean),
   pauseAnimationsOnBattery: Schema.optional(Schema.Boolean),
-  // Terminals stay dark whatever the window's appearance.
   darkTerminals: Schema.optional(Schema.Boolean),
-  // In pixels. Absent, the type scale's (larger on a phone).
   terminalFontSize: Schema.optional(Schema.Finite),
-  // Desktop only: the windows' zoom (View → Zoom In), as Chromium counts
-  // it, each step a factor of 1.2.
+  // Chromium zoom level (each step is a factor of 1.2).
   zoomLevel: Schema.optional(Schema.Finite),
-  // Desktop only: the window grows by the width of terminals docked at
-  // its side while they show.
   widenForSideTerminals: Schema.optional(Schema.Boolean),
-  // The login item and the relaunch after a crash.
   keepReachable: Schema.optional(Schema.Boolean),
-  // Local port by `${deviceId}:${remotePort}`, a forward's identity. Only
-  // ports that differ from the remote one are stored.
+  // Keyed by `${deviceId}:${remotePort}`. Only ports differing from the remote
+  // port are stored.
   forwardLocalPorts: Schema.optional(
     Schema.Record(Schema.String, PortNumberSchema),
   ),
   sidebarView: Schema.optional(SidebarViewSchema),
   projectsSort: Schema.optional(ProjectSortModeSchema),
   groupProjectsByOwner: Schema.optional(Schema.Boolean),
-  // By group key (projectGroupKey).
   collapsedProjects: Schema.optional(Schema.Array(Schema.String)),
-  // By keymap action id, as "Mod+Shift+N", only chords that differ from
-  // the default. One that doesn't read, or an unknown id, is ignored.
   keybindings: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 export type ClientConfig = typeof ClientConfigSchema.Type;
 
-// The group key of a peer's project with no repo identity. The prefix
-// can't collide with a repo identity (`root:`, `remote:`) or a local
-// project id (never holding a `/`).
+// Prefix cannot collide with repo identities (root:, remote:) or local project
+// ids (no /).
 export const peerProjectKey = (deviceId: string, projectId: string) =>
   `device:${deviceId}/${projectId}`;
 
-// What a device leaving the account drops: these name the old account's
-// devices or repos, which a later account must not inherit.
 export function withoutPeerState(config: ClientConfig): ClientConfig {
   const {
     forwardLocalPorts: _forwardLocalPorts,
@@ -491,16 +421,11 @@ export function withoutPeerState(config: ClientConfig): ClientConfig {
   return rest;
 }
 
-// Whether an account change leaves the account the peer-keyed state was
-// built under (withoutPeerState): a sign-out or a switch, not a rename
-// or a sign-in from signed out.
 export const departed = (change: {
   readonly before: string | null;
   readonly after: string | null;
 }): boolean => change.before !== null && change.after !== change.before;
 
-// The value of an absent client key that has a default. A key saved
-// equal to its default is stored as absent (`storedClientSetting`).
 const CLIENT_CONFIG_DEFAULTS = {
   theme: "system",
   doubutsu: true,
@@ -538,8 +463,7 @@ export const storedClientSetting = <K extends ClientSettingKey>(
 
 export const StoredClientConfigSchema = loose(ClientConfigSchema);
 
-// Applied over the config as it stands, so a window never overwrites a
-// key another window changed meanwhile.
+// Patch semantics so concurrent window edits do not overwrite each other.
 export const PatchClientConfigPayloadSchema = Schema.Struct({
   set: ClientConfigSchema,
   clear: Schema.Array(
@@ -552,17 +476,10 @@ export const PatchClientConfigPayloadSchema = Schema.Struct({
   ),
 });
 
-// A window's palette rotation check, and whether it is the one its
-// launch makes.
 export const RotatePalettePayloadSchema = Schema.Struct({
   launching: Schema.Boolean,
 });
 
-// What a project's settings forms change, a peer's included: each key
-// given is set, or removed when null, and the rest stay, so what the
-// terminal or another device changed meanwhile survives the save. Keyed
-// by the settings' names (`projects config list`). Strict, as the
-// device's.
 const cleared = <S extends Schema.Top>(schema: S) =>
   Schema.optional(Schema.NullOr(schema));
 const ProjectSettingsPatchSchema = strict(
@@ -590,8 +507,7 @@ export const SyncProjectSettingsPayloadSchema = Schema.Struct({
   on: Schema.Boolean,
 });
 
-// worktreeIdFromPath's shape. Held exactly, since the worktree data
-// payloads key the engine's rows by it without a pass through git's list.
+// Matches worktreeIdFromPath so payloads can key rows without re-listing git.
 export const WorktreeIdSchema = Schema.String.check(
   Schema.isPattern(/^[0-9a-f]{12}$/),
 );
@@ -601,10 +517,7 @@ export const ReadWorktreeDataPayloadSchema = Schema.Struct({
   worktreeId: WorktreeIdSchema,
 });
 
-// A change to a worktree's custom ports, each by its number: `remove`
-// takes those numbers away, then `put` sets each entry, replacing one on
-// its number. Ports another device or the terminal changed meanwhile
-// stay. The title and description have their own writer.
+// Applied in order: remove first, then put (replacing matching port numbers).
 export const PatchWorktreePortsPayloadSchema = Schema.Struct({
   ...ReadWorktreeDataPayloadSchema.fields,
   remove: Schema.optional(

@@ -1,7 +1,4 @@
-// sm update: the app (and with it this command, which lives in its
-// bundle) brought up to date from the terminal, over the engine's
-// Updater. --check only asks, and the app spawns --finish-install --pid
-// as it quits to restart.
+// The app spawns --finish-install --pid as it quits to restart.
 import * as Updater from "@shigomori/engine/Updater";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -16,8 +13,7 @@ import { UsageError } from "../errors.ts";
 import { emit, note, out, Output, styles } from "../output.ts";
 import { spinner } from "../spinner.ts";
 
-// The app's update stand-ins, which this command takes as flags. Set in
-// its environment they are refused, so one exported for the app doesn't
+// Refused when set in the environment, so one exported for the app doesn't
 // leave a test build's `update` on the real feeds unawares.
 const STAND_INS: ReadonlyArray<readonly [string, string]> = [
   [RELAUNCH_ENV.feedUrl, "--feed-url"],
@@ -31,7 +27,6 @@ const running: Updater.Running = {
   pid: process.pid,
 };
 
-// A phase as the spinner says it, `appName` being the flavor's app.
 const said = (
   progress: Updater.Progress,
   appName: string,
@@ -49,7 +44,6 @@ const said = (
     case "waiting-for-app":
       return "waiting for the running app";
     case "waiting-for-restart":
-      // A headless host has no window to ask in.
       return byHostKind({
         app: `waiting for the app to restart ${dim("(confirm in the app if it's asking)")}`,
         headless: "waiting for the host to restart",
@@ -92,8 +86,8 @@ export const update = Command.make(
           appPid: /^[+-]?\d+$/.test(pid) ? Number(pid) : 0,
           feedUrl: text(flags.feedUrl),
           releasesUrl: text(flags.releasesUrl),
-          // Only a build that takes a debugger (a test flavor) passes its
-          // port to the app it brings back.
+          // Only a debuggable (test) flavor passes its port to the app it
+          // brings back.
           ...(flavorNames(flavor).debuggable
             ? { debugPort: process.env[RELAUNCH_ENV.debugPort] ?? "" }
             : {}),

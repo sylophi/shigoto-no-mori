@@ -1,15 +1,3 @@
-// A running mirror, from the footer button on either of its
-// worktrees: the pair it keeps in step, anything that needs acting on,
-// what it leaves out (editable in place), the thread of what happened,
-// and the controls. Stop confirms in place, in the footer, with the
-// dialog still behind it: it removes the copy, plainly when the copy is
-// known to hold nothing the original lacks, and otherwise as a discard
-// that says what is unconfirmed. Mounted under the scope of the device
-// RUNNING the session (mirror/MirrorAction.tsx), so every read and
-// control here goes to that device: the page it opened from may be that
-// device's own, a peer's viewed from here, or the far end's. The
-// controls need that device's command grant, like any mutation on a
-// peer. Without it the dialog is read-only and says whose switch it is.
 import type { ReactNode } from "react";
 import {
   AlertCircle,
@@ -60,19 +48,13 @@ import {
 import { gitVerdict, type MirrorLook } from "./mirrorStatus.ts";
 
 export type MirrorNames = {
-  // The device running the session, which holds the original.
   runner: string;
-  // The device holding the copy.
   copy: string;
-  // The mirror's other party as the page it opened from sees it.
   other: string;
 };
 
-// The stop's confirm, held in the footer (MirrorManageDialog.tsx
-// useStopConfirm).
 export type StopConfirm = {
   confirming: boolean;
-  // Why the copy is not known to be in step, or undefined.
   blocker: string | undefined;
   note: string;
   pending: boolean;
@@ -81,9 +63,6 @@ export type StopConfirm = {
   confirm: () => void;
 };
 
-// A running mirror's dialog content, drawn (MirrorManageDialog.tsx puts
-// it in a ModalShell and binds it): the pair, the figures, anything to
-// act on, what it leaves out, the history, and the controls.
 export function MirrorManageDialogView({
   session,
   view,
@@ -103,10 +82,8 @@ export function MirrorManageDialogView({
   view: MirrorLook;
   names: MirrorNames;
   revealUnder: string | undefined;
-  // Whether the runner takes commands from here.
   canControl: boolean;
   busy: boolean;
-  // Paused or halted: the control resumes rather than pauses.
   resumable: boolean;
   stop: StopConfirm;
   onPauseResume: () => void;
@@ -133,8 +110,6 @@ export function MirrorManageDialogView({
               </span>
             }
           />
-          {/* Trouble is spelled out in the body (Notice), so the header
-            carries only the quiet lifecycle line. */}
           {view.detail !== "" &&
             view.tone !== "rose" &&
             view.tone !== "amber" && (
@@ -249,9 +224,6 @@ export function MirrorManageDialogView({
   );
 }
 
-// The two worktrees the mirror pairs, side by side: the original on
-// the device running the session, the copy on its peer. A stop removes
-// the copy, so which is which is the first thing on the page.
 export function MirrorPairStripView({
   session,
   names,
@@ -320,8 +292,6 @@ function PairEnd({
           {side}
         </span>
       </span>
-      {/* The folder alone: the two paths sit on two machines, and
-          shortened to fit they read as noise. The tooltip has it whole. */}
       <SimpleTooltip tip={path}>
         <span className="max-w-full min-w-0 truncate font-mono text-2xs text-muted-foreground">
           {getBrowseLeafSegment(normalizeForSubmit(path))}
@@ -331,12 +301,8 @@ function PairEnd({
   );
 }
 
-// The mirror's figures in one quiet line under the pair: how long it
-// has run, how much the original holds, whether git agrees (its detail
-// on hover). A paused session reports no files and git off, because
-// the engine tears its scan down while paused (or while the copy's
-// device turns it away), so the line says "paused" instead of figures
-// that read as a mirror that lost everything.
+// Hide file count and git status while paused because the engine tears down its
+// scan.
 function Facts({
   session,
   paused,
@@ -379,10 +345,6 @@ function Facts({
   );
 }
 
-// The thing to act on, when there is one: a halt, an error, a git
-// verdict, a lost link, or the conflicts held still. Nothing when the
-// mirror is fine. A conflict reveals in this machine's Finder, under
-// whichever side this machine holds.
 function Notice({
   session,
   view,
@@ -425,8 +387,6 @@ function Notice({
   );
 }
 
-// The Apply row under a changed rule: the engine cannot re-configure a
-// live session, so applying re-opens it, and only on a pair in step.
 export function MirrorIgnoresApplyView({
   pending,
   disabled,
@@ -436,7 +396,6 @@ export function MirrorIgnoresApplyView({
 }: {
   pending: boolean;
   disabled: boolean;
-  // In step: the host refuses a re-open otherwise.
   settled: boolean;
   onApply: () => void;
   onRevert: () => void;

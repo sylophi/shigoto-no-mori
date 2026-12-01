@@ -1,6 +1,3 @@
-// The facts Tidy's verdicts read, which decide the worktrees it removes
-// unforced, their branches with them: work only on its own branch is
-// never taken for merged.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "../src/canonicalPath.ts";
@@ -16,7 +13,6 @@ beforeEach(() => {
 });
 afterEach(() => box.remove());
 
-// A project "repo" (P1), with linked worktrees under the in-project base.
 const seedProject = (files: Record<string, string>) => {
   const repo = box.repo("repo", files);
   box.write("registry.json", {
@@ -38,7 +34,6 @@ it("tells merged, squash-merged, unique, conflicting, detached and primary work 
   writeFileSync(join(squashed, "b.txt"), "b\n");
   box.git(squashed, "add", "b.txt");
   box.git(squashed, "commit", "-q", "-m", "b");
-  // The squash merge: main takes the same change in a commit of its own.
   writeFileSync(join(repo, "b.txt"), "b\n");
   box.git(repo, "add", "b.txt");
   box.git(repo, "commit", "-q", "-m", "squash b");
@@ -52,8 +47,8 @@ it("tells merged, squash-merged, unique, conflicting, detached and primary work 
   box.git(repo, "tag", "main", "refs/heads/unique");
   const detached = tree("detached");
   box.git(detached, "checkout", "-q", "--detach");
-  // Deletes a file main goes on to edit: the tree git prints for that
-  // conflict keeps main's side, so it equals main's.
+  // The tree git prints for this conflict keeps main's side, so it equals
+  // main's.
   const conflicting = tree("conflicting");
   box.git(conflicting, "rm", "-q", "a.txt");
   box.git(conflicting, "commit", "-q", "-m", "drop a");

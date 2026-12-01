@@ -21,9 +21,7 @@ export function MaterialIcon({
   className,
 }: MaterialIconProps) {
   const manifest = useExternalStore(iconManifestStore);
-  // The manifest loads with the first icon (materialIcons.ts). Until
-  // it lands the icon's box is held empty, so the row does not shift
-  // and no wrong icon flashes.
+  // Held empty until the manifest loads, so no wrong icon flashes.
   if (manifest === null) {
     return <span aria-hidden className={cn("size-4 shrink-0", className)} />;
   }
@@ -33,9 +31,7 @@ export function MaterialIcon({
       : resolveFolderIcon(manifest, name, expanded);
   const dark = iconFor(false);
   const light = iconFor(true);
-  // A file with a light variant wears it on the light theme. The theme
-  // is the dark class on the root (LookProvider), read here by CSS so
-  // the icon needs no hook of the app's.
+  // The theme is read by CSS so the icon needs no hook of the app's.
   if (light === dark) return <IconImage name={dark} className={className} />;
   return (
     <>

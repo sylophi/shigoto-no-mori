@@ -2,8 +2,6 @@ import type { ReactNode } from "react";
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { useThemeRoot } from "../root.tsx";
 
-// A phone's sheet up from the bottom edge, its title for screen readers
-// alone.
 export function BottomSheet({
   open,
   onOpenChange,

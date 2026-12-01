@@ -1,15 +1,3 @@
-// What a mirror leaves out, as one section: the heading and the base
-// rule on one line, and under it the exceptions to that base. Nothing
-// takes the ignored paths to leave out anyway, and gitignored (which
-// lists what git ignores there today) takes the ignored paths to bring
-// anyway, so one list serves as a leave-out list or a bring list by
-// the base it hangs off. The list is the carry-over flow: the chosen
-// paths as rows, and a button opening the same folder browser over the
-// caller's files, where an ignored entry can be picked. What is browsed
-// is the caller's: one worktree under the surrounding scope for a pull
-// (the source's copy in the dialog, the local copy on the mirror's own
-// page), since only what the source holds can cross, and the repo as
-// every device holds it for the project's preset.
 import type { ReactNode } from "react";
 import { Plus, X } from "lucide-react";
 import { normalizeRelPath } from "@shigomori/contracts/git/gitPaths";
@@ -34,13 +22,6 @@ import {
 } from "@shigomori/contracts/leaveOutRule";
 import { IconButton } from "../../../primitives/icon-button.tsx";
 
-// What stays behind before the exceptions (nothing, or what git
-// ignores), in the words each base goes by. The heading beside the
-// segmented control says "Leave out", so `label` answers that, and the
-// list under it reads on from the label: "nothing, except" and
-// "gitignored, except". The rest is an exception in the base's words:
-// the add button, the line over the picked rows, the picker row's
-// button, and a picked row's note.
 const IGNORE_BASE_COPY = {
   everything: {
     label: "Nothing",
@@ -66,17 +47,13 @@ const OPTIONS = (Object.keys(IGNORE_BASE_COPY) as IgnoreBase[]).map((base) => ({
   tip: IGNORE_BASE_COPY[base].tip,
 }));
 
-// The read of what git ignores there, as a query gives it.
 export type IgnoredPaths = {
   readonly data: SyncIgnoredPathsResult | undefined;
   readonly isPending: boolean;
   readonly isError: boolean;
-  // Why there is no list to read now, in its place.
   readonly unavailable?: string;
 };
 
-// The rule as the picker edits it: which list the exceptions are, and
-// a path toggled on or off it.
 export function leaveOutEdit(
   value: IgnoreSelection,
   onChange: (next: IgnoreSelection) => void,
@@ -87,7 +64,6 @@ export function leaveOutEdit(
     bringing,
     excepted,
     copy: IGNORE_BASE_COPY[value.base],
-    // Each brought path costs the gitignore rules two patterns of room.
     full: bringing && excepted.size >= BRING_PATHS_LIMIT,
     toggle: (path: string) =>
       onChange({
@@ -112,14 +88,9 @@ export function LeaveOutPickerView({
   value: IgnoreSelection;
   onChange: (next: IgnoreSelection) => void;
   ignored: IgnoredPaths;
-  // Read-only: the rule shows, nothing changes it.
   disabled?: boolean;
-  // What the rule is for, under the heading, where the surrounding
-  // page does not already say (the Configure page's preset).
   note?: ReactNode;
-  // Trailing content under the rule (the manage dialog's apply row).
   children?: ReactNode;
-  // Opens the folder browser, drawn in `browser` while it is up.
   onBrowse: () => void;
   browser: ReactNode;
 }) {
@@ -169,8 +140,6 @@ export function LeaveOutPickerView({
   );
 }
 
-// A picker row's control: the note on a picked path, the button on an
-// ignored one that can take an exception, and why not otherwise.
 export function LeaveOutTrailingView({
   picked,
   ignored,
@@ -191,7 +160,6 @@ export function LeaveOutTrailingView({
       <span className="px-2 text-2xs text-muted-foreground">{copy.done}</span>
     );
   }
-  // Why the row cannot be picked, as its tag and the tag's tooltip.
   const why: [string, string] | null = unreachable
     ? [
         "in ignored folder",
@@ -229,10 +197,6 @@ export function LeaveOutTrailingView({
   );
 }
 
-// What git ignores on the worktree today, the list the gitignored
-// rule leaves out, less the paths brought anyway. A brought path is a
-// topmost ignored entry, so it is one line of git's list (a folder's
-// ends in a slash) whether or not it made the capped page.
 function IgnoredList({
   ignored,
   brought,
@@ -249,23 +213,15 @@ function IgnoredList({
   }
   const listed = ignored.data?.paths ?? [];
   const paths = listed.filter((path) => !brought.has(normalizeRelPath(path)));
-  // How many of the brought paths are ignored here. A path picked in
-  // this worktree always is, but a project preset's may not be, so
-  // they are counted off the list while it is whole. Past the cap the
-  // list cannot say, and every brought path is taken to be one.
+  // Count brought paths against the listed page when complete. Past the cap,
+  // assume all apply.
   const allListed = (ignored.data?.total ?? 0) <= listed.length;
   const broughtHere = allListed ? listed.length - paths.length : brought.size;
   const total = Math.max(0, (ignored.data?.total ?? 0) - broughtHere);
   const rules = ignored.data?.patterns.length ?? 0;
-  // The rules that fit: all the cap holds, less what the brought paths
-  // take. At the cap itself the wire may have cut the list already.
+  // At the cap, the wire response may already have truncated the rules list.
   const room = bringRulesRoom(brought.size);
   const cut = brought.size > 0 ? rules > room : rules >= MIRROR_IGNORES_LIMIT;
-  // Every path the wire carries, flowed into as many columns as the
-  // card fits: the rule is judged by seeing what it covers. A column
-  // is as wide as the longest path, so short names pack side by side,
-  // up to a cap: one deep path truncates instead of costing every
-  // other row its columns.
   const longest = Math.min(
     28,
     Math.max(12, ...paths.map((path) => path.length)),
@@ -305,7 +261,6 @@ function IgnoredList({
   );
 }
 
-// A chosen path, the carry-over row's shape without the mode.
 function ChosenRow({
   path,
   disabled,

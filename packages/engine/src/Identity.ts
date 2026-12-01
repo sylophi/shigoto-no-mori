@@ -6,15 +6,13 @@ import * as Option from "effect/Option";
 import * as Git from "./Git.ts";
 import { orderRemotesByPrecedence, pickDefaultRef } from "./gitParse.ts";
 
-// What makes the same project on two devices the same repo. Derived,
-// never stored.
+// Derived, never stored.
 export type RepoIdentity = {
   // `root:<sha>` of the default ref's root commit, else
   // `remote:<host/owner/repo>` of the primary remote, else none. Null
   // also when git couldn't be asked, so it never matches across devices.
   readonly identity: string | null;
-  // The primary fetch remote as `host/owner/repo`, which the sidebar
-  // groups projects by owner off. Null without a network remote.
+  // Null without a network remote.
   readonly remote: string | null;
 };
 
@@ -28,7 +26,6 @@ export class Identity extends Context.Service<
 const make = Effect.gen(function* () {
   const git = yield* Git.Git;
 
-  // The primary fetch remote among those whose URL normalizes.
   const primaryRemote = (projectPath: string) =>
     git.run(projectPath, ["remote", "-v"]).pipe(
       Effect.map((stdout) => {
@@ -48,10 +45,8 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => null),
     );
 
-  // `root:<sha>` of the parentless commit the default ref reaches (never
-  // HEAD, which would name the checkout, not the repo). None for a
-  // shallow clone, whose root is fake, or without a default ref. A
-  // failed git run fails, which reads as no identity.
+  // Never HEAD, which would name the checkout, not the repo. None for a
+  // shallow clone, whose root is fake.
   const rootCommitKey = (projectPath: string) =>
     Effect.gen(function* () {
       const shallow = yield* git.run(projectPath, [

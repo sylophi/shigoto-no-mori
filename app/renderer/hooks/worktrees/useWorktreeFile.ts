@@ -4,9 +4,8 @@ import type { WorktreeFile } from "@shigomori/contracts/schemas";
 import { type HostScope, useHostScope } from "@/hooks/remote/useHostScope";
 import { gatedHostReadMeta } from "@/lib/queryClientOptions";
 
-// One file of a worktree. Nothing watches plain files for edits, so it
-// goes stale in seconds and is refetched on mount and focus: coming back
-// from an editor shows what was saved.
+// Nothing watches plain files for edits, so it goes stale fast and is
+// refetched on focus, showing what an editor saved.
 export function worktreeFileQuery(
   { api, keys }: Pick<HostScope, "api" | "keys">,
   projectId: string,
@@ -19,16 +18,15 @@ export function worktreeFileQuery(
       api.run(api.worktrees.readFile({ projectId, worktreeId, path }), {
         signal,
       }),
-    // Long enough that stepping between files already looked at doesn't
-    // read (and, from a peer, ship) each one again.
+    // Stepping between files already looked at doesn't read (and, from a peer,
+    // ship) each one again.
     staleTime: 5_000,
-    // Every file looked at leaves its contents behind (up to the read
-    // cap each), so only a recent one is kept for an instant second look.
+    // Each file looked at leaves its contents behind, so only a recent one is
+    // kept.
     gcTime: 60_000,
   });
 }
 
-// A file for the files page's viewer.
 export function useWorktreeFile(
   projectId: string,
   worktreeId: string,
@@ -37,14 +35,11 @@ export function useWorktreeFile(
   const scope = useHostScope();
   return useQuery({
     ...worktreeFileQuery(scope, projectId, worktreeId, path),
-    // The pane says so itself, and a peer without the grant refusing
-    // is a state, not an error.
+    // A peer without the grant refusing is a state, not an error.
     meta: gatedHostReadMeta(scope.remote, "Couldn't read the file"),
   });
 }
 
-// One side of a file in a diff, by the blob id its patch names. A blob
-// never changes, so it is kept while in use.
 function gitBlobQuery(
   { api, keys }: Pick<HostScope, "api" | "keys">,
   projectId: string,
@@ -60,12 +55,11 @@ function gitBlobQuery(
       }),
     staleTime: Infinity,
     gcTime: 60_000,
-    // The side says so itself, and a diff can hold dozens of them.
+    // A diff can hold dozens of them, and the side shows its own error.
     meta: { silentError: true },
   });
 }
 
-// One side of an image, video or audio file in a diff.
 export function useGitBlob(
   projectId: string,
   worktreeId: string,
@@ -80,9 +74,7 @@ export function useGitBlob(
   });
 }
 
-// A changed file's two sides, read when a diff's hidden lines are first
-// expanded. Only for a patch that names its blobs in full
-// (namesBlobsInFull).
+// Only for a patch that names its blobs in full (namesBlobsInFull).
 export function useDiffSides(
   projectId: string,
   worktreeId: string,
@@ -106,10 +98,8 @@ export function useDiffSides(
   };
 }
 
-// An image a Markdown file in a worktree names by a local path, as a
-// data: URL, read as the viewer reads a file. Relative to the file's
-// folder, or to the worktree's root from a leading slash, as GitHub
-// shows it.
+// Relative to the file's folder, or to the worktree's root from a leading
+// slash, as GitHub shows it.
 export function useWorktreeImage(
   projectId: string,
   worktreeId: string,
@@ -126,7 +116,6 @@ export function useWorktreeImage(
     );
     const file = await queryClient.fetchQuery({
       ...worktreeFileQuery(scope, projectId, worktreeId, path),
-      // One that won't read stays blank, which says so.
       meta: { silentError: true },
     });
     if (file.kind === "media" && file.mime.startsWith("image/")) {

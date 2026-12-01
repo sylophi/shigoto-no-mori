@@ -1,16 +1,8 @@
 import type { CSSProperties } from "react";
 import { cn } from "../../lib/utils.ts";
 
-// A doubutsu character's bare face (VillagerIcon reads it by name slug
-// from this device's villager data, gated by useVillageLife). No face
-// renders nothing, never a stand-in. The fake host's contact sheet
-// draws these. A product surface shows a villager through
-// VillagerFaceView (VillagerSaysView.tsx) instead.
-//
-// `size` is in desktop pixels on the spacing scale (24 draws like
-// size-6), so it grows on a phone like the size-* utilities. Leave it
-// out to size with `className` (default size-6). `alt` defaults to
-// empty: beside a name, the face is decoration.
+// `size` is in desktop pixels on the spacing scale (24 draws like size-6),
+// so it grows on a phone like the size-* utilities.
 export function VillagerIconView({
   src,
   size,

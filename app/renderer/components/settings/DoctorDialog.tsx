@@ -12,8 +12,6 @@ import {
 } from "@/hooks/ui/useConfirmTwice";
 import { DoctorDialogView } from "@shigomori/ui/views/settings/DoctorDialogView.tsx";
 
-// `sm doctor` for the scoped device (DoctorDialogView), run by that
-// machine's own CLI each time the dialog opens.
 export function DoctorDialog({ onClose }: { onClose: () => void }) {
   const { deviceId, remote } = useHostScope();
   const deviceLabel = useRemoteDeviceLabel(deviceId);
@@ -26,8 +24,8 @@ export function DoctorDialog({ onClose }: { onClose: () => void }) {
     <ModalShell label={title} onClose={onClose} popoverClassName="max-w-2xl">
       <DoctorDialogView
         title={title}
-        // The last run's report stays cached, and a re-run must not pass
-        // it off as this one's answer.
+        // The last run's report stays cached, and a re-run must not pass it off
+        // as its own.
         report={isFetching || repairing || error ? undefined : data}
         error={error}
         isFetching={isFetching}

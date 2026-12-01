@@ -1,7 +1,6 @@
 import type { StatusTone } from "../primitives/status-dot.tsx";
 import type { AgentSession } from "@shigomori/contracts/schemas";
 
-// How the app shows a session's state.
 export const AGENT_STATE_VIEW: Record<
   AgentSession["state"],
   { label: string; tone: StatusTone }
@@ -11,8 +10,7 @@ export const AGENT_STATE_VIEW: Record<
   idle: { label: "Idle", tone: "slate" },
 };
 
-// The state a worktree's sessions add up to: waiting on you while any
-// is, since that is the one to act on, then working while any is.
+// Waiting wins over working, since that is the one to act on.
 export function agentSessionsState(
   sessions: readonly AgentSession[],
 ): AgentSession["state"] {
@@ -21,8 +19,7 @@ export function agentSessionsState(
   return "idle";
 }
 
-// The session that speaks for a worktree waiting on you: the one that
-// started waiting last.
+// The one that started waiting last.
 export function waitingSession(
   sessions: readonly AgentSession[] | undefined,
 ): AgentSession | undefined {

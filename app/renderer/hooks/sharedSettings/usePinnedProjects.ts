@@ -1,7 +1,3 @@
-// The projects pinned to the head of the list of projects. A shared
-// setting by the project's group key (projectGroupKey), like the
-// worktree sort, so a repo pinned on one device is pinned on all of
-// them.
 import {
   pinnedProjectKeys,
   sharedSettingKeys,

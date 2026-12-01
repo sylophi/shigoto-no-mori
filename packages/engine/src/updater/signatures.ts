@@ -1,4 +1,3 @@
-// The updater's signatures: a download's code signature and its team, checked before it is staged.
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { type Anchor, SignatureRejected } from "./documents.ts";
@@ -31,21 +30,15 @@ export const makeSignatures = ({ files }: { readonly files: FilesArea }) =>
       };
     });
 
-    // The installed bundle for a run, its signer read at most once.
     const anchorOf = (bundle: string) =>
       Effect.map(Effect.cached(signerOf(bundle)), (signer): Anchor => ({
         bundle,
         signer,
       }));
 
-    // A valid deep, strict signature that satisfies one requirement made
-    // from the installed app: a certificate Apple issued, to the installed
-    // app's team, for the installed app's identifier. So a release of
-    // another flavor, another team's or one signed outside Apple's chain
-    // is no update for this one. An installed app with no team or no
-    // identifier refuses: with no anchor there is nothing to trust, and
-    // release builds always have both. The candidate's own team and
-    // identifier are read too, to say which one differed.
+    // The requirement is an Apple-issued certificate for the installed app's
+    // team and identifier, so another flavor's release is no update. An
+    // installed app without both refuses: release builds always have them.
     const verify = Effect.fn("Updater.verify")(function* (
       installed: Anchor,
       candidate: string,

@@ -9,10 +9,6 @@ import { marked } from "marked";
 import { useOutside } from "../outside.tsx";
 import { cn } from "../lib/utils.ts";
 
-// What can load something into the page, by attribute. An element of
-// the first kind with a URL from elsewhere goes whole, any other loses
-// the attribute. Inline styles and the old `background` attribute go
-// always: their url() loads from anywhere.
 const LOADERS = new Set(["IMG", "SOURCE", "VIDEO", "AUDIO", "TRACK"]);
 const URL_ATTRIBUTES = ["src", "srcset", "poster"];
 
@@ -24,13 +20,9 @@ const urlsOf = (attribute: string, value: string) =>
         .filter((url) => url !== "")
     : [value];
 
-// A URL with no scheme and no host of its own (`./shot.png`): it can
-// only reach the page's own origin, which isn't where it means.
 const isLocal = (url: string) =>
   !/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith("//");
 
-// Whether an attribute's URLs (every candidate of a srcset) all load
-// from `hosts`.
 const loadsFrom = (
   attribute: string,
   value: string,
@@ -38,24 +30,12 @@ const loadsFrom = (
 ) => urlsOf(attribute, value).every((url) => isAllowedImage(url, hosts));
 
 const REMOTE_SRC = "data-remote-src";
-// A local image's src, for the caller to show from its own place
-// (`images`, `localImage`).
 const LOCAL_SRC = "data-local-src";
 
-// Remote images load lazily and without a referrer: a long changelog
-// shouldn't pull every screenshot at once, and GitHub needn't learn
-// which page asked. An image GitHub signed for a few minutes (the
-// host's withSignedImages) loads at once: lazily, one under a
-// description's fold would wait past its signature. Any signature is in
-// the query, so an image with one loads at once, a badge's too. On a
-// purifier of the module's own, so no other sanitize in the app picks
-// the rule up.
-// A server (a scene rendered in Node or at build time) has no DOM to
-// sanitize with, and draws the source as text instead (Markdown).
+// Dedicated DOMPurify instance so hooks stay scoped here. Server renders fall
+// back to plain text.
 const purify = DOMPurify(typeof window === "undefined" ? undefined : window);
 if (purify.isSupported) {
-  // The one input a description has is a task list's checkbox (`- [x]`),
-  // which shows its state and is never a control. Any other goes.
   purify.addHook("uponSanitizeElement", (node, data) => {
     if (
       data.tagName === "input" &&
@@ -65,14 +45,12 @@ if (purify.isSupported) {
     }
   });
   purify.addHook("afterSanitizeAttributes", (node) => {
+    // Inline styles and `background` go always: their url() loads from
+    // anywhere.
     node.removeAttribute("style");
-    // The app's own classes would let a description lay itself out over
-    // the window.
+    // Strip class so untrusted markdown cannot apply app utility classes.
     node.removeAttribute("class");
     node.removeAttribute("background");
-    // An image on another https host is not loaded from it: its src
-    // waits under REMOTE_SRC for the caller's `remoteImage`, and a local
-    // one's under LOCAL_SRC.
     const src = node.getAttribute("src");
     if (
       node.tagName === "IMG" &&
@@ -100,6 +78,8 @@ if (purify.isSupported) {
       node.removeAttribute(attribute);
     }
     if (node.tagName === "IMG") {
+      // A signed image (its signature is in the query) loads at once: lazily,
+      // one under a fold would wait past its signature.
       const signed = node.getAttribute("src")?.includes("?");
       if (!signed) node.setAttribute("loading", "lazy");
       node.setAttribute("referrerpolicy", "no-referrer");
@@ -108,8 +88,6 @@ if (purify.isSupported) {
   });
 }
 
-// Written in the plain-mode vocabulary like any component: tokens only, so the
-// doubutsu overlay and the palettes carry over.
 const PROSE = cn(
   "text-xs leading-relaxed break-words select-text",
   "[&>:first-child]:mt-0 [&>:last-child]:mb-0",
@@ -128,11 +106,6 @@ const PROSE = cn(
   "[&_table]:my-2 [&_table]:block [&_table]:overflow-x-auto [&_:is(th,td)]:px-2 [&_:is(th,td)]:py-1 [&_:is(th,td):first-child]:pl-0 [&_th]:text-left [&_th]:font-semibold [&_th]:text-foreground",
 );
 
-// Sanitized HTML by source, one cache per way of breaking lines. The
-// sources are release notes, which don't change and number in the tens
-// (the full changelog renders every one each time it opens), and
-// worktree and PR descriptions and files, where every edit is a new
-// source: so a cap, the oldest going first.
 const RENDERED_CAP = 100;
 const withBreaks = new Map<string, string>();
 const withoutBreaks = new Map<string, string>();
@@ -153,12 +126,6 @@ function htmlOf(source: string, breaks: boolean): string {
   return html;
 }
 
-// GitHub-flavored markdown from outside the app (release notes, a
-// worktree's description or its pull request's, a file in a worktree),
-// rendered the way GitHub shows it, and sanitized before it reaches
-// the DOM. Renderer windows never navigate, so a click on a link opens
-// it in the browser instead, through the same web-URL-only door as
-// every other link.
 export function Markdown({
   source,
   remoteImage,
@@ -168,28 +135,17 @@ export function Markdown({
   breaks = true,
 }: {
   source: string;
-  // An image on a host other than GitHub's, as a data: URL its
-  // project's device read (projects:remoteImage), which refuses any host
-  // but its remotes'. Without one, such an image stays blank.
   remoteImage?: (url: string) => Promise<string>;
   className?: string;
-  // Each line break a line break, as GitHub shows a comment. A file
-  // is shown without, so prose wrapped in the source reflows.
   breaks?: boolean;
-  // Images the source refers to by a local name (`./shot.png`), and
-  // where each is shown from, set on the rendered <img> rather than
-  // written into the source, which would cache the bytes with it.
   images?: Readonly<Record<string, string>>;
-  // Any other local image, as a data: URL read from where the source
-  // lives (a file's worktree). Without one, such an image stays blank.
   localImage?: (src: string) => Promise<string>;
 }) {
   const { openUrl } = useOutside();
   const html = purify.isSupported ? htmlOf(source, breaks) : "";
   const ref = useRef<HTMLDivElement>(null);
-  // Sanitized above (htmlOf). Not dangerouslySetInnerHTML: React may
-  // write it again on a render with the same html, replacing images the
-  // effects below filled in.
+  // Set innerHTML imperatively so re-renders with identical html do not wipe
+  // images filled below.
   useLayoutEffect(() => {
     if (ref.current) ref.current.innerHTML = html;
   }, [html]);
@@ -202,10 +158,8 @@ export function Markdown({
       if (resolved !== undefined) img.src = resolved;
     }
   }, [html, images]);
-  // Each asked for as it nears the view, as lazily as a remote image
-  // loads (a long README shouldn't pull every screenshot at once), but a
-  // signed one at once, as a direct image loads: one under a fold would
-  // wait past its signature.
+  // Each loads as it nears the view, but a signed one at once: under a fold
+  // it would wait past its signature.
   useEffect(() => {
     let current = true;
     const load = (img: Element) => {
@@ -218,8 +172,8 @@ export function Markdown({
         (src) => {
           if (current && img instanceof HTMLImageElement) img.src = src;
         },
-        // Refused or unreadable: the image stays blank, not the one
-        // the same markup showed for another file.
+        // Clear src on failure so stale image content from a previous render
+        // does not remain.
         () => {
           if (current) img.removeAttribute("src");
         },

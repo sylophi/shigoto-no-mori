@@ -1,15 +1,7 @@
-// The terminal's cross-device verbs, served on the loopback
-// (packages/contracts/src/modules/control.ts says why they live in the
-// app; host/ipc/modules/control.ts serves them). Each op resolves what
-// the caller named the way the dialogs do, then hands the run to the
-// SAME orchestrator a dialog calls (sync:sendWorktree,
-// sync:pullWorktree, mirror:startTo, mirror:startFrom, mirror:stop)
-// with the caller's context, so progress streams back down the control
-// wire and a closed socket aborts like a closed window. A mirror runs
-// on the device holding the original, so `mirror --from` is the
-// mirror:startFrom the "Mirror here" dialog runs: it asks the peer to
-// run its mirror:startTo into this device, and relays the peer's
-// progress. Nothing here moves a byte or touches git itself.
+// Each op hands the run to the same orchestrator a dialog calls, with the
+// caller's context, so progress streams back down the control wire and a closed
+// socket aborts like a closed window. Nothing here moves a byte or touches git
+// itself.
 import type { HostServices } from "@host/process/services";
 import { type CallFailure, callFailureOf } from "@shigomori/contracts/errors";
 import * as Effect from "effect/Effect";
@@ -108,14 +100,11 @@ type Handler = EffectHandlers<
   HostServices
 >;
 
-// A transfer, which the loopback serves as a stream of its progress
-// (the sync:pullProgress pushes `ctx` notifies) and then its answer.
 type TransferOp<K extends "send" | "bring"> = (
   input: Parameters<ViewHandlers<typeof controlContract, never>[K]>[0],
   ctx: HandlerContext,
 ) => Effect.Effect<ControlTransferResult, CallFailure, HostServices>;
 
-// A refusal of plan.ts's, which throws its ControlError.
 const planned = <A>(decide: () => A) =>
   Effect.try({
     try: decide,
@@ -125,8 +114,6 @@ const planned = <A>(decide: () => A) =>
         : new ControlError("device-blocked", messageOf(error)),
   });
 
-// The one device a send goes to, among the candidates (plan.ts
-// chooseTarget).
 const pickDevice = (project: Project, query: string | undefined) =>
   Effect.flatMap(
     candidates(project, query, { grant: true }),
@@ -153,9 +140,7 @@ const presetSelection = (identity: string | null) =>
 
 const NO_EXCEPTIONS: ReadonlySet<string> = new Set();
 
-// The rule and the setup switch, as the review step would hand them
-// to the mutation: the project's preset unless the caller named a
-// plain rule, resolved over the SOURCE worktree's ignored list.
+// Resolved over the source worktree's ignored list.
 const choiceFor = <E, R>(
   identity: string | null,
   options: { leaveOut?: "nothing" | "gitignored"; setup?: boolean },
@@ -170,9 +155,8 @@ const choiceFor = <E, R>(
             leftOut: NO_EXCEPTIONS,
             brought: NO_EXCEPTIONS,
           };
-    // Without the list the gitignored rule would resolve to no patterns
-    // and leave nothing out, so a failed read fails the op (the dialog
-    // holds Start for the same reason).
+    // Without the list the gitignored rule would leave nothing out, so a failed
+    // read fails the op.
     const ignored = needsIgnoredList(selection)
       ? yield* ignoredOfSource
       : undefined;
@@ -182,7 +166,6 @@ const choiceFor = <E, R>(
     } as MirrorIgnoreChoice & { runSetup: boolean };
   });
 
-// A transfer, then the source settled as its input asked.
 const settled =
   <K extends "send" | "bring">(
     transfer: (
@@ -212,10 +195,8 @@ const settled =
       return { ...moved.moved, source };
     });
 
-// A stop's two refusals told apart, wherever it ran: the confirmation
-// rule becomes the terminal's typed error, and a copy that stayed comes back as
-// the caveat (failed with the session already gone, so the stop is
-// the answer).
+// A copy that stayed comes back as the caveat: the session is already gone, so
+// the stop is the answer.
 const stopMirror = <A, E, R>(
   run: Effect.Effect<A, E, R>,
 ): Effect.Effect<string | undefined, E | ControlError, R> =>
@@ -234,11 +215,8 @@ const stopMirror = <A, E, R>(
     ),
   );
 
-// A second "mirror it" for a worktree already mirrored is a question
-// about the first, not a new copy: the transfer would only be refused
-// over the branch or the folder the copy holds. Answered with the
-// running session and its copy, the session's remote side: the peer's
-// worktree for a session run here, this device's for one a peer runs.
+// A second mirror of a mirrored worktree is a question about the first: the
+// transfer would only be refused over the branch or folder the copy holds.
 const alreadyMirrored = Effect.fnUntraced(function* (
   running: Running,
   device: string | undefined,
@@ -272,7 +250,6 @@ const alreadyMirrored = Effect.fnUntraced(function* (
         (worktree) => worktree.id === session.worktreeId,
       );
   if (copy === undefined) {
-    // Not a reason to start a second session beside the first.
     return yield* Effect.fail(
       new ControlError(
         "no-worktree",
@@ -291,7 +268,6 @@ const alreadyMirrored = Effect.fnUntraced(function* (
   } as ControlTransferResult;
 });
 
-// A device's block when no project was asked about.
 function blockOf(peer: DirectPeer | undefined): Pick<ControlDevice, "block"> {
   if (peer === undefined) return { block: "offline" };
   return peer.sharesData ? {} : { block: "not-sharing" };
@@ -331,9 +307,8 @@ export const peerWorktrees: Handler["peerWorktrees"] = ({
     const unreachable = standings.filter(
       (standing) => standing.block === "offline",
     );
-    // A device asked for by name and not there, or not sharing, is a
-    // refusal, not an empty list. Unnamed, one that isn't sharing lists
-    // nothing.
+    // A device asked for by name and not there, or not sharing, is a refusal,
+    // not an empty list.
     const blocked = standings.find(
       (standing) =>
         standing.block === "offline" || standing.block === "not-sharing",
@@ -363,8 +338,6 @@ export const send = settled<"send">((input, ctx) =>
     );
     const mirror = input.mirror === true;
     if (mirror) {
-      // Part of a mirror already: its original (a session run here)
-      // or its copy (a session a peer runs).
       const own = yield* mirrorOf(input);
       const running =
         own === undefined
@@ -432,8 +405,7 @@ export const bring = settled<"bring">((input, ctx) =>
     const { identity, standings } = yield* candidates(project, input.device, {
       grant: true,
     });
-    // A device named that holds no checkout has no worktree to bring
-    // (a send to it would clone the repo there, a bring cannot).
+    // A send to such a device would clone the repo there. A bring cannot.
     if (input.device !== undefined && standings[0]?.block === "no-project") {
       return yield* Effect.fail(
         new ControlError(
@@ -468,8 +440,8 @@ export const bring = settled<"bring">((input, ctx) =>
         ),
       );
     }
-    // The primary is the project itself: a mirror can take it (as a
-    // worktree on mirror/<branch> here), a bring cannot.
+    // A mirror can take the primary (as a worktree on mirror/BRANCH here), a
+    // bring cannot.
     if (found.worktree.isPrimary && input.mirror !== true) {
       return yield* Effect.fail(
         new ControlError(
@@ -479,9 +451,8 @@ export const bring = settled<"bring">((input, ctx) =>
       );
     }
     if (identity === null) {
-      // Unreachable past pickWorktree (a null identity matches no
-      // peer, so none listed a worktree), kept so the payload below
-      // is typed honestly.
+      // Unreachable past pickWorktree, kept so the payload below is typed
+      // honestly.
       return yield* Effect.fail(
         new ControlError(
           "device-blocked",
@@ -498,8 +469,6 @@ export const bring = settled<"bring">((input, ctx) =>
       }),
     );
     if (input.mirror === true) {
-      // Mirrored already: the peer's worktree is the copy of a
-      // session run here, or the original of one the peer runs.
       const { sessions } = yield* (yield* MirrorLedger).list();
       const own = sessions.find(
         (candidate) =>
@@ -569,10 +538,6 @@ export const bring = settled<"bring">((input, ctx) =>
   }),
 );
 
-// A project set up on a device that lacks it (`sm projects clone`), by
-// the clone the app's "Add to device" runs too. A peer's here: the
-// device and the project the caller named, read fresh off the peers.
-// This device's on a peer: that peer clones it from here.
 export const clone = (
   input: Parameters<ViewHandlers<typeof controlContract, never>["clone"]>[0],
   ctx: HandlerContext,
@@ -622,8 +587,6 @@ export const clone = (
     };
   }).pipe(Effect.mapError(hostCallFailure));
 
-// The mirrors this device is part of: the ones it runs, and the
-// ones peers run against its worktrees, each seen from this side.
 // One registry read serves the peer scan and the names.
 export const mirrors: Handler["mirrors"] = () =>
   Effect.gen(function* () {
@@ -646,12 +609,8 @@ export const mirrors: Handler["mirrors"] = () =>
     };
   });
 
-// Stops the mirror the worktree is part of, whichever device runs
-// it: a session this device runs is stopped here, one a peer runs
-// against the worktree is stopped through that peer (mirror:stop
-// is gated on the runner's command-access switch). The names are only
-// for the answer, so the registry is read beside the stop and not
-// after it, once for the peer scan too.
+// The registry is read beside the stop, not after it, since the names are only
+// for the answer.
 export const mirrorStop = (({ force, ...target }, ctx) =>
   Effect.gen(function* () {
     const registry = yield* Effect.forkChild(registryUnlessRateLimited);
@@ -692,14 +651,10 @@ export const mirrorStop = (({ force, ...target }, ctx) =>
     let copyStayed = yield* stopMirror(
       afar.api.stop({ session: afar.session.session, force }),
     );
-    // The copy the peer could not remove is the one HERE: the peer
-    // removes it through this device's switches, which may have gone
-    // off since (the mirror paused by them). The session is gone either
-    // way, so this device's own forced delete finishes what the
-    // runner's stop would have, unless the copy moved on since the stop
-    // was asked: unforced, the peer found the two in step after that,
-    // and a commit made since is what kept the copy. Forced, it takes
-    // only a worktree a mirror landed, as the runner's would.
+    // The peer removes the copy here through this device's switches, which may
+    // have gone off since. The session is gone either way, so this device's own
+    // forced delete finishes the stop, unless a commit since kept the copy.
+    // Forced, it takes only a worktree a mirror landed.
     if (
       copyStayed !== undefined &&
       (before === undefined || unmoved(yield* head))

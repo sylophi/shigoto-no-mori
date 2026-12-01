@@ -1,8 +1,6 @@
 import { SectionHeading } from "../../primitives/section-heading.tsx";
 
-// A peer's read that failed, said here since the toast layer stays
-// silent for a peer (gatedHostReadMeta). `heading` is the section's,
-// for a section with nothing else to show.
+// Said here since the toast layer stays silent for a peer (gatedHostReadMeta).
 export function PeerReadErrorView({
   what,
   device,
@@ -10,7 +8,6 @@ export function PeerReadErrorView({
   heading,
 }: {
   what: string;
-  // The peer, by name.
   device: string;
   message: string;
   heading?: string;

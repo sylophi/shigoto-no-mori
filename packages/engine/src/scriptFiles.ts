@@ -1,15 +1,10 @@
-// The task runners `sm run` offers next to package.json: a justfile's
-// recipes and a Makefile's targets. Both are read as text, not through
-// `just --dump` or `make -p`, so listing spawns nothing and works with
-// neither tool installed. A recipe or target is listed as "just build"
-// or "make test", which keeps it apart from a package.json script of
-// the same name everywhere a script is known by its name (the use log,
-// the manual order, the launch row).
+// Read as text, not through `just --dump` or `make -p`, so listing spawns
+// nothing and works with neither tool installed.
 
 export type Runner = "just" | "make";
 
-// A recipe or target: `name` is the one it is listed and run by,
-// `label` the one it goes by in its file.
+// `name` is "just build" or "make test", apart from a package.json script of
+// the same name. `label` is the name in its file.
 type RunnerScript = {
   readonly name: string;
   readonly command: string;
@@ -17,13 +12,9 @@ type RunnerScript = {
   readonly runner: Runner;
 };
 
-// The file each runner reads among a directory's files, by its own
-// lookup rules: just matches "justfile" and ".justfile" in any case,
-// make tries GNUmakefile, makefile, then Makefile. Undefined when there
-// is none. Matched against the listing rather than stat'ed, which on a
-// case-insensitive disk would answer for the wrong spelling. The listing
-// is taken in name order, so two spellings side by side always pick the
-// same one (".justfile" first).
+// Matched against the listing rather than stat'ed, which on a
+// case-insensitive disk would answer for the wrong spelling. Sorted so two
+// spellings side by side always pick the same one.
 export const findJustfile = (files: ReadonlyArray<string>) =>
   files.toSorted().find((name) => {
     const lower = name.toLowerCase();
@@ -38,18 +29,13 @@ export const findPackageJson = (files: ReadonlyArray<string>) =>
 
 const JUST_RECIPE_HEADER = /^@?([A-Za-z_][A-Za-z0-9_-]*)/;
 
-// Whether a line starts with a space or a tab: a recipe's body.
 const indented = (line: string) =>
   line.startsWith(" ") || line.startsWith("\t");
 
 const lines = (raw: string) =>
   raw.split("\n").map((line) => line.replace(/\r+$/, ""));
 
-// A justfile's public recipes in file order. A recipe header starts at
-// column 0 with its name and has a ':' that isn't the start of ':='
-// (an assignment, alias or setting). Recipes named with a leading '_'
-// or marked [private] are left out, as `just --list` leaves them out.
-// The command shown is the body, or the dependencies when it has none.
+// Leaves out private recipes as `just --list` does.
 export function parseJustfile(raw: string): ReadonlyArray<RunnerScript> {
   const scripts: RunnerScript[] = [];
   const seen = new Set<string>();
@@ -91,8 +77,6 @@ export function parseJustfile(raw: string): ReadonlyArray<RunnerScript> {
   return scripts;
 }
 
-// Whether an attribute line ("[private]", "[no-cd, private]") holds the
-// private attribute.
 const hasPrivateAttribute = (line: string) =>
   line
     .trim()
@@ -101,9 +85,8 @@ const hasPrivateAttribute = (line: string) =>
     .split(",")
     .some((attribute) => attribute.trim() === "private");
 
-// The first ':' outside a quoted string, so a parameter default like
-// addr="localhost:8080" isn't taken for the recipe's colon. -1 when
-// there is none.
+// So a parameter default like addr="localhost:8080" isn't taken for the
+// recipe's colon.
 function unquotedColon(line: string): number {
   let quote: string | undefined;
   for (let i = 0; i < line.length; i++) {
@@ -119,19 +102,13 @@ function unquotedColon(line: string): number {
   return -1;
 }
 
-// A Makefile's named targets in file order. Pattern rules, special
-// targets (.PHONY), and file targets (anything with a '.', '/' or a
-// variable in it) are left out, which leaves the ones meant to be run
-// by name. Variable assignments, target-specific ones included, define
-// blocks, and function calls like $(error ...) aren't rules. A target
-// declared more than once keeps its first place and the first recipe
-// it is given.
+// Only targets meant to be run by name: pattern, special and file targets
+// (anything with a '.', '/' or a variable) are left out.
 export function parseMakefile(raw: string): ReadonlyArray<RunnerScript> {
   const scripts: RunnerScript[] = [];
   const index = new Map<string, number>();
   const hasRecipe = new Set<string>();
   const all = lines(raw);
-  // Continued lines read as one.
   const joined: string[] = [];
   for (let i = 0; i < all.length; i++) {
     let line = all[i] as string;
@@ -211,8 +188,6 @@ export function parseMakefile(raw: string): ReadonlyArray<RunnerScript> {
   return scripts;
 }
 
-// A recipe line as it reads to a person: the echo and error prefixes
-// make strips are stripped here too, and a comment line is dropped.
 function makeStep(line: string): string {
   const step = line.trim().replace(/^[@\-+ \t]+/, "");
   return step.startsWith("#") ? "" : step;

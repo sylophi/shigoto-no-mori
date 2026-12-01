@@ -1,6 +1,3 @@
-// The transplant review's own sections, drawn (TransplantReview.tsx
-// binds them): the uncommitted changes that travel, and the landing
-// project's carry-over.
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { DiffStats } from "../../../primitives/diff-stats.tsx";
@@ -21,11 +18,9 @@ export function TransplantDetailsView({
   changes,
   carryOver,
 }: {
-  // What becomes of the source, asked ahead when the move is queued.
+  // Asked ahead when the move is queued.
   sourceFate?: ReactNode;
-  // The changed files, on a dirty tree.
   changes: ReactNode;
-  // The landing project's carry-over, once there is one.
   carryOver: ReactNode;
 }) {
   return (
@@ -98,8 +93,6 @@ export function ChangedFilesView({
   );
 }
 
-// The landing project's carry-over (the app's flow/createPlan.ts), as the
-// review's card.
 export function CarryOverListView({
   projectName,
   thisDeviceLabel,

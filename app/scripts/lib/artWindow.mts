@@ -1,28 +1,19 @@
-// A hidden Electron window for painting installer art: a page under
-// scripts/ that links the app's own doubutsu.css (packages/ui/src/styles),
-// so the artwork follows the rules the app ships rather than copies
-// that can drift.
-//
-// The script that runs under electron has to be CommonJS (.cts): an
-// ESM main process never sees Electron's `ready` event fire
-// (app.whenReady() simply never settles). It can require this.
+// Installer art painted from the app's own doubutsu.css, so it can't
+// drift. The script that runs under electron has to be CommonJS (.cts):
+// an ESM main process never sees Electron's `ready` event fire.
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import electron, { type BrowserWindow } from "electron";
 
 const SCRIPTS = join(import.meta.dirname, "..");
 
-// Loads scripts/<page> at the given size, hands the window to `paint`,
-// and exits the process with how that went.
 export function paintArt(
   page: string,
   size: { readonly width: number; readonly height: number },
   paint: (win: BrowserWindow) => Promise<void>,
 ): void {
-  // A terminal launched from an Electron app (any agent harness, say)
-  // exports ELECTRON_RUN_AS_NODE=1, which makes the electron binary
-  // behave as plain node, with no api behind "electron". Relaunch with
-  // it cleared rather than failing with a puzzling TypeError.
+  // A terminal launched from an Electron app exports ELECTRON_RUN_AS_NODE=1,
+  // which makes the electron binary behave as plain node.
   if (process.env.ELECTRON_RUN_AS_NODE) {
     const { status } = spawnSync(process.execPath, process.argv.slice(1), {
       stdio: "inherit",
@@ -33,27 +24,24 @@ export function paintArt(
 
   const { app, BrowserWindow } = electron;
 
-  // Capture at the requested size on every machine, retina or not:
-  // without this the page renders at the host display's scale factor and
-  // the art would depend on whose laptop rendered it.
+  // Otherwise the art would depend on the rendering display's scale factor.
   app.commandLine.appendSwitch("force-device-scale-factor", "1");
 
   app
     .whenReady()
     .then(async () => {
-      // One window per run: a second BrowserWindow in the same run
-      // fails to load at all.
+      // One window per run: a second BrowserWindow fails to load at all.
       const win = new BrowserWindow({
         ...size,
         useContentSize: true,
         show: false,
         frame: false,
         webPreferences: {
-          // A hidden window otherwise stops driving frames, which a
-          // capture waits on.
+          // A hidden window otherwise stops driving frames, which a capture
+          // waits on.
           backgroundThrottling: false,
-          // The page loads the stylesheet and the webfont from elsewhere
-          // in the repo over file://.
+          // The page loads the stylesheet and webfont from elsewhere in the
+          // repo.
           webSecurity: false,
         },
       });
@@ -67,10 +55,8 @@ export function paintArt(
     });
 }
 
-// The page as it stands, once the webfont and the paint have had
-// `settleMs` to settle, at the window's size. The resize resamples
-// even at that size, so the committed art holds its pixels only with
-// it in.
+// The resize resamples even at the same size, so the committed art holds
+// its pixels only with it in.
 export async function capture(
   win: BrowserWindow,
   settleMs: number,

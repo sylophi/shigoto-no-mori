@@ -1,6 +1,3 @@
-// An answer kept a while in memory, to spare repeating a slow read: it
-// ages on both clocks, and a failure is kept only when asked, never for
-// the answer's life.
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -14,9 +11,8 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import { elapsedMillisUnsafe } from "./elapsed.ts";
 
-// An observation's time on both clocks, and its age by whichever reads
-// older, so neither a sleep nor a step of the wall clock either way
-// keeps it past its age.
+// Aged by whichever clock reads older, so neither a sleep nor a step of
+// the wall clock keeps it past its age.
 export type Stamp = { readonly elapsed: number; readonly wall: number };
 export const stampOf = (clock: Clock.Clock): Stamp => ({
   elapsed: elapsedMillisUnsafe(clock),
@@ -32,17 +28,13 @@ type Entry<A, E> = {
   readonly result: Deferred.Deferred<A, E>;
   readonly fiber: Fiber.Fiber<A, E>;
   waiters: number;
-  // When the lookup ended and how long its answer is kept, null while
-  // it runs.
   kept: { readonly at: Stamp; readonly ms: number } | null;
 };
 
-// Each key's answer, kept `ttl` from when its lookup ended, on the Clock
-// of the fiber that asks. Keys compare by value. Every get while a
-// lookup runs shares it, its failure included, and the last of them to
-// stop waiting interrupts it. A failure is kept `failures` (none by
-// default): long enough that a stuck lookup isn't run again by every
-// ask, never for the answer's life.
+// Keys compare by value. Every get while a lookup runs shares it, failure
+// included, and the last of them to stop waiting interrupts it. A failure
+// is kept `failures` (none by default), so a stuck lookup isn't run again
+// by every ask.
 export const keptAnswers = Effect.fnUntraced(function* <K, A, E, R>(
   lookup: (key: K) => Effect.Effect<A, E, R>,
   ttl: Duration.Input,
@@ -137,7 +129,6 @@ export const keptAnswers = Effect.fnUntraced(function* <K, A, E, R>(
   };
 });
 
-// One answer, kept as keptAnswers keeps each key's.
 export const keptAnswer = <A, E, R>(
   lookup: Effect.Effect<A, E, R>,
   ttl: Duration.Input,

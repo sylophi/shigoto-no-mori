@@ -1,9 +1,5 @@
-// The process's settings from its environment, for code that is not
-// Effect (EFFECT.md, section 3): read through Effect's Config, so
-// unset and empty read alike. The provider is made per read: the
-// packaged app rebuilds its environment from the login shell after the
-// first reads (shared/shellEnv.ts), and a provider made before that
-// would answer with the launch environment.
+// The provider is made per read: the packaged app rebuilds its
+// environment from the login shell after the first reads.
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";

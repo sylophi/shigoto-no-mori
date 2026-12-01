@@ -1,5 +1,3 @@
-// A commit in the History tab's list (CommitRowView), opening it beside
-// the list, or the Changes tab to amend it.
 import type { ComponentProps } from "react";
 import { useWarmGitPages } from "@/hooks/worktrees/useWarmGitPages";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";

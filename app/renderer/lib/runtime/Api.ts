@@ -1,8 +1,3 @@
-// The page api's contract half (pageApi.tsx): one effect client per
-// contract module over the link its scope rides, and a peer's (peerApi)
-// over the hub hop. A call is an effect, a push and a view are streams,
-// and each api runs them on the client's runtime (`run`, `listen`), so
-// they end with it.
 import { allContractModules } from "@shigomori/contracts/allModules";
 import type { AllContractModule } from "@shigomori/contracts/allModules";
 import {
@@ -37,20 +32,14 @@ import { peerLink } from "./peerLink";
 
 type HostModule = HostModulesOf<AllContractModule>;
 
-// What every api runs its effects with: the client's runtime.
 type Runner = {
-  // A call (or any effect over them) as a Promise: its answer, or the
-  // error it failed with as it is (the contract error's class, a
-  // RemoteCallError with the far side's message). `signal` interrupts
-  // it, which cancels the call on the far side: a query hands React
-  // Query's, so a fetch it supersedes or drops stops the host's work.
+  // `signal` interrupts it, which cancels the call on the far side: a query
+  // hands React Query's, so a superseded fetch stops the host's work.
   readonly run: <A, E>(
     effect: Effect.Effect<A, E>,
     options?: { readonly signal?: AbortSignal | undefined },
   ) => Promise<A>;
-  // A stream's values as they come, until the returned stop. `onEnd`
-  // hears it end on its own, with the failure when it failed. A value
-  // that throws is logged, and the next still lands.
+  // A value that throws is logged, and the next still lands.
   readonly listen: <A, E>(
     stream: Stream.Stream<A, E>,
     onValue: (value: A) => void,
@@ -58,7 +47,6 @@ type Runner = {
   ) => () => void;
 };
 
-// A push or a view of a module the api reaches, by the call's name.
 type Streams<M extends ContractModule> = {
   readonly pushes: <N extends M, K extends PushKeys<N>>(
     module: N,
@@ -71,16 +59,13 @@ type Streams<M extends ContractModule> = {
   ) => Stream.Stream<ViewValue<N, K>, unknown>;
 };
 
-// A device's api: its host modules, which the page's api and a peer's
-// both serve.
 export type HostApi = EffectApi<HostModule> & Streams<HostModule> & Runner;
 
 export type ClientApi = EffectApi<AllContractModule> &
   Streams<AllContractModule> &
   Runner & {
-    // A peer's api, its host modules over the hub hop, one per peer. A
-    // client module belongs to the machine the window runs on, so a
-    // peer's has none.
+    // A client module belongs to the machine the window runs on, so a peer's
+    // api has none.
     readonly peerApi: (deviceId: string) => HostApi;
   };
 
@@ -149,7 +134,6 @@ const make = Effect.gen(function* () {
       };
     },
   };
-  // The side that holds the peers' sessions, which the hop rides.
   const hub = linkOf(hubContract);
   const peers = new Map<string, HostApi>();
   return Api.of({

@@ -16,10 +16,8 @@ import {
   watchRenders,
 } from "@/lib/find";
 
-// The file viewer's find, for a file with text: its bar, and the
-// matches in what the viewer shows, its code or its rendered Markdown.
-// The viewer draws the whole file, so they're read off the page, again
-// only as it draws: a step moves the match shown among those found.
+// The viewer draws the whole file, so matches are read off the page as it
+// draws.
 export function useFileFind(
   bodyRef: RefObject<HTMLDivElement | null>,
   path: string,
@@ -29,8 +27,7 @@ export function useFileFind(
   const { query, seek } = find;
   const found = useRef<Range[]>([]);
   const [count, setCount] = useState(0);
-  // The last ask to be shown a match that was: one asked for before
-  // the file is drawn is shown once it is.
+  // A match asked for before the file is drawn is shown once it is.
   const shownSeek = useRef(seek);
 
   const show = useEffectEvent(() => {

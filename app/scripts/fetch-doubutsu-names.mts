@@ -1,21 +1,6 @@
-// Fetches every Animal Crossing villager and special character from
-// Nookipedia (the community wiki) and writes two files:
-//
-//   shared/villagers/manifest.json     where each character's page and
-//                                      face icon live on the wiki
-//                                      (references only)
-//   packages/engine/src/data/doubutsu-names.json  the slugged names the worktree
-//                                      name picker draws from: the
-//                                      characters with a face
-//
-// The lists come from the wiki's Category:Villagers and
-// Category:Special characters through its public MediaWiki API (no key
-// needed). Nothing about the characters beyond their names is kept
-// here: the app downloads their faces and profiles when its user asks
-// (host/lib/VillagerData.ts). Re-run it when a new game or update adds
+// Writes shared/villagers/manifest.json and the engine's
+// doubutsu-names.json from Nookipedia. Re-run it when a new game adds
 // characters, then review the diff.
-//
-// Run: node scripts/fetch-doubutsu-names.mts
 
 /* oxlint-disable no-await-in-loop -- one request at a time on purpose,
    to go easy on a community wiki's API. */
@@ -39,8 +24,7 @@ import {
 import { appRoot, repoRoot } from "./lib/appRoot.mts";
 import { pnpm } from "./lib/pnpm.mts";
 
-// Category members that are not characters with a name of their own:
-// concept pages, the player, a placeholder puppet, an unused internal ID.
+// Not characters with a name of their own.
 const EXCLUDED = new Set([
   "Starting villager",
   "Player",
@@ -56,10 +40,8 @@ interface Character {
   page: string;
 }
 
-// The parts of the wiki's answers read below. Anything else in them is
-// dropped, and an answer missing one of these fails the run. A file
-// entry that isn't a whole image (a file page whose file is gone) reads
-// as no entry, the same as a missing page.
+// A file entry that isn't a whole image (its file is gone) reads as no
+// entry.
 const CategoryMembersSchema = Schema.Struct({
   continue: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   query: Schema.Struct({
@@ -118,7 +100,6 @@ async function api<T>(
   }
 }
 
-// Follows MediaWiki's `continue` tokens until the query is exhausted.
 async function* paged<
   T extends { readonly continue?: { readonly [key: string]: string } },
 >(
@@ -167,35 +148,21 @@ const villagers = await collect(villagerCategory);
 const specials = await collect(specialCategory);
 
 // Two villagers can share a name across games (Carmen the rabbit and
-// Carmen the mouse). The picker needs each slug once, and the faces
-// below take the one on the bare-name page.
+// Carmen the mouse).
 const characters = [...villagers, ...specials].toSorted(
   (a, b) => a.slug.localeCompare(b.slug) || a.page.localeCompare(b.page),
 );
-// Each name can become a folder and a branch, so fail before writing
-// anything that isn't plain kebab-case or that the app would refuse.
+// Each name can become a folder and a branch.
 for (const { slug } of characters) {
   if (!Schema.is(VillagerSlugSchema)(slug) || !isValidWorktreeDirName(slug))
     throw new Error(`Bad slug: ${slug}`);
 }
 
-// ---- faces ----
-//
-// Each character's face icon, as the wiki files it: the manifest
-// records the file, its description page (where the file's own credits
-// live), the image's URL, size and sha1. Nothing is downloaded here:
-// the app fetches the images when its user asks (host/lib/VillagerData.ts)
-// and checks each against this record. Several games drew faces, so
-// each character tries the file names below in order and keeps the
-// first that exists at its game's size, and a few characters the
-// patterns miss name their file by hand. Characters from games that
-// never had one (the GameCube villagers who never came back, a few
-// specials) get none, are listed as missing, and stay out of the name
-// pool, so every name a worktree can be given has a face.
+// Characters without a face stay out of the name pool, so every name a
+// worktree can be given has a face.
 
-// The wiki's file names for a face icon, best first: New Horizons, then
-// Pocket Camp, then New Leaf. Villagers and special characters are
-// filed under different names.
+// Best first. Villagers and special characters are filed under different
+// names.
 const PATTERNS = [
   "NH Villager Icon",
   "PC Villager Icon",
@@ -204,27 +171,21 @@ const PATTERNS = [
   "NL Villager Icon",
 ];
 
-// Characters none of the patterns find, and the file that is their face
-// icon, each picked by hand on the wiki. They replace the patterns for
-// that slug, and one that stops resolving fails the run.
+// Picked by hand on the wiki for characters the patterns miss.
 const OVERRIDES: Record<string, string> = {
   // His only flat face icon is the NH question (hint) one.
   "kk-slider": "File:K.K. Slider NH Question Icon.png",
-  // Filed under a shorter name than their page.
   "zipper-t-bunny": "File:Zipper NH Character Icon.png",
   "dr-shrunk": "File:Shrunk NH Character Icon.png",
-  // City Folk's rendered icons, the only ones they have.
   serena: "File:Serena CF Character Icon.png",
   frillard: "File:Frillard CF Character Icon.png",
-  // Happy Home Designer's, likewise.
   snowboy: "File:Snowboy HHD Character Icon.png",
   snowmam: "File:Snowmam HHD Character Icon.png",
   snowtyke: "File:Snowtyke HHD Character Icon.png",
 };
 
-// The square size each kind of file is drawn at. A file of another size
-// is a different crop (some Pocket Camp ones are 72x72) and loses to the
-// next pattern.
+// A file of another size is a different crop (some Pocket Camp ones are
+// 72x72).
 const EDGES: Record<string, number> = {
   "NH Villager Icon": 128,
   "PC Villager Icon": 128,
@@ -242,18 +203,14 @@ function edge(title: string): number | undefined {
 }
 
 interface Icon {
-  // The wiki file title, e.g. "File:Ace NH Villager Icon.png".
   file: string;
-  // Its description page.
   filePage: string;
-  // The image itself, and what it must be.
   image: string;
   bytes: number;
   sha1: string;
 }
 
-// The file titles to try for a character, best first. The name as well
-// as the page: Timmy and Tommy share a page but each has an icon.
+// Timmy and Tommy share a page but each has an icon.
 function faceCandidates(character: Character): string[] {
   const override = OVERRIDES[character.slug];
   if (override !== undefined) return [override];
@@ -263,8 +220,7 @@ function faceCandidates(character: Character): string[] {
   );
 }
 
-// Which of `titles` exist at their game's size, 50 to a request (the
-// API's cap).
+// 50 is the API's cap per request.
 async function resolveFaces(titles: string[]): Promise<Map<string, Icon>> {
   const found = new Map<string, Icon>();
   for (let i = 0; i < titles.length; i += 50) {
@@ -302,7 +258,6 @@ async function resolveFaces(titles: string[]): Promise<Map<string, Icon>> {
   return found;
 }
 
-// A slug two characters share goes to the one on the bare-name page.
 const bySlug = oneBySlug(characters);
 for (const slug of Object.keys(OVERRIDES)) {
   if (!bySlug.has(slug)) {
@@ -336,8 +291,6 @@ for (const [slug, { page, titles }] of tries) {
 }
 const names = Object.keys(withFace);
 
-// ---- writing ----
-
 const today = new Date().toISOString().slice(0, 10);
 const namesPath = join(
   repoRoot,
@@ -349,8 +302,7 @@ const namesPath = join(
 );
 const manifestPath = join(appRoot, "shared", "villagers", "manifest.json");
 
-// A file's retrieved date moves only when what it records did, so a
-// re-run that finds nothing new leaves no diff.
+// So a re-run that finds nothing new leaves no diff.
 function retrieved(path: string, body: object): string {
   if (!existsSync(path)) return today;
   const { source, ...held } = JSON.parse(readFileSync(path, "utf8"));
@@ -385,7 +337,6 @@ writeFileSync(
     ...manifest,
   }),
 );
-// The repo's formatter owns the layout, so a re-run diffs cleanly.
 const format = pnpm(["exec", "oxfmt", namesPath, manifestPath]);
 execFileSync(format.command, format.args, {
   cwd: appRoot,

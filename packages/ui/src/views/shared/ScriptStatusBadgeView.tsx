@@ -13,8 +13,8 @@ export function ScriptStatusBadgeView({ state }: ScriptStatusBadgeProps) {
   const now = useNow();
 
   if (state.cancelling) {
-    // Genuinely waiting (SIGTERM grace before SIGKILL), so spinner is
-    // honest here. Active runs use a pulsing dot below.
+    // Genuinely waiting (SIGTERM grace before SIGKILL), so a spinner is
+    // honest here.
     return (
       <Indicator
         tone="muted"
@@ -46,10 +46,8 @@ export function ScriptStatusBadgeView({ state }: ScriptStatusBadgeProps) {
         {formatRelativeTime(when, now)}
       </span>
     );
-    // exitCode === null happens when the process was killed by signal
-    // (the user clicked Stop, the app quit, or the worktree was
-    // removed). That's intentional cancellation, not a failure, so
-    // colour and copy match the muted "done" treatment.
+    // A null exit code means killed by signal (Stop, quit, worktree removed):
+    // cancellation, not failure.
     if (state.exitCode === null || state.exitCode === 0) {
       return (
         <SimpleTooltip tip={timeTip}>
@@ -79,7 +77,6 @@ export function ScriptStatusBadgeView({ state }: ScriptStatusBadgeProps) {
   return null;
 }
 
-// The mark an active run leads with.
 const LIVE_DOT = (
   <span
     aria-hidden
@@ -87,8 +84,6 @@ const LIVE_DOT = (
   />
 );
 
-// An in-flight state: its mark (the stop spinner or the live dot) and
-// its word.
 function Indicator({
   tone,
   mark,

@@ -38,7 +38,6 @@ export function PaletteRowContent({
   }
 }
 
-// A worktree's row, with its status read off the sidebar's settings.
 function WorktreeRow({
   entry,
   query,
@@ -94,7 +93,6 @@ function CreateRow({
   creating: boolean;
 }) {
   const [target] = row.targets;
-  // What quickCreate forks from.
   const { data: base } = useDefaultBranch(target.id);
   return (
     <CreateRowView

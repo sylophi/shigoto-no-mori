@@ -1,6 +1,5 @@
 import * as Option from "effect/Option";
 
-// JSON text, none when it isn't.
 export const parseJson = (raw: string): Option.Option<unknown> => {
   try {
     return Option.some(JSON.parse(raw) as unknown);
@@ -9,8 +8,6 @@ export const parseJson = (raw: string): Option.Option<unknown> => {
   }
 };
 
-// A value as JSON with every object's keys sorted, the one form two
-// spellings of the same input share.
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (typeof value === "object" && value !== null) {
@@ -24,10 +21,7 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-// --- JSON text read in order, keeping each value's text ---
-
-// Where the JSON value (or key) starting at `start` ends, in text
-// JSON.parse has already accepted.
+// In text JSON.parse has already accepted.
 export function valueEnd(text: string, start: number): number {
   const first = text[start];
   if (first === '"') {
@@ -62,9 +56,7 @@ export const skipSpace = (text: string, i: number) => {
   return i;
 };
 
-// The items of a JSON object or array in order, each as its text: a key
-// and its value's text for an object, the item's text for an array. A
-// key given twice is listed twice.
+// A key given twice is listed twice.
 export function members(text: string): Array<[key: string, raw: string]> {
   const object = text.startsWith("{");
   const close = object ? "}" : "]";

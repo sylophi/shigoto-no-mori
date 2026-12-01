@@ -1,6 +1,3 @@
-// The control ops' decisions (ops.ts): which device or worktree a
-// name means, why a device can't take part, and how a mirror reads
-// from either side. Pure.
 import { only } from "@shigomori/contracts/util/only";
 import {
   type ControlDevice,
@@ -20,12 +17,10 @@ import { capitalized } from "@shigomori/contracts/words";
 
 export type Named = { deviceId: string; name: string };
 
-// A device with no name of its own still has to be told apart.
 export const nameOf = (device: DeviceInfo): string =>
   device.name.trim() === "" ? device.deviceId : device.name;
 
-// The registry's other hosts. A browser on the account is a device
-// too, but hosts no forest.
+// A browser on the account is a device too, but hosts no forest.
 export function peersOf(devices: DeviceInfo[], hereId: string): DeviceInfo[] {
   return devices.filter(
     (device) => device.deviceId !== hereId && hostsProjects(device.platform),
@@ -43,15 +38,12 @@ export const BLOCK_REASON: Record<
   refused: "turned the ask away",
 };
 
-// How a device's switch is turned on: from its account page, or on
-// Linux, where the host runs with no window, from its terminal.
+// Linux runs the host with no window.
 const turnOn = (platform: string, verb: "share" | "control"): string =>
   platform === "linux"
     ? `turn it on there with \`devices ${verb} on\``
     : "turn it on from its account page, in Settings";
 
-// A device's block as a sentence's end, with the peer's own words for
-// a refusal and the way to turn a switch on.
 export const blockWords = (
   device: Pick<ControlDevice, "block" | "refusal" | "platform">,
 ): string => {
@@ -84,8 +76,7 @@ export function matchDevices(peers: DeviceInfo[], query: string): DeviceInfo[] {
   );
 }
 
-// Devices as a sentence lists them. A name two of them share carries
-// the start of each one's id, which --to and --from take.
+// A name two devices share carries the start of each one's id.
 export const listed = (devices: Named[]): string =>
   devices
     .map(({ deviceId, name }) =>
@@ -113,8 +104,6 @@ export function mirrorView(
     localWorktreeId: session.localWorktreeId,
     localRoot: session.localRoot,
     remoteRoot: session.remoteRoot,
-    // The session runs on the original's device, so the copy is the
-    // runner's peer.
     copySide: "remote",
     paused: session.paused,
     status: session.status,
@@ -127,8 +116,8 @@ export function mirrorView(
   };
 }
 
-// Names for the mirror views. A signed-out or unreachable registry
-// leaves the ids standing in, since a list must still answer.
+// A signed-out or unreachable registry leaves the ids standing in, since a list
+// must still answer.
 export function namesOf(devices: DeviceInfo[]): Named[] {
   return devices.map((device) => ({
     deviceId: device.deviceId,
@@ -136,12 +125,9 @@ export function namesOf(devices: DeviceInfo[]): Named[] {
   }));
 }
 
-// A session and the device running it.
 export type Running = { deviceId: string; session: MirrorSession };
 
-// A peer's session as this device sees it: the runner's view with the
-// two sides swapped, the peer being the other device, and the copy a
-// stop removes the one here.
+// The runner's view with the sides swapped.
 export function peerMirrorView(
   { deviceId, session }: Running,
   devices: Named[],
@@ -189,10 +175,8 @@ export function pickWorktree(
   );
 }
 
-// The one device a send goes to. A device with no checkout of the repo
-// takes it too (it clones the repo first, as the dialogs offer), but
-// only when no device holding the repo could: left unnamed, a send
-// lands where the repo already is.
+// A device with no checkout takes a send only when no device holding the repo
+// could.
 export function chooseTarget(
   standings: readonly ControlDevice[],
   query: string | undefined,
@@ -221,8 +205,7 @@ export function chooseTarget(
   );
 }
 
-// A project as a person names it: its id, its path there (a Windows
-// device's typed with either slash), or its name, any case.
+// A Windows device's path may be typed with either slash.
 const matchesProject = (project: Project, query: string): boolean =>
   project.id === query ||
   samePath(
@@ -231,9 +214,7 @@ const matchesProject = (project: Project, query: string): boolean =>
   ) ||
   project.name.toLowerCase() === query.toLowerCase();
 
-// The one peer project a clone takes, among what each asked device
-// holds. A device that couldn't be read is named, not taken for empty,
-// and one that holds the project but can't serve it says why.
+// A device that couldn't be read is named, not taken for empty.
 export function pickPeerProject(
   held: readonly {
     standing: ControlDevice;

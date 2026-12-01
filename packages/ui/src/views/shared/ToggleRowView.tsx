@@ -10,10 +10,7 @@ interface ToggleRowProps {
   description?: React.ReactNode;
   disabled?: boolean;
   switchClassName?: string;
-  // Menu-sized type, for a row in a popover.
   dense?: boolean;
-  // Why the app's guide leaves the switch, and the label that flips it,
-  // to the user (lib/usersAlone.ts).
   alone?: UsersAloneReason;
 }
 
@@ -32,9 +29,8 @@ export function ToggleRowView({
   const labelId = useId();
   const descriptionId = useId();
   return (
-    // The hover fill bleeds past the row on a negative margin, which
-    // would beat the gap a space-y parent gives the row. A flow-root box
-    // contains it, so the fill overhangs without moving the neighbors.
+    // A flow-root box contains the hover fill's negative margin, which would
+    // otherwise beat the gap a space-y parent gives the row.
     <div
       className="flow-root"
       {...(alone === undefined ? {} : usersAlone(alone))}
@@ -42,8 +38,7 @@ export function ToggleRowView({
       <label
         className={cn(
           "-m-1 flex items-start gap-3 rounded-md p-1",
-          // The row has no fill of its own, so the hover fill ghost
-          // buttons wear gives doubutsu's stripes something to sit on.
+          // The hover fill gives doubutsu's stripes something to sit on.
           disabled ? "cursor-not-allowed" : "cursor-pointer hover:bg-accent/60",
         )}
       >

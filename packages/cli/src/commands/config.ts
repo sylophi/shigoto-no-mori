@@ -1,5 +1,3 @@
-// The settings verbs: `sm config` over the device's settings, and the
-// same verbs under `sm projects config` over a project's.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,17 +17,12 @@ import { interactive, runEditor, terminalEditor } from "../prompt.ts";
 import { launcherVerb } from "./configLists.ts";
 import { emit, out, Output, renderTable, styles } from "../output.ts";
 
-// Where a verb reads and writes, and how its output names that.
 export type Settings = {
   readonly scope: Config.ConfigScope;
-  // The project's name, which its documents and lines carry.
   readonly project?: string;
-  // What each setting is for, in the listing.
   readonly descriptions: Readonly<Record<string, string>>;
 };
 
-// The command a verb's usage names: `config`, or `projects config`
-// with its -p.
 export const usage = (settings: Settings, verb: string) =>
   Effect.flatMap(
     Effect.service(Output),
@@ -42,11 +35,9 @@ export const usage = (settings: Settings, verb: string) =>
       }),
   );
 
-// The command the verbs sit under: `config`, or `projects config`.
 const commandOf = (settings: Settings) =>
   settings.project === undefined ? "config" : "projects config";
 
-// The editor, or what it left, wouldn't do.
 class EditFailed extends Schema.TaggedError<EditFailed>()("EditFailed", {
   problem: Schema.String,
 }) {
@@ -55,7 +46,6 @@ class EditFailed extends Schema.TaggedError<EditFailed>()("EditFailed", {
   }
 }
 
-// A value as a person reads it: text as it is, anything else as JSON.
 const rendered = (value: unknown) =>
   value === null || value === undefined
     ? ""
@@ -63,7 +53,6 @@ const rendered = (value: unknown) =>
       ? value
       : JSON.stringify(value);
 
-// A verb's document under --json, carrying a project's name.
 export const document = (settings: Settings, doc: object) =>
   emit(
     settings.project === undefined
@@ -71,11 +60,9 @@ export const document = (settings: Settings, doc: object) =>
       : { ok: true, project: settings.project, ...doc },
   );
 
-// A project's lines end with its name.
 export const suffix = (settings: Settings) =>
   settings.project === undefined ? "" : ` for ${settings.project}`;
 
-// A key back at its default, and the default a person now gets.
 const reportUnset = (settings: Settings, key: string) =>
   Effect.gen(function* () {
     const { json, stdoutColor } = yield* Effect.service(Output);
@@ -87,7 +74,6 @@ const reportUnset = (settings: Settings, key: string) =>
     );
   });
 
-// The verbs over the settings `resolve` names.
 export function configVerbs<E, R>(resolve: Effect.Effect<Settings, E, R>) {
   const list = Command.make("list", { rest }, () =>
     Effect.gen(function* () {
@@ -135,8 +121,6 @@ export function configVerbs<E, R>(resolve: Effect.Effect<Settings, E, R>) {
       }
       const config = yield* Config.Config;
       const stored = yield* config.read(settings.scope);
-      // A device with no settings reads as an empty document, a project
-      // as null.
       yield* document(settings, {
         config: settings.scope.kind === "device" ? (stored ?? {}) : stored,
       });
@@ -151,7 +135,6 @@ export function configVerbs<E, R>(resolve: Effect.Effect<Settings, E, R>) {
         const settings = yield* resolve;
         const config = yield* Config.Config;
         const stored = yield* config.set(settings.scope, key, value);
-        // Empty text clears a text key, which reports as unset does.
         if (stored === undefined) return yield* reportUnset(settings, key);
         const { json, stdoutColor } = yield* Effect.service(Output);
         if (json) return yield* document(settings, { key, value: stored });
@@ -175,9 +158,8 @@ export function configVerbs<E, R>(resolve: Effect.Effect<Settings, E, R>) {
       }),
   );
 
-  // The whole document in $VISUAL or $EDITOR, written back as one save
-  // once the editor quits. The store holds the settings, so the editor
-  // gets a copy in a file of its own.
+  // The store holds the settings, so the editor gets a copy in a file of its
+  // own.
   const edit = Command.make("edit", { rest }, () =>
     Effect.gen(function* () {
       const settings = yield* resolve;
@@ -189,7 +171,6 @@ export function configVerbs<E, R>(resolve: Effect.Effect<Settings, E, R>) {
         });
       }
       const config = yield* Config.Config;
-      // A project with none is seeded first, its default branch filled in.
       if ((yield* config.read(settings.scope)) === null) {
         yield* config.change(settings.scope, (doc) => doc);
       }
@@ -204,7 +185,6 @@ export function configVerbs<E, R>(resolve: Effect.Effect<Settings, E, R>) {
         rmSync(dir, { recursive: true, force: true });
         return yield* new EditFailed({ problem: failed });
       }
-      // A bad edit stays where it was made, for another try.
       const kept = ` The edit is kept at ${file}.`;
       const payload = yield* Schema.decodeEffect(
         Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
@@ -216,9 +196,8 @@ export function configVerbs<E, R>(resolve: Effect.Effect<Settings, E, R>) {
             }),
         ),
       );
-      // An edit that changed nothing writes nothing. A save made while
-      // the editor was open (the app's, another command's) isn't written
-      // away by a document read before it.
+      // A save made while the editor was open isn't overwritten by a document
+      // read before it.
       if (Config.sameConfigDoc(payload, stored)) {
         rmSync(dir, { recursive: true, force: true });
         return;

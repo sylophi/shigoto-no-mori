@@ -1,7 +1,5 @@
 import { cn } from "../lib/utils.ts";
 
-// How far something long has got: a bar filled to `ratio` (0 to 1), and
-// what it is doing under it. `label` names it for a screen reader.
 export function ProgressBar({
   ratio,
   caption,

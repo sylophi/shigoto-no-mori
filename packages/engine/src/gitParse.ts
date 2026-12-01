@@ -1,5 +1,3 @@
-// What the Git service reads out of git's output: pure functions over
-// the text one command printed.
 import type {
   BranchList,
   ChangeCounts,
@@ -11,13 +9,9 @@ import type {
 import { isCommitHash } from "@shigomori/contracts/schemas";
 import { canonicalPath } from "./canonicalPath.ts";
 
-// For `-z` output: NUL-separated records, with a trailing NUL that
-// would otherwise yield a phantom empty entry.
 export const splitZ = (stdout: string): string[] =>
   stdout.split("\0").filter((entry) => entry.length > 0);
 
-// Where the subcommand sits in a git argv: its first argument that is
-// not a global option (`-c key=value`, `-C dir`, `--no-pager`).
 const subcommandIndex = (args: readonly string[]): number => {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? "";
@@ -30,27 +24,18 @@ const subcommandIndex = (args: readonly string[]): number => {
 export const subcommandOf = (args: readonly string[]): string =>
   args[subcommandIndex(args)] ?? "";
 
-// Non-empty trimmed lines.
 export const splitLines = (stdout: string): string[] =>
   stdout
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
 
-// --- worktree list --------------------------------------------------
-
-// One checkout as `git worktree list --porcelain -z` lists it: a field
-// per NUL, a checkout ended by an empty one, so a path keeps any
-// newline it has. `branch` is
-// fully qualified (refs/heads/x), empty when detached or unknown.
 export type WorktreeEntry = {
   readonly path: string;
   readonly head: string;
   readonly branch: string;
   readonly bare: boolean;
   readonly detached: boolean;
-  // `git worktree lock`ed: git keeps its metadata even while the
-  // directory is missing (a checkout on a drive that isn't mounted).
   readonly locked: boolean;
 };
 
@@ -89,11 +74,7 @@ export function parseWorktreeList(stdout: string): WorktreeEntry[] {
   return entries;
 }
 
-// --- status -------------------------------------------------------------
-
-// Porcelain v2 puts a fixed number of space-separated fields before the
-// path. With -z the path itself is raw, spaces included, so it is
-// whatever follows the Nth space.
+// With -z, paths are raw and may contain spaces, so slice after the Nth space.
 function afterNthSpace(record: string, n: number): string {
   let index = -1;
   for (let i = 0; i < n; i++) {
@@ -108,17 +89,14 @@ function stagedOf(x: string, y: string): StagedState {
   return y === "." ? "all" : "partial";
 }
 
-// x is index vs HEAD and y is worktree vs index, and they can differ
-// ("AM": added to the index, edited since). Whichever side says the
-// file arrived or left wins. The other side is an edit on top of that.
+// Addition or deletion on either index (x) or worktree (y) takes precedence
+// over modification.
 function kindOf(x: string, y: string): ChangeKind {
   if (x === "A" || y === "A") return "added";
   if (x === "D" || y === "D") return "deleted";
   return "modified";
 }
 
-// `git status --porcelain=v2 -z`, one file per entry, sorted by path.
-// A rename's original path follows its record as a field of its own.
 export function parseStatus(stdout: string): ChangedFile[] {
   const fields = splitZ(stdout);
   const files: ChangedFile[] = [];
@@ -146,8 +124,6 @@ export function parseStatus(stdout: string): ChangedFile[] {
         });
         break;
       case "u":
-        // Both sides of an unmerged path have content. What it needs is
-        // resolving, and `conflicted` says so.
         files.push({
           path: afterNthSpace(record, 10),
           kind: "modified",
@@ -155,8 +131,6 @@ export function parseStatus(stdout: string): ChangedFile[] {
           conflicted: true,
         });
         break;
-      // "!" (ignored) only appears with --ignored, and "#" headers only
-      // with --branch. Anything else is skipped rather than guessed at.
     }
   }
   return files.toSorted((a, b) =>
@@ -164,10 +138,8 @@ export function parseStatus(stdout: string): ChangedFile[] {
   );
 }
 
-// `--numstat -z` records are "<adds>\t<dels>\t<path>", except a rename
-// leaves the path slot empty and spends two more fields on the old and
-// new names. Binary files report "-" for both and map to undefined, so
-// a caller can tell "git says no counts" from "git never mentioned it".
+// Renames leave path empty and use the next two NUL fields. Binary "-" maps to
+// undefined.
 export function parseNumstat(
   stdout: string,
 ): Map<string, ChangeCounts | undefined> {
@@ -190,8 +162,6 @@ export function parseNumstat(
   return counts;
 }
 
-// `rev-list --left-right --count HEAD...<ref>` prints "<left>\t<right>":
-// commits only on HEAD, then commits only on the ref.
 export function parseLeftRight(
   stdout: string,
 ): { ahead: number; behind: number } | undefined {
@@ -200,21 +170,14 @@ export function parseLeftRight(
   return { ahead: Number(ahead) || 0, behind: Number(behind) || 0 };
 }
 
-// --- log --------------------------------------------------------------
-
-// `--shortstat` appends " N files changed, X insertions(+), Y deletions(-)"
-// on its own line after each commit's formatted output. A SOH (\x01)
-// sentinel opens each record, and NUL separates its fields, since an
-// author name can hold a tab.
+// SOH opens each record and NUL separates fields because author names can
+// contain tabs.
 const LOG_SENTINEL = "\x01";
 export const LOG_FORMAT = `${LOG_SENTINEL}%h%x00%an%x00%aI%x00%s`;
 
 export function parseLog(stdout: string): CommitSummary[] {
-  // A record only opens at a sentinel that starts a line. Git emits a raw
-  // SOH from `%s`, but it folds a subject's newlines into spaces, so a
-  // subject carrying one stays inside its own header line rather than
-  // opening a record of its own. Anything else on a line belongs to the
-  // open record's `--shortstat` tail.
+  // Git folds subject newlines into spaces, so a raw SOH in %s never starts a
+  // line.
   const records: { header: string; stats: string }[] = [];
   for (const line of stdout.split("\n")) {
     if (line.startsWith(LOG_SENTINEL)) {
@@ -227,9 +190,8 @@ export function parseLog(stdout: string): CommitSummary[] {
   const commits: CommitSummary[] = [];
   for (const { header, stats } of records) {
     const [hash, author, date, ...subject] = header.split("\0");
-    // A record whose first field isn't an abbreviated sha isn't a
-    // commit: drop it instead of handing on an attacker-chosen string,
-    // which could reach git argv from there.
+    // Reject non-hash first fields so crafted commit text cannot reach git
+    // argv.
     if (!hash || !isCommitHash(hash)) continue;
     const insertions = /(\d+) insertions?\(\+\)/.exec(stats);
     const deletions = /(\d+) deletions?\(-\)/.exec(stats);
@@ -245,18 +207,9 @@ export function parseLog(stdout: string): CommitSummary[] {
   return commits;
 }
 
-// --- refs and remotes -------------------------------------------------
-
-// Every local and remote branch from one
-// `for-each-ref --format=%(refname) %(symref) refs/heads refs/remotes`,
-// so each existence check after it happens in memory.
 export type BranchRefs = {
-  // Short names, in ref order.
   readonly locals: readonly string[];
-  // "origin/main", in ref order, without the remotes' HEAD symrefs.
   readonly remotes: readonly string[];
-  // refs/remotes/<remote>/HEAD symrefs, by remote, as their fully
-  // qualified targets.
   readonly remoteHeads: ReadonlyMap<string, string>;
 };
 
@@ -281,9 +234,6 @@ export function parseBranchRefs(stdout: string): BranchRefs {
   return { locals, remotes, remoteHeads };
 }
 
-// The branch lists a base-ref picker offers, from `for-each-ref
-// --format=%(refname)\t%(refname:short)\t%(symref)`: git's short names,
-// and no symbolic ref, since one aliases a branch listed already.
 export function parseBranchList(stdout: string): BranchList {
   const local: string[] = [];
   const remote: string[] = [];
@@ -296,9 +246,8 @@ export function parseBranchList(stdout: string): BranchList {
   return { local, remote };
 }
 
-// Upstream first, then origin, then the rest alphabetically: the
-// precedence repo identity's remote rule applies too, so the default
-// ref and the identity key off the same canonical remote.
+// Matches repo identity remote precedence so default ref and identity pick the
+// same remote.
 export function orderRemotesByPrecedence(remotes: readonly string[]): string[] {
   const preferred = ["upstream", "origin"].filter((name) =>
     remotes.includes(name),
@@ -309,19 +258,12 @@ export function orderRemotesByPrecedence(remotes: readonly string[]): string[] {
   return [...preferred, ...rest];
 }
 
-// Named for the user where a repo has no identity, so a change here
-// changes that sentence.
+// Named in user-facing no-identity messages, so update those if changed.
 const DEFAULT_BRANCH_CANDIDATES = ["main", "master", "dev"] as const;
 
-// The fully qualified default ref, or undefined for none: a valid
-// override wins, then each candidate remote-first in the remotes'
-// precedence, and last a remote's own HEAD (the symref a clone copies
-// from the server's default branch). Without a first-local-branch
-// fallback, since repo identity keys off this and "whichever branch
-// this device has first" must never key one. The remote HEAD comes
-// after the candidates because merge targets resolve here too: a repo
-// with origin/HEAD -> trunk and a stale local main keeps merging into
-// main.
+// No first-local fallback because repo identity keys off this. Remote HEAD
+// comes after candidates so merge targets stay stable on repos with a stale
+// local main.
 export function pickDefaultRef(
   refs: BranchRefs,
   override: string | undefined,
@@ -341,8 +283,8 @@ export function pickDefaultRef(
     if (refs.locals.includes(candidate)) return `refs/heads/${candidate}`;
   }
   for (const remote of ordered) {
-    // Only a symref to a branch that exists: a clone whose server-side
-    // default was later renamed keeps a dangling one.
+    // Guard against dangling remote HEAD symrefs after a server-side default
+    // branch rename.
     const target = refs.remoteHeads.get(remote);
     if (
       target?.startsWith("refs/remotes/") &&
@@ -354,9 +296,7 @@ export function pickDefaultRef(
   return undefined;
 }
 
-// The fully qualified ref a branch's base names: its local branch,
-// else the remote-tracking one of the remote first in precedence.
-// Local first, since a base stacked on is usually worked on here.
+// Prefer local over remote because a stacked base is usually worked on locally.
 export function pickBaseRef(
   refs: BranchRefs,
   branch: string,
@@ -370,9 +310,6 @@ export function pickBaseRef(
   return undefined;
 }
 
-// The branch a ref names as a base: a local branch as it is, a
-// remote-tracking ref as its branch, and a bare name a remote has as it
-// is. Undefined for anything else (a commit, a tag).
 export function branchNamedBy(
   refs: BranchRefs,
   ref: string,
@@ -383,7 +320,6 @@ export function branchNamedBy(
   return pickBaseRef(refs, ref, remotes) === undefined ? undefined : ref;
 }
 
-// Each branch's base from `git config --get-regexp`, keyed by branch.
 const BRANCH_BASE_LINE = /^branch\.(.+)\.gh-merge-base (.+)$/;
 export const parseBranchBases = (stdout: string): ReadonlyMap<string, string> =>
   new Map(
@@ -393,16 +329,13 @@ export const parseBranchBases = (stdout: string): ReadonlyMap<string, string> =>
     }),
   );
 
-// pickDefaultRef only yields these two namespaces, so the strip
-// recovers exactly the short names ("main", "origin/main").
 export const shortRefName = (fullRef: string): string =>
   fullRef.startsWith("refs/heads/")
     ? fullRef.slice("refs/heads/".length)
     : fullRef.replace(/^refs\/remotes\//, "");
 
-// Splits a remote-tracking ref like "origin/main" or "fork/feat/x" into
-// remote and branch, by the longest configured remote that prefixes it,
-// so a remote named "origin/foo" wins over "origin" for "origin/foo/bar".
+// Match longest remote prefix so "origin/foo" beats "origin" for
+// "origin/foo/bar".
 export function splitRemoteRef(
   ref: string,
   remotes: readonly string[],
@@ -419,7 +352,6 @@ export function splitRemoteRef(
   return best;
 }
 
-// Each line's name and URL, as `pattern` captures them, deduped.
 const remoteEntriesBy = (pattern: RegExp, stdout: string) => {
   const entries: { name: string; url: string }[] = [];
   const seen = new Set<string>();
@@ -434,30 +366,20 @@ const remoteEntriesBy = (pattern: RegExp, stdout: string) => {
   return entries;
 };
 
-// Every row of `git remote -v` as a name and URL, fetch and push both
-// (a remote can push somewhere other than it fetches), deduped.
 export const parseRemoteEntries = (stdout: string) =>
   remoteEntriesBy(/^(\S+)\s+(\S+)\s+\(/, stdout);
 
-// Every remote's URLs as configured (`git config --get-regexp` over
-// remote.<name>.url and .pushurl), before this machine's url.insteadOf
-// rewrites them, deduped: what another machine is handed, as it has
-// rules of its own.
+// Reads raw config before url.insteadOf so URLs remain portable across
+// machines.
 export const parseConfiguredRemoteEntries = (stdout: string) =>
   remoteEntriesBy(/^remote\.(.+)\.(?:url|pushurl) (\S+)$/, stdout);
 
-// --- ignore rules -----------------------------------------------------
-
-// A .gitignore's rules, comments and blank lines dropped.
 export const ignoreRulesOf = (text: string): string[] =>
   text
     .split(/\r?\n/)
     .map((line) => line.trimEnd())
     .filter((line) => line !== "" && !line.startsWith("#"));
 
-// A nested .gitignore's rule as a root-relative pattern. A slash
-// anywhere but the end pins the rule to its folder, and a bare name
-// (or name/) matches at any depth below it, as git reads them.
 export function anchorRule(rule: string, folder: string): string {
   if (folder === "") return rule;
   const negated = rule.startsWith("!");
@@ -469,9 +391,7 @@ export function anchorRule(rule: string, folder: string): string {
   return negated ? `!${anchored}` : anchored;
 }
 
-// A path as a gitignore pattern that matches that name and nothing
-// else: backslashes and the pattern characters escaped, and trailing
-// spaces, which git would strip, kept.
+// Escape trailing spaces so git does not strip them.
 export function escapeGitignorePattern(path: string): string {
   const escaped = path.replaceAll("\\", "\\\\").replace(/([*?[\]#!])/g, "\\$1");
   const trimmed = escaped.replace(/ +$/, "");

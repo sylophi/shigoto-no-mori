@@ -1,11 +1,6 @@
-// Tells each connected host that this window is looking at it, so the
-// host keeps its background sweep ticking (the host's BackgroundFetch.ts has
-// the design). Asked on this window's focus and on a session landing,
-// when the host also reads its worktree rows again (a landed session's
-// first reads come from its caches, as old as the last time anyone
-// looked), then renewed within the lease the host hands back, for as
-// long as this window stays focused. It follows the device sync
-// (remoteDeviceSync.ts) from session to session.
+// Tells each connected host this window is looking at it, so the host
+// keeps its background sweep ticking, renewed within the lease it hands
+// back while this window stays focused.
 import {
   isModuleOutdatedError,
   isPeerRefusal,
@@ -18,25 +13,19 @@ import type { PeerFollower } from "./remoteDeviceSync";
 
 type Deps = {
   sweep: (deviceId: string, renewal: boolean) => Promise<{ leaseMs: number }>;
-  // Whether this window still holds a session to the device. One that
-  // dropped is asked again by its landing, not by a retry.
+  // One that dropped is asked again by its landing, not by a retry.
   connected: (deviceId: string) => boolean;
 };
 
-// The asks and their renewals per device, for as long as `attend(true)`
-// holds. A failed ask (a request that timed out or lost its answer on a
-// session that stayed up) is asked again at the next renewal. A refusal
-// (commands or sharing off on the peer) is the peer's answer, not a
-// failure: it waits for the next focus or landing.
+// A failed ask is asked again at the next renewal. A refusal (commands or
+// sharing off on the peer) waits for the next focus or landing.
 function makeSweepRenewals(deps: Deps, attendedAtStart: boolean) {
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  // The latest ask per device, from a count that never goes back, so the
-  // answer to a superseded one (from before a blur, say) schedules
-  // nothing.
+  // The answer to a superseded ask schedules nothing.
   const latest = new Map<string, number>();
   let asked = 0;
   let attended = attendedAtStart;
-  // Half the host's lease (BackgroundFetch.ts), once an answer says it.
+  // Half the host's lease, once an answer says it.
   let renewMs = 60_000;
 
   const cancel = (deviceId: string): void => {
@@ -84,7 +73,6 @@ function makeSweepRenewals(deps: Deps, attendedAtStart: boolean) {
   };
 
   return {
-    // This window focused or not. Losing focus ends every renewal.
     attend: (next: boolean, connectedDevices: readonly string[]): void => {
       if (next === attended) return;
       attended = next;
@@ -130,10 +118,7 @@ export function startRemoteSweepRequests(
     { once: true },
   );
   return {
-    // A session landing, the ones up at boot included, is the first ask.
     sessionLanded: renewals.landed,
-    // Signing out drops every peer. A renewal firing after that would
-    // only be refused.
     accountLeft: renewals.stop,
   };
 }

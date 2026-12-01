@@ -1,10 +1,3 @@
-// A Linux install to the updater (installation.ts): a folder per
-// version beside the installed one, `current` moved to the new one
-// (linuxInstall.ts). The trust is GitHub's: the tarball holds to the
-// digest the release list names for it, read from the API over HTTPS,
-// the same the install script checks. A version runs from its own
-// folder to its end, so the install changes nothing that runs, and the
-// host's unit starts the new one when the host exits.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -31,12 +24,10 @@ import {
 import type { FilesArea } from "./files.ts";
 import type { Installation } from "./installation.ts";
 
-// What an update leaves beside versions/ while it lands.
 const INCOMING = ".incoming-";
 const NEXT_CURRENT = ".current-";
 
-// Nothing to start: the host's unit starts the new version once the host
-// exits.
+// The host's unit starts the new version once the host exits.
 const relaunch = () =>
   Effect.succeed<Ran>({ ok: true, output: "", cause: undefined });
 
@@ -54,7 +45,6 @@ export const makeVersions = ({
     const { download: downloadPath, extract: extractDir } = files.at;
     const { removeAll, prune, run, makeDirectory, checkDigest } = files;
 
-    // The version folder the binary runs from.
     const installed = Effect.fn("Updater.installedVersion")(function* (
       executable: string,
     ) {
@@ -72,9 +62,7 @@ export const makeVersions = ({
       Effect.option,
     );
 
-    // A landing a crash cut short, and every version but the one
-    // `current` names and the running one, which runs on from its folder
-    // until it exits.
+    // Keeps the running version, which runs on from its folder until it exits.
     const pruneLeftovers = Effect.fn("Updater.pruneVersions")(function* (
       running: string,
     ) {
@@ -97,8 +85,6 @@ export const makeVersions = ({
       }
     });
 
-    // The tarball holds to its release's digest before anything is
-    // unpacked, and holds the one folder of the version offered.
     const unpack = Effect.fn("Updater.unpackVersion")(function* (
       _running: string,
       release: ReleaseInfo,
@@ -138,11 +124,8 @@ export const makeVersions = ({
       return candidate;
     });
 
-    // The staged folder moved in as versions/<version> (copied, across
-    // volumes, sharing its blocks where the filesystem can), then
-    // `current` moved to it in one rename. Never to a version older than
-    // the one `current` names, which another install may have moved past
-    // the staged release meanwhile.
+    // Never to a version older than `current`'s, which another install may
+    // have moved past the staged release meanwhile.
     const swap = Effect.fn("Updater.swapVersion")(function* (
       staged: string,
       _running: string,

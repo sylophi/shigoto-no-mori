@@ -1,14 +1,4 @@
-/* Tokens and patterns come from the app's doubutsu theme
-   (packages/ui/src/styles/doubutsu.css): cream layers, one warm brown
-   for text, leaf green for the loud action, flat "sticker" shadows instead of soft
-   ones. Like the app's pages, each band wears its own tint, wallpaper
-   and kanji watermark. */
-
-/* Latin, plus the latin-ext subset for the odd accented letter (the ō
-   in Dōbutsu). Unicode ranges as fontsource publishes them, except that
-   the latin faces leave out the backtick and six spacing accents: Zen
-   marks them as combining marks, which shaping draws with no width, so
-   they come from the next face in --sans. */
+/* Backtick and six spacing accents are excluded from the latin range because Zen marks them as zero-width combining marks. */
 @font-face {
   font-family: "Zen Maru Gothic";
   font-weight: 500;
@@ -59,7 +49,7 @@
   --muted: oklch(0.945 0.025 85);
   --muted-foreground: oklch(0.52 0.031 67.2);
   --secondary: oklch(0.93 0.038 82);
-  /* Deep enough for white text at 4.5:1. */
+  /* Darkened for 4.5:1 contrast with white text. */
   --primary: oklch(0.53 0.15 155);
   --primary-edge: oklch(0.42 0.13 155);
   --primary-foreground: oklch(1 0 0);
@@ -73,7 +63,6 @@
   --terminal: oklch(0.3 0.025 70);
   --terminal-foreground: oklch(0.95 0.01 85);
 
-  /* Band tints, one per room. */
   --tint-mint: oklch(0.93 0.045 160);
   --tint-sand: oklch(0.93 0.038 82);
   --tint-amber: oklch(0.945 0.05 88);
@@ -103,8 +92,6 @@
   color-scheme: light;
 }
 
-/* Dark follows the system by default. theme.js turns that, or the
-   toggle's choice, into data-theme before first paint. */
 :root[data-theme="dark"] {
   --background: oklch(0.215 0.006 250);
   --foreground: oklch(0.95 0.008 90);
@@ -146,10 +133,6 @@
   color-scheme: dark;
 }
 
-/* A frame's screen: the app's views at the size they lay out at (--w by
-   --h), scaled to the frame's width and moved so the part it shows
-   (--x, --y, --cw by --ch) fills it. tan(atan2()) divides one length
-   by another into the plain number scale() takes. */
 .screen {
   position: relative;
   container-type: inline-size;
@@ -157,6 +140,7 @@
   overflow: hidden;
 }
 .screen > * {
+  /* tan(atan2()) divides two CSS lengths into a unitless scale factor. */
   --scale: tan(atan2(100cqw, calc(var(--cw) * 1px)));
   position: absolute;
   top: 0;
@@ -168,13 +152,10 @@
   height: calc(var(--h) * 1px);
   transform: scale(var(--scale))
     translate(calc(var(--x) * -1px), calc(var(--y) * -1px));
-  /* The type the app's page gives its root to start from. */
   font-size: 1rem;
   font-weight: 400;
   line-height: 1.5;
 }
-/* The traffic lights a desktop window has over its corner, where the
-   shell puts them (trafficLightPosition). */
 .lights {
   display: flex;
   gap: 8px;
@@ -201,9 +182,7 @@
   }
 }
 
-/* The page's own rules stop at a frame's root, where the app's
-   stylesheet takes over (Frame.astro). A rule inside matches under the
-   page's <html>, so a rule on <html> itself names it :scope. */
+/* Stop page rules at embedded app frames. */
 @scope (:root) to ([data-theme-scope]) {
   * {
     box-sizing: border-box;
@@ -304,9 +283,6 @@
     text-align: center;
   }
 
-  /* --- Colours --------------------------------------------------------- */
-
-  /* One class per colour sets what bands, tiles and icon chips read. */
   .mint {
     --tint: var(--tint-mint);
     --chip: var(--chip-mint);
@@ -335,8 +311,6 @@
     --chip-ink: var(--chip-ink-pink);
   }
 
-  /* --- Bands ---------------------------------------------------------- */
-
   .band {
     --band-bg: var(--tint, var(--background));
     --band-ink: var(--ink, var(--ink-leaf));
@@ -346,8 +320,6 @@
     background: var(--band-bg);
     color: var(--foreground);
   }
-  /* A dark room in either theme: it brings its own text and surface
-     tokens, so everything inside reads them as usual. */
   .band.wood {
     --band-bg: var(--tint-wood);
     --band-ink: oklch(0.85 0.05 80);
@@ -360,8 +332,6 @@
     --kanji-opacity: 0.07;
   }
 
-  /* Scalloped seam: each band's top edge bulges up into the one above,
-     like the rounded tabs and signs of the game. */
   .band + .band::before {
     content: "";
     position: absolute;
@@ -379,8 +349,6 @@
     pointer-events: none;
   }
 
-  /* Wallpaper: the app's five patterns, tinted through a mask and
-     drifting at the app's speeds. */
   .wall {
     position: absolute;
     inset: 0;
@@ -397,8 +365,6 @@
     mask: var(--wall) repeat 0 0 / var(--wall-size);
     animation: drift var(--wall-time) linear infinite;
   }
-  /* wallpaper.ts marks bands scrolled out of view, so an idle page stops
-     drawing frames. */
   .wall-idle > .wall::before {
     animation-play-state: paused;
   }
@@ -451,7 +417,6 @@
     }
   }
 
-  /* Kanji watermarks, drawn as masks so they take the band's ink. */
   .kanji {
     position: absolute;
     display: block;
@@ -465,8 +430,6 @@
     right: clamp(1rem, 4vw, 4rem);
     height: clamp(80px, 12vw, 170px);
   }
-
-  /* --- Nav ------------------------------------------------------------ */
 
   .nav {
     position: sticky;
@@ -532,7 +495,6 @@
     width: 1.1rem;
     height: 1.1rem;
   }
-  /* The toggle needs theme.js, which always sets data-theme. */
   :scope:not([data-theme]) .theme-toggle,
   .icon-sun,
   :scope[data-theme="dark"] .icon-moon {
@@ -541,8 +503,6 @@
   :scope[data-theme="dark"] .icon-sun {
     display: block;
   }
-  /* The hero links GitHub and the footer links the changelog, so a
-     narrow nav keeps the web app. */
   @media (max-width: 640px) {
     .nav-inner {
       gap: 0.9rem;
@@ -551,9 +511,6 @@
       display: none;
     }
   }
-  /* Too narrow for the name, the web app, the toggle and Download in one
-     row: the icon stands in for the name (the brand link keeps an
-     accessible one). */
   @media (max-width: 440px) {
     .brand-name {
       position: absolute;
@@ -564,8 +521,6 @@
       white-space: nowrap;
     }
   }
-
-  /* --- Buttons: flat stickers that press down ------------------------- */
 
   .button {
     flex: none;
@@ -611,14 +566,10 @@
     font-size: 0.88rem;
     color: var(--muted-foreground);
   }
-  /* What's for one platform shows for its visitors (platform.js), and
-     without it, the Mac's. */
   :scope:not([data-platform="windows"]) [data-for="windows"],
   :scope[data-platform="windows"] [data-for="mac"] {
     display: none;
   }
-
-  /* --- Shared pieces -------------------------------------------------- */
 
   .kicker {
     margin-bottom: 0.6rem;
@@ -638,8 +589,6 @@
     color: var(--muted-foreground);
   }
 
-  /* The flat sticker drop the app uses in place of soft shadows. Each
-     element sets how far it lifts, and pressing brings it down. */
   .theme-toggle,
   .button.quiet,
   .card,
@@ -649,7 +598,6 @@
       0 0 0 1px var(--edge-line),
       0 var(--lift, 5px) 0 0 var(--edge);
   }
-  /* A sticker with a card-coloured border drawn around it. */
   .framed {
     box-shadow:
       0 0 0 5px var(--card),
@@ -657,7 +605,6 @@
       0 11px 0 0 var(--edge);
   }
 
-  /* A macOS window. */
   .window,
   .floating {
     border-radius: clamp(8px, 1vw, 14px);
@@ -698,7 +645,6 @@
     margin: 0;
     color: var(--muted-foreground);
   }
-  /* An icon on a rounded tile of its colour. */
   .chip {
     display: block;
     width: 2.75rem;
@@ -781,8 +727,6 @@
     }
   }
 
-  /* --- Hero ----------------------------------------------------------- */
-
   .hero {
     padding-top: clamp(3.5rem, 8vw, 6.5rem);
     padding-bottom: clamp(5rem, 10vw, 8rem);
@@ -842,8 +786,6 @@
       bottom: -16%;
     }
   }
-
-  /* --- By hand vs. in the app ----------------------------------------- */
 
   .compare {
     display: grid;
@@ -915,8 +857,6 @@
     }
   }
 
-  /* --- Create --------------------------------------------------------- */
-
   .names {
     list-style: none;
     display: flex;
@@ -932,8 +872,6 @@
     font-family: var(--mono);
     font-size: 0.8rem;
   }
-
-  /* --- Keep track: anatomy of a row ----------------------------------- */
 
   .anatomy {
     display: grid;
@@ -993,8 +931,6 @@
     gap: 1rem;
   }
 
-  /* --- Launch --------------------------------------------------------- */
-
   .card-shot.launch {
     max-width: 720px;
     margin-inline: auto;
@@ -1039,8 +975,6 @@
     color: var(--muted-foreground);
   }
 
-  /* --- Other machines ------------------------------------------------- */
-
   .machines-stage {
     position: relative;
     margin: clamp(3rem, 6vw, 4.5rem) 0 clamp(5rem, 10vw, 8rem);
@@ -1068,13 +1002,10 @@
     }
   }
 
-  /* --- Looks: two windows, overlapping -------------------------------- */
-
   .looks {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    /* Both windows share one row, which the offset front one makes
-       taller; stretching would pad the back frame past its screenshot. */
+    /* Prevent the taller offset front window from stretching the back window. */
     align-items: start;
   }
   .looks-back {
@@ -1084,8 +1015,6 @@
     grid-area: 1 / 4 / 2 / 13;
     margin-top: 16%;
   }
-
-  /* --- Also included: bento ------------------------------------------- */
 
   .bento {
     display: grid;
@@ -1112,8 +1041,6 @@
     }
   }
 
-  /* --- Limits --------------------------------------------------------- */
-
   .limits {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1136,8 +1063,6 @@
     }
   }
 
-  /* --- Closing -------------------------------------------------------- */
-
   .closing {
     padding: clamp(5rem, 11vw, 8.5rem) 0;
   }
@@ -1152,8 +1077,6 @@
     margin: 0 auto 1.5rem;
     border-radius: 22px;
   }
-
-  /* --- Footer --------------------------------------------------------- */
 
   .footer {
     padding: 2rem 0 2.5rem;

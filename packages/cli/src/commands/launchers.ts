@@ -1,5 +1,3 @@
-// sm launchers [list] [-p <project>] [--catalog]: a project's launcher
-// row, the list `sm open` picks from, or every app the catalog knows.
 import * as Launchers from "@shigomori/engine/Launchers";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -10,7 +8,6 @@ import { UsageError } from "../errors.ts";
 import { projectFlags, resolveProject, rest } from "../here.ts";
 import { emit, note, out, Output, renderTable, styles } from "../output.ts";
 
-// Every app the catalog knows, installed or not. Project-free.
 const catalog = Effect.gen(function* () {
   const apps = yield* (yield* Launchers.Launchers).catalog;
   const { json, stdoutColor } = yield* Effect.service(Output);

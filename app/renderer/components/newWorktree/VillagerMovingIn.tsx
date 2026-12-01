@@ -12,11 +12,6 @@ import {
 import { cn } from "@shigomori/ui/lib/utils.ts";
 import { speakerFor, villagerLine } from "@shigomori/ui/lib/villagerVoice.ts";
 
-// The New Worktree form's hello while the folder it will create is a
-// character's name, after the destination line: "Sheldon is moving in,
-// cardio!", with their face. On their birthday they say so, in a party
-// hat. Nothing for any other name, or without Village life on in this
-// window.
 export function VillagerMovingIn({ folderName }: { folderName: string }) {
   const profiles = useVillagerProfiles();
   const speaker =

@@ -6,11 +6,8 @@
     <title>Shigoto no Mori</title>
   </head>
   <body>
-    <!-- The theme root (@shigomori/ui's root.tsx). -->
     <div id="root" data-theme-scope data-shell="desktop"></div>
-    <!-- External, as the window's policy has no inline allowance
-         (main/electron/contentPolicy.ts): the web client's, which
-         vite serves from web/public for both shells. -->
+    <!-- External because the window CSP disallows inline scripts. -->
     <script src="/boot-theme.js"></script>
     <script type="module" src="/renderer/index.tsx"></script>
   </body>

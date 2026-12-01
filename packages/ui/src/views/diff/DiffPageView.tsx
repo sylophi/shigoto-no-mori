@@ -52,45 +52,30 @@ const DIFF_STYLE_OPTIONS = [
 
 const DIFF_THEME = {
   ...CODE_THEME,
-  // A line-tall bar over each hunk that counts the lines hidden there,
-  // and expands them a step at a time once the file's sides can be read.
-  // The one under the last hunk isn't drawn: until the sides load it
-  // can't count what follows. It keeps its place, which pierre's layout
-  // counts.
+  // The separator under the last hunk is hidden: until the sides load it
+  // can't count what follows. It keeps its space, which pierre's layout counts.
   hunkSeparators: "line-info-basic" as const,
   expansionLineCount: 20,
-  // pierre's header counts deletions first. Additions lead everywhere
-  // else (DiffStats), the file list beside it included.
+  // Put additions before deletions to match DiffStats.
   unsafeCSS: `${CODE_THEME.unsafeCSS} [data-separator="line-info-basic"] { height: ${CODE_LINE_HEIGHT}px; } [data-separator-last] { visibility: hidden; } [data-separator-content] { font-family: var(--font-sans); font-size: var(--text-2xs); } [data-additions-count] { order: -1; }`,
 };
 
-// A binary file's header: git counts no lines in it, so pierre's "-0 +0"
-// goes.
 const BINARY_THEME = {
   ...DIFF_THEME,
   unsafeCSS: `${DIFF_THEME.unsafeCSS} [data-deletions-count], [data-additions-count] { display: none; }`,
 };
 
-// The row sizes CODE_STYLE and DIFF_THEME lay out, for the virtualizer
-// to place what it hasn't drawn. It never measures a row, so these have
-// to be exact: a wrong one shows as a gap or an overlap at the edge of
-// the drawn window. Whole pixels because a fractional line height is
-// rounded by layout, and the error adds up over a long file.
+// Pierre's virtualizer uses these without measuring rows, so values must match
+// CODE_STYLE in whole pixels.
 const DIFF_METRICS: VirtualFileMetrics = {
   ...DEFAULT_VIRTUAL_FILE_METRICS,
   lineHeight: CODE_LINE_HEIGHT,
   hunkSeparatorHeight: CODE_LINE_HEIGHT,
-  // What pierre's header comes to at CODE_STYLE's sizes. Measured, since
-  // nothing in CODE_STYLE sets it directly. It holds in both designs: the
-  // header keeps its own font.
+  // Measured height of pierre's header at CODE_STYLE sizes.
   diffHeaderHeight: 30,
-  // The padding under a file's last row.
   spacing: CODE_GAP_BLOCK,
 };
 
-// A diff page (DiffPage.tsx binds it to a patch): the file list taken
-// over into the sidebar, the header, the find bar while it's open, the
-// patch, and on a phone the file list's sheet.
 export function DiffPageView({
   takeover,
   header,
@@ -115,8 +100,6 @@ export function DiffPageView({
   );
 }
 
-// The page's header: the title and what it is about, and the view's
-// controls beside them.
 export function DiffHeaderView({
   title,
   subtitle,
@@ -131,10 +114,7 @@ export function DiffHeaderView({
 }: {
   title: ReactNode;
   subtitle: ReactNode;
-  // What ends the subtitle's line past its text, which stays the part
-  // that truncates: the branch page's base picker.
   subtitleEnd?: ReactNode;
-  // The phone's chip that opens the file list's sheet.
   files: { label: string; count: number; onOpen: () => void } | null;
   find: FindToggle | null;
   wrapLines: boolean;
@@ -150,12 +130,8 @@ export function DiffHeaderView({
         PAGE_HEADER_PADDING,
       )}
     >
-      {/* A phone gives the title its own row and the controls the
-          next, rather than a sliver of the width beside them. */}
       <div className="flex items-start justify-between gap-6 phone:flex-wrap phone:gap-3">
         <div className="min-w-0 flex-1 space-y-1 phone:basis-full">
-          {/* A phone's header row is shared with the chips, so the
-              title wraps there instead of losing its tail. */}
           <SimpleTooltip whenTruncated tip={title}>
             <h1 className="truncate text-lg font-medium tracking-tight select-text phone:whitespace-normal">
               {title}
@@ -206,8 +182,6 @@ export function DiffHeaderView({
   );
 }
 
-// The scrolling pane under the header: the file being read, or what
-// stands in for it.
 export function DiffPaneView({
   scrollRef,
   listRef,
@@ -218,11 +192,9 @@ export function DiffPaneView({
 }: {
   scrollRef?: Ref<HTMLDivElement>;
   listRef?: Ref<HTMLDivElement>;
-  // "empty" shows the message in place of the file.
   state: "loading" | "error" | "empty" | "files";
   message: ReactNode;
   virtualizer: Virtualizer | null;
-  // The file's row (DiffFileRowView).
   children: ReactNode;
 }) {
   return (
@@ -263,8 +235,6 @@ export function DiffPaneView({
   );
 }
 
-// The file list as a phone's bottom sheet, the way to another of the
-// patch's files there.
 export function DiffFilesSheetView({
   open,
   onOpenChange,
@@ -283,7 +253,6 @@ export function DiffFilesSheetView({
   );
 }
 
-// The file of the patch being read.
 export function DiffFileRowView({
   fileDiff,
   diffStyle,
@@ -297,27 +266,18 @@ export function DiffFileRowView({
 }: {
   fileDiff: FileDiffMetadata;
   diffStyle: DiffStyle;
-  // Wrapped rows run past CODE_LINE_HEIGHT, so DIFF_METRICS no longer
-  // places them exactly. Pierre measures each wrapped row as it draws
-  // and corrects the file's height, so a long file's scrollbar settles
-  // as you read rather than up front.
   wrapLines: boolean;
   themeType: "light" | "dark";
-  // The changes page's hunk ticks for this file, when it has them.
   hunks: HunkControls | undefined;
   busy: boolean;
-  // An image, video or audio file's sides (MediaDiffView), which its
-  // patch has no lines for. Any other binary file says it isn't shown.
   media?: ReactNode;
-  // Reads a changed file's two sides, for its hidden lines to expand.
   loadSides?: FileDiffContentsLoader;
-  // The patch the file is from, for its part to be copied.
   patch?: string;
 }) {
   const binary = isBinaryChange(fileDiff);
   return (
-    // The header is pierre's shadow DOM, out of a hover's reach, so the
-    // copy button shows while its file is hovered.
+    // Pierre renders the header in shadow DOM, so trigger copy-button
+    // visibility from the file wrapper.
     <div data-diff-file={fileKey(fileDiff)} className="group/copy">
       <FileDiff
         fileDiff={fileDiff}

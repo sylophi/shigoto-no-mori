@@ -1,6 +1,3 @@
-// The window's guide (contracts' modules/guide.ts): a session bound to
-// the window that asks, the user's agent opened on it by the host, and
-// the window's own stop.
 import { guideContract } from "@shigomori/contracts/modules/guide";
 import type { Handlers } from "@shigomori/contracts/types";
 import type { HandlerContext } from "@shared/ipc/transport";

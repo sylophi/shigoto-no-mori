@@ -1,5 +1,4 @@
-// How a script runs pnpm: `spawn(command, args, { shell })`. On
-// Windows pnpm is a batch file, which only cmd starts (startable).
+// On Windows pnpm is a batch file, which only cmd starts.
 import { startable } from "@shigomori/engine/batchFiles";
 import { byFamily } from "@shigomori/engine/platform";
 

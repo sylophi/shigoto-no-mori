@@ -33,12 +33,6 @@ import { ScriptListView } from "./ScriptListView.tsx";
 import type { SortableEntry } from "./sortPackageScripts.ts";
 import { SortMenuView } from "../SortMenuView.tsx";
 
-// The worktree's scripts (PackageScripts binds them), a group per file
-// they come from (package.json, the justfile, the Makefile), each folded
-// under its heading, under one search and one sort: the sort and the
-// manual order are the project's across every file. Arranged by hand
-// under the manual order, a script within its file's group, the ones
-// pinned to the Launch section marked.
 export function PackageScriptsView({
   sortMode,
   sorted,
@@ -52,33 +46,22 @@ export function PackageScriptsView({
   renderRow,
 }: {
   sortMode: PackageScriptSortMode;
-  // The scripts in the sort's order.
   sorted: readonly SortableEntry[];
   groups: readonly ScriptGroup[];
-  // The scripts pinned to the Launch section.
   launchRow: readonly string[];
-  // The sort and arrangement live on the host, so a peer that takes no
-  // commands from here keeps its own.
   canCommand: boolean;
   onSort: (mode: PackageScriptSortMode) => void;
-  // Stores the order on screen and switches to the manual sort.
   onArrange: (names: readonly string[]) => void;
   onReorder: (names: readonly string[]) => void;
   onPin: (name: string, onRow: boolean) => void;
-  // A script's row (ScriptRow), reading `label`, its name in its file.
   renderRow: (entry: SortableEntry, label: string) => ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [arrangeRequested, setArrangeRequested] = useState(false);
   const names = sorted.map((e) => e.name);
-  // Drags write the stored order, so arranging only lasts while the list
-  // shows it: a refused or failed switch to "manual" (or another device
-  // switching away) drops out of it instead of dragging a list whose
-  // order won't follow.
+  // Drop out of arrange mode if switching to "manual" failed or another device
+  // changed the sort.
   const arranging = canCommand && arrangeRequested && sortMode === "manual";
-  // Arranging clears the search, so it always sees every group whole.
-  // A search matches the name a script goes by in its file and the one
-  // the launch row and ⌘K call it ("just build").
   const filtered = groups.map((group) => ({
     group,
     entries: rankByScore(
@@ -88,19 +71,12 @@ export function PackageScriptsView({
     ),
   }));
 
-  // Arranging starts from the order on screen, whatever sort produced
-  // it, so the first drag moves one script instead of reshuffling the
-  // rest into file order. The search is dropped: a drag within a
-  // filtered list has no clear place in the full one.
   const startArranging = () => {
     onArrange(names);
     setQuery("");
     setArrangeRequested(true);
   };
 
-  // A drag moves a script within its file's group. The stored order is
-  // every file's, so the group's new order goes back into the places
-  // its scripts held among the rest.
   const arrangeGroup = (arranged: readonly string[]) => {
     const inGroup = new Set(arranged);
     const queue = [...arranged];
@@ -145,9 +121,8 @@ export function PackageScriptsView({
             <SortMenuView
               value={sortMode}
               onChange={(mode) => {
-                // Picking a sort ends a request that a failed or remote
-                // switch away from "manual" left standing, so choosing
-                // "Manual order" later doesn't land back in arranging.
+                // Clear arrangeRequested so choosing "manual" later doesn't
+                // re-enter arrange mode.
                 setArrangeRequested(false);
                 onSort(mode);
               }}
@@ -157,8 +132,7 @@ export function PackageScriptsView({
         </div>
       )}
 
-      {/* A group the search empties stays mounted (FileScriptsView renders
-          nothing), so a fold outlives the search. */}
+      {/* Keep empty groups mounted so each folder's expanded state survives search. */}
       {filtered.every(({ entries }) => entries.length === 0) && (
         <p className="p-1 text-xs text-muted-foreground/70">
           {noMatch("scripts")}
@@ -180,8 +154,6 @@ export function PackageScriptsView({
   );
 }
 
-// One file's scripts under a heading that folds them away, each by the
-// name it goes by in that file.
 function FileScriptsView({
   group,
   entries,
@@ -287,8 +259,6 @@ function FileScriptsView({
   );
 }
 
-// The name a script goes by in its file's group ("build" for "just
-// build").
 function labelOf(group: ScriptGroup, name: string): string {
   const label = Object.hasOwn(group.labels, name)
     ? group.labels[name]

@@ -1,7 +1,3 @@
-// A Colibrii link (@colibrii/sdk) as the socket sm's RPC runs on, at
-// either end: open from the start, each app message one frame, and
-// closed as the link is. The link stays the caller's to close, unless a
-// read or a write fails, which ends it.
 import type { Link } from "@colibrii/sdk";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
@@ -28,7 +24,7 @@ export const linkSocket = (
       for (const listener of listeners.get(type) ?? []) listener(event);
     };
     let readyState = 1;
-    // One sender, so the frames go in the order they were sent.
+    // Single sender queue preserves frame order.
     const outbound = yield* Queue.unbounded<Uint8Array>();
     yield* Stream.fromQueue(outbound).pipe(
       Stream.runForEach((frame) => link.send(frame)),

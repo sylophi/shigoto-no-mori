@@ -1,7 +1,3 @@
-// An error message shown where there is no room for it: a footer bar,
-// a row, a toast. The text keeps to its line budget, and once it no
-// longer fits, a Details button opens the whole message in a dialog
-// instead of the text spilling into the layout or being cut for good.
 import { Button } from "./button.tsx";
 import { CopyButton } from "./copy-button.tsx";
 import { ModalShell } from "./modal-shell.tsx";
@@ -14,14 +10,10 @@ interface ErrorDetails {
   message: string;
 }
 
-// One dialog for the whole app, mounted at the root: the text a toast
-// hands over has to outlive the toast, which can time out while the
-// dialog is still being read.
+// Mounted at the root: a toast can time out while its dialog is still
+// being read.
 const details = createExternalStore<ErrorDetails | null>(null);
 
-// One line keeps Details beside the text, as a footer row would.
-// Multiline stacks it underneath, so it doesn't narrow every line above
-// it.
 const LAYOUT = {
   line: { row: "items-baseline gap-2", text: "truncate" },
   multiline: {
@@ -32,10 +24,8 @@ const LAYOUT = {
 
 interface InlineErrorProps {
   message: string;
-  // The dialog's heading: what failed, since the message alone is often
-  // a bare git line.
+  // What failed, since the message alone is often a bare git line.
   title: string;
-  // Up to three lines, breaks kept, where a toast has the height for it.
   multiline?: boolean;
   className?: string;
 }
@@ -48,8 +38,7 @@ export function InlineError({
 }: InlineErrorProps) {
   const [textRef, overflowing] = useIsTruncated<HTMLSpanElement>(message);
   const layout = LAYOUT[multiline ? "multiline" : "line"];
-  // One line collapses the breaks, so what follows the first one reads
-  // as if it belonged to it.
+  // One line collapses the breaks, so the rest would read as part of the first.
   const clipped = overflowing || (!multiline && message.trim().includes("\n"));
 
   return (

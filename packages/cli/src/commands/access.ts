@@ -1,6 +1,3 @@
-// This device's switches on the account page, under `sm devices`: each
-// set with on or off and shown without. The host keeps them where the
-// page does (control:access).
 import {
   type ControlAccess,
   controlContract,
@@ -41,7 +38,6 @@ const accessSwitch = (name: string, key: keyof ControlAccess, label: string) =>
 export const accessSwitches = [
   accessSwitch("share", "share", "Share with other devices"),
   accessSwitch("control", "control", "Allow control from other devices"),
-  // The service keeps a headless host running (`service`).
   ...byHostKind({
     app: [
       accessSwitch("reachable", "keepReachable", "Keep this device reachable"),

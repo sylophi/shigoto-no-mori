@@ -1,7 +1,3 @@
-// A device's project settings, drawn (ConfigureForm.tsx binds them to
-// that device's project file): where the project lives, its worktrees'
-// branch and location, the primary checkout, carry-over, scripts and
-// the project's own tools.
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { FolderOpen, Plus } from "lucide-react";
 import { Button } from "../../primitives/button.tsx";
@@ -54,23 +50,17 @@ export function ConfigureFormView({
   setForm: Dispatch<SetStateAction<ConfigureFormState>>;
   projectPath: string;
   home: string | null;
-  // A peer's project file: revealing the folder opens THIS machine's
-  // file manager, and the Settings link opens its launch tools, so
-  // neither is offered, and the copy names the peer.
+  // Revealing the folder or opening Settings would act on THIS machine, so
+  // neither is offered for a peer's project file.
   remote: boolean;
   deviceLabel: string;
   onReveal: () => void;
   onOpenLaunchTools: () => void;
-  // The default branch's picker (BranchCombobox).
   branchPicker: ReactNode;
-  // Where its worktrees go (WorktreeLocationField).
   location: ReactNode;
-  // What new worktrees carry over (CarryOverSection).
   carryOver: ReactNode;
   saveError: string | null;
   footer: ReactNode;
-  // Sections ahead of the device's own (the shared ones, while the
-  // settings sync).
   leading?: ReactNode;
 }) {
   const setField = fieldSetter(setForm);
@@ -153,9 +143,8 @@ export function ConfigureFormView({
           </section>
 
           <section className="space-y-3">
-            {/* The Settings link opens THIS machine's launch tools, which
-                say nothing about a peer's. A remote project's tools run
-                from the window on that device, so say that instead. */}
+            {/* A remote project's tools run from the window on that device,
+                not this machine's launch tools. */}
             <SectionIntro
               title="Custom tools"
               action={<ScriptEnvPopoverView />}

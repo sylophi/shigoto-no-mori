@@ -4,12 +4,8 @@ import { RelativeDate } from "../../primitives/relative-date.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import type { CommitSummary } from "@shigomori/contracts/schemas";
 
-// The commit HEAD is on, with the two things the changes page can do
-// to it: fold the next commit into it, or take it apart again. Shown
-// only while that commit is still local (see canRewriteCommits): once a
-// remote has it, rewriting it is a force-push conversation, not a
-// button. While an amend is underway the buttons step aside. The
-// composer's own header carries the cancel.
+// Shown only while HEAD's commit is still local (canRewriteCommits): once a
+// remote has it, rewriting it is a force-push conversation, not a button.
 export function LastCommitStripView({
   commit,
   amending,
@@ -26,10 +22,6 @@ export function LastCommitStripView({
   onAmend: () => void;
   onUndo: () => void;
 }) {
-  // One row, the subject first and cut where it has to be (its tooltip
-  // finishes it), its age and the bare icon buttons after: the
-  // sidebar's height is the file list's. The commit mark says what the
-  // row is.
   return (
     <div
       data-slot="last-commit-strip"

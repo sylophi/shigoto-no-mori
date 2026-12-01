@@ -16,10 +16,6 @@ import {
 import { formatRelativeTime } from "../../lib/relativeTime.ts";
 import { cn } from "../../lib/utils.ts";
 
-// The whole "From pull request" source: the list, whichever state
-// stands in for it, and the line describing what the selected PR checks
-// out. The form hands over the query rather than its unpacked states so
-// the four ways this can render stay in one place.
 export function PullRequestSourceView({
   query,
   selected,
@@ -27,7 +23,6 @@ export function PullRequestSourceView({
   worktreeByBranch,
   disabled,
 }: {
-  // The candidates query, as far as it has got.
   query:
     | { isPending: true; isError: false }
     | { isPending: false; isError: true; error: Error }
@@ -67,7 +62,6 @@ export function PullRequestSourceView({
   );
 }
 
-// What the checkout will actually do, in the PR's own terms.
 function SelectionNote({ pr }: { pr: PullRequestCandidate }) {
   return (
     <p className="text-xs text-muted-foreground">
@@ -76,21 +70,16 @@ function SelectionNote({ pr }: { pr: PullRequestCandidate }) {
         {pr.fromFork ? `refs/pull/${pr.number}/head` : pr.headRefName}
       </span>
       {pr.fromFork
-        ? // Deliberately doesn't name the local branch: a fork head that
-          // collides with a local name gets an owner-prefixed one
-          // instead, and which it lands on depends on git config the
-          // form can't read.
+        ? // Doesn't name the local branch: a fork head that collides with a
+          // local name gets an owner-prefixed one, depending on git config.
           ". The head lives in a fork, so nothing is configured to push back to it."
         : ", tracking the branch on the remote."}
     </p>
   );
 }
 
-// The list behind the "From pull request" mode. One row per open PR,
-// and picking one sets the branch the worktree checks out. Rows the
-// resolver has no free branch name left for are shown but not
-// selectable. Hiding them would leave the user hunting for a PR that's
-// right there on GitHub.
+// Rows with no free branch name left are shown but not selectable. Hiding
+// them would leave the user hunting for a PR that's right there on GitHub.
 function PullRequestPicker({
   pullRequests,
   selected,
@@ -101,7 +90,6 @@ function PullRequestPicker({
   pullRequests: readonly PullRequestCandidate[];
   selected: PullRequestCandidate | null;
   onSelect: (pr: PullRequestCandidate) => void;
-  // Head branch -> the worktree already sitting on it, when there is one.
   worktreeByBranch: Map<string, Worktree>;
   disabled?: boolean;
 }) {

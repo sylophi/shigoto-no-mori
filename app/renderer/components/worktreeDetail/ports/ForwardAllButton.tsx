@@ -1,12 +1,6 @@
-// A peer's port list's bulk actions (ForwardAllButtonView). A port with
-// nothing listening yet is started too: the engine binds the forward
-// anyway and it reaches the server once one comes up. Each start lands
-// on the local port the row remembers (preferredLocalPort), so the bulk
-// action and the switches agree on where a port goes. Starts run one at
-// a time: each opens a probe channel on the peer, and the order makes a
-// local-port collision between two rows deterministic. The rows reflect
-// the outcome live off the engine's broadcast. Failures fold into one
-// toast per action rather than one per port.
+// A port with nothing listening is started too: the engine binds the forward
+// anyway. Starts run one at a time: each opens a probe channel on the peer, and
+// the order makes a local-port collision between two rows deterministic.
 import { useRemoteDeviceLabel } from "@/hooks/remote/useDevices";
 import { useMutation } from "@tanstack/react-query";
 import {
@@ -116,15 +110,10 @@ export function ForwardAllButton({
     },
   });
 
-  // Start is the resting face, shown alone until something is
-  // forwarded. Stop joins it as soon as there is a forward to stop, and
-  // stands alone once starting is off the table (everything forwarded,
-  // or no grant). The two do not take turns: a listed port that cannot
-  // bind on this machine stays startable forever, and must not keep the
-  // stop out of reach. Stopping is a local act, so it never needs the
+  // A listed port that can't bind here stays startable forever, so Stop must
+  // not wait for Start to go away. Stopping is local, so it never needs the
   // grant.
   const canStart = granted && toStart.length > 0;
-  // Why Start is off, if it is. Stop is never off for a reason of its own.
   const startBlocker = !granted
     ? peerReadOnlyNote(deviceLabel)
     : toStart.length === 0
@@ -148,8 +137,6 @@ export function ForwardAllButton({
   );
 }
 
-// One toast for the whole action, with its reason under it: the port,
-// every one of them, or how many of them did not go.
 function reportFailures(
   title: string,
   total: number,

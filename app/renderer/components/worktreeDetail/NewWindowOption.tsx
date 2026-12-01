@@ -1,5 +1,3 @@
-// The Options popover's "Open in new window": this worktree's page in
-// another window. Desktop only.
 import { AppWindow } from "lucide-react";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { useHasLocalHost } from "@/lib/localHost";

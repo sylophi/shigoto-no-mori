@@ -1,8 +1,5 @@
-// The host's services, up the way the app's graph (host/process/layer.ts)
-// brings them up, so host code a proof or a bench reaches answers
-// instead of waiting for a graph that never comes (EFFECT.md, runtime
-// boundaries). Every proof's file starts and disposes it (hostSetup.mts),
-// and a bench under plain node disposes it itself.
+// Host code a proof reaches answers instead of waiting for a graph that
+// never comes (EFFECT.md, runtime boundaries).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, realpath } from "@shigomori/engine/canonicalPath";
@@ -44,29 +41,19 @@ import { terminalStart, terminalWorktrees } from "../../host/ipc/scriptRun.ts";
 import * as HostStandIns from "./hostStandIns.mts";
 import { nativefs } from "../../../packages/engine/test/lib/nativefs.ts";
 
-// The engine's data dir for this file's proofs, a fresh one each file.
-// A proof that drives the host's engine calls points the host's own
-// data dir (initDataDirAt) at it too.
 export const engineDataDir = join(
   realpath(mkdtempSync(join(tmpdir(), "sm-proof-data-"))),
   "data",
 );
 
-// The engine reads its data dir from the environment when the graph
-// is built (host/lib/Engine.ts). Set here, so a proof never writes to
-// the dev app's, or to one the shell exported.
+// Read when the graph is built. Set here, so a proof never writes to the dev
+// app's data dir.
 process.env.SHIGOMORI_DATA_DIR = engineDataDir;
-// gh's config, which the host reads its known hosts from, as it is when
-// the graph is built (host/lib/githubCli/GithubCli.ts): never the
-// developer's own. A proof that installs a fake gh before then points it
-// at its own.
+// Never the developer's own gh config.
 process.env.GH_CONFIG_DIR = join(engineDataDir, "..", "gh-config");
-// The shells the host opens keep their history in the run, not in the
-// developer's, which a terminal a proof types into would add to. zsh's
-// is named from ZDOTDIR (macOS's /etc/zshrc), so the shells start in a
-// ZDOTDIR of the run's whose startup files read the developer's own under
-// the developer's ZDOTDIR, wherever their .zshenv moves it, and then name
-// the run's history. Bash's is HISTFILE, which it takes from here.
+// Keeps the shells' history out of the developer's. zsh names it from
+// ZDOTDIR (macOS's /etc/zshrc), so this ZDOTDIR's startup files read the
+// developer's own and then name the run's history. Bash's is HISTFILE.
 const zdotdir = join(engineDataDir, "..", "zdotdir");
 mkdirSync(zdotdir, { recursive: true });
 const ownFile = (file: string) =>
@@ -91,10 +78,6 @@ const engine = Engine.layer({
   sm: "smd",
 }).pipe(Layer.provideMerge(Migration.layer));
 
-// No file-sync engine: a proof that runs one brings its own
-// (mirror.mts). The services the host's handlers answer on
-// (host/process/services.ts) are here too, for a proof that runs a
-// handler or serves one (runHost, hostContext).
 const hostBelow = Worktrees.layer.pipe(
   Layer.provideMerge(
     Scripts.layer({ hurried: () => false, env: () => process.env }),
@@ -112,7 +95,6 @@ const hostBelow = Worktrees.layer.pipe(
       Villagers.deviceLayer,
       Views.layer,
       Sharing.layer,
-      // Unreported, as the host starts.
       HostAccount.layer,
       Moves.layer,
       // No fetches behind a proof's back.
@@ -124,16 +106,12 @@ const hostBelow = Worktrees.layer.pipe(
           setWindowFocused: () => {},
         }),
       ),
-      // Over the file's fresh store, with nothing a previous run left
-      // behind to sweep.
       OrphanSweep.layer,
       ScratchIndex.layer,
     ),
   ),
-  // The engine's deletes stop the mirrors of what they take first.
   Layer.provideMerge(Layer.effect(MirrorsOnDelete, mirrorsOnDelete("both"))),
   Layer.provideMerge(MirrorLedger.layer),
-  // What the app's root provides from its own wiring.
   Layer.provideMerge(HostStandIns.layer),
   Layer.provideMerge(HostPushes.layer),
   Layer.provideMerge(EngineStoreChanges.layer),
@@ -154,8 +132,6 @@ const runtime = ManagedRuntime.make(
 
 export type Services = ManagedRuntime.ManagedRuntime.Services<typeof runtime>;
 
-// With the sandbox's engine in place of this file's, once a proof has
-// brought one up (sandboxEngine.mts).
 export const hostContext = async () => {
   const context = await runtime.context();
   const sandbox = sandboxEngine();

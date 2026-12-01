@@ -1,13 +1,3 @@
-// The host's one way to run the file-sync engine (file-sync/, the
-// continuous worktree mirror). Two roles are spawned through here: the
-// long-lived `daemon` behind host/mirror/MirrorDaemon.ts and one `serve`
-// child per stream a peer opens (host/mirror/serving.ts). Both
-// are spoken to as a byte stream over stdin/stdout, never as document
-// runs: nobody types the engine's commands, and only this process ever
-// starts it.
-//
-// Every child runs in its own process group, in a scope under this
-// service's.
 import * as NodeStream from "@effect/platform-node/NodeStream";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -21,7 +11,6 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { Duplex, PassThrough, type Readable } from "node:stream";
 
-// No engine binary here (a dev run before `pnpm file-sync:build`).
 export class FileSyncUnavailableError extends Schema.TaggedError<FileSyncUnavailableError>()(
   "FileSyncUnavailableError",
   {},
@@ -33,16 +22,12 @@ export class FileSyncUnavailableError extends Schema.TaggedError<FileSyncUnavail
 
 export const isFileSyncUnavailable = Schema.is(FileSyncUnavailableError);
 
-// A `serve` child: its stdin and stdout as one duplex stream, stderr
-// apart for diagnostics, and its scope, which closes as it ends, for
-// what serves alongside it.
 export interface ServeChild {
   readonly stream: Duplex;
   readonly stderr: Readable;
   readonly scope: Scope.Scope;
 }
 
-// `env` is added to the app's environment.
 export interface SpawnOptions {
   readonly env: Record<string, string | undefined>;
   readonly stdin: Stream.Stream<Uint8Array, PlatformError.PlatformError>;
@@ -51,7 +36,6 @@ export interface SpawnOptions {
 export class FileSync extends Context.Service<
   FileSync,
   {
-    // A child in the caller's scope.
     readonly spawn: (
       args: readonly string[],
       options: SpawnOptions,
@@ -60,9 +44,6 @@ export class FileSync extends Context.Service<
       FileSyncUnavailableError | PlatformError.PlatformError,
       Scope.Scope
     >;
-    // A `serve` child in a scope of its own under the service's, ended
-    // when `until` completes. It reaches `root` alone, whatever root the
-    // peer's side of the stream names, and stages in `dataDir`.
     readonly serve: (
       root: string,
       dataDir: string,
@@ -90,7 +71,7 @@ const make = (binaryPath: () => string | null) =>
           env: options.env,
           extendEnv: true,
           stdin: options.stdin,
-          // One that hangs at its end must not hold the quit.
+          // Prevents a hung child from blocking app quit.
           forceKillAfter: "2 seconds",
         }),
       );

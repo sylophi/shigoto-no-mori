@@ -1,6 +1,4 @@
-// The mirror engine's figures for a posed session, and a session and
-// its history as they stand once a mirror has run a while, for a
-// picture with no fake engine behind it (../scenes).
+// For a picture with no fake engine behind it (../scenes).
 import type {
   MirrorEvent,
   MirrorSession,
@@ -17,8 +15,6 @@ export const endpointState = () => ({
 
 const HOUR = 3_600_000;
 
-// `original` kept in step with `copy` on `copyDeviceId`, settled and
-// watching, a few hours in.
 export function mirrorSessionFixture(
   original: Worktree,
   copyDeviceId: string,
@@ -50,7 +46,6 @@ export function mirrorSessionFixture(
   };
 }
 
-// The thread a mirror like that has gathered, newest first.
 export function mirrorHistoryFixture(): MirrorEvent[] {
   const now = Date.now();
   return [

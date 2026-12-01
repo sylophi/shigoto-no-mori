@@ -22,13 +22,9 @@ import type { ReactNode } from "react";
 
 interface WorktreeSyncPillProps {
   worktree: Worktree;
-  // Short labels ("Push 2") for a narrow strip, the full sentence in
-  // the tooltip instead.
   compact?: boolean;
 }
 
-// The remote-sync action(s) for a worktree, as lib/syncState says.
-// None on a peer that takes no commands from here.
 export function WorktreeSyncPill({
   worktree,
   compact = false,
@@ -36,22 +32,20 @@ export function WorktreeSyncPill({
   const { state, move, held, waiting } = worktreeSyncView(worktree);
   const input = { projectId: worktree.projectId, worktreeId: worktree.id };
   const mutations = useSyncMoveMutations();
-  // Held here, not in MergeUpstream: a merge that stops on conflicts
-  // dirties the tree, which swaps it for the held hint before its answer
-  // lands, and the way to the diff has to outlive that.
+  // Held here: a merge that stops on conflicts dirties the tree, which swaps
+  // out MergeUpstream before its answer lands, and the way to the diff has to
+  // outlive that.
   const mergeUpstream = useMergeUpstreamWorktree();
   const { running, cancel } = useRunningSyncs(worktree);
   const { canCommand } = useCommandAccess();
 
   if (!canCommand) return null;
   if (waiting) {
-    // Never the move while it waits.
     if (!held) return null;
     return <HeldSyncView held={held} compact={compact} />;
   }
 
-  // Every move in this pill waits for the others, so a click here can't
-  // start one git command beside another.
+  // So a click here can't start one git command beside another.
   const busy = running.length > 0;
 
   switch (state.kind) {
@@ -75,12 +69,11 @@ export function WorktreeSyncPill({
           onCancel={cancel}
         />
       );
-      // A split that merges cleanly can still pick a side instead.
       if (state.kind !== "pullAndPush") return button;
       return (
         <PickSide
-          // A new split remounts it, so a confirm armed on the old one
-          // can't fire on this one.
+          // Remounted per split, so a confirm armed on the old one can't fire
+          // here.
           key={`${state.kind}:${state.ahead}/${state.behind}`}
           worktree={worktree}
           lead={button}
@@ -96,8 +89,8 @@ export function WorktreeSyncPill({
     case "diverged":
       return (
         <PickSide
-          // A new split remounts it, so a confirm armed on the old one
-          // can't fire on this one.
+          // Remounted per split, so a confirm armed on the old one can't fire
+          // here.
           key={`${state.kind}:${state.ahead}/${state.behind}`}
           worktree={worktree}
           lead={
@@ -179,10 +172,8 @@ function PickSide({
   const input = { projectId: worktree.projectId, worktreeId: worktree.id };
   const pushForce = usePushForceWorktree();
   const overwrite = useOverwriteWorktree();
-  // Both actions throw away one side's commits, which is more
-  // destructive than "Delete worktree" (that one keeps the branch). Same
-  // two-step confirm, and arming one disarms the other so a stray second
-  // click can't land on the button the user didn't mean.
+  // Arming one disarms the other, so a stray second click can't land on the
+  // wrong button.
   const confirmPushForce = useConfirmTwice(CONFIRM_QUICK_MS);
   const confirmOverwrite = useConfirmTwice(CONFIRM_QUICK_MS);
   return (

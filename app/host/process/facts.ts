@@ -1,9 +1,3 @@
-// The root's facts, given by the entry that started the host before
-// anything reads them: the Electron shell's utility process reads them
-// off its command line (host.ts), the headless shell knows its own
-// (headless/facts.ts). Everything below the root reads them as the
-// HostFacts service (lib/HostFacts.ts), which the root provides from
-// these.
 import type { HostFacts } from "@shared/hostFacts";
 
 let given: HostFacts | undefined;

@@ -1,29 +1,3 @@
-// Durable proof that a data-folder move a crash cut short is undone at
-// the next start (the engine's dataDirMove.ts). The move re-keys every
-// worktree under the data folder before it copies, so a crash mid-copy
-// leaves the store keyed to paths that never come to be, and a partial
-// copy that would refuse every retry. Asserts, for a move to another
-// volume (the rename refused across volumes) whose copy stops halfway
-// and is never heard from again, as in a crash:
-//   - while it hangs, the worktree's title is under its new id, and the
-//     partial copy sits beside the destination, not at it;
-//   - the next start's resume (the layer the host's graph runs at
-//     start) puts the title back under the worktree's
-//     own id, removes the partial copy and the journal, and the pointer
-//     was never written.
-// And for one whose copy landed whole but whose pointer was never
-// written: the next start undoes it the same way and removes the copy,
-// which would refuse every retry. A rename a crash cut before the
-// pointer moved is found by the folder that arrived, its journal naming
-// the one that left, and the pointer committed. The copy holds the
-// store still, so no write tears it. A move is refused while a worktree
-// is being sent or brought, or a peer brings one from here, whose files
-// landing after the copy would go with the old tree. A data folder
-// reached through a link carries its worktrees, which git names by the
-// link's target (or spelled with trailing slashes), to their ids at the
-// destination's target, and one that is itself a link is refused.
-//
-// Run: pnpm test data-dir-move.
 import assert from "node:assert/strict";
 import {
   existsSync,
@@ -74,7 +48,6 @@ import { trackTest } from "./lib/vitestKit.mts";
 
 scrubProcessGitEnv();
 
-// No move here and no peer bringing from here.
 const NOTHING_UNDER_WAY = { moving: false, bringing: [] } as const;
 const { track, teardown } = makeTracker();
 const git = sandboxGit();
@@ -91,7 +64,6 @@ beforeAll(async () => {
   writeFileSync(join(repo, "a.txt"), "a\n");
   git(repo, "add", "a.txt");
   git(repo, "commit", "-q", "-m", "a");
-  // A worktree the data folder holds, as the app makes them.
   fox = join(engineDataDir, "wt", "repo", "fox");
   git(repo, "worktree", "add", "-q", "-b", "fox", fox);
   const project = await runHost(addProject(repo));
@@ -99,8 +71,8 @@ beforeAll(async () => {
 });
 afterAll(teardown);
 
-// Another volume: the data folder can't be renamed there. `stall`
-// names the renames the crash stops for good.
+// Another volume, so the data folder can't be renamed. `stall` names the
+// renames the crash stops for good.
 const acrossVolumes = (
   real: FileSystem.FileSystem,
   stall: (from: string) => boolean = () => false,
@@ -124,14 +96,11 @@ const acrossVolumes = (
         : real.rename(from, to),
 });
 
-// A journal a case left in the data dir cleared, and the store writing
-// again, as a settled move leaves them.
 const clearJournal = async () => {
   rmSync(join(engineDataDir, JOURNAL), { force: true });
   await runHost(reviveStore);
 };
 
-// A journal still in the data dir.
 const journalLeft = () => existsSync(join(engineDataDir, JOURNAL));
 
 const titleOf = (worktreeId: string) =>
@@ -168,7 +137,6 @@ it("a move to another volume that crashed mid-copy is undone at the next start",
         holdUpdater: Effect.succeed(null),
         killAllScripts: Effect.void,
         movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
-        // Half the tree, then nothing more: the app was killed.
         copy: (_from, to) =>
           Effect.gen(function* () {
             yield* real.makeDirectory(to, { recursive: true });
@@ -190,7 +158,6 @@ it("a move to another volume that crashed mid-copy is undone at the next start",
   assert.equal(existsSync(destination), false, "the copy fills a sibling");
   assert.equal(existsSync(partial), true);
 
-  // The next start, the pointer where it was.
   await runHost(resumeDataDirMove(engineDataDir));
   assert.equal(
     await titleOf(identity.id),
@@ -230,7 +197,6 @@ it("a move whose copy landed but whose pointer was never written is undone, its 
       }).pipe(
         Effect.provideService(
           FileSystem.FileSystem,
-          // The app is killed as it commits the pointer.
           acrossVolumes(real, (from) => from.startsWith(`${pointerFile}.tmp`)),
         ),
       );
@@ -249,9 +215,7 @@ it("a journal naming this folder with a trailing slash finishes the move, never 
     (row) => row.path === fox,
   );
   assert.ok(identity !== undefined);
-  // What a landed copy left: the old tree with the journal it was copied
-  // with, and that journal at the new place, which the pointer names with
-  // a slash at its end.
+  // The pointer names the new place with a slash at its end.
   const old = join(elsewhere, "old-data");
   mkdirSync(old);
   const journal = JSON.stringify({
@@ -279,8 +243,7 @@ it("a journal naming this folder with a trailing slash finishes the move, never 
 it("a finished move whose worktree links couldn't be repaired keeps its journal for the next start", async () => {
   const old = join(elsewhere, "old-data-unrepaired");
   mkdirSync(old);
-  // A folder that is there and isn't a worktree: one that is gone has
-  // nothing to repair.
+  // A folder that is there: one that is gone has nothing to repair.
   mkdirSync(join(elsewhere, "not-a-worktree"));
   const journal = join(engineDataDir, JOURNAL);
   writeFileSync(
@@ -360,8 +323,7 @@ it("a copied move whose old tree couldn't be removed keeps its journal, and the 
   assert.equal(journalLeft(), false);
 });
 
-// An old tree whose journal can't be read can't be told for this
-// move's, so the finish keeps its own until it can.
+// An old tree whose journal can't be read can't be told for this move's.
 it("a finish that can't read the old tree's journal keeps its own, and finishes once it can", async () => {
   const old = join(elsewhere, "old-data-unread");
   mkdirSync(old);
@@ -382,9 +344,8 @@ it("a finish that can't read the old tree's journal keeps its own, and finishes 
   assert.equal(journalLeft(), false);
 });
 
-// An undo reverses by each entry's mark. A `planned` entry whose
-// re-key ran before a crash took its mark is reversed. A `returned`
-// one never is again, whatever is under its new id since.
+// A `planned` entry whose re-key ran before a crash took its mark is
+// reversed. A `returned` one never is again.
 it("an undo reverses a planned entry its re-key reached, and never a returned one", async () => {
   const identity = (await runHost(Fixtures.worktreeIdentities(projectId))).find(
     (row) => row.path === fox,
@@ -433,7 +394,6 @@ it("keeps a move journal it can't read, which may be all that says what a move l
   await clearJournal();
 });
 
-// A write from another process, or why it was refused.
 function writeTheStore(): string {
   const other = new DatabaseSync(join(engineDataDir, "store.db"));
   try {
@@ -465,14 +425,11 @@ it("holds the store still while a move copies it to another volume", async () =>
     ),
   );
   assert.match(refused, /locked|busy/i, "another process's write waits");
-  // And once the copy is made, the store left behind refuses the write
-  // that waited, until an undone move revives it.
   assert.match(writeTheStore(), /sm-data-folder-moved/);
   await runHost(reviveStore);
   assert.equal(writeTheStore(), "written");
 });
 
-// A data folder a move landed, its journal naming where it came from.
 function landed(at: string, from: string, partial: string | null = null): void {
   mkdirSync(at, { recursive: true });
   writeFileSync(join(at, "store.db"), "");
@@ -487,8 +444,6 @@ function landed(at: string, from: string, partial: string | null = null): void {
   );
 }
 
-// A move a crash cut between moving the folder and moving the pointer:
-// the folder that arrived holds the journal, naming the one that left.
 it("finds a data folder whose move a crash cut before its pointer moved", async () => {
   const root = tempDir("sm-data-rescue-", track);
   const config = join(root, "config");
@@ -506,7 +461,6 @@ it("finds a data folder whose move a crash cut before its pointer moved", async 
       }).pipe(Effect.provide(NodeServices.layer)),
     );
 
-  // From the default: the pointer was staged beside itself.
   landed(custom, defaultDataDir);
   writeFileSync(`${pointerFile}.tmp.ab12`, `${custom}\n`);
   assert.equal(await rescue(defaultDataDir), custom);
@@ -514,13 +468,11 @@ it("finds a data folder whose move a crash cut before its pointer moved", async 
   assert.equal(existsSync(`${pointerFile}.tmp.ab12`), false);
   rmSync(join(custom, JOURNAL));
 
-  // Back to the default: the pointer still names the folder that left.
   landed(defaultDataDir, custom);
   rmSync(custom, { recursive: true });
   assert.equal(await rescue(custom), defaultDataDir);
   assert.equal(existsSync(pointerFile), false);
 
-  // A copy keeps its source and journal, which the start undoes instead.
   landed(custom, defaultDataDir);
   writeFileSync(
     join(defaultDataDir, JOURNAL),
@@ -535,15 +487,13 @@ it("finds a data folder whose move a crash cut before its pointer moved", async 
   assert.equal(await rescue(defaultDataDir), null);
   assert.equal(existsSync(pointerFile), false);
 
-  // A copy's journal never counts, even with its source out of sight (a
-  // drive unplugged as the copy was undone): only a rename's does.
+  // A copy's journal never counts, even with its source out of sight.
   rmSync(defaultDataDir, { recursive: true });
   rmSync(custom, { recursive: true });
   landed(custom, defaultDataDir, join(root, "drive", ".sm.partial-x"));
   assert.equal(await rescue(defaultDataDir), null);
   assert.equal(existsSync(pointerFile), false);
 
-  // And a journal about another folder is none of this one's.
   assert.equal(await rescue(join(root, "elsewhere")), null);
 });
 
@@ -604,17 +554,13 @@ it("a rename interrupted before its pointer moved keeps the staged pointer the n
     assert.equal(found, destination);
     assert.equal(readFileSync(pointerFile, "utf8").trim(), destination);
   } finally {
-    // This process's data folder back where the other cases find it,
-    // writing as a settled move leaves it.
     renameSync(destination, engineDataDir);
     rmSync(join(engineDataDir, "data-dir-move.json"), { force: true });
     await runHost(reviveStore);
   }
 });
 
-// A cancel that comes while the folder's own rename is under way: the
-// rename and its mark are one step, so the folder that landed is kept
-// whole, with the staged pointer the next start finds it by, and never
+// The rename and its mark are one step, so the landed folder is never
 // undone where the data no longer is.
 it("a cancel during the folder's rename keeps the landed folder and its staged pointer", async ({
   skip,
@@ -629,7 +575,6 @@ it("a cancel during the folder's rename keeps the landed folder and its staged p
       const real = yield* FileSystem.FileSystem;
       const fs: FileSystem.FileSystem = {
         ...real,
-        // The rename done, and its answer slow to come back.
         rename: (from, to) =>
           from === engineDataDir
             ? real
@@ -698,8 +643,7 @@ it.each([
       symlinkSync(dirname(engineDataDir), linked);
       dataDir = join(linked, basename(engineDataDir));
     }
-    // The destination reached through a link too: git will name the
-    // moved worktree by its target.
+    // Git names the moved worktree by the link's target.
     const target = join(elsewhere, `${spelling}-target`);
     mkdirSync(target);
     const parent = join(elsewhere, `${spelling}-to`);
@@ -714,8 +658,6 @@ it.each([
           defaultDataDir: join(elsewhere, "home", ".sm"),
           dataDirName: "moved",
         },
-        // The re-key is done by now. Failing here undoes the move before
-        // anything moved.
         beforeMove: Effect.gen(function* () {
           const journal = JSON.parse(
             readFileSync(join(engineDataDir, JOURNAL), "utf8"),
@@ -743,9 +685,6 @@ it.each([
 
 const ref = (id: string) => `refs/shigomori/dirty/${id}`;
 
-// A move undone before its folder moved carries back the dirty capture
-// its re-key carried. One kept under a new id from before refuses the
-// move before anything moves.
 it.each([
   ["one kept under the new id refuses the move", false],
   ["its own comes back", true],
@@ -775,7 +714,6 @@ it.each([
         defaultDataDir: join(elsewhere, "home", ".sm"),
         dataDirName: "moved",
       },
-      // The re-key is done by now: an own capture is under the new id.
       beforeMove: Effect.gen(function* () {
         const tip = git(
           repo,
@@ -802,8 +740,6 @@ it.each([
   git(repo, "update-ref", "-d", ref(own ? identity.id : newId));
 });
 
-// A capture made while the scripts are killed, before the journal,
-// is the one the move carries and an undo brings back.
 it("a capture made while a move kills the scripts comes back with its undo", async () => {
   const repo = join(elsewhere, "repo");
   const identity = (await runHost(Fixtures.worktreeIdentities(projectId))).find(
@@ -843,7 +779,6 @@ it("a capture made while a move kills the scripts comes back with its undo", asy
   git(repo, "update-ref", "-d", ref(identity.id));
 });
 
-// A move never writes its journal over one still owed.
 it("a move settles an earlier move's journal first, and waits while it can't", async () => {
   const journal = join(engineDataDir, JOURNAL);
   const place = (name: string) => ({
@@ -869,7 +804,6 @@ it("a move settles an earlier move's journal first, and waits while it can't", a
   writeFileSync(journal, "not a journal");
   assert.match(String(await tryMove("unsettled")), /isn't finished or undone/);
   assert.equal(readFileSync(journal, "utf8"), "not a journal");
-  // One a start can settle: a move to elsewhere that never landed.
   writeFileSync(
     journal,
     JSON.stringify({
@@ -914,9 +848,7 @@ it.each([
   },
 );
 
-// A worktree being sent or brought still has files to land after its
-// landing, which a move's copy would miss: the move is refused, asked
-// once it holds the lock.
+// Its files landing after the copy would be missed.
 it("refuses a move while a worktree is being sent or brought", async () => {
   const parent = join(elsewhere, "while-moving");
   const refused = await runHost(
@@ -939,8 +871,7 @@ it("refuses a move while a worktree is being sent or brought", async () => {
   assert.equal(journalLeft(), false);
 });
 
-// A peer bringing a worktree from here reads its files as the move would
-// rename them: refused the same way.
+// The peer reads its files as the move would rename them.
 it("refuses a move while a peer is bringing a worktree from here", async () => {
   const parent = join(elsewhere, "while-serving");
   const refused = await runHost(

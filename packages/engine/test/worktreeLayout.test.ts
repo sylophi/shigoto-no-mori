@@ -1,5 +1,3 @@
-// What counts as a managed worktree, which nuke force-removes, and what
-// as external, the user's own, which it leaves.
 import assert from "node:assert/strict";
 import { it } from "vitest";
 import { isManagedPath } from "../src/worktreeLayout.ts";

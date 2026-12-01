@@ -13,8 +13,8 @@ export function NewBranchForm({
   onDone: () => void;
 }) {
   const [name, setName] = useState("");
-  // The default base until one is picked, so one that arrives after
-  // the form opened still seeds it.
+  // Null until picked, so a default base that arrives after the form opened
+  // still seeds it.
   const [picked, setBase] = useState<string | null>(null);
   const base = picked ?? defaultBase ?? "";
   const create = useCreateBranch();

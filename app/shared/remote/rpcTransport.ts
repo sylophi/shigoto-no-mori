@@ -1,8 +1,3 @@
-// A Link over an RpcClient (rpcLink): what a connection hands the
-// contract clients (effectClient) once it is open, for the device link
-// (deviceLink.ts), the loopback (hostLink.ts) and the desktop window's
-// link to its shell (portLink.ts) alike. Every push the group serves
-// is subscribed to as the link is made, and fanned out here by channel.
 import {
   channelOf,
   type ContractCall,
@@ -25,11 +20,6 @@ import * as Stream from "effect/Stream";
 import type { Link } from "@shared/ipc/transport";
 import type { FlatClient } from "@shigomori/engine/rpcClient";
 
-// The link dropped while calls were in flight, or a call came after it
-// did: a disconnect, distinct from the handler's own failure. `local`
-// for a link to this machine's own app (its host on the loopback, its
-// shell over a port), which only that process going drops: the host's
-// restart, in practice.
 export class RemoteDisconnectedError extends Error {
   readonly local: boolean;
   constructor(local = false) {
@@ -43,26 +33,19 @@ export class RemoteDisconnectedError extends Error {
   }
 }
 
-// A call cut by this machine's own app going away under it.
 export const isOwnAppDrop = (error: unknown): boolean =>
   error instanceof RemoteDisconnectedError && error.local;
 
-// Calls a link has out at once, so a page's burst of calls waits here
-// for its turn rather than start a git or CLI process each on the host.
-// Streams (pushes, views) hold no place, and neither do a byte
-// channel's numbered calls, which go on the client beside the link
-// (deviceLink.ts).
+// Caps concurrent invokes per link so renderer bursts don't flood the host with
+// subprocesses.
 export const LINK_CALLS_IN_FLIGHT = 48;
 
-// Lets `permits` effects run at once and the rest wait, admitted in the
-// order they came. Not a Semaphore: a released permit there goes to
-// whoever asks first, so a new call can pass the ones already waiting.
+// Strict FIFO gate. Effect's Semaphore lets new arrivals barge ahead of
+// waiters.
 function fifoGate(permits: number) {
   type Ticket = { granted: boolean; wake?: () => void };
   let active = 0;
-  // A Set iterates in insertion order: the first is the longest waiting.
   const waiting = new Set<Ticket>();
-  // A finished effect's place passes straight to the first waiting.
   const release = () => {
     const next = waiting.values().next();
     if (next.done === true) {
@@ -87,8 +70,6 @@ function fifoGate(permits: number) {
           if (ticket.granted) resume(Effect.void);
           else ticket.wake = () => resume(Effect.void);
         });
-        // Interrupted while waiting, it leaves the line, or passes on
-        // the place it was just given.
         return restore(turn).pipe(
           Effect.onInterrupt(() =>
             Effect.sync(() => {
@@ -102,8 +83,6 @@ function fifoGate(permits: number) {
     );
 }
 
-// Handlers by channel, which a link's pushes fan out to. A stream over
-// one channel's pushes holds a handler for as long as it runs.
 export type PushFanOut = {
   readonly emit: (channel: string, payload: unknown) => void;
   readonly pushes: (channel: string) => Stream.Stream<unknown>;
@@ -142,9 +121,7 @@ export const rpcLink = Effect.fnUntraced(function* (options: {
   readonly group: RpcGroup.Any & {
     readonly requests: ReadonlyMap<string, ContractCall>;
   };
-  // Every push, before its subscribers hear it.
   readonly onPush?: (channel: string, payload: unknown) => void;
-  // The far end is this machine's own app, which its drops name.
   readonly local?: boolean;
 }): Effect.fn.Return<Link, never, Scope.Scope> {
   const { client, group } = options;
@@ -219,14 +196,10 @@ export const rpcLink = Effect.fnUntraced(function* (options: {
   };
 });
 
-// A request the socket couldn't write: the link going under it, which
-// the transport raises as a defect.
+// Effect's Socket transport raises write failures on disconnect as defects.
 const droppedOn = (local: boolean) => (defect: unknown) =>
   Socket.isSocketError(defect) ? new RemoteDisconnectedError(local) : undefined;
 
-// A call's failure as its caller sees it: the contract error it was
-// sent as (RemoteCallError for a plain one, carrying its message and
-// code), or the link gone.
 const failureOn =
   (local: boolean) =>
   (error: unknown): unknown => {

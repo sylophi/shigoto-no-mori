@@ -1,4 +1,3 @@
-// The updater's staging: a release downloaded, unpacked and checked as the installation does it, and staged under the lock.
 import type { StagedManifest } from "@shigomori/contracts/schemas/runtime";
 import { StagedManifestSchema } from "@shigomori/contracts/schemas/runtime";
 import * as Effect from "effect/Effect";
@@ -54,8 +53,6 @@ export const makeStaging = ({
     } = files.at;
     const { removeAll, prune, makeDirectory, readShared, writeShared } = files;
     const { send, queryFeed } = feeds;
-    // The stager's pidfile for the rest of the run. A failure other than
-    // the lock's own reads as its folder's.
     const lock = acquireStagingLock(lockPath).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(ProcessTable.ProcessTable, processTable),
@@ -72,7 +69,6 @@ export const makeStaging = ({
       ),
     );
 
-    // The staged update, when its manifest and its bundle are both there.
     const readManifest = Effect.gen(function* () {
       const manifest = yield* readShared(
         manifestPath,
@@ -87,9 +83,8 @@ export const makeStaging = ({
         : Option.none<StagedManifest>();
     });
 
-    // The staged update a build at `version` can install: one newer than
-    // it. An older or the same one is what an install by hand or a crash
-    // between the swap and its cleanup left, which the swap would refuse.
+    // An older or the same one is what a manual install or a crash between
+    // the swap and its cleanup left, which the swap would refuse.
     const staged = Effect.fn("Updater.staged")(function* (version: string) {
       return Option.filter(yield* readManifest, (manifest) =>
         isNewer(manifest.version, version),
@@ -98,7 +93,6 @@ export const makeStaging = ({
 
     const clearStaged = removeAll(stagedDir);
 
-    // What a crashed or superseded run leaves behind.
     const pruneLeftovers = Effect.fn("Updater.pruneLeftovers")(function* (
       installed: string,
     ) {
@@ -124,9 +118,7 @@ export const makeStaging = ({
           status: response.status,
         });
       }
-      // The file's close is its scope's, and a close that fails is a
-      // defect there, so it is caught as the step it is. A failure of any
-      // step leaves no partial zip behind.
+      // A failed close is a defect in its scope, so it is caught here.
       const written = Effect.scoped(
         Effect.gen(function* () {
           const file = yield* fs.open(downloadPath, { flag: "w" }).pipe(
@@ -161,10 +153,8 @@ export const makeStaging = ({
       yield* written.pipe(Effect.tapError(() => prune(downloadPath)));
     });
 
-    // Checks the feed and, when a release is newer than this build, leaves
-    // a verified copy in updates/staged. None when already up to date.
-    // Everything runs under the lock, so a concurrent stager never sees
-    // another's half-written files or deletes them.
+    // Under the lock, so a concurrent stager never sees another's
+    // half-written files or deletes them.
     const stageUpdate = Effect.fn("Updater.stageUpdate")(function* (
       installed: string,
       input: UpdateInput,
@@ -174,13 +164,10 @@ export const makeStaging = ({
       yield* pruneLeftovers(installed);
       const { release, confirmed } = yield* queryFeed(input);
       if (release === undefined) {
-        // A fresh boot after an install can find its own (or an older)
-        // version still staged, which would offer a pointless downgrade
-        // forever. Only a confirmed answer clears it: the kept release list
-        // can lag a release an earlier run staged, and that stays ready.
+        // A boot after an install can find its own version still staged.
+        // Only a confirmed answer clears it, as the kept release list can lag
+        // a release an earlier run staged.
         if (confirmed) {
-          // Required only while the update would still be offered: one
-          // of this build's version or older is offered never again.
           const offered = yield* staged(running.version);
           yield* Option.isSome(offered)
             ? clearStaged
@@ -197,8 +184,7 @@ export const makeStaging = ({
         return existing;
       }
 
-      // An earlier staged bundle stays installable until the newer one is
-      // verified: a failed download never costs the update already there.
+      // A failed download never costs the update already staged.
       yield* report(input, { phase: "downloading", version: release.version });
       yield* download(release.url, running);
       const candidate = yield* installation.unpack(installed, release, input);
@@ -213,7 +199,7 @@ export const makeStaging = ({
           ),
         );
       yield* prune(extractDir);
-      // Empty fields left out, as Go's omitempty leaves them.
+      // Empty fields left out, as Go's omitempty does.
       const manifest: StagedManifest = {
         version: release.version,
         bundleName: name,

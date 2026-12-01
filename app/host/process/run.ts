@@ -1,10 +1,3 @@
-// The host's run, whichever shell started it: the Electron shell's
-// utility process (host.ts) or the headless shell of a machine with no
-// windows (headless/main.ts). The entry gives the facts, the Shell
-// service over itself, and what it does once the host is up or could
-// not come up. The host serves its windows, its shell and the terminal
-// on the loopback, and its peers on the device link, until it is asked
-// to stop (quit).
 import { closeSync, openSync, renameSync, statSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import * as ColibriiNode from "@colibrii/sdk/node";
@@ -41,20 +34,13 @@ import * as HostLayer from "./layer";
 import * as HostNodeServices from "./nodeServices";
 import { sessionHandlers } from "./session";
 
-// Every span that ends, a JSON line in host-trace.log beside the
-// shell's trace.log, rotated to host-trace.old.log past 20 MB: a busy
-// mirror writes about that much an hour, and a host that runs for
-// weeks writes a line every few seconds while nothing happens. Written
-// as each span ends, so a rotation has nothing still on its way to the
-// file it moves. A test flavor's is kept whole: it is thrown away, and
-// a failed lab run needs every minute of it.
+// Rotate past 20 MB in normal builds. Test flavors keep the full trace.
 function traceFile(logsPath: string, rotates: boolean): (line: string) => void {
   const path = join(logsPath, "host-trace.log");
   const open = (flags: "a" | "w") => {
     try {
       return openSync(path, flags);
     } catch {
-      // No logs folder: the spans go unwritten.
       return null;
     }
   };
@@ -74,8 +60,7 @@ function traceFile(logsPath: string, rotates: boolean): (line: string) => void {
       } catch {
         renamed = false;
       }
-      // A file that can't be moved aside starts over in place, so the
-      // log stays bounded either way.
+      // Truncate in place if rename fails so the trace log stays bounded.
       fd = open(renamed ? "a" : "w");
       size = 0;
     }
@@ -93,10 +78,7 @@ function traceFile(logsPath: string, rotates: boolean): (line: string) => void {
 let hurried = false;
 let runtime: { readonly dispose: () => Promise<void> } | null = null;
 
-// The host is asked to stop: the answer leaves first, then the graph
-// closes, which is the quit sequence (layer.ts), and the process ends
-// with `code`. `hurried` is an update install or a relaunch, which
-// signals scripts instead of waiting them out.
+// Defer disposal so the RPC reply flushes before shutdown.
 export function quit(asHurried: boolean, code = 0): void {
   hurried = asHurried;
   setImmediate(() => {
@@ -110,28 +92,20 @@ export function quit(asHurried: boolean, code = 0): void {
 
 export async function runHost<E>(root: {
   readonly facts: Facts;
-  // Over the platform's services, which the graph provides.
   readonly shell: Layer.Layer<
     Shell.Shell,
     E,
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
   >;
-  // The spans open now, which the Electron shell's beat reads.
   readonly openSpans: Observability.OpenSpans;
-  // What the entry serves on the loopback beside the host's own.
   readonly loopback?: HostRpc.HandlerLayer;
-  // What the entry follows on the host's graph, up before the graph
-  // opens.
   readonly follows?: Layer.Layer<never, never, Graph.GraphServices>;
-  // The host is up, on the loopback at `address`.
   readonly ready: (address: {
     readonly port: number;
     readonly token: string;
     readonly shellToken: string;
     readonly deviceId: string;
   }) => Promise<void>;
-  // The graph couldn't come up, with the migration as the failure left
-  // it. The process exits once this settles.
   readonly failed: (
     failure: typeof HostFailureSchema.Type,
     migration: MigrationProgress,
@@ -140,15 +114,11 @@ export async function runHost<E>(root: {
   const { facts } = root;
   setHostFacts(facts);
   const flavor = facts.flavor;
-  // The connector a host that died unasked left running, ended before
-  // the graph: its device runs the tunnel only while signed in and
-  // listening, and a boot that stalls later must not leave it running.
+  // Reap any cloudflared left by a crashed host before starting the graph.
   const reaped = Effect.runPromise(
     ColibriiNode.endLeftoverCloudflared(facts.userDataPath),
   );
   const nativefs = nativefsPath(facts);
-  // The shell has opened the data folder already, and says so when it
-  // can't: this only names it for the host.
   await initDataDir(flavor);
   const engine = {
     flavor,
@@ -157,7 +127,6 @@ export async function runHost<E>(root: {
   };
   await reaped;
   const migration = await Effect.runPromise(Migration.make);
-  // The root's door on top: open once every service is up (graph.ts).
   const graph = ManagedRuntime.make(
     Graph.layer.pipe(
       Layer.provideMerge(root.follows ?? Layer.empty),
@@ -172,7 +141,6 @@ export async function runHost<E>(root: {
           ),
         }),
       ),
-      // What the entry handed over: its facts and its calls.
       Layer.provideMerge(
         Layer.mergeAll(Layer.succeed(HostFacts.HostFacts, facts), root.shell),
       ),
@@ -193,15 +161,12 @@ export async function runHost<E>(root: {
   } catch (error) {
     log.error("[host] could not start:", error);
     Graph.failed(messageOf(error));
-    // A store the 2.x files couldn't be imported into, or that can't
-    // be read: the doctor's findings say which file and what to do.
     const store = await storeFailureReport(error, {
       ...engine,
       version: facts.appVersion,
     });
-    // The migration as the failure left it, which the graph's own telling
-    // may not have reached the shell with: a stuck import shows its
-    // reason on the migration's page, in place of the dialog.
+    // Pass migration state directly because graph startup may have failed
+    // before reporting it.
     await root.failed(
       { message: messageOf(error), store },
       await Effect.runPromise(migration.current),

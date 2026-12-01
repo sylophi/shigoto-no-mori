@@ -1,7 +1,3 @@
-// The fixture world: one account and its four devices (Studio Mac
-// local, MacBook online with a direct session, Mini and Work iMac
-// offline). Pure data, which the scenes draw and the lab's fake host
-// serves over fixture wires (app/lab/fake-host/bridge.ts).
 import type * as Types from "effect/Types";
 import type { DeviceInfo } from "@shigomori/contracts/hubProtocol";
 import type {
@@ -27,9 +23,7 @@ const now = Date.now();
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-// Stand-in GitHub About text, keyed by name like the icons. port-pool's
-// runs past the tile's two lines, and dotfiles is left out to pose a
-// tile whose repo has none.
+// port-pool's runs past the tile's two lines, and dotfiles has none.
 const REPO_DESCRIPTION: Record<string, string> = {
   "shigoto-no-mori":
     "A desktop app for managing many git worktrees in parallel.",
@@ -42,7 +36,7 @@ export function repoDescriptionFor(name: string): string | null {
   return REPO_DESCRIPTION[name] ?? null;
 }
 
-// Mutable: a rename or icon pick for a peer lands on its entry here.
+// A rename or icon pick for a peer lands here.
 export const accountDevices: Types.Mutable<DeviceInfo>[] = [
   {
     deviceId: LOCAL_DEVICE_ID,
@@ -106,11 +100,8 @@ export const COMMIT_AUTHOR = {
   login: "sylophi",
 };
 
-// A row of the fake forest, which the bridge's verbs update in place.
 export type FakeWorktree = Types.Mutable<Worktree>;
 
-// Every field WorktreeSchema requires, with quiet defaults. Overrides
-// pose the interesting states.
 export function worktree(
   base: Pick<Worktree, "id" | "projectId" | "name" | "branch" | "path"> &
     Partial<Worktree>,
@@ -142,17 +133,13 @@ export type DeviceForest = {
   deviceId: string;
   projects: Project[];
   worktrees: Record<string, FakeWorktree[]>;
-  // Whether this device accepts commands from the account's other
-  // devices (its HubStatus.peerAcceptsCommands entry), so this page
-  // may mutate it.
+  // Its HubStatus.peerAcceptsCommands entry.
   grantsCaller: boolean;
 };
 
 const SM_IDENTITY = "root:4f2c9d1e7b0a86d3";
 const PP_IDENTITY = "root:9a71b3c05e46f812";
 const DF_IDENTITY = "root:c3d8e5f2a1904b76";
-
-// ---- Studio Mac (the local device) ----
 
 const localProjects: Project[] = [
   {
@@ -182,8 +169,7 @@ const localProjects: Project[] = [
     pathExists: true,
     identity: null,
     remote: "github.com/pingdotgg/t3code",
-    // Listed by terrier, not this app's registry, like dotfiles on the
-    // MacBook: the rows Mark terrier projects tags.
+    // The rows "Mark terrier projects" tags.
     source: "terrier",
     lastUsed: now - 5 * DAY,
     recentCount: 2,
@@ -351,9 +337,7 @@ const localWorktrees: Record<string, FakeWorktree[]> = {
       branch: "lease-ttl",
       path: "/Users/rin/.sm/wt/port-pool/merry-marmot",
       behind: 1,
-      // A title and description from `sm describe`, and no PR yet: the
-      // sidebar names it by the title, and the page's description is
-      // long enough to fold.
+      // No PR yet, and a description long enough to fold.
       title: "Expire port leases after a TTL",
       description: [
         "Leases a crashed process held stay taken until someone runs `port-pool release` by hand. This gives every lease a time to live and sweeps the expired ones.",
@@ -386,8 +370,6 @@ const localWorktrees: Record<string, FakeWorktree[]> = {
     }),
   ],
 };
-
-// ---- MacBook (online, direct session up) ----
 
 const macbookProjects: Project[] = [
   {
@@ -489,8 +471,8 @@ const macbookWorktrees: Record<string, FakeWorktree[]> = {
   ],
 };
 
-// ---- Mini (offline, but the forest exists so the fake host can pose "cached
-// snapshot" and reconnect states by flipping it online) ----
+// Mini is offline, but has a forest so the fake host can pose cached and
+// reconnect states.
 
 const miniProjects: Project[] = [
   {
@@ -532,12 +514,8 @@ const miniWorktrees: Record<string, FakeWorktree[]> = {
   ],
 };
 
-// A disk per device for the add-project flow to browse: home folder,
-// then every folder it can list, keyed by absolute path. A registered
-// project's folder is a git repo here too, and each machine has a repo
-// or two it never registered, so a scan finds something. The MacBook
-// has no port-pool, which is what cloning one onto it is posed with.
-// The Studio Mac has an external drive plugged in.
+// Each machine has an unregistered repo or two, so a scan finds something.
+// The MacBook has no port-pool, which is what cloning one onto it poses.
 export type FakeDisk = {
   home: string;
   dirs: Record<string, { name: string; isGitRepo: boolean }[]>;
@@ -597,17 +575,12 @@ export const fakeDisks: Record<string, FakeDisk> = {
   [WORK_IMAC_ID]: { home: "/Users/rin", dirs: { "/Users/rin": [] } },
 };
 
-// The remote each fixture repo was cloned from, by repo identity (the
-// one thing a repo's checkouts share across devices). A clone of one
-// lands with that identity, so it folds into the sidebar group the
-// other devices' checkouts already sit in.
 export const fakeRemoteUrls: Record<string, string> = {
   [SM_IDENTITY]: "git@github.com:sylophi/shigoto-no-mori.git",
   [PP_IDENTITY]: "git@github.com:sylophi/port-pool.git",
   [DF_IDENTITY]: "git@github.com:rin/dotfiles.git",
 };
 
-// The stashes a worktree holds: one on happy-hummingbird.
 export const fakeStashes: Record<string, StashEntry[]> = {
   a10000000002: [
     {
@@ -652,7 +625,7 @@ export const fakeGlobalConfig = {
   autoPopulateInstall: true,
   autoPullNew: true,
   autoPullPrimaryOnly: true,
-  // A fresh install's seed: names on, Village life unset (off).
+  // A fresh install's seed.
   doubutsuNames: true,
   codexWorktreeNames: false,
   managedOnProjectDrive: false,
@@ -662,12 +635,6 @@ export const fakeGlobalConfig = {
   directConnections: true,
 };
 
-// ---- ports ----
-
-// port-pool's allocations by worktree id, in the project's declared
-// order, and the user-added ports (what the worktree data file holds).
-// Which numbers have a server behind them is a flat set: the fake host poses
-// liveness, it does not run servers.
 export const fakePoolPorts: Record<string, { name: string; port: number }[]> = {
   a10000000003: [{ name: "renderer", port: 5731 }],
   a10000000002: [{ name: "renderer", port: 5741 }],
@@ -689,9 +656,6 @@ export const fakeCustomPorts: Record<string, CustomPort[]> = {
 
 export const fakeListeningPorts = new Set([5731, 5173, 6006, 8787, 5182]);
 
-// The scripts each device runs right now, as scripts:list answers (the
-// Live page). The dev servers behind the listening ports above, and a
-// setup still going on MacBook. Stopping one drops it here.
 const minutesAgo = (minutes: number) => Date.now() - minutes * 60_000;
 export const fakeRunningScripts: Record<string, RunningScript[]> = {
   [LOCAL_DEVICE_ID]: [
@@ -732,10 +696,6 @@ export const fakeRunningScripts: Record<string, RunningScript[]> = {
   ],
 };
 
-// The terminals each device has open, as terminals:list answers (a
-// worktree page's drawer, the Live page): two in brave-badger and one
-// in happy-hummingbird on Studio Mac, one in a MacBook worktree. One of
-// brave-badger's runs a command. Closing one drops it here.
 export const fakeOpenTerminals: Record<string, Terminal[]> = {
   [LOCAL_DEVICE_ID]: [
     {
@@ -775,10 +735,8 @@ export const fakeOpenTerminals: Record<string, Terminal[]> = {
   ],
 };
 
-// ?liveEdge=1: the Live page's hard cases on top of the runs above. A
-// script name too long for its line, a worktree running five things,
-// a run in a worktree its device no longer lists, and a run on Mini,
-// which takes no commands from here (pair with mini:connected).
+// ?liveEdge=1 adds the Live page's hard cases. The Mini run pairs with
+// mini:connected.
 const pkg = (name: string) => ({ kind: "package" as const, name });
 
 export function addLiveEdgeRuns(): void {
@@ -830,12 +788,6 @@ export function addLiveEdgeRuns(): void {
   ];
 }
 
-// ---- releases ----
-
-// The changelog's GitHub releases, newest first as the API lists
-// them: the staged 3.1.0 (?updates) with a screenshot, a beta that
-// only a device on a prerelease sees, the fake host's own 3.0.3, and two
-// before it. The notes follow the real ones' shape.
 const RELEASES_URL = "https://github.com/sylophi/shigoto-no-mori/releases/tag";
 
 export const fakeReleases: Release[] = [

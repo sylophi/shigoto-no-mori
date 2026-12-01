@@ -15,7 +15,6 @@ export function NewBranchFormView({
 }: {
   name: string;
   onName: (name: string) => void;
-  // The branch it starts from (BranchCombobox).
   basePicker: ReactNode;
   canSubmit: boolean;
   pending: boolean;

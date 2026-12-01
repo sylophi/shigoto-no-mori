@@ -15,13 +15,6 @@ const STOPPED: Record<string, string> = {
   "cherry-pick or revert": "Cherry-pick",
 };
 
-// A merge, rebase, squash, cherry-pick or revert the worktree is
-// stopped in, from the app or a terminal, or conflicts a stash left
-// behind. Shown on the worktree page's Git section, where Resolve leads
-// to the Git page, and atop the Git page's Changes tab, where the
-// conflicted files are settled. Once none is left, the operation can be
-// continued. Nothing while the worktree is in none. Only says, on a peer
-// that takes no commands from here (OperationBanner binds it).
 export function OperationBannerView({
   state,
   onGitPage = false,
@@ -34,7 +27,6 @@ export function OperationBannerView({
   state: GitOperationState | undefined;
   onGitPage?: boolean;
   canCommand: boolean;
-  // An abort or a continue is under way.
   busy: boolean;
   onAbort: () => void;
   onContinue: () => void;
@@ -51,8 +43,6 @@ export function OperationBannerView({
     state.conflicted > 0
       ? `${pluralize(state.conflicted, "file")} to resolve`
       : "every conflict resolved";
-  // On the Git page's narrow sidebar the detail drops under the title,
-  // and the moves go under both where the two don't fit beside them.
   return (
     <div
       className={cn(

@@ -1,31 +1,7 @@
 package main
 
-// The peer side's endpoint server: Mutagen v0.18.1's own
-// (pkg/synchronization/endpoint/remote/server.go, MIT, its request loop
-// kept as it is), copied so the host decides what Mutagen leaves to the
-// client. The client is a peer, and the stream it opened may reach the
-// worktree the host opened it for and nothing more:
-//
-//   - the root is that worktree, whatever the client names;
-//   - the session id, which Mutagen joins into the cache and staging
-//     paths it writes and removes, must be an id Mutagen itself mints;
-//   - staging happens in this serve's own data directory (--data-dir),
-//     never beside the worktree or inside it;
-//   - .git is never read or written, at any depth: its config can hold
-//     credentials in a remote's URL, and git there would run what a peer
-//     put in it (hooks, core.fsmonitor). The app's sessions ignore it on
-//     both sides already, under the ignore syntax this side picks;
-//   - a name this side's OS would store under another name, or as a
-//     device, is never made: the other side keeps its file;
-//   - links stay portable, and files and folders keep the modes this
-//     side gives them.
-//
-// Mutagen's endpoint reads whatever paths the client names and applies
-// whatever transitions it computed, so the .git rule is held at the
-// endpoint itself (guardedEndpoint), on every call that names a path,
-// not left to the configuration. A read of .git ends the stream, and a
-// change that touches it is left undone and reported as a problem, so
-// the rest of its cycle (and every later one) still syncs.
+// Forked from Mutagen v0.18.1 remote/server.go (MIT) so the server enforces
+// root, session ID, staging, and .git boundaries instead of trusting the peer.
 
 import (
 	"bufio"
@@ -50,13 +26,8 @@ import (
 	"github.com/mutagen-io/mutagen/pkg/synchronization/rsync"
 )
 
-// The buffering on each side of the stream, Mutagen's own for it.
 const mirrorStreamBufferSize = 64 * 1024
 
-// Serves one Mutagen endpoint at root over the stream until the client
-// ends it, as remote.ServeEndpoint does, under the rules above. The
-// stream must unblock reads and writes when closed (Mutagen's
-// contract). Pipes and sockets do.
 func serveMirrorEndpoint(stream io.ReadWriteCloser, root string, logOut io.Writer) error {
 	algorithm, err := compression.ServerHandshake(stream)
 	if err != nil {
@@ -132,9 +103,6 @@ func serveMirrorEndpoint(stream io.ReadWriteCloser, root string, logOut io.Write
 	return server.serve()
 }
 
-// The client's configuration with what decides where this side reads
-// and writes taken out of its hands. Its ignores stay, since they only
-// narrow what crosses, with .git added to them.
 func servedConfiguration(asked *synchronization.Configuration) *synchronization.Configuration {
 	served := &synchronization.Configuration{}
 	if asked != nil {
@@ -152,8 +120,6 @@ func servedConfiguration(asked *synchronization.Configuration) *synchronization.
 	served.DefaultGroup = ""
 	return served
 }
-
-// --- Mutagen's endpoint server, as v0.18.1 has it ---
 
 type endpointServer struct {
 	endpoint synchronization.Endpoint
@@ -199,9 +165,6 @@ func (s *endpointServer) serve() error {
 	}
 }
 
-// Runs `work` and sends what it answers, while a completion request
-// from the client cancels it: Mutagen's shape for a poll, a scan and a
-// transition. Both happen, in either order.
 func (s *endpointServer) untilCompleted(
 	completion proto.Message,
 	work func(ctx context.Context) proto.Message,
@@ -275,8 +238,7 @@ func (s *endpointServer) serveStage(request *remote.StageRequest) error {
 		s.encodeAndFlush(&remote.StageResponse{Error: err.Error()})
 		return fmt.Errorf("unable to begin staging: %w", err)
 	}
-	// Every path wanted is said as none listed, Mutagen's way of keeping
-	// a first staging's answer small.
+	// Mutagen protocol encodes "all requested paths" as an empty list.
 	responsePaths := paths
 	if len(responsePaths) == len(request.Paths) {
 		responsePaths = nil
@@ -320,8 +282,7 @@ func (s *endpointServer) serveTransition(request *remote.TransitionRequest) erro
 		if err != nil {
 			return &remote.TransitionResponse{Error: err.Error()}
 		}
-		// Protocol Buffers can't carry a nil in a list, so each result
-		// rides in an Archive.
+		// Protobuf repeated fields cannot hold nil, so each entry is wrapped in an Archive.
 		wrapped := make([]*core.Archive, len(results))
 		for r, result := range results {
 			wrapped[r] = &core.Archive{Content: result}

@@ -1,12 +1,5 @@
-// The hook entries that run `sm agents event` in each harness's own
-// hooks file. Edits leave everything else in the file as it was (key
-// order and the spelling of each value included), and an entry is
-// recognizably ours by its command: this binary's name running `agents
-// event --harness <id>`, so a dev build (smd) and the installed sm keep
-// their own entries side by side.
-//
-// Codex runs a hook only once the user has trusted it (its /hooks
-// review), keyed by a hash of the entry, which codexHookHash computes.
+// An entry is ours by its command (this binary's name running `agents event
+// --harness <id>`), so a dev build (smd) and the installed sm keep their own.
 import { knownHarness } from "@shigomori/contracts/harnesses";
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
@@ -16,35 +9,26 @@ import { shellQuote } from "@shigomori/contracts/lifecycleScripts";
 import { tildify } from "@shigomori/contracts/projectPaths";
 import { errorMessageOf } from "@shigomori/contracts/errors";
 
-// One hook entry: the event, an optional matcher, and whether it runs
-// in the background. PostToolUse fires on every tool, so it never holds
-// the agent up.
 export type HookSpec = {
   readonly event: string;
   readonly matcher?: string;
   readonly async?: boolean;
 };
 
-// The harnesses `sm agents` knows: the env var their shells carry the
-// session id in (the same id their hooks receive as session_id), the
-// command that resumes a session, and their hooks file.
 export type Harness = {
   readonly id: string;
   readonly label: string;
   readonly sessionEnv: string;
-  // Whether its subagents' events name the subagent by agent_id, the
-  // thread id the subagent's own shell binds under (Codex). A Claude
-  // Code subagent works within its parent's session.
+  // Codex subagent events carry the subagent's agent_id. A Claude Code
+  // subagent works within its parent's session.
   readonly subagentIds: boolean;
   readonly resume: string;
-  // The harness's config dir: `dirEnv`, else `dirName` under home. It
-  // existing is what "detected" means.
+  // The dir existing is what "detected" means.
   readonly dirEnv: string;
   readonly dirName: string;
   readonly file: string;
-  // Whether the harness wants each hook trusted first (Codex).
   readonly trust: boolean;
-  // Whether the file holds nothing but hooks, so one left empty goes.
+  // The file holds only hooks, so one left empty is deleted.
   readonly ownsFile: boolean;
   readonly hooks: ReadonlyArray<HookSpec>;
 };
@@ -96,19 +80,15 @@ export const HARNESSES: ReadonlyArray<Harness> = [
 export const harnessById = (id: string) =>
   HARNESSES.find((harness) => harness.id === id);
 
-// Every hook gets this many seconds. Codex caps SessionEnd and Interrupt
-// at 3, and the event itself takes milliseconds.
+// Codex caps SessionEnd and Interrupt hooks at 3 seconds.
 const HOOK_TIMEOUT = 3;
 
-// `|| true`: a hook's exit code is an instruction to its harness (2
-// blocks the prompt, or keeps the turn going), and sm failing before
-// `agents event` runs (a data dir it can't open, an older build that
-// lacks the command) must never be one.
+// `|| true`: a hook's exit code instructs its harness (2 blocks the prompt),
+// and sm failing to start must never be one.
 export const hookCommand = (harness: Harness, binary: string, home: string) =>
   `${binaryWord(binary, home)} agents event --harness ${harness.id} || true`;
 
-// A binary under home goes by $HOME, so a hooks file synced between
-// machines runs each one's own.
+// $HOME so a hooks file synced between machines runs each one's own binary.
 const binaryWord = (binary: string, home: string) => {
   const tilded = tildify(binary, home);
   return tilded.startsWith("~/")
@@ -116,8 +96,6 @@ const binaryWord = (binary: string, home: string) => {
     : shellQuote(binary);
 };
 
-// Whether a hook command is one of ours for this harness, whatever path
-// it names the binary by.
 export function isOurCommand(
   harness: Harness,
   binaryName: string,
@@ -147,20 +125,14 @@ export function isOurCommand(
   );
 }
 
-// The one hook entry a spec installs, its keys as Go's encoder sorts
-// them.
+// Keys in the order Go's encoder sorts them.
 const hookHandler = (spec: HookSpec, command: string) =>
   spec.async === true
     ? { async: true, command, timeout: HOOK_TIMEOUT, type: "command" }
     : { command, timeout: HOOK_TIMEOUT, type: "command" };
 
-// --- JSON objects that keep their key order and their values' text ---
-
 type JsonObject = Array<[key: string, raw: string]>;
 
-// A JSON object's entries, each value as its text, a key given twice
-// keeping its first place and its last value. Empty input is an empty
-// object. Throws on anything that isn't an object.
 function parseObject(raw: string | undefined): JsonObject {
   if (raw === undefined || raw.trim() === "") return [];
   const value: unknown = JSON.parse(raw);
@@ -172,7 +144,6 @@ function parseObject(raw: string | undefined): JsonObject {
   return entries;
 }
 
-// A JSON array's items, each as its text.
 const splitArray = (raw: string) => members(raw.trim()).map(([, text]) => text);
 
 const get = (object: JsonObject, key: string) =>
@@ -192,8 +163,7 @@ function del(object: JsonObject, key: string) {
 const stringify = (object: JsonObject) =>
   `{${object.map(([key, raw]) => `${JSON.stringify(key)}:${raw}`).join(",")}}`;
 
-// JSON text re-spaced the way Go's json.Indent writes it with two
-// spaces, every value's own text kept.
+// Re-spaced as Go's json.Indent writes it with two spaces.
 function indent(raw: string): string {
   let out = "";
   let level = 0;
@@ -229,10 +199,6 @@ function indent(raw: string): string {
   return out;
 }
 
-// --- the hooks file ---
-
-// The file isn't what a hooks file has to be: a JSON object whose
-// "hooks" is an object of lists. Fixing it is the user's call.
 export class MalformedHooksFile extends Error {
   readonly path: string;
   readonly problem: string;
@@ -244,8 +210,6 @@ export class MalformedHooksFile extends Error {
   }
 }
 
-// A hooks file: its top-level object, and its "hooks" object's groups
-// per event, in order.
 export type HooksDoc = {
   readonly top: JsonObject;
   readonly hooks: JsonObject;
@@ -270,8 +234,7 @@ export function readHooksDoc(path: string, raw: string): HooksDoc {
       `holds a malformed "hooks" value (${errorMessageOf(error)})`,
     );
   }
-  // Each event holds a list of groups. Anything else would be lost when
-  // an install rewrites the event.
+  // Anything but a list would be lost when an install rewrites the event.
   for (const [event, value] of hooks) {
     if (!Array.isArray(JSON.parse(value))) {
       throw new MalformedHooksFile(
@@ -283,7 +246,6 @@ export function readHooksDoc(path: string, raw: string): HooksDoc {
   return { top, hooks };
 }
 
-// An event's groups, each as its text.
 const groupsOf = (doc: HooksDoc, event: string) => {
   const raw = get(doc.hooks, event);
   return raw === undefined ? [] : splitArray(raw);
@@ -300,8 +262,6 @@ const commandOf = (handler: unknown) =>
     ? handler.command
     : "";
 
-// Drops every handler of ours, then any group and event left empty.
-// Reports whether there was any.
 export function removeOurs(
   doc: HooksDoc,
   ours: (command: string) => boolean,
@@ -361,8 +321,6 @@ export function addOurs(
   }
 }
 
-// The file's text once the edits are in, and whether nothing is left
-// in it.
 export function hooksDocText(doc: HooksDoc): {
   readonly text: string;
   readonly empty: boolean;
@@ -375,8 +333,6 @@ export function hooksDocText(doc: HooksDoc): {
   };
 }
 
-// Where each of our entries sits (event to group index) for the ones
-// that match the spec exactly, and how many of ours there are at all.
 export function ourEntries(
   doc: HooksDoc,
   harness: Harness,
@@ -414,18 +370,14 @@ export function ourEntries(
   return { exact, total };
 }
 
-// --- Codex hook trust ---
-
 export function snakeCase(name: string): string {
   return name.replace(/[A-Z]/g, (letter, index: number) =>
     index > 0 ? `_${letter.toLowerCase()}` : letter.toLowerCase(),
   );
 }
 
-// Codex's trust hash for one hook (codex-rs hooks discovery, hook_hash
-// over config fingerprint's version_for_toml): sha256 of the normalized
-// entry as compact JSON with sorted keys. The normalized handler always
-// carries its timeout and async, and drops unset optionals.
+// Codex's trust hash (codex-rs hook_hash over version_for_toml): sha256 of
+// the normalized entry as compact sorted-key JSON.
 export function codexHookHash(spec: HookSpec, command: string): string {
   const handler = { ...hookHandler(spec, command), async: spec.async === true };
   const identity = {
@@ -439,9 +391,8 @@ export function codexHookHash(spec: HookSpec, command: string): string {
 const TOML_TABLE = /^\s*\[\s*hooks\.state\."((?:[^"\\]|\\.)*)"\s*\]\s*$/;
 const TOML_TRUSTED = /^\s*trusted_hash\s*=\s*"([^"]*)"/;
 
-// The trusted hashes in Codex's config.toml, by hook key ("<hooks
-// file>:<event>:<group>:<handler>"). Only the table form Codex writes
-// is read.
+// Keyed "<hooks file>:<event>:<group>:<handler>". Only the table form Codex
+// writes is read.
 export function codexTrustedHashes(toml: string): ReadonlyMap<string, string> {
   const hashes = new Map<string, string>();
   let table = "";

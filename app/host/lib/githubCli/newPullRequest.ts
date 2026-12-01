@@ -1,7 +1,3 @@
-// The create pull request dialog's host side: where it starts (the base a
-// stacked branch belongs on, gh's --fill, the repo's template), what a
-// PR into a base would hold, who and what it can name, the files pasted
-// into its description, and the create itself.
 import { isIPv4, isIPv6 } from "node:net";
 import { join } from "node:path";
 import * as Clock from "effect/Clock";
@@ -35,14 +31,11 @@ import { GhActionError, ghReady, ghStream, runGh } from "./actions";
 import { GithubCli } from "./GithubCli";
 import * as PullRequestMaps from "./PullRequestMaps";
 
-// git as the engine runs it, strictly and leniently.
 const run = (cwd: string, args: readonly string[]) =>
   Effect.flatMap(Git.Git, (git) => git.run(cwd, args));
 const runLenient = (cwd: string, args: readonly string[]) =>
   Effect.flatMap(Git.Git, (git) => git.runLenient(cwd, args));
 
-// Every local branch and remote-tracking ref by its full name, or only
-// those whose tip `mergedInto` reaches.
 const refNames = (cwd: string, mergedInto?: string) =>
   Effect.map(
     run(cwd, [
@@ -55,11 +48,6 @@ const refNames = (cwd: string, mergedInto?: string) =>
     (out) => new Set(out.split("\n").filter(Boolean)),
   );
 
-// The ref a branch is compared at: its remote-tracking ref, which is
-// what GitHub holds and the PR merges into, in the remotes' precedence
-// (upstream, origin, the rest), else the local branch. Null when
-// neither exists. Built from full names, so no branch name can read as
-// a flag or a revision expression.
 function trackedRef(
   branch: string,
   refs: ReadonlySet<string>,
@@ -79,9 +67,6 @@ const orderedRemotes = (cwd: string) =>
     orderRemotesByPrecedence,
   );
 
-// The worktree a draft is read for: its checkout, its project's, the
-// branch it has out, the project's primary ref and the branch's own
-// base.
 interface DraftSource {
   cwd: string;
   project: PullRequestMaps.ProjectRef;
@@ -94,8 +79,6 @@ export const getPullRequestDraft = Effect.fn("NewPullRequest.draft")(function* (
   opts: DraftSource,
 ) {
   const { cwd, primaryRef } = opts;
-  // A base of its own is the one the PR goes on, else an open PR's
-  // head it is stacked on.
   const [stack, template] = yield* Effect.all(
     [
       opts.base ? Effect.succeed(opts.base) : stackBase(opts),
@@ -113,10 +96,6 @@ export const getPullRequestDraft = Effect.fn("NewPullRequest.draft")(function* (
   } satisfies PullRequestDraft;
 });
 
-// The branch a stacked branch belongs on: of the open PRs from this
-// repository, the head nearest below HEAD. A head HEAD sits on exactly
-// would make an empty PR, and one the primary branch already holds is
-// no step above it, so neither counts.
 const stackBase = Effect.fnUntraced(function* (opts: DraftSource) {
   const { cwd, primaryRef } = opts;
   const prs = yield* (yield* PullRequestMaps.PullRequestMaps).get(opts.project);
@@ -159,13 +138,7 @@ const stackBase = Effect.fnUntraced(function* (opts: DraftSource) {
   return nearest;
 });
 
-// What `gh pr create --fill` writes (initDefaultTitleBody in gh's
-// pkg/cmd/pr/create/create.go), from the same commits: HEAD's side of
-// `base...HEAD` without merges or ones the base already has a copy of.
-// One commit gives its own message. Several give the branch name with
-// its dashes and underscores made spaces (gh's humanize, which changes
-// nothing else), and a list of their subjects, oldest first. gh ends
-// either with a newline, which a text box only shows as a stray line.
+// Matches gh pr create --fill (initDefaultTitleBody).
 const fillFrom = Effect.fnUntraced(function* (
   cwd: string,
   base: string,
@@ -200,13 +173,7 @@ const fillFrom = Effect.fnUntraced(function* (
   };
 });
 
-// gh's own lookup for the single template (FindLegacy in its
-// pkg/githubtemplate), which GitHub also fills a new PR with: the first
-// file, by name, in .github, the root, then docs, named
-// pull_request_template with any extension and either case, a dash for
-// either underscore allowed. A PULL_REQUEST_TEMPLATE folder holds a
-// choice of several, which is left to GitHub's own page. Symlinks are
-// skipped as gh skips them.
+// Matches gh's single-template lookup (FindLegacy), skipping symlinks.
 const TEMPLATE_NAME = /^pull[_-]request[_-]template(\.|$)/i;
 
 const readPullRequestTemplate = Effect.fnUntraced(function* (cwd: string) {
@@ -218,8 +185,6 @@ const readPullRequestTemplate = Effect.fnUntraced(function* (cwd: string) {
         const names = yield* fs
           .readDirectory(join(cwd, dir))
           .pipe(Effect.orElseSucceed((): string[] => []));
-        // Read without following a link: a link is skipped, as gh skips
-        // one, whatever it points at.
         const files = yield* Effect.forEach(
           names.filter((name) => TEMPLATE_NAME.test(name)),
           (name) => {
@@ -245,8 +210,6 @@ const readPullRequestTemplate = Effect.fnUntraced(function* (cwd: string) {
   return template ? yield* fs.readFileString(template) : null;
 });
 
-// How many commits the branch has since it left `base`, and what they
-// change together, as GitHub's compare would count them.
 export const comparePullRequest = Effect.fn("NewPullRequest.compare")(
   function* (cwd: string, base: string) {
     const [refs, remotes] = yield* Effect.all(
@@ -282,7 +245,6 @@ export const comparePullRequest = Effect.fn("NewPullRequest.compare")(
       ],
       { concurrency: 2 },
     );
-    // A binary file has no counts: a file, with no lines to add up.
     let additions = 0;
     let deletions = 0;
     for (const count of counts.values()) {
@@ -298,8 +260,6 @@ export const comparePullRequest = Effect.fn("NewPullRequest.compare")(
   },
 );
 
-// The people and labels a new PR can name, as GithubCli keeps them,
-// behind the same readiness gate as the other actions.
 export const getPullRequestOptions = Effect.fn("NewPullRequest.options")(
   function* (cwd: string) {
     yield* ghReady;
@@ -315,17 +275,9 @@ export const getPullRequestOptions = Effect.fn("NewPullRequest.options")(
   },
 );
 
-// Pasted files wait in the data dir, which is the user's alone, one
-// folder per attachment, until the PR that uploads them is created.
-// GitHub takes a video of up to 100 MiB, an image of far less, so
-// nothing larger is worth holding. With no id, the folder of them all.
 const attachmentDir = (id = "") =>
   Effect.map(Paths.Paths, ({ dataDir }) => join(dataDir, "pr-attachments", id));
 
-// A form left unsent keeps its files, so each new attachment clears the
-// ones staged over a day ago: by then the form that held them is gone
-// with the app session, or an attachment of it reads as no longer
-// attached and is added again.
 const STALE_ATTACHMENT = Duration.days(1);
 
 const sweepStaleAttachments = Effect.gen(function* () {
@@ -351,7 +303,6 @@ const sweepStaleAttachments = Effect.gen(function* () {
   );
 });
 
-// An attachment taken out of the form.
 export const discardAttachment = Effect.fn("NewPullRequest.discardAttachment")(
   function* (id: string) {
     const fs = yield* FileSystem.FileSystem;
@@ -370,9 +321,6 @@ const sizeOf = (path: string) =>
     ),
   );
 
-// Writes one chunk. The first starts the file over, and every later one
-// must land where the file ends, so a chunk lost or repeated in transit
-// fails the paste rather than leaving a corrupt file to upload.
 export const stageAttachment = Effect.fn("NewPullRequest.stageAttachment")(
   function* (chunk: {
     readonly id: string;
@@ -384,7 +332,6 @@ export const stageAttachment = Effect.fn("NewPullRequest.stageAttachment")(
     const dir = yield* attachmentDir(chunk.id);
     const path = join(dir, chunk.name);
     const bytes = Buffer.from(chunk.base64, "base64");
-    // By the file's whole size so far, as the dialog checked the file.
     const refusal = attachmentRefusal({
       name: chunk.name,
       type: attachmentTypeOfName(chunk.name),
@@ -406,13 +353,8 @@ export const stageAttachment = Effect.fn("NewPullRequest.stageAttachment")(
   },
 );
 
-// How long a linked image or video gets to arrive.
 const FETCH_TIMEOUT = Duration.minutes(2);
 
-// Fetches a file dropped or pasted in as a link, here rather than in the
-// renderer, which a site's CORS rules would stop. It has to come as a type
-// gh uploads and within its size, and is named by that type, whatever
-// the URL ends in. A failed fetch leaves nothing behind.
 export const stageAttachmentFromUrl = Effect.fn(
   "NewPullRequest.stageAttachmentFromUrl",
 )(function* (source: {
@@ -435,12 +377,10 @@ export const stageAttachmentFromUrl = Effect.fn(
         .split(";")[0]
         ?.trim()
         .toLowerCase() ?? "";
-    // The link's bytes so far, refused by the dialog's rule for a file.
     const refused = (size?: number) => {
       const reason = attachmentRefusal({ name: source.url, type, size });
       return reason === null ? null : new GhActionError({ reason });
     };
-    // A missing or empty header says nothing of the size.
     const length = response.headers.get("content-length") || null;
     const early = refused(length === null ? undefined : Number(length));
     if (early !== null) {
@@ -480,11 +420,8 @@ export const stageAttachmentFromUrl = Effect.fn(
   return fetched;
 });
 
-// A link is followed only as far as the web: one HTML from a page can
-// hold, at this machine or its network (a router's snapshot, a local
-// server), would be fetched from here and published on the PR. Every
-// redirect is checked the same way. A name that resolves privately
-// isn't caught, only one that says so.
+// Block private hosts on every redirect hop to prevent SSRF into local
+// services.
 const MAX_REDIRECTS = 5;
 
 const fetchLink = Effect.fnUntraced(function* (url: string) {
@@ -499,7 +436,6 @@ const fetchLink = Effect.fnUntraced(function* (url: string) {
         reason: `${url} points at this machine or its network`,
       });
     }
-    // One hop at a time, each checked before it's taken.
     const hopUrl = current;
     const response = yield* Effect.tryPromise({
       try: (signal) => fetch(hopUrl, { redirect: "manual", signal }),
@@ -546,25 +482,11 @@ function isPrivateHost(hostname: string): boolean {
   return false;
 }
 
-// The shape of the URL gh prints for the new PR.
 const PULL_REQUEST_URL = /^https?:\/\/\S+\/pull\/\d+$/;
 
-// Uploads take as long as the files are large, beyond gh's usual 30s.
+// Exceeds gh's 30s default to allow large attachment uploads.
 const CREATE_TIMEOUT_MS = 300_000;
 
-// Opens a PR from the branch checked out at `cwd` into `base`. gh finds
-// the head through the branch's upstream, so the branch is pushed
-// first: to its upstream when it has one, else to the project's first
-// remote, which becomes its upstream. Every value is joined to its
-// flag, since a title, a login or a label may start with a dash.
-//
-// Attachments go up through gh's --attach (2.99 and later), which
-// points a body's reference to an attached file at the uploaded copy.
-// It matches a reference to a file by the absolute path it resolves to
-// from gh's working directory, and that has to stay the worktree (gh
-// finds the head branch there), so the `./<name>` the body was written
-// with is swapped for the staged file's own path first. Only the two
-// forms the dialog writes are swapped, as exactly as they're written.
 export const createPullRequest = Effect.fn("NewPullRequest.create")(
   function* (opts: {
     readonly cwd: string;
@@ -609,6 +531,8 @@ export const createPullRequest = Effect.fn("NewPullRequest.create")(
 
     yield* pushForPullRequest(cwd, project.path);
 
+    // Join values with = because titles, logins, and labels may start with a
+    // dash.
     const args = [
       "pr",
       "create",
@@ -622,8 +546,6 @@ export const createPullRequest = Effect.fn("NewPullRequest.create")(
     for (const label of opts.labels) args.push(`--label=${csv(label)}`);
     for (const { path } of staged) args.push(`--attach=${path}`);
 
-    // The staged files go once the PR has them. Until then they stay, so
-    // trying again after a failed push or a refusal needs no new upload.
     const done = (result: CreatePullRequestResult) =>
       Effect.as(
         Effect.forEach(
@@ -647,13 +569,8 @@ export const createPullRequest = Effect.fn("NewPullRequest.create")(
       Effect.catchTags({
         GhActionError: (err) =>
           Effect.gen(function* () {
-            // When some attachments upload and others don't, gh still
-            // creates the PR with those that did, prints its URL and
-            // exits non-zero. The PR exists, so that is an answer with a
-            // warning beside it. A reference to one that didn't upload is
-            // left as it was, holding this machine's path, which goes
-            // back to the name it was written with before anyone reads
-            // it.
+            // Partial attachment failure still creates the PR and exits
+            // non-zero, leaving local paths in the body.
             const url = pullRequestUrlOf(ghStream(err, "stdout"));
             if (url) {
               const unpublished = yield* restoreStagedReferences(
@@ -673,8 +590,8 @@ export const createPullRequest = Effect.fn("NewPullRequest.create")(
                 warning: [err.message, unpublished].filter(Boolean).join("\n"),
               });
             }
-            // cobra prints its usage after the error, so runGh's message
-            // (the last line) is the usage's and not what went wrong.
+            // Check raw stderr because cobra appends usage text after the error
+            // line.
             if (ghStream(err, "stderr").includes("unknown flag: --attach")) {
               return yield* new GhActionError({
                 reason: "Attaching files needs GitHub CLI 2.99 or newer.",
@@ -689,10 +606,8 @@ export const createPullRequest = Effect.fn("NewPullRequest.create")(
   },
 );
 
-// The body with each `./<name>` reference the dialog wrote pointing at
-// its staged file. Not inside code, a fenced block or an inline span,
-// where gh leaves a path as it is and the reference is only text being
-// shown.
+// gh --attach resolves paths relative to cwd (the worktree), so rewrite
+// ./<name> outside code spans.
 function pointAtStaged(
   body: string,
   staged: readonly { name: string; path: string }[],
@@ -710,8 +625,6 @@ function pointAtStaged(
         return line;
       }
       if (fence !== null) return line;
-      // An inline span runs from a run of backticks to the next run of
-      // the same length. A run with none after it is only backticks.
       let span: string | null = null;
       const parts = line.split(/(`+)/);
       return parts
@@ -736,12 +649,8 @@ function pointAtStaged(
     .join("\n");
 }
 
-// Pushes what the PR is made from. A branch tracking its own name on a
-// remote pushes there, by name, so a `push.default` of `matching`
-// doesn't take every other branch along. Any other branch (none
-// tracked, a local one, or another name, like a branch started from
-// origin/main) is published under its own name instead, which also
-// makes that its upstream, where gh looks for the PR's head.
+// Push an explicit refspec so push.default=matching does not push unrelated
+// branches.
 const pushForPullRequest = Effect.fnUntraced(function* (
   cwd: string,
   projectPath: string,
@@ -763,8 +672,8 @@ const pushForPullRequest = Effect.fnUntraced(function* (
   yield* (yield* Git.Git).publish({ worktree: cwd, repo: projectPath });
 });
 
-// gh reads a list flag's value as CSV, so a label with a comma or a
-// quote in it is quoted to stay one.
+// gh parses list flags as CSV, so quote values with commas, quotes, or edge
+// whitespace.
 function csv(value: string): string {
   return /[",\n\r]|^\s|\s$/.test(value)
     ? `"${value.replaceAll('"', '""')}"`
@@ -775,8 +684,6 @@ const decodePullRequestBody = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Struct({ body: Schema.String })),
 );
 
-// Puts `./<name>` back wherever the PR's body still names a staged
-// file's path. Read back from GitHub, since gh only says the PR's URL.
 const restoreStagedReferences = Effect.fnUntraced(function* (
   cwd: string,
   url: string,
@@ -800,8 +707,6 @@ const restoreStagedReferences = Effect.fnUntraced(function* (
   });
 });
 
-// The PR's URL among what gh printed, its last line that is one, or
-// empty when none is.
 function pullRequestUrlOf(output: string): string {
   return (
     output

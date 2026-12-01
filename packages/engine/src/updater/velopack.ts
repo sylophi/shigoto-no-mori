@@ -1,11 +1,5 @@
-// A Windows install to the updater (installation.ts): Velopack's
-// (windowsInstall.ts), whose Update.exe puts a package's contents in
-// place of current\. The trust is GitHub's, as on Linux: the package
-// holds to the digest the release list names for it. Update.exe first
-// stops every process running from the install, this one among them,
-// so it is handed the package and left to swap once this process
-// exits, and to start the app again when the swap asks for that. A
-// failed swap keeps the version it replaced and starts that instead.
+// Update.exe stops every process running from the install, this one among
+// them, so it is left to swap once this process exits.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -45,7 +39,6 @@ export const makeVelopack = ({
     const { download: downloadPath, extract: extractDir } = files.at;
     const { removeAll, makeDirectory, checkDigest } = files;
 
-    // Update.exe, left running once this process exits.
     const startUpdateExe = Effect.fnUntraced(function* (
       root: string,
       args: ReadonlyArray<string>,
@@ -64,7 +57,6 @@ export const makeVelopack = ({
       yield* Effect.asVoid(handle.unref);
     }, Effect.scoped);
 
-    // The install's folder, two above the binary's resources.
     const installed = Effect.fn("Updater.installedVelopack")(function* (
       executable: string,
     ) {
@@ -76,7 +68,7 @@ export const makeVelopack = ({
       return windowsInstallRoot(resources);
     });
 
-    // The package, under the name Velopack reads its id and version from.
+    // Velopack reads the id and version from the name.
     const packageFile = (version: string) =>
       `${windowsPackageId(flavor)}-${version}-full.nupkg`;
 
@@ -102,9 +94,7 @@ export const makeVelopack = ({
       return candidate;
     });
 
-    // The package moves to the install's packages folder, Velopack's
-    // place for it (copied, across volumes), since the staged copy is
-    // cleared as this returns.
+    // The staged copy is cleared as this returns.
     const swap = Effect.fn("Updater.swapVelopack")(function* (
       staged: string,
       root: string,
@@ -145,7 +135,7 @@ export const makeVelopack = ({
       );
     });
 
-    // Velopack's start of the app, as its shortcuts start it.
+    // As the shortcuts start it.
     const relaunch = (root: string, carried: Relaunched) =>
       startUpdateExe(root, ["start"], relaunchEnvVars(carried)).pipe(
         Effect.as<Ran>({ ok: true, output: "", cause: undefined }),

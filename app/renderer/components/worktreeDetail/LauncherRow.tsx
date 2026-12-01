@@ -1,5 +1,3 @@
-// The launch tools for the worktree (LauncherRowView), the keymap's
-// launch tools (⌘1..⌘9) included.
 import { useNavigate } from "@tanstack/react-router";
 import { selectSettingsTab } from "@/components/settings/settingsNav";
 import { LAUNCH_TAB } from "@shigomori/ui/views/settings/settingsSections.ts";
@@ -21,9 +19,7 @@ export function LauncherRow({ worktree }: { worktree: Worktree }) {
   const { toProjectPage } = useProjectNav();
   const keymap = useKeymap();
 
-  // The visible row is the single source of truth for the launch tools'
-  // order. The palette takes them for its highlighted worktree while it
-  // is up.
+  // The visible row is the single source of truth for the launch tools' order.
   const { paletteOpen } = useOverlays();
   useLaunchShortcuts(paletteOpen ? undefined : worktree, data?.entries);
   const held = useHeldModifiers(!paletteOpen);

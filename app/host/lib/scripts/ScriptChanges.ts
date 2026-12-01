@@ -1,7 +1,3 @@
-// Every script start and end, whoever ran it (a PTY run here, a script
-// an engine run started), for the root to tell every window and peer
-// (scripts:changed). Announced from the runs' own callbacks, so the
-// announcement is synchronous; one change waiting is all a burst needs.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -18,10 +18,6 @@ import { ProgressPanelView } from "@shigomori/ui/views/addProject/DialogPartsVie
 import { cloneProgressBar } from "@shigomori/ui/views/addProject/cloneProgress.ts";
 import { useNewCheckout } from "./useNewCheckout";
 
-// Clones a remote onto the scoped device and opens it as a project, or
-// stops on Cancel and leaves nothing behind.
-// Where the device's gh is signed in, its GitHub repositories are
-// listed under the input to pick from, narrowed by what is typed.
 // react-doctor-disable-next-line react-doctor/no-giant-component -- one form and its progress stage, with the parts that stand alone in DialogParts and useNewCheckout
 export function CloneForm({
   url,
@@ -30,7 +26,6 @@ export function CloneForm({
   setWorking,
   onClose,
 }: {
-  // Owned by the dialog, so a pasted URL is as good on the next device.
   url: string;
   setUrl: (value: string) => void;
   addToTerrier: boolean;
@@ -41,8 +36,7 @@ export function CloneForm({
   const cloneProject = useCloneProject();
   const [cloning, setCloning] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  // Held open while it clones. Undone on unmount too, or a view gone
-  // midway would leave the dialog held.
+  // Undone on unmount too, or a view gone midway would leave the dialog held.
   useEffect(() => {
     if (!cloning) return;
     setWorking(true);
@@ -50,19 +44,17 @@ export function CloneForm({
   }, [cloning, setWorking]);
   const { data: readiness } = useGithubCliReadiness();
   const { data: repos = [] } = useGithubRepos(readiness?.unavailable === null);
-  // A URL names its repository whole, so the list steps aside for it.
   const typed = url.trim();
   const matches = isCloneableRemote(typed)
     ? []
     : rankByScore(typed, repos, (repo) => repo);
-  // An `owner/repo` typed out leads the list unless the list holds it,
-  // so ↩ clones what was typed and not a longer name that matched it.
+  // Leads unless the list holds it, so ↩ clones what was typed and not a
+  // longer name that matched it.
   const typedRow =
     isGithubShorthand(typed) &&
     !repos.some((repo) => repo.toLowerCase() === typed.toLowerCase());
   const rows = typedRow ? [typed, ...matches] : matches;
   const [highlighted, setHighlighted] = useState("");
-  // What ↩ clones: the highlighted row, or what was typed.
   const source = rows.find((row) => row === highlighted) ?? url;
   const name = cloneFolderName(source);
   const checkout = useNewCheckout({
@@ -71,21 +63,16 @@ export function CloneForm({
     addToTerrier,
     onClose,
   });
-  // The repository as repo identity spells it (host/owner/repo): the
-  // credentials and scheme of a pasted URL are noise here.
   const repo = normalizeRemoteUrl(cloneUrlOf(source)) ?? source.trim();
   const progress = useCloneProgress(cloning ? checkout.parent : null, name);
 
   const cloneAndOpen = async () => {
     if (name === null) return;
     setCloning(true);
-    // useCloneProject surfaces the error via toast, and a cancel quietly.
-    // No try here: React Compiler bails on the early return one would
-    // need.
+    // No try here: React Compiler bails on the early return one would need.
     const project = await cloneProject
       .mutateAsync({
-        // A peer clones with its own credentials. Ones pasted in with
-        // the URL stay on this device, the rule pickCloneUrl keeps.
+        // A peer clones with its own credentials, so pasted ones stay here.
         url: scope.remote ? stripUrlCredentials(source) : source.trim(),
         parentDir: checkout.parent,
         name,
@@ -93,7 +80,6 @@ export function CloneForm({
       })
       .catch(() => null);
     if (project === null) {
-      // Back to the URL, still in the input, to fix it or the folder.
       setCloning(false);
       setCancelling(false);
       return;

@@ -15,10 +15,8 @@ import {
 } from "../schemas/index.ts";
 import { strict } from "../schemas/strict.ts";
 
-// The CLI's cross-device verbs, which need the account and the direct
-// sessions only the running app holds. Loopback only: its caller is a
-// local process of this user, which commands this machine without a
-// grant.
+// Loopback only: its caller is a local process of this user, which commands
+// this machine without a grant.
 
 // In the dialogs' order.
 const ControlDeviceBlockSchema = Schema.Literals([
@@ -26,8 +24,7 @@ const ControlDeviceBlockSchema = Schema.Literals([
   "not-sharing",
   "no-project",
   "no-grant",
-  // Up, but its answer to the ask was a refusal (a protocol mismatch),
-  // said in `refusal`.
+  // Up, but it refused the ask (a protocol mismatch), told in `refusal`.
   "refused",
 ]);
 
@@ -178,7 +175,6 @@ const ControlMirrorSchema = strict(
     localWorktreeId: Schema.String,
     localRoot: Schema.String,
     remoteRoot: Schema.String,
-    // Where the copy a stop removes is.
     copySide: CopySideSchema,
     paused: Schema.Boolean,
     status: Schema.String,
@@ -186,17 +182,14 @@ const ControlMirrorSchema = strict(
     git: Schema.optional(Schema.String),
     gitDetail: Schema.optional(Schema.String),
     conflicts: Schema.Natural,
-    // Why a stop would refuse (mirrorStopBlocker), off the last look at
-    // git rather than a fresh one. Absent when the mirror is in step.
+    // Off the last look at git, not a fresh one. Absent when in step.
     notInStep: Schema.optional(Schema.String),
   }),
 );
 export type ControlMirror = typeof ControlMirrorSchema.Type;
 
-// This device's switches on the account page: sharing with the
-// account's other devices, taking their commands, and keeping the app
-// running, which is null where the shell has no such switch (a Linux
-// host's service keeps it running).
+// keepReachable is null where the shell has no such switch (a Linux host's
+// service keeps it running).
 const ControlAccessSchema = strict(
   Schema.Struct({
     share: Schema.Boolean,
@@ -246,7 +239,6 @@ export const controlContract = defineContract(
       }),
     ),
   ),
-  // Streams progress, then the answer.
   view("send", ControlSendPayloadSchema, ControlTransferEventSchema, {
     gated: true,
   }),
@@ -254,7 +246,6 @@ export const controlContract = defineContract(
   view("bring", ControlBringPayloadSchema, ControlTransferEventSchema, {
     gated: true,
   }),
-  // Streams the clone's progress (a clone here only), then the answer.
   view("clone", ControlClonePayloadSchema, ControlCloneEventSchema, {
     gated: true,
   }),
@@ -281,16 +272,13 @@ export const controlContract = defineContract(
     strict(
       Schema.Struct({
         mirror: ControlMirrorSchema,
-        // Why the copy couldn't be removed.
         copyStayed: Schema.optional(Schema.String),
       }),
     ),
     { gated: true },
   ),
-  // A delete from the terminal: the worktree's mirror stops before its
-  // cleanup, and is told after how the delete ended (the engine's
-  // MirrorsOnDelete): whether git's step took its files, or that the
-  // delete stopped short of that step, so the mirror goes on.
+  // The mirror stops before a terminal delete's cleanup and goes on if the
+  // delete stops short of git's step.
   invoke("stopMirrorForDelete", strict(ControlMirrorTargetSchema), VoidSchema, {
     gated: true,
   }),
@@ -311,10 +299,8 @@ export const controlContract = defineContract(
     VoidSchema,
     { gated: true },
   ),
-  // A delete or a move from the terminal on Windows: what the app runs
-  // in the worktree, or without `worktreeId` in the whole project, lets
-  // go first (the engine's Holders), but for the app's terminal `spare`,
-  // the one the caller runs in (TERMINAL_ID_ENV).
+  // Windows: what the app runs in the worktree (or the whole project) lets
+  // go before a terminal delete or move, except the caller's own terminal.
   invoke(
     "releaseHolders",
     strict(
@@ -328,8 +314,8 @@ export const controlContract = defineContract(
     { gated: true },
   ),
   invoke("access", VoidSchema, ControlAccessSchema),
-  // The switches given, set. Command access is kept on the account's
-  // record, so it is refused signed out.
+  // Command access is kept on the account's record, so it is refused signed
+  // out.
   invoke(
     "setAccess",
     strict(

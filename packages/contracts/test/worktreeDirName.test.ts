@@ -1,4 +1,3 @@
-// The folder a branch's worktree is made in, the same on every OS.
 import assert from "node:assert/strict";
 import { it } from "vitest";
 import { sanitizeBranchForPath } from "../src/predicates/worktreeDirName.ts";

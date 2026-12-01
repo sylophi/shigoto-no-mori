@@ -1,11 +1,3 @@
-// A peer's worktree gone (its worktrees:removal): the mirrors into it
-// running here end, and the originals here whose copy was deleted on
-// its device while the two were in step go too, forced, since that
-// delete stood for both. Each goes only if it still holds what this
-// device read of it when the two were found in step (`expect`, checked
-// before its scripts stop and again right before its files go), and only
-// under the command switch, as the peer's own delete call here would be.
-// One that stays says why on its thread.
 import { hubContract } from "@shigomori/contracts/modules/hub";
 import { messageOf } from "@shigomori/engine/errorDocument";
 import * as Cause from "effect/Cause";
@@ -67,7 +59,6 @@ const deleteOriginals = (originals: readonly Taken[]) =>
     );
   });
 
-// Each removal on its own, so one waiting on a cleanup holds no other.
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const ledger = yield* MirrorLedger;

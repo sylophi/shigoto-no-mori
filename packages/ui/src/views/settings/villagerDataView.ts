@@ -1,13 +1,7 @@
 import type { VillagerDataStatus } from "@shigomori/contracts/schemas";
 import { assertNever } from "../../lib/utils.ts";
 
-// What the Village life row and the villager data control under it say
-// and offer (VillageLifeSetting.tsx, VillagerDataControl.tsx).
-
-// The Village life row opens once this window holds the villager data,
-// all of it. Its description always says what it is, and while locked,
-// what it needs. `status` is undefined while it loads, which locks the
-// row without pointing anywhere yet.
+// `status` is undefined while it loads, which locks the row.
 export function villageLifeRow(status: VillagerDataStatus | undefined): {
   locked: boolean;
   description: string;
@@ -28,10 +22,9 @@ const VILLAGE_LIFE =
   "Villagers come to life on worktrees named after them, with a little extra flair around the app. Purely cosmetic.";
 
 export interface VillagerDataView {
-  // Nothing before the first download: the button says it all.
   text?: string;
   action: "download" | "cancel" | "remove" | "retry";
-  // How far a running download is, 0 to 1.
+  // 0 to 1.
   progress?: number;
 }
 
@@ -63,7 +56,6 @@ export function villagerDataView(status: VillagerDataStatus): VillagerDataView {
   }
 }
 
-// "Sep 25", with the year when it isn't this one.
 function downloadedOn(iso: string, now = new Date()): string {
   const date = new Date(iso);
   return date.toLocaleDateString(undefined, {

@@ -16,14 +16,10 @@ export function WorktreeDetail() {
   const project = projects.find((p) => p.id === projectId);
   const renaming = useRenamingWorktree(deviceId, worktreeId);
 
-  // A worktree that vanishes from under its open page (a mirror stop
-  // removed the copy, a peer tore its transplant source down here, a
-  // terminal ran sm rm) leaves the page the way this page's own delete
-  // does, instead of stranding it on "not found". A page that opened on
-  // a missing worktree is not sent away, and a delete that already
-  // moved to a sibling is left alone.
+  // A vanished worktree leaves the page like its own delete does. A page that
+  // opened on a missing worktree stays, and a delete that already moved on is
+  // left alone.
   useEffect(() => {
-    // A rename from here is under way: its answer takes the page on.
     if (renaming) return;
     if (missing.deleted && !missing.isPending && !missing.isError) {
       nav.toFallback([worktreeId], true);
@@ -38,22 +34,18 @@ export function WorktreeDetail() {
   ]);
 
   useEffect(() => {
-    // Local-only page-open work, once per worktree page opened:
-    // refreshProject is a mutating invoke (an ungranted peer would
-    // refuse it, and push invalidation plus the sweep requests already
-    // keep a peer fresh).
+    // Local only: refreshProject is a mutating invoke an ungranted peer would
+    // refuse.
     if (remote) return;
     void api.run(api.git.refreshProject({ projectId }));
   }, [projectId, worktreeId, remote, api]);
 
   if (!worktree || !project) {
-    // Cold cache (e.g. a reload landing directly on this route): the
-    // lists haven't resolved yet, so absence doesn't mean missing.
+    // On a cold cache absence doesn't mean missing.
     if (missing.isPending || projectsPending) return null;
     if (renaming) return null;
-    // The worktrees query is silent on error because the sidebar owns
-    // that message, so without this branch a failed listing would read
-    // as a deleted worktree and offer no way back.
+    // The worktrees query is silent on error (the sidebar owns that message),
+    // so without this a failed listing would read as a deleted worktree.
     if (missing.isError) {
       return <WorktreeUnavailableView onRetry={() => void missing.refetch()} />;
     }

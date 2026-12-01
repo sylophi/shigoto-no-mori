@@ -35,7 +35,6 @@ interface ConfigureFormProps {
   initialConfig: ShigomoriConfig | null;
   resolvedDefaultBranch: string;
   leading?: ReactNode;
-  // Holds the other devices' tabs while there are edits to save.
   setUnsaved: (unsaved: boolean) => void;
 }
 
@@ -50,10 +49,8 @@ export function ConfigureForm({
   const api = useApi();
   const { data: runtime } = useRuntimeInfo();
   const home = runtime?.homedir ?? null;
-  // Which device's project file this form edits. `remote` gates what
-  // only means something here (revealing the folder opens THIS
-  // machine's file manager, the Settings link opens its launch tools),
-  // and the label names the peer where the copy would otherwise mislead.
+  // `remote` gates what only means something here: revealing the folder and
+  // the Settings link act on THIS machine.
   const { deviceId, remote } = useHostScope();
   const deviceLabel = useRemoteDeviceLabel(deviceId);
   const navigate = useNavigate();

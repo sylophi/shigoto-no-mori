@@ -1,11 +1,7 @@
 import type { CSSProperties } from "react";
 import { cn } from "../../lib/utils.ts";
 
-// The trimmings of a villager's birthday (BirthdayPartyView.tsx, and
-// PartyFaceView's confetti): bunting, confetti and balloons, drawn flat in
-// the families doubutsu remaps.
-// Every bit moves once or drifts slowly (keyframes in index.css), and
-// all of it holds still under reduced motion.
+// All of it holds still under reduced motion (keyframes in index.css).
 
 const PENNANT_COLORS = [
   "bg-rose-500",
@@ -14,9 +10,6 @@ const PENNANT_COLORS = [
   "bg-emerald-500",
 ];
 
-// A garland along the top edge: a string and a row of triangular
-// pennants hanging off it, dropping in left to right. `color` makes it
-// one villager's own.
 export function BuntingView({
   count = 24,
   color,
@@ -32,7 +25,6 @@ export function BuntingView({
       <span className="absolute inset-x-0 top-0 h-px bg-muted-foreground/30" />
       <span className="absolute inset-x-3 top-0 flex justify-between">
         {Array.from({ length: count }, (_, i) => {
-          // Every other pennant in their own color, with one.
           const own = color && i % 2 === 0 ? color : undefined;
           return (
             <span
@@ -50,9 +42,7 @@ export function BuntingView({
   );
 }
 
-// Confetti thrown up and out from a point, each bit on its own fixed
-// arc (no randomness, so every render draws the same): dx/dy where it
-// lands, spin how far it turns on the way.
+// Fixed arcs, no randomness, so every render draws the same.
 const BITS: { dx: number; dy: number; spin: number; delay: number }[] = [
   { dx: -22, dy: 38, spin: 200, delay: 0 },
   { dx: 14, dy: 46, spin: -160, delay: 40 },
@@ -68,7 +58,6 @@ const BITS: { dx: number; dy: number; spin: number; delay: number }[] = [
   { dx: 30, dy: 70, spin: -140, delay: 200 },
 ];
 
-// `burst` scales the throw, for a bigger party.
 export function ConfettiView({ burst = 1 }: { burst?: number }) {
   const bits =
     burst > 1
@@ -109,9 +98,6 @@ export function ConfettiView({ burst = 1 }: { burst?: number }) {
   );
 }
 
-// Balloons drifting up past the worktree page's header, one of them
-// carrying a present the way balloons float over an Animal Crossing
-// island.
 const BALLOONS = [
   { right: "6%", color: "fill-rose-400", delay: "0s", sway: "0s" },
   { right: "14%", color: "fill-sky-400", delay: "1.6s", sway: "0.7s" },
@@ -137,8 +123,7 @@ export function BalloonsView() {
           key={right}
           viewBox="0 0 20 44"
           style={{ right, animationDelay: `${delay}, ${sway}` }}
-          // Dimmed: they rise behind the header's text and controls,
-          // which have to stay readable over them.
+          // Dimmed so the header's text and controls stay readable over them.
           className="villager-balloon absolute bottom-0 h-14 w-6 opacity-40"
         >
           <path

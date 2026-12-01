@@ -1,10 +1,6 @@
-// Formats a millisecond timestamp as a coarse relative-time label
-// suitable for inline use ("12s ago", "3h ago"). Granularity is
-// deliberately low: seconds under a minute, then minutes, hours, days,
-// and past a fortnight weeks/months/years. A stale worktree reading
-// "8mo ago" says more at a glance than "247d ago". `now` is required
-// rather than defaulted: a label built from Date.now() at render
-// freezes at that render, so callers take it from useNow, which ticks.
+// Past a fortnight it goes to weeks, months, years: "8mo ago" says more than
+// "247d ago". `now` is required because a label built from Date.now() at render
+// freezes there.
 const DAY = 86_400;
 
 export function formatRelativeTime(ts: number, now: number): string {

@@ -1,8 +1,3 @@
-// A service module (../serviceModule.mts) reaches the filesystem, paths,
-// processes and the OS through Effect's platform services (FileSystem,
-// Path, effect/process), never `node:fs`, `node:child_process`,
-// `node:os` or `node:path` (EFFECT.md, section 7). Tests then stand in
-// for the platform with a layer.
 import { isServiceModule } from "../serviceModule.mts";
 import type { Node, Rule } from "../types.mts";
 

@@ -1,8 +1,5 @@
-// Reactive path shortener: measure how many monospace chars fit in the
-// element this hook's ref is attached to, then abbreviate the path to fit.
-// The element should have `min-w-0` (so flex doesn't force it to its
-// intrinsic content width) and `truncate` (as a final-floor fallback when
-// even the fully-abbreviated form doesn't fit).
+// The element needs `min-w-0` so flex doesn't force its content width,
+// and `truncate` for when even the shortest form doesn't fit.
 import { useEffect, useState } from "react";
 import { shownPath, shownShortPath } from "../lib/devicePaths.ts";
 
@@ -51,7 +48,6 @@ export function useShortPath(
 
   const whole = shownPath(path, home);
   const display = budget === null ? whole : shownShortPath(path, home, budget);
-  // Whether a segment was abbreviated to fit.
   const shortened = display !== whole;
   return [setEl, display, shortened] as const;
 }

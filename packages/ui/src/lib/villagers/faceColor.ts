@@ -1,10 +1,3 @@
-// A character's own color, read off their face, for their name plate
-// the way each villager's dialogue in Animal Crossing carries one:
-// Katrina's violet, Tom Nook's brown. The face's most present saturated
-// hue, set at a lightness white text reads on, or null for a face with
-// no clear color (K.K. Slider's white), which takes the plate's default.
-// Read once per face and kept for the window's life.
-
 const SIDE = 32;
 const BINS = 24;
 
@@ -31,8 +24,6 @@ async function read(face: string): Promise<string | null> {
   context.drawImage(image, 0, 0, SIDE, SIDE);
   const { data } = context.getImageData(0, 0, SIDE, SIDE);
 
-  // Each hue bin weighs its pixels by how saturated they are, and keeps
-  // a saturation sum to set the plate's.
   const bins = Array.from({ length: BINS }, () => ({
     weight: 0,
     hueX: 0,

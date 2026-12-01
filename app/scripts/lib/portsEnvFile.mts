@@ -1,18 +1,10 @@
-// Reads .env.ports, the dotenv file port-pool writes this worktree's
-// provisioned ports into (port-pool.config.json envFiles). Kept apart
-// from .env.local so that file holds only the account service config
-// and can be synced or mirrored between checkouts without dragging one
-// checkout's ports into another. Every dev server pins its port from
-// here (the renderer, the web client, both fake host flavors), and
-// scripts/dev-peer.mts and dev-device.mts find the renderer's through
-// it, so all of them read through this module.
+// Kept apart from .env.local so that file can be synced between checkouts
+// without dragging one checkout's ports into another.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { appRoot } from "./appRoot.mts";
 
-// The web client's and the two fake host flavors' ports when port-pool
-// provisioned none.
 const FALLBACK_PORTS = {
   WEB_PORT: 5190,
   FAKE_HOST_PORT: 5191,
@@ -22,8 +14,6 @@ const FALLBACK_PORTS = {
 type PortKey = "RENDERER_PORT" | keyof typeof FALLBACK_PORTS;
 
 // A real env var of the same name wins over the provisioned one.
-// Undefined when neither is set (port-pool not installed, or never run
-// in this checkout).
 function provisionedPort(key: PortKey): string | undefined {
   if (process.env[key]) return process.env[key];
   try {
@@ -39,14 +29,12 @@ export function rendererDevServerPort(): string | undefined {
   return provisionedPort("RENDERER_PORT");
 }
 
-// The renderer's dev server, where this worktree's port puts it.
 export function rendererDevServerUrl(): string | undefined {
   const port = rendererDevServerPort();
   return port === undefined ? undefined : `http://localhost:${port}`;
 }
 
-// Whether that server answers, which is whether a primary dev app
-// (`pnpm start`) is running in this worktree.
+// Whether a primary dev app (`pnpm start`) is running in this worktree.
 export function rendererDevServerAnswers(): Promise<boolean> {
   const url = rendererDevServerUrl();
   if (url === undefined) return Promise.resolve(false);

@@ -11,23 +11,16 @@ import {
   VersionSectionView,
 } from "@shigomori/ui/views/settings/VersionSectionView.tsx";
 
-// A device's Version section (VersionSectionView), talking to the
-// updater of the surrounding host scope: this window's own with no
-// provider mounted, a peer's over its direct session inside one.
 export function VersionSection({
   version,
   installed,
 }: {
   version: ReactNode;
-  // The same version as a string, which the changelog marks its
-  // releases against: this build's tag, a peer's reported version
-  // ("" before it reports one).
   installed: string;
 }) {
   const { canCommand } = useCommandAccess();
   const deviceLabel = useScopedDeviceLabel();
   const { state, check, isError, refetch } = useUpdater();
-  // Which changelog is open: what the staged update brings, or all of it.
   const [changelog, setChangelog] = useState<"news" | "all" | null>(null);
   const ready = state?.kind === "ready" ? state : null;
   return (
@@ -58,10 +51,8 @@ export function VersionSection({
   );
 }
 
-// Restarts the scoped device into its staged update. A remote restart
-// is the one action here that ends a session someone else may be
-// using, so it asks for a second click where the local one has the
-// busy dialog.
+// A remote restart ends a session someone else may be using, so it asks for a
+// second click.
 function RestartToUpdateButton({ version }: { version: string }) {
   const { remote } = useHostScope();
   const { canCommand } = useCommandAccess();

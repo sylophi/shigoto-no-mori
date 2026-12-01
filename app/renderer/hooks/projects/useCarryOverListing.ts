@@ -4,14 +4,7 @@ import { useHostScope } from "@/hooks/remote/useHostScope";
 import { type HostForestScope } from "@/hooks/remote/hostForestScope";
 import { queryKeysFor } from "@/lib/queryKeys";
 
-// One folder of a project, unioned across the primary and every
-// worktree on one device (host/lib/worktrees/carryOver.ts). Scope rule
-// as HostForestScope's: a peer's listing caches under its own
-// device id, and a device with no session never fetches. Shared by the
-// carry-over picker below and the leave-out preset's picker, which
-// fans it out to every device holding the repo (useRepoListing) and
-// asks for the mirror's verdict on folders (`ruleIgnored`, see
-// CarryOverListingPayloadSchema).
+// Unioned across the primary and every worktree on one device.
 export function carryOverListingQueryOptions(
   projectId: string,
   relative: string,
@@ -37,15 +30,13 @@ export function carryOverListingQueryOptions(
       );
     },
     enabled: api !== undefined && deviceId !== "",
-    // Each fetch walks every checkout's ignored tree on the host. Dampen
-    // the global refetch-on-focus so Cmd-Tabbing while the picker is open
-    // doesn't re-walk them, same as useWorktreeIncludeStatus.
+    // Each fetch walks every checkout's ignored tree, so Cmd-Tabbing while
+    // the picker is open shouldn't re-walk them.
     staleTime: 15_000,
     meta: { errorTitle: "Couldn't read folder" },
   });
 }
 
-// The carry-over picker's view of one folder on the scope's device.
 export function useCarryOverListing(projectId: string, relative: string) {
   return useQuery(
     carryOverListingQueryOptions(projectId, relative, useHostScope()),

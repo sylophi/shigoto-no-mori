@@ -19,21 +19,15 @@ import type { Project } from "@shigomori/contracts/schemas";
 
 interface ProjectMenuItemsProps {
   project: Project;
-  // The two-step remove confirm, owned by the menu's host so it can be
-  // reset the moment the menu closes (see useProjectMenuRemoveArm).
   removeArm: ProjectMenuRemoveArm;
 }
 
 export type ProjectMenuRemoveArm = ReturnType<typeof useConfirmTwiceKeyed>;
 
-// Two-step confirm so accidentally landing on a remove doesn't drop the
-// project. The menu stays open while armed, and a second click within
-// the timeout fires the actual remove. The host wires `onOpenChange` to its menu
-// root so a leftover arm is cleared the instant the menu closes. The
-// popup's own unmount comes only after its exit animation, and a reopen
-// inside that window would otherwise find the item still armed. Keyed,
-// so a menu listing several removes (the header's per-device submenu)
-// holds one arm between them and can never have two half-confirmed.
+// The host clears the arm the instant the menu closes: the popup unmounts only
+// after its exit animation, and a reopen inside it would find the item still
+// armed. Keyed, so a menu with several removes holds one arm and never two
+// half-confirmed.
 export function useProjectMenuRemoveArm() {
   const removeArm = useConfirmTwiceKeyed(CONFIRM_QUICK_MS);
   const onOpenChange = (open: boolean) => {
@@ -42,9 +36,8 @@ export function useProjectMenuRemoveArm() {
   return { removeArm, onOpenChange };
 }
 
-// The create pair that leads the list. Its own component so a header
-// spanning devices can mount it under the device its `+` creates on
-// while the rest of the list stays with the device the menu opened for.
+// Its own component, so a header spanning devices can mount it under the device
+// its + creates on.
 export function ProjectCreateMenuItems({ project }: { project: Project }) {
   const {
     quickCreate,
@@ -68,9 +61,6 @@ export function ProjectCreateMenuItems({ project }: { project: Project }) {
   );
 }
 
-// The project pages, behind the create pair. Each leads to a page with
-// a device tab bar of its own (ProjectDevicePage), so the device the
-// menu opened for is only where that page starts.
 export function ProjectPageMenuItems({ project }: { project: Project }) {
   const { toProjectPage } = useProjectNav();
   if (project.pathExists === false) return null;
@@ -93,10 +83,6 @@ export function ProjectPageMenuItems({ project }: { project: Project }) {
   );
 }
 
-// The removes that close the list, under the scope of the device they
-// remove from. Plain, it reads "Unregister", or with `deleteFiles` "Delete
-// from disk". Given a `device` it is that device's row in a header's
-// submenu: named for the device and keyed by it in the shared arm.
 export function ProjectRemoveMenuItem({
   project,
   removeArm,
@@ -107,8 +93,6 @@ export function ProjectRemoveMenuItem({
   deleteFiles?: boolean;
 }) {
   const armKey = `${deleteFiles ? "delete:" : ""}${device?.id ?? ""}`;
-  // The row is the device, so it leads with the device's glyph, like
-  // every other list that names one.
   const deviceRow = device && (
     <DeviceMenuRowView icon={device.icon} label={device.label} />
   );

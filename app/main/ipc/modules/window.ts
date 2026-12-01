@@ -16,10 +16,6 @@ import {
 import { host, hostAddress } from "../../hostProcess";
 
 export const windowHandlers: Handlers<typeof windowContract, HandlerContext> = {
-  // Track the renderer's applied theme (including unsaved previews) so
-  // the native appearance follows the in-app one rather than the OS's.
-  // Nothing is persisted here. The saved value lands through the
-  // clientConfig module instead.
   previewTheme: ({ theme }) => {
     applyThemeSource(theme);
   },
@@ -32,8 +28,6 @@ export const windowHandlers: Handlers<typeof windowContract, HandlerContext> = {
     showNotification(input);
   },
 
-  // Where the window reaches its host, asked again on every redial
-  // (shared/remote/hostLink.ts), so a host that came back elsewhere is found.
   hostAddress: () => hostAddress(),
 
   open: ({ route }) => {

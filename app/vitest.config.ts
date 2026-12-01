@@ -1,23 +1,15 @@
-// The proofs in test/ (test/README.md). They spawn real git and the
-// real sm and file-sync binaries, open real sockets, and some bind fixed
-// ports, so they run one file at a time, each in a process of its own.
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
 import { isolateGit } from "../test/gitIsolation";
 import { ownTestTemp } from "../test/testTemp.mts";
 import { dedupe } from "./vite.dedupe";
 
-// Before any proof's process forks, so none inherits a way into this
-// repository (../test/gitIsolation.ts), and every one leaves its temp files
-// in the run's folder (../test/testTemp.mts).
 isolateGit();
 ownTestTemp("app");
 
 const dir = (name: string) => join(import.meta.dirname, name);
 
 export default defineConfig({
-  // The tsconfig path aliases. Vite resolves extensionless specifiers
-  // and bare JSON imports on its own.
   resolve: {
     dedupe,
     alias: {
@@ -29,10 +21,11 @@ export default defineConfig({
   test: {
     include: ["test/*.mts"],
     setupFiles: ["../test/testProcesses.setup.mts", "test/lib/hostSetup.mts"],
+    // Tests spawn real binaries and bind fixed ports, so isolate one file per
+    // fork.
     pool: "forks",
     fileParallelism: false,
-    // A check can build sm from a cold Go cache, or drive a whole
-    // mirror cycle.
+    // Cold Go builds and full mirror cycles can take minutes.
     testTimeout: 5 * 60_000,
     hookTimeout: 5 * 60_000,
   },

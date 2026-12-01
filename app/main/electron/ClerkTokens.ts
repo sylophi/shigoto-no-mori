@@ -1,12 +1,5 @@
-// The Clerk bridge's session tokens, kept in userData and encrypted at
-// rest with safeStorage. The file and its values are in the format of
-// the Clerk SDK's electron-store adapter, as a 2.x install's are, so its
-// sign-in carries over: one JSON object, tab-indented, each value `enc:`
-// and the base64 ciphertext. On Linux a value is `raw:` and the token,
-// in a file only its owner can read, for the reason account.ts gives.
-// The dev launchers clone a sign-in by copying the file
-// (scripts/lib/devProfile.mts). When the OS offers no encryption a token
-// is not persisted, and the user signs in again on the next launch.
+// Persists Clerk tokens in Clerk SDK's electron-store JSON format
+// (tab-indented, enc:/raw: prefixes).
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -32,8 +25,6 @@ type Cipher = {
   ) => Promise<{ value: string; shouldReEncrypt: boolean }>;
 };
 
-// Electron's async safeStorage when it reports itself available (a
-// signed build), else the synchronous one, else none.
 async function resolveCipher(): Promise<Cipher | null> {
   try {
     if (await safeStorage.isAsyncEncryptionAvailable()) {
@@ -89,15 +80,8 @@ const refused = (method: string, cause?: unknown) =>
     cause,
   });
 
-// A string store over the one JSON file, read once: main is its only
-// writer. Writes take turns, and each replaces the file through a
-// rename, so a crash mid-write leaves the previous one. A change is
-// made on a copy of the entries, which become it only once the file
-// holds it, so a failed write leaves them as the file has them and a
-// retry writes again. A file that is there but cannot be read or
-// parsed is never written over: its entries may still be recoverable,
-// so the store reads empty and refuses writes, and the user signs in
-// again for this session.
+// Refuses writes if an existing file cannot be parsed, preserving potentially
+// recoverable tokens.
 const jsonFileStore = Effect.fnUntraced(function* (file: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -115,7 +99,6 @@ const jsonFileStore = Effect.fnUntraced(function* (file: string) {
     );
   }
   const writable = Option.isSome(loaded);
-  // Values that are not strings are kept as they were found.
   let entries = new Map(Object.entries(Option.getOrElse(loaded, () => ({}))));
   const write = (method: string, next: Map<string, unknown>) =>
     writable
@@ -176,13 +159,10 @@ const jsonFileStore = Effect.fnUntraced(function* (file: string) {
 
 const make = Effect.fnUntraced(function* (file: string) {
   const store = yield* jsonFileStore(file);
-  // Each key operation runs whole before the next starts: a read's
-  // re-encryption lands before a later removal or replacement, never
-  // after it.
+  // Serializes operations so a read's re-encryption cannot race a later removal
+  // or write.
   const gate = yield* Semaphore.make(1);
-  // Kept once one resolves. None is asked again next time, since a
-  // keyring can come up after launch. Concurrent first calls share one
-  // probe.
+  // Cache only a non-null cipher so we re-probe if a keyring unlocks later.
   const resolved = yield* Ref.make<Cipher | null>(null);
   const probing = yield* Semaphore.make(1);
   const getCipher = probing.withPermits(1)(

@@ -2,13 +2,6 @@ import type { ReactNode } from "react";
 import { cn } from "../../lib/utils.ts";
 import type { VillagerLine } from "../../lib/villagerVoice.ts";
 
-// How a villager shows on a product surface (DESIGN.md, "Village life:
-// rarity"). The face is the same for every character. A rarity shows
-// in how their news arrives instead (components/villagers).
-
-// A line in a villager's voice (lib/villagerVoice.ts): the message as
-// written, then the catchphrase, set a step quieter so the news still
-// reads first. Inline, so it sits in a toast title or a sentence.
 export function VillagerSaysView({ line }: { line: VillagerLine }) {
   return (
     <>
@@ -20,12 +13,8 @@ export function VillagerSaysView({ line }: { line: VillagerLine }) {
   );
 }
 
-// The speaker's face (a data URL) on a soft round tint, so a near-white
-// villager (Bianca, Rolf) keeps an edge on a white or dark surface.
-// `tint={false}` leaves the face bare, for a glyph-sized face in a line
-// of bare icons on a colored surface (an inbox row), where the tint
-// reads as a smudge. `badge` sits on the bottom corner, which the faces
-// leave empty. Size it with `className` (a size-* utility).
+// The tint keeps a near-white villager (Bianca, Rolf) an edge on a white or
+// dark surface. On a colored surface it reads as a smudge, so `tint={false}`.
 export function VillagerFaceView({
   face,
   tint = true,

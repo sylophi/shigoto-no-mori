@@ -1,6 +1,3 @@
-// The worktree's remote-sync moves (WorktreeSyncPill binds them): a
-// move held while something else runs, and the pick between two
-// histories that split.
 import { ArrowDown, ArrowUp, Ellipsis, GitMerge } from "lucide-react";
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import {
@@ -16,7 +13,6 @@ import {
   SyncActionButtonView,
 } from "./SyncActionButtonView.tsx";
 
-// A move that waits on something else (worktreeSyncView's `held`).
 export function HeldSyncView({
   held,
   compact,
@@ -41,8 +37,6 @@ export function HeldSyncView({
 
 type SideMove = { armed: boolean; pending: boolean; onClick: () => void };
 
-// The merge `git pull` would make, stopped on its conflicts for the
-// Changes tab to settle: PickSideView's lead when the merge conflicts.
 export function MergeUpstreamView({
   behind,
   busy,
@@ -70,10 +64,6 @@ export function MergeUpstreamView({
   );
 }
 
-// History has split from the remote. The lead move takes both sides
-// (pull and push where they merge cleanly, otherwise MergeUpstreamView),
-// or one side wins: "overwrite the remote" (force-push) or
-// "overwrite local" (reset hard), both behind a two-step confirm.
 export function PickSideView({
   ahead,
   behind,
@@ -88,26 +78,20 @@ export function PickSideView({
   ahead: number;
   behind: number;
   compact: boolean;
-  // A move in the pill is under way.
   busy: boolean;
   lead: ReactNode;
-  // Each a two-step confirm: armed by the first click.
+  // Two-step: armed by the first click.
   pushForce: SideMove;
   overwrite: SideMove;
-  // Stops whichever of them runs.
   onCancel?: () => void;
-  // Closing the menu disarms both, so a reopen never finds one a click
-  // away from firing.
+  // Closing the menu disarms both, so a reopen never finds one a click away
+  // from firing.
   onDisarm: () => void;
 }) {
-  // Narrow, the overwrites wait in a menu behind the lead move, each still
-  // confirmed with a second click.
   if (compact) {
     return (
       <span className="inline-flex shrink-0 items-center gap-0.5 self-center text-xs">
         {lead}
-        {/* Closing the menu disarms both, so a reopen never finds one
-            a click away from firing. */}
         <DropdownMenu
           onOpenChange={(open) => {
             if (!open) onDisarm();
@@ -155,8 +139,8 @@ export function PickSideView({
   return (
     <span className="inline-flex shrink-0 items-center gap-1 self-center text-xs">
       {lead}
-      {/* On the label, not the row: each button has its own tip, and
-          two tooltips would stack. */}
+      {/* On the label, not the row: each button has its own tip, and two
+          tooltips would stack. */}
       <SimpleTooltip
         tip={`History has split: ${ahead} local, ${behind} remote. Pick which side wins.`}
       >

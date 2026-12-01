@@ -1,9 +1,5 @@
-// A one-time Clerk sign-in for the dev account, with no one at it: an
-// access token from a refresh token kept for the dev Clerk instance
-// (.env.local's), outside the repo and readable by you alone, which the
-// account service (Colibrii) trades for a sign-in token a page redeems.
-// You approve that refresh token once, on the first run, which shows
-// its own link and code and waits. Clerk turns each refresh token over
+// A one-time Clerk sign-in for the dev account with no one at it, from a
+// refresh token kept outside the repo. Clerk turns each refresh token over
 // as it is used, so one run at a time does it (a lock beside it).
 import {
   mkdirSync,
@@ -30,8 +26,7 @@ if (publishableKey === "" || clientId === "" || hubUrl === "") {
     ".env.local names no dev Clerk instance, OAuth client and hub to sign in with.",
   );
 }
-// The key's second half is the instance's Frontend API host, base64'd
-// and ended with a `$`.
+// The key's second half is the Frontend API host, base64'd and ended with `$`.
 const clerkHost = Buffer.from(publishableKey.split("_")[2] ?? "", "base64")
   .toString()
   .replace(/\$$/, "");
@@ -67,7 +62,6 @@ const endpoints = async () => {
   };
 };
 
-// The person approves this script's own code, once.
 async function firstGrant(token: string, device: string) {
   const code = await postForm(device, {
     client_id: clientId,
@@ -98,8 +92,6 @@ async function firstGrant(token: string, device: string) {
   }
 }
 
-// The store turned over to its next refresh token, and the access
-// token that came with it, one run at a time.
 async function accessToken(): Promise<string> {
   mkdirSync(storeDir, { recursive: true, mode: 0o700 });
   for (;;) {

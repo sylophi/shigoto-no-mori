@@ -21,7 +21,6 @@ export function WorktreeLocation() {
   );
 }
 
-// The layout form of whichever device the surrounding scope names.
 function LocationBody({ project }: { project: Project }) {
   const projectId = project.id;
   const device = useDeviceLayout();

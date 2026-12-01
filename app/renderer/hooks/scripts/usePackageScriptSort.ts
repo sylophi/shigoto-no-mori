@@ -21,7 +21,6 @@ function usePackageScriptSort(projectId: string) {
   const { api, keys } = useHostScope();
   return useQuery<PackageScriptSortMode>({
     queryKey: keys.packageScriptSort(projectId),
-    // This page shows the manual order, so it can be told it.
     queryFn: ({ signal }) =>
       api.run(api.packageScripts.getSort({ projectId, knowsManual: true }), {
         signal,
@@ -44,8 +43,6 @@ export function useSetPackageScriptSort(projectId: string) {
 
 const NO_ORDER: readonly string[] = [];
 
-// The stored "manual" order, read only while the sort is manual: the
-// list reads it for nothing else.
 function usePackageScriptOrder(
   projectId: string,
   sortMode: PackageScriptSortMode,
@@ -63,9 +60,6 @@ function usePackageScriptOrder(
   });
 }
 
-// A worktree's scripts in the project's chosen order: the
-// one order the Scripts section, the launch row and the ⌘K palette all
-// list them in. Empty while `pkg` is still being read, or absent.
 export function useSortedPackageScripts(
   projectId: string,
   pkg: PackageScriptsResult | null | undefined,
@@ -78,10 +72,8 @@ export function useSortedPackageScripts(
   return { sortMode, sorted };
 }
 
-// Takes one worktree's scripts in their arranged order. That is also the
-// optimistic value, which orders this worktree's list exactly as the
-// host's merged order will. The refetch once the write settles brings
-// in the names only other branches have.
+// The arranged order is also the optimistic value. The refetch once the
+// write settles brings in names only other branches have.
 export function useSetPackageScriptOrder(projectId: string) {
   const { api, keys } = useHostScope();
   return useOptimisticPreference<string[]>(
@@ -93,12 +85,9 @@ export function useSetPackageScriptOrder(projectId: string) {
   );
 }
 
-// Puts one script on the launch row or takes it off. The picks ride
-// every worktree's listing, so the optimistic value goes into each of
-// the project's cached listings, and the refetch once the last write
-// settles has the host's say (and undoes a failed write). Only the last:
-// a refetch while another toggle is in flight would read the host from
-// before it and drop that toggle's pin until it settles.
+// The picks ride every worktree's listing, so the optimistic value goes into
+// each cached listing. Only the last write refetches: a refetch while another
+// toggle is in flight would drop that toggle's pin until it settles.
 export function useSetLaunchRowScript(projectId: string) {
   const { api, keys } = useHostScope();
   const queryClient = useQueryClient();
@@ -128,7 +117,6 @@ export function useSetLaunchRowScript(projectId: string) {
         },
       );
     },
-    // This mutation still counts as pending while it settles.
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey }) > 1) return;
       return queryClient.invalidateQueries({ queryKey });

@@ -1,6 +1,3 @@
-// sm projects <list|icon|add|clone|unregister|delete|relocate|config>: the
-// registered projects, terrier's included (and written through to it),
-// and each one's settings. clone is a cross-device verb (transfer.ts).
 import { basename } from "node:path";
 import {
   keyDescriptions,
@@ -41,9 +38,7 @@ import { configVerbs, type Settings } from "./config.ts";
 import { carryOverVerb } from "./configLists.ts";
 import { cloneProject } from "./transfer.ts";
 
-// A worktree's cleanup script that stopped a project's delete, in its
-// own words without rm's way past it (--skip-cleanup), which delete
-// doesn't take.
+// Without rm's way past it (--skip-cleanup), which delete doesn't take.
 class DeleteStopped extends Schema.TaggedError<DeleteStopped>()(
   "DeleteStopped",
   { failed: Worktrees.CleanupFailed },
@@ -72,7 +67,6 @@ const list = Command.make(
       }
       const projects = yield* registry.listed;
       if (projects.length === 0) return yield* note("No projects registered.");
-      // The VIA column only once something goes in it.
       const via = projects.some((project) => project.source !== undefined);
       yield* out(
         renderTable(
@@ -116,7 +110,6 @@ const icon = Command.make(
     }),
 );
 
-// A project's settings, by the flags that name it.
 const settingsFor = (flags: Parameters<typeof resolveProject>[0]) =>
   Effect.gen(function* () {
     const project = yield* resolveProject(flags);
@@ -128,25 +121,21 @@ const settingsFor = (flags: Parameters<typeof resolveProject>[0]) =>
     return { settings, project };
   });
 
-// The shorthand flags that set the scripts and the default branch:
-// before any verb, and not together with one.
+// Before any verb, and not together with one.
 const shorthandFlags = {
   setup: Flag.String("setup").pipe(Flag.optional),
   teardown: Flag.String("teardown").pipe(Flag.optional),
   defaultBranch: Flag.String("default-branch").pipe(Flag.optional),
 };
 
-// A script flag as the patch takes it: none untouched, an empty one
-// cleared.
+// None leaves a script untouched, an empty one clears it.
 const script = (flag: Option.Option<string>) =>
   Option.match(flag, {
     onNone: () => ({}),
     onSome: (value) => ({ value: value === "" ? null : value }),
   });
 
-// The project settings' parent. -p and --project-id go before or after
-// the verb. With no verb it prints the settings as stored, or with the
-// flags sets them.
+// -p and --project-id go before or after the verb.
 const settingsOf = Command.make("config", shorthandFlags, (input) =>
   Effect.gen(function* () {
     // The shared flags reach the parent's handler too, untyped there.
@@ -173,7 +162,6 @@ const settingsOf = Command.make("config", shorthandFlags, (input) =>
           "--default-branch can't be empty: it's required, so set a ref instead of clearing it.",
       });
     }
-    // In one commit.
     const setup = script(input.setup);
     const teardown = script(input.teardown);
     yield* config.patchProject(Config.projectScope(project), {
@@ -204,13 +192,11 @@ const yesFlag = Flag.Boolean("yes").pipe(
   Flag.withDefault(false),
 );
 
-// The line a person reads for a project just added.
 const announce = (project: Registry.RegisteredProject) =>
   Effect.flatMap(Effect.service(Output), ({ stdoutColor }) =>
     out(styles(stdoutColor).green(`added ${project.name} (${project.path})`)),
   );
 
-// A person's yes to adding the repos found under `root`.
 const confirmAll = (root: string, found: Projects.Found) =>
   Effect.gen(function* () {
     const { repos, known } = found;
@@ -232,7 +218,6 @@ const confirmAll = (root: string, found: Projects.Found) =>
     }
   });
 
-// Every repo under `root` that isn't a project yet.
 const addAll = (root: string, yes: boolean, terrier: boolean | undefined) =>
   Effect.gen(function* () {
     const projects = yield* Projects.Projects;
@@ -289,8 +274,6 @@ const unregisterArgs = {
   yes: yesFlag,
 };
 
-// The project the verb names, once confirmed: the question is asked of
-// what removing it would leave.
 const confirmedProject = (
   input: Command.Command.Config.Infer<typeof unregisterArgs>,
   verb: string,
@@ -369,7 +352,6 @@ const deleteProject = Command.make("delete", unregisterArgs, (input) =>
           Effect.fail(new DeleteStopped({ failed })),
         ),
       );
-    // A shell left standing in the deleted folder is told where to go.
     const hint = cdHintFor(
       project.path,
       (yield* Path.Path).dirname(project.path),
@@ -388,8 +370,6 @@ const deleteProject = Command.make("delete", unregisterArgs, (input) =>
   }),
 ).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
 
-// For a repo moved or renamed by hand: the last positional is where it
-// is now, the project before it.
 const relocate = Command.make(
   "relocate",
   {
@@ -417,8 +397,8 @@ const relocate = Command.make(
           project,
           destination,
         );
-      // A relocate asked again won't move them, since the project is
-      // already where it went.
+      // A repeated relocate won't move them, since the project is already where
+      // it went.
       const warning = styles(stderrColor).yellow("warning:");
       yield* Effect.forEach(
         stayed,

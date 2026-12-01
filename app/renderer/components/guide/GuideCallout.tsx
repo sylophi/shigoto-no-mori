@@ -13,8 +13,6 @@ import {
 } from "@/lib/guideTarget";
 import { useWindowRoot } from "@/lib/themeRoot";
 
-// The element the guide points at, which its shell marks in the page
-// (main/core/guide/Guide.ts).
 const TARGET = `[${GUIDE_TARGET}]`;
 
 // The sentence's widest (the view's max-w-72), its room from the
@@ -54,11 +52,6 @@ const samePlace = (a: GuideCalloutPlace | null, b: GuideCalloutPlace | null) =>
     a.top === b.top &&
     a.bottom === b.bottom);
 
-// The ring and sentence over what the guide points at, following it as
-// the page scrolls, resizes or changes under it (measured at most once a
-// frame), and gone while it is off the page. A re-render that replaces
-// the target's element takes the shell's mark with it, so the control
-// it was is found again and marked (lib/guideTarget.ts).
 export function GuideCallout() {
   const point = useGuide()?.point ?? null;
   const root = useWindowRoot();
@@ -70,7 +63,6 @@ export function GuideCallout() {
       return;
     }
     let frame = 0;
-    // What it last followed, and where.
     let followed: { key: string; at: Point } | null = null;
     const resized = new ResizeObserver(() => measure());
     const measure = () => {

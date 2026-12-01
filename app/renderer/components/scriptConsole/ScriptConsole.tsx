@@ -17,10 +17,6 @@ import type { Worktree } from "@shigomori/contracts/schemas";
 import { ScriptConsoleView } from "@shigomori/ui/views/scriptConsole/ScriptConsoleView.tsx";
 import { useOutside } from "@shigomori/ui/outside.tsx";
 
-// A script's console in the drawer, on whichever device the scope
-// names: its run-a-slot state, and the run's output in a terminal. The
-// output is the run's log in the scoped device's store, replayed and
-// then followed. The terminal sizes itself and tells the run's PTY.
 export function ScriptConsole({
   worktree,
   slot,
@@ -71,8 +67,8 @@ export function ScriptConsole({
           // A script runs in POSIX sh on every OS.
           syntax="posix"
           live={state.status === "running" && state.interactive}
-          // A run with no PTY (a create's setup, an rm's teardown) writes
-          // to a file.
+          // A run with no PTY (a create's setup, an rm's teardown) writes to a
+          // file.
           lineFeedsReturn={!state.interactive}
           fontSize={clientConfig?.terminalFontSize}
           onInput={(data) => scriptRuns.write(key, data)}

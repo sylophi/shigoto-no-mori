@@ -1,54 +1,3 @@
-// Durable proof for the host's worktree removals (host/lib/Worktrees.ts,
-// worktrees/removing.ts) over REAL git repositories, the engine's
-// removal and a REAL login shell in each terminal.
-//
-// Asserts:
-//   - a stack's removal takes exactly the worktrees the engine's plan
-//     named, each one's scripts stopped before its teardown ran, under
-//     the tombstone,
-//   - a worktree its script dirtied as it stopped is refused, after the
-//     stop and before any teardown,
-//   - a refusal at the plan stops nothing and leaves no marks,
-//   - a setup script stopped from the app leaves nothing running in its
-//     worktree, what it left in the background included, and the
-//     worktree goes,
-//   - deleting a mirrored worktree pauses its mirror before its cleanup,
-//     then ends the mirror and deletes the copy on its device,
-//     expecting what that device read of it when the two were in step,
-//     its branch at the same commit, whatever git last said,
-//   - one not in step with its copy (paused, the copy's device away,
-//     the copy's branch at another commit, a file changed on both
-//     sides, the copy unread) goes alone, its mirror ended and its copy
-//     kept,
-//   - a delete refused at its checks leaves the mirror running, and one
-//     whose cleanup fails resumes it, so its retry takes both sides,
-//   - a copy whose delete fails or is refused on its device stays, and
-//     is never asked again,
-//   - a delete from the terminal stops the mirror through the app
-//     before its cleanup, and the copy goes after, or the mirror goes
-//     on when the delete stopped short,
-//   - a worktree whose mirror doesn't pause is kept, and a copy found
-//     gone before its device says both sides went still takes the
-//     original,
-//   - only a copy's delete of both sides takes the original (not a
-//     move's teardown or a nuke's removal there, nor a delete the
-//     original's device asked for, nor an older build's word for both
-//     sides), and the original that stays says why on its thread,
-//   - an original taken so goes only if it still holds what its device
-//     read of it, HEAD on its branch, checked before its scripts stop
-//     or its cleanup runs,
-//   - a stop's delete of the copy expects the branch and the tip the
-//     two agreed on, and a copy goes only if HEAD is still there,
-//     whatever is uncommitted, while a forced one expects a worktree a
-//     mirror landed, and no other goes,
-//   - a copy's delete of both sides arriving as the peer's push takes
-//     the original only with control from other devices on,
-//   - a copy's delete takes both sides only of a mirror its peer runs
-//     with the files settled before and after the original's device
-//     read it and the branch at the same commit on both, and not of a
-//     primary's, expecting what that device read of it.
-//
-// Run: pnpm test worktree-removals.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "@shigomori/engine/canonicalPath";
@@ -108,8 +57,8 @@ import {
   scriptAlive,
 } from "../../test/testProcesses.mts";
 
-// The host's git runs in this process: a commit hook's GIT_* would point
-// it at the repository being committed.
+// The host's git runs in this process: a commit hook's GIT_* would point it
+// at the repository being committed.
 scrubProcessGitEnv();
 const { track, teardown } = makeTracker();
 const git = sandboxGit();
@@ -131,7 +80,6 @@ const here: HandlerContext = {
   connection: new AbortController().signal,
 };
 
-// A repo on main, its one commit pushed to a bare origin, registered.
 const repoAt = async (name: string) => {
   const repo = join(root, name);
   const origin = join(root, `${name}.git`);
@@ -163,13 +111,10 @@ const create = async (
     )
   ).worktree;
 
-// A script that records its pid and runs until stopped, the way a dev
-// server holds its worktree, running `onStop` in it as it goes: on its
-// way out, which a stop reaches on every OS (Windows sends no SIGTERM).
-// zsh skips its EXIT trap when a signal ends it, so SIGTERM and SIGHUP
-// exit instead. It waits in one long sleep: a Ctrl+C typed while Git
-// Bash starts a child reaches the shell but not the child, which it
-// then waits on.
+// `onStop` runs on the way out, which a stop reaches on every OS (Windows
+// sends no SIGTERM). zsh skips its EXIT trap when a signal ends it, so
+// SIGTERM and SIGHUP exit instead. One long sleep: a Ctrl+C typed while Git
+// Bash starts a child reaches the shell but not the child.
 const runIn = (
   project: Project,
   worktree: Worktree,
@@ -206,10 +151,8 @@ const pr = (number: number, head: string, base: string, state: string) =>
     isCrossRepository: false,
   });
 
-// gh answers from the files the stack below writes: a branch's PRs, the
-// project's list (the host's PR map reads it with its own fields, and is
-// told bear is still open, so a pick of the host's own takes fox alone),
-// a PR's head.
+// The project's list tells the host bear is still open, so a pick of the
+// host's own takes fox alone.
 let answers: string;
 beforeAll(() => {
   answers = join(root, "gh");
@@ -236,11 +179,8 @@ const marks = async () =>
   (await runHost(Effect.flatMap(Scripts.Scripts, (scripts) => scripts.busy)))
     .inflightDeletes;
 
-// A stack in a project of its own: bear (#4) merged into main and fox
-// (#5) into bear, each worktree running a script that `onStop` runs in
-// as it is stopped, and a teardown that notes in `teardowns` whether
-// that script still ran, then runs `teardown` (`$n` its worktree's
-// name).
+// The teardown notes in `teardowns` whether the script still ran (`$n` its
+// worktree's name).
 const stackOf = async (
   name: string,
   options: {
@@ -401,15 +341,11 @@ it("a setup script stopped from the app leaves nothing running in its worktree, 
   assert.equal(existsSync(worktree.path), false);
 });
 
-// What a worktree on the peer holds as its source link answers it: a
-// tip, and the tree of a capture when it isn't clean. Null: the link
-// fails, as a device that can't read it does.
+// Null: the link fails, as a device that can't read it does.
 type Held = { readonly tip: string; readonly tree?: string } | null;
 
 const PEER_TIP = "0123456789abcdef0123456789abcdef01234567";
 
-// The peer's end of sync:openSource's link, answering each ask as
-// `held()` says then.
 const sourceLink = (held: () => Held) => ({
   open: () =>
     held() === null
@@ -455,14 +391,11 @@ const sourceLink = (held: () => Held) => ({
   }),
 });
 
-// What a worktree holds as a delete's expect: its branch at its tip, and
-// nothing uncommitted.
 const holding = (worktree: Worktree) => ({
   branch: worktree.branch,
   branchTip: git(worktree.path, "rev-parse", "HEAD").trim(),
 });
 
-// The other device's delete of the worktree, held to `expects`.
 const takeCopy = (project: Project, worktree: Worktree, expects: CopyExpects) =>
   runHost(
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
@@ -482,15 +415,8 @@ const takeCopy = (project: Project, worktree: Worktree, expects: CopyExpects) =>
     () => "refused",
   );
 
-// A worktree fox mirrored to a peer's copy, in step unless `session`
-// or `copy` say otherwise, against a recording daemon and a peer whose
-// copy holds `copy` (fox's tip by default) and whose copy's delete
-// `deleteCopy` answers. Git's last word on the pair is "not checked
-// yet", which a delete's look doesn't go by.
-// `calls` says, in order, what the mirror was asked and whether fox's
-// folder was still there, `deletes` what each delete of the copy
-// expected, and `noted` what fox's thread was told. With `agreed`, git
-// reads as in step, the copy there.
+// Git's last word on the pair is "not checked yet", which a delete's look
+// doesn't go by. With `agreed`, git reads as in step.
 const decodeDelete = Schema.decodeUnknownSync(DeleteWorktreePayloadSchema);
 
 const mirroredFox = async (
@@ -571,7 +497,6 @@ const mirroredFox = async (
   );
   const link = sourceLink(() => held);
   standInPeers({
-    // Its worktrees list without the copy, which a look then finds gone.
     invoke: (_, channel, input) =>
       channel === "worktrees:list"
         ? Effect.succeed([])
@@ -582,7 +507,6 @@ const mirroredFox = async (
             : Effect.tryPromise({
                 try: () => {
                   calls.push(`delete copy, fox ${at()}`);
-                  // As its device reads it off the wire.
                   const { expect, expectHead, mirrorCopy } =
                     decodeDelete(input);
                   deletes.push(
@@ -685,8 +609,8 @@ it("a refused delete of a mirrored worktree leaves its mirror running", async ()
   assert.ok(existsSync(join(fox.path, "wip.txt")));
 });
 
-// The page then offers the delete again without the cleanup, which
-// must still find the mirror to take the copy.
+// The page then offers the delete again without the cleanup, which must
+// still find the mirror to take the copy.
 it("a mirrored worktree whose cleanup fails keeps its mirror going, and the delete again takes both sides", async () => {
   const { project, fox, calls, remove } = await mirroredFox(
     "mirrored-cleanup-failed",
@@ -715,8 +639,6 @@ const settleBookkeeping = Effect.flatMap(
   (ledger) => ledger.settleMirrorBookkeeping,
 );
 
-// The copy's device announcing its delete in `state`, with what else
-// it says.
 const announced = (state: string, said: object = {}) =>
   runHost(
     Effect.flatMap(MirrorLedger, (ledger) =>
@@ -742,9 +664,7 @@ it("a mirrored worktree whose mirror doesn't pause is kept", async () => {
   assert.ok(existsSync(fox.path));
 });
 
-// The copy's device refuses a copy that changed since the look
-// (Worktrees.remove's expect), and nothing asks it again later, so a
-// delete can't go through on a copy no look has seen.
+// So a delete can't go through on a copy no look has seen.
 it("a copy whose delete fails or is refused on its device stays, never asked again", async () => {
   const failures: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
     ["refused", () => Promise.reject(new Error("fox changed since"))],
@@ -780,9 +700,8 @@ it("a copy whose delete was refused on its device keeps the original and its mir
   assert.ok(existsSync(fox.path));
 });
 
-// `sm rm` runs the engine in its own process, which asks the app
-// around its cleanup and its files going
-// (packages/cli/src/mirrorsOnDelete.ts).
+// `sm rm` runs the engine in its own process, which asks the app around its
+// cleanup.
 it("a delete from the terminal stops the mirror through the app first, then deletes the copy, or goes on when it stopped short", async () => {
   const { project, fox, calls } = await mirroredFox(
     "mirrored-terminal",
@@ -803,7 +722,6 @@ it("a delete from the terminal stops the mirror through the app first, then dele
   ]);
 });
 
-// The git follower can find the copy gone before its device says so.
 it("a copy found gone before its device said both sides went still takes the original", async () => {
   const { project, fox, calls } = await mirroredFox(
     "mirrored-copy-found-gone",
@@ -833,7 +751,6 @@ it("only a copy's delete of both sides takes the original, and one that stays sa
   assert.deepEqual(alone.noted, [
     "The copy on the other device was deleted or moved, so the mirror ended. This worktree stays unless the copy was deleted with the two in step.",
   ]);
-  // An older build said both sides with no word of what the copy held.
   const older = await mirroredFox("mirrored-copy-older", async () => ({
     ok: true,
   }));
@@ -852,11 +769,6 @@ it("only a copy's delete of both sides takes the original, and one that stays sa
   assert.deepEqual(deleted.calls, ["terminate"]);
 });
 
-// What the original's device does with a copy's delete of both sides
-// (host/mirror/peerRemovals.ts): the original goes only if it still
-// holds what its device read of it at the look, so an edit or a branch
-// switch since keeps it, with its scripts running and its cleanup
-// unrun.
 it("an original taken by its copy's delete goes only if it still holds what its device read of it", async () => {
   const { project } = await repoAt("original-taken");
   const fox = await create(project, { worktreeName: "fox" });
@@ -891,7 +803,6 @@ it("an original taken by its copy's delete goes only if it still holds what its 
   assert.equal(await take(), "refused");
   untouched();
   git(fox.path, "reset", "-q", "--hard", "HEAD~1");
-  // Its branch where it was, with HEAD on another holding a commit.
   git(fox.path, "checkout", "-q", "-b", "elsewhere");
   git(fox.path, "commit", "-q", "--allow-empty", "-m", "elsewhere");
   assert.equal(await take(), "refused");
@@ -901,11 +812,8 @@ it("an original taken by its copy's delete goes only if it still holds what its 
   assert.ok(!existsSync(fox.path));
 });
 
-// A stop looks at the pair once, and its copy can be committed to until
-// its delete runs: the delete expects the branch and the tip the two
-// agreed on. A forced one, of a pair not in step, expects only a
-// worktree a mirror landed, which one made at the folder the copy was
-// renamed out of never was.
+// The copy can be committed to until its delete runs. A worktree made at the
+// folder the copy was renamed out of was never landed by a mirror.
 it("a stop's delete of the copy expects where the two agreed it was, and a forced one a worktree a mirror landed", async () => {
   const agreed = { branch: "fox", tip: PEER_TIP };
   for (const force of [false, true]) {
@@ -922,8 +830,7 @@ it("a stop's delete of the copy expects where the two agreed it was, and a force
   }
 });
 
-// The copy's end of that: its uncommitted work is the original's too,
-// so only where HEAD is is held to what the stop expects.
+// The copy's uncommitted work is the original's too, so only HEAD is held.
 it("a copy taken by its mirror's stop goes only from the branch and the tip the stop expects, and by a forced one only if a mirror landed it", async () => {
   const { project } = await repoAt("copy-taken");
   const fox = await create(project, { worktreeName: "fox" });
@@ -952,8 +859,6 @@ it("a copy taken by its mirror's stop goes only from the branch and the tip the 
 const MIRROR_ENDED =
   "The copy on the other device was deleted or moved, so the mirror ended. This worktree stays unless the copy was deleted with the two in step.";
 
-// The peer's push of its copy's delete of both sides, expecting what
-// fox holds.
 const deleted = (fox: Worktree) =>
   runHost(
     HostPushes.push(hubContract, "peerPush", {
@@ -968,8 +873,6 @@ const deleted = (fox: Worktree) =>
     }),
   );
 
-// This device signed in with control from other devices `acceptsCommands`,
-// or signed out at null.
 const setControl = (acceptsCommands: boolean | null) =>
   runHost(
     Effect.flatMap(HostAccount.HostAccount, (account) =>
@@ -984,8 +887,6 @@ const setControl = (acceptsCommands: boolean | null) =>
     ),
   );
 
-// A copy's delete of both sides as it arrives, a peer's push, which
-// takes the original only under the command switch.
 it("a copy's delete of both sides takes the original only with control from other devices on", async () => {
   const removals = ManagedRuntime.make(
     PeerRemovals.layer.pipe(
@@ -1030,7 +931,6 @@ it("a copy's delete of both sides takes the original only with control from othe
   }
 });
 
-// What a delete's device announces once the delete is over.
 const removalAnnounced = (input: {
   projectId: string;
   worktreeId: string;
@@ -1054,26 +954,17 @@ const removalAnnounced = (input: {
     ),
   );
 
-// A mirror's stop, or the original's own delete, asks the copy's device
-// to delete the copy: that delete mustn't take the original back. The
-// copy's own delete takes it only when the peer running the mirror says
-// the files are settled, asked while the stream into the copy is up,
-// with the branch at the same commit on both, whatever git last said,
-// and still settled once its device read it, and only if it still holds
-// what its device read of it then. A primary's copy never takes the
-// primary.
+// A delete the other device asked for mustn't take the original back.
 it("a copy's delete takes both sides only of a mirror in step, expecting what the original's device read, and a delete the other device asked for never does", async () => {
   const { project } = await repoAt("one-side");
   const asked = await create(project, { worktreeName: "asked" });
   const own = await create(project, { worktreeName: "own" });
-  // A commit here the original lacks.
   const ahead = await create(project, { worktreeName: "ahead" });
   git(ahead.path, "commit", "-q", "--allow-empty", "-m", "ahead");
-  // An edit on the original after its peer's first word that the files
-  // are settled, and before its device read it, still crossing.
+  // Edited after its peer's first word that the files are settled, and
+  // before its device read it.
   const written = await create(project, { worktreeName: "written" });
   const primary = await create(project, { worktreeName: "mirror-main" });
-  // A paused mirror's stream is down.
   const paused = await create(project, { worktreeName: "paused" });
   const of = (worktree: Worktree) => ({
     projectId: project.id,
@@ -1099,7 +990,6 @@ it("a copy's delete takes both sides only of a mirror in step, expecting what th
       }),
       { status: "following", detail: "" },
     );
-  // The original at the commit every worktree here started from.
   const held = holding(own);
   let reads = 0;
   let writtenAfter = Infinity;

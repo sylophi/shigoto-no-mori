@@ -11,7 +11,6 @@ import {
   VoidSchema,
 } from "../schemas/index.ts";
 
-// Where the host listens now, and the device it is (this machine's).
 // The window's id comes from here: the host's store holds it.
 export const HostAddressSchema = strict(
   Schema.Struct({
@@ -22,8 +21,6 @@ export const HostAddressSchema = strict(
 );
 export type HostAddress = typeof HostAddressSchema.Type;
 
-// Why the shell started this machine's host again, pushed to every
-// window as the new host is up: each says it once its link lands there.
 export const HostRestartReasonSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("silent"), seconds: Schema.Int }),
   Schema.Struct({

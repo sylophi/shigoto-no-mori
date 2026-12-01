@@ -1,5 +1,3 @@
-// sm doctor [--fix [--yes]]: the checklist of what is wrong with this
-// install, and the repairs that can put it right.
 import { tildify } from "@shigomori/contracts/projectPaths";
 import * as Doctor from "@shigomori/engine/Doctor";
 import { pluralize } from "@shigomori/contracts/words";
@@ -20,8 +18,6 @@ const GROUPS: ReadonlyArray<Doctor.Group> = [
   "Projects",
 ];
 
-// Asks before a destructive repair: --yes says yes, a person at a
-// terminal is asked, and anyone else is told it was skipped.
 const approve = (yes: boolean) =>
   Effect.gen(function* () {
     const output = yield* Effect.service(Output);
@@ -44,14 +40,11 @@ const approve = (yes: boolean) =>
       }).pipe(Effect.provideService(Output, output));
   });
 
-// Says each repair that failed as it happens, between the questions.
 const failed = Effect.map(Effect.service(Output), ({ stderrColor }) => {
   const { yellow } = styles(stderrColor);
   return (line: string) => note(yellow(line));
 });
 
-// The checklist as a person reads it: a header, each group's lines with
-// their fixes, what was repaired, and the counts.
 const render = (doc: Doctor.DoctorDocument, fix: boolean) =>
   Effect.gen(function* () {
     const { stdoutColor, binaryName } = yield* Effect.service(Output);
@@ -75,8 +68,7 @@ const render = (doc: Doctor.DoctorDocument, fix: boolean) =>
         yield* out(`  ${line}`);
         const check = shown[index];
         if (!check?.fix) continue;
-        // That --fix can do it is the terminal's to add: the app offers
-        // a button.
+        // Only the terminal adds that --fix can do it: the app offers a button.
         const can =
           check.repairable && !fix
             ? ` (\`${binaryName} doctor --fix\` does this)`

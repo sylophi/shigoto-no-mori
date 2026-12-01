@@ -7,22 +7,14 @@ import type {
 } from "@shigomori/ui/views/sidebar/sidebarRow.ts";
 import { VirtualRowView } from "@shigomori/ui/views/sidebar/SidebarRowsView.tsx";
 
-// What a row needs from the sidebar but this wrapper only forwards,
-// grouped so VirtualRow's own props stay about positioning and hover.
 export interface RowHandlers {
-  // A project picked off the list, by group key.
   onToggle: (groupKey: string) => void;
   onToggleShelved: (groupKey: string, shelf: GroupShelf) => void;
   onToggleShelf: (shelf: InboxShelf) => void;
-  // An owner's header opened or shut, by owner key (ownerOf).
   onToggleOwner: (ownerKey: string) => void;
-  // A folder's header opened or shut, by its fold key.
   onToggleFolder: (foldKey: string) => void;
-  // A prefix's group in the open project opened or shut.
   onToggleWorktreeGroup: (groupKey: string, prefix: string) => void;
-  // A prefix's group in the inbox opened or shut.
   onToggleInboxGroup: (prefix: string) => void;
-  // The group key of the project the page on screen belongs to.
   currentGroupKey: string | undefined;
   arrangeMode: boolean;
 }
@@ -67,11 +59,8 @@ export function VirtualRow({
   );
 }
 
-// Who a row's hover belongs to, so a ProjectRow can keep its actions up
-// while the cursor is on one of its children. Only the tree has project
-// headers to keep alive, so the inbox's rows (which do their own
-// hovering in CSS) report to nobody rather than re-rendering the
-// sidebar on every row the cursor crosses.
+// The inbox's rows hover in CSS and report to nobody, rather than re-rendering
+// the sidebar on every row the cursor crosses.
 function projectIdForRow(row: SidebarRow): string | null {
   if (row.kind === "project") return row.groupId;
   if (
@@ -82,7 +71,5 @@ function projectIdForRow(row: SidebarRow): string | null {
     row.kind === "project-folder"
   )
     return null;
-  // Rows inside a group report the group they render in, so hovering
-  // one keeps its header's actions alive, whichever device it is on.
   return row.groupId;
 }

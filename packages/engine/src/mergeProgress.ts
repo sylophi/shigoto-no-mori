@@ -1,6 +1,3 @@
-// Where an open pull request stands on its way to merging, as the wait
-// for an armed auto-merge or a merge queue reads it (Landing.ts), and
-// what a check's state comes to.
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -9,8 +6,7 @@ import { flag, list, struct, text } from "./goJson.ts";
 
 export type CheckVerdict = "passing" | "failing" | "pending";
 
-// gh's check rollup mixes CheckRun nodes (name, status and conclusion)
-// and StatusContext nodes (context and state).
+// gh's check rollup mixes CheckRun and StatusContext nodes.
 export const CheckNode = Schema.Struct({
   name: text,
   context: text,
@@ -31,10 +27,8 @@ export type MergeProgress = {
   readonly mergeStateStatus: string;
   readonly reviewDecision: string;
   readonly isInMergeQueue: boolean;
-  // The method an armed auto-merge merges with, absent when none is
-  // armed.
+  // Absent when no auto-merge is armed.
   readonly autoMergeMethod?: string;
-  // The head commit's checks.
   readonly checks: ReadonlyArray<{
     readonly name: string;
     readonly verdict: CheckVerdict;
@@ -43,10 +37,8 @@ export type MergeProgress = {
 };
 
 // GraphQL, since `gh pr view --json` exposes neither isInMergeQueue nor
-// whether a check is required. isRequired is what lets the wait go on
-// past a failing check GitHub merges past anyway. The number goes first
-// so a test's fake gh can tell this query from the repo settings' by
-// its prefix.
+// isRequired. The number goes first so a test's fake gh can tell this query
+// by its prefix.
 export const MERGE_PROGRESS_QUERY =
   "query($number: Int!, $owner: String!, $name: String!) { repository(owner: $owner, name: $name) " +
   "{ pullRequest(number: $number) { state mergeStateStatus reviewDecision isInMergeQueue autoMergeRequest { mergeMethod } " +
@@ -97,7 +89,6 @@ const MergeProgressAnswer = Schema.fromJsonString(
   }),
 );
 
-// The query's answer, or undefined when it isn't one.
 export function parseMergeProgress(stdout: string): MergeProgress | undefined {
   const answer = Schema.decodeOption(MergeProgressAnswer)(stdout);
   const pr = Option.isSome(answer)
@@ -128,12 +119,9 @@ const requiredChecks = (progress: MergeProgress, verdict: CheckVerdict) =>
     .filter((check) => check.required && check.verdict === verdict)
     .map(({ name }) => name);
 
-// Why GitHub won't merge the PR without a person, or "" while it still
-// might. GitHub doesn't update a branch that is behind for auto-merge,
-// so BEHIND waits on a person too. A merge queue brings the PR up to
-// date and runs its checks itself, so a queued PR waits on the queue.
-// `queued` is whether the PR has been in one, which takes it out again
-// when its checks fail.
+// GitHub doesn't update a behind branch for auto-merge, so BEHIND waits on a
+// person. A merge queue updates and checks the PR itself. `queued` is whether
+// the PR has been in one, which takes it out again when its checks fail.
 export function mergeProblem(
   progress: MergeProgress,
   base: string,
@@ -159,7 +147,6 @@ export function mergeProblem(
   return "";
 }
 
-// What the PR waits on, or "" when nothing the reads can see.
 export function mergeWaitingOn(progress: MergeProgress): string {
   if (progress.isInMergeQueue) return "it is in the merge queue";
   if (requiredChecks(progress, "pending").length > 0) {

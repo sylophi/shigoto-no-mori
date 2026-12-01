@@ -1,14 +1,7 @@
 #!/usr/bin/env bun
-// Settings' "Restart to update", from outside the window: dials the
-// running app's loopback as its windows do (the port and token
-// loopback.json holds) and makes the same call the button's mutation
-// makes, `updater:install`. A signed build takes no debugger, so this
-// is how a script presses the button of a signed one
-// (scripts/smoke-app.mts). Its hello carries this checkout's core
-// version, which an app on another core refuses. Prints
-// the call's outcome as one JSON line: {"answer": ...} or
-// {"failed": "<message>"}.
-//
+// Settings' "Restart to update", pressed from outside the window over the
+// loopback, since a signed build takes no debugger. An app on another
+// core version refuses the hello.
 //   bun scripts/press-restart-to-update.mts <data dir>
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

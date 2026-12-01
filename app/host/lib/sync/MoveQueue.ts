@@ -1,12 +1,5 @@
-// The moves waiting on another device: a transplant or a mirror asked
-// for while that device was offline (a send's destination, a pull's
-// source). Each runs once the device comes to take this device's calls
-// (PeerReach's admissions), or at once when it already does, on the
-// host's own services and with no caller (queuedRun.ts), so it runs with
-// every window closed. What became of it stays listed until a window
-// clears it: the copy it made, or why it failed, which a retry queues
-// again. One per source worktree, and held while the app runs: a quit
-// drops them, and counts them first (session:busy).
+// Runs on the host's own services with no caller, so a queued move runs
+// with every window closed. Held while the app runs: a quit drops them.
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -28,13 +21,11 @@ import * as Views from "@host/lib/Views";
 import type { HostServices } from "@host/process/services";
 import { runQueued } from "./queuedRun";
 
-// What a run reaches: the host's services, all of them below this one.
 type RunServices = Exclude<HostServices, MoveQueue>;
 
 export class MoveQueue extends Context.Service<
   MoveQueue,
   {
-    // Replaces the source's earlier move, a running one interrupted.
     readonly queue: (move: SyncQueueMovePayload) => Effect.Effect<void>;
     readonly drop: (ref: SyncMoveRef) => Effect.Effect<void>;
     readonly watch: Stream.Stream<
@@ -42,7 +33,6 @@ export class MoveQueue extends Context.Service<
       unknown,
       Views.Services
     >;
-    // The ones a quit would lose: waiting or running.
     readonly pending: Effect.Effect<number>;
   }
 >()("sm/host/MoveQueue") {}
@@ -54,8 +44,8 @@ const make = Effect.gen(function* () {
     new Map(),
   );
   const running = yield* FiberMap.make<string>();
-  // One change of the queue at a time: an admission, a queue and a
-  // drop never interleave, so a drop always has the last word.
+  // An admission, a queue and a drop never interleave, so a drop always has
+  // the last word.
   const lock = yield* Semaphore.make(1);
 
   const settle = (key: string, state: SyncQueuedMove["state"]) =>
@@ -65,12 +55,10 @@ const make = Effect.gen(function* () {
       return new Map(moves).set(key, { ...move, state });
     });
 
-  // Under the lock.
   const start = Effect.fnUntraced(function* (key: string) {
     const move = (yield* SubscriptionRef.get(held)).get(key);
     if (move?.state.status !== "waiting") return;
     yield* settle(key, { status: "running" });
-    // A drop interrupts it, and takes the entry with it.
     yield* FiberMap.run(
       running,
       key,
@@ -152,8 +140,6 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(MoveQueue, make);
 
-// What a quit, an update or a peer's data-folder move would interrupt:
-// the work under way, and the queued moves not done yet, which it drops.
 export const hostBusy = Effect.all([
   Effect.flatMap(Scripts.Scripts, (scripts) => scripts.busy),
   Effect.flatMap(MoveQueue, (queue) => queue.pending),

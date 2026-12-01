@@ -1,5 +1,5 @@
-// The file manager of the machine the window runs on, which every
-// "Reveal" opens: a reveal is only ever offered for this machine's disk.
+// This machine's file manager: a reveal is only offered for this machine's
+// disk.
 import explorerIconUrl from "../app-icons/explorer.png";
 import finderIconUrl from "../app-icons/finder.png";
 import { viewerOs } from "../lib/platform.ts";

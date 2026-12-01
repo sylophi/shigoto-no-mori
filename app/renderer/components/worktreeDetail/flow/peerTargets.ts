@@ -1,15 +1,4 @@
-// Where a local worktree can go: the account's other devices that host
-// projects (shared/deviceTargets.ts), for the two flows that start on
-// this device's own page (transplant to, mirror to). One holding a
-// checkout of the same repo takes the worktree into it, one with none
-// clones the repo first (flow/cloneDestination.tsx), as a pull here
-// does. The pick is made in the review's destination column
-// (PullReview.tsx), which lists them all: with one device ready the
-// dialog opens on it, with several it opens on none and Start waits
-// for the pick. An offline device can be picked too, and the flow to it
-// is queued for when it is back (hooks/remote/useMoveQueue.ts). The
-// handlers re-verify the identity match on the peer, so this gate is
-// UX.
+// The peer's handlers re-verify the identity match, so this gate is only UX.
 import { only } from "@shigomori/contracts/util/only";
 import { useState } from "react";
 import type { Project } from "@shigomori/contracts/schemas";
@@ -27,12 +16,11 @@ import {
   landsOnPeer,
 } from "@shigomori/ui/views/worktreeDetail/flow/pullSteps.ts";
 
-// A peer target with the API scoped to it, which the flow runs on.
 export type PeerTarget = ViewPeerTarget & { api: HostApi | undefined };
 
 export function usePeerTargets(project: Project): PeerTarget[] {
-  // A device without a checkout reads "no-project" among the targets,
-  // which is no block here: its tab's own block is the one that holds.
+  // A device without a checkout reads "no-project" here. That's no block: its
+  // tab's own block holds.
   const tabs = useDeviceTabs();
   return useDeviceTargets(project).flatMap((target): PeerTarget[] => {
     if (target.isThisDevice) return [];
@@ -49,13 +37,9 @@ export function usePeerTargets(project: Project): PeerTarget[] {
   });
 }
 
-// What a dialog to a peer hands its flow: the pick, and the landing
-// side it resolves to. Until a device is picked the landing project is
-// absent and the words name no device. The pick is held as the target
-// it was when picked, not re-read from the live list: a run takes
-// minutes, and a peer whose session or grant blips meanwhile must not
-// pull the destination (and the running view with it) out from under
-// the flow. A peer that really went away fails the run, which says so.
+// The pick is held as it was picked, not re-read from the live list. A run
+// takes minutes, and a peer that blips meanwhile must not pull the destination
+// away.
 export function usePeerDestination(targets: PeerTarget[]): {
   picked: PeerTarget | null;
   flow: {
@@ -70,7 +54,6 @@ export function usePeerDestination(targets: PeerTarget[]): {
   const pickable = targets.filter(
     (target) => target.ready || target.block === "offline",
   );
-  // The one ready device, or with none ready the one it can wait for.
   const ready = pickable.filter((target) => target.ready);
   const [picked, setPicked] = useState<PeerTarget | null>(
     only(ready.length > 0 ? ready : pickable) ?? null,
@@ -78,8 +61,7 @@ export function usePeerDestination(targets: PeerTarget[]): {
   const onPick = (deviceId: string) =>
     setPicked(pickable.find((target) => target.deviceId === deviceId) ?? null);
   const label = picked?.label ?? "another device";
-  // Whether it is offline now, off the live list: one that came back
-  // takes the flow at once, one that went takes it queued.
+  // Off the live list, so a device that comes back takes the flow at once.
   const live =
     targets.find((target) => target.deviceId === picked?.deviceId) ?? picked;
   return {
@@ -103,15 +85,12 @@ function useScopedPeerOffline(): boolean {
   );
 }
 
-// What a dialog bringing the scoped peer's worktree here waits for: the
-// peer, named, while it is offline, which queues the flow.
 export function useSourceWaits(sourceDeviceLabel: string): string | null {
   return useScopedPeerOffline() ? sourceDeviceLabel : null;
 }
 
-// Whether this device may move the scoped host's worktrees. An offline
-// peer's grant can't be read until it's back, so one not refused yet
-// offers the move, which waits for it and its grant (MoveQueue.ts).
+// An offline peer's grant can't be read until it's back, so one not refused
+// yet offers the move, which then waits for the grant.
 export function useMayTransfer(): boolean {
   const { granted, canCommand } = useCommandAccess();
   const offline = useScopedPeerOffline();

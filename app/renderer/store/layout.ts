@@ -1,8 +1,4 @@
-// The sizes the user drags in a page, kept across launches: the
-// sidebar's width, and the terminal drawer's height at the bottom and
-// width at the side, each null until dragged and shared by every
-// worktree's drawer. resetLayout puts them back to their defaults. The terminals window's
-// size is the shell's (window:resetLayout).
+// Each size is null until dragged, and shared by every worktree's drawer.
 import {
   createExternalStore,
   useExternalStore,
@@ -43,7 +39,6 @@ const drawerSizeStore = createExternalStore<{
 
 export const useDrawerSizes = () => useExternalStore(drawerSizeStore);
 
-// The width when docked at the side, the height otherwise.
 export function setDrawerSize(side: boolean, size: number): void {
   const sizes = drawerSizeStore.get();
   writeStored(side ? WIDTH_KEY : HEIGHT_KEY, String(size));

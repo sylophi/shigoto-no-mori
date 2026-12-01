@@ -15,8 +15,6 @@ import { IconButton } from "../../../primitives/icon-button.tsx";
 import { cn } from "../../../lib/utils.ts";
 import { SimpleTooltip } from "../../../primitives/tooltip.tsx";
 
-// The branch's two sizes: the page's title, or a line under the work's
-// own title.
 const SIZES = {
   title: {
     heading: "h1",
@@ -30,11 +28,6 @@ const SIZES = {
   },
 } as const;
 
-// The branch, renamed in place. The page's title, unless the work has
-// a title of its own (useWorktreeTitle), and then a line under it.
-// Rename, switch and copy sit beside it (BranchActionsView), and behind
-// one button on a phone, so the name keeps the room. BranchTitle holds
-// the edit and runs the rename.
 export function BranchTitleView({
   branch,
   detached,
@@ -48,16 +41,13 @@ export function BranchTitleView({
   detached: boolean;
   rebasing?: string | undefined;
   subtitle?: boolean;
-  // The rename under way, in place of the name.
   editing?: {
     pending: boolean;
     error: string | undefined;
     onSave: (branch: string) => void;
     onCancel: () => void;
   };
-  // The branch's buttons (BranchActionsView), beside the name.
   actions: ReactNode;
-  // The name's element, which the switcher hangs from.
   titleRef?: React.Ref<HTMLHeadingElement>;
 }) {
   const size = SIZES[subtitle ? "subtitle" : "title"];
@@ -118,13 +108,10 @@ export function BranchTitleView({
   );
 }
 
-// The branch's buttons wait for the cursor, as its copy button does.
 const HOVER_ONLY = "group-hover/copy:opacity-100";
 
-// Rename, switch and copy beside the branch, and on a phone behind one
-// button in their place. Rename and switch only where they're offered:
-// only copy on a peer that takes no commands from here, and no rename
-// for a detached head, which can still switch onto a branch.
+// Only copy on a peer that takes no commands from here. No rename for a
+// detached head, which can still switch onto a branch.
 export function BranchActionsView({
   branch,
   detached,
@@ -138,13 +125,11 @@ export function BranchActionsView({
   onRename: (() => void) | undefined;
   onSwitch: (() => void) | undefined;
   onCopy: () => void;
-  // The switcher (BranchSwitcher) with its own button, hung from the
-  // name. Mounted on a phone too, where the menu opens it.
+  // Mounted on a phone too, where the menu opens it.
   switcher: ReactNode;
 }) {
   const copyLabel = detached ? "Copy commit hash" : "Copy branch name";
-  // Set when an item hands focus on (the rename field, the switcher),
-  // so the closing menu doesn't take it back to its button.
+  // Set when an item hands focus on, so the closing menu doesn't take it back.
   const handedOff = useRef(false);
   const handOff = (action: () => void) => () => {
     handedOff.current = true;

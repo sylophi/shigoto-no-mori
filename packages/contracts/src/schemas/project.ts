@@ -3,8 +3,7 @@ import { isCloneSource } from "../predicates/remoteUrl.ts";
 import { PathPayloadSchema, ProjectScopedPayloadSchema } from "./payloads.ts";
 import { strict } from "./strict.ts";
 
-// What `deriveBranch` returns with no branch and no readable detached
-// HEAD, which is not a real branch.
+// No branch and no readable detached HEAD.
 export const UNKNOWN_BRANCH = "(unknown)";
 
 export const isRealBranch = (branch: string): boolean =>
@@ -134,8 +133,7 @@ export const ClonedFromDeviceSchema = Schema.Struct({
     copied: Schema.Boolean,
     error: Schema.optional(Schema.String),
   }),
-  // The files its carry-over copies into new worktrees, brought from
-  // the other device's checkout. Absent when it names none.
+  // Absent when its carry-over names none.
   files: Schema.optional(FilesBroughtSchema),
 });
 

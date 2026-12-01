@@ -1,8 +1,3 @@
-// "Locate…" for a missing project: pick the folder its repo was moved
-// or renamed to, and the project points there from then on, its
-// worktrees and settings with it (`sm projects relocate`). Mounted under
-// the scope of the device holding the project, so the picker browses
-// that device's disk and the relocation runs there.
 import { useState, type ReactNode } from "react";
 import { FolderPickerModal } from "@/components/shared/FolderPickerModal";
 import {
@@ -16,11 +11,6 @@ import { shownFullPath } from "@shigomori/ui/lib/devicePaths.ts";
 import { useRuntimeInfo } from "@/hooks/system/useRuntimeInfo";
 import type { GroupMember } from "./ProjectGroupActions";
 
-// Locate for a project group's header, the sidebar's row and the home
-// page's tile alike. A missing checkout can be pointed at where its
-// repo went, over the session of the device holding it. `onLocate` is
-// set while it can be located, and `picker` is the open picker to
-// render.
 export function useLocateProject(
   group: readonly GroupMember[],
   missing: boolean,
@@ -30,13 +20,11 @@ export function useLocateProject(
   picker: ReactNode;
 } {
   const holder = group[0];
-  // One relocation at a time: the row reads as missing until it lands.
   const relocating = useRelocatingProject(
     holder?.deviceId ?? "",
     holder?.project.id ?? "",
   );
   const locateApi = missing && !relocating ? holder?.api : undefined;
-  // Open, from where the picker starts once that is found.
   const [locating, setLocating] = useState<{ from: string | undefined }>();
   const onLocate =
     holder !== undefined && locateApi !== undefined
@@ -59,10 +47,8 @@ export function useLocateProject(
   return { relocating, onLocate, picker };
 }
 
-// Where the picker opens: the closest folder above the old path that is
-// still there, the usual neighbourhood of a move or a rename. A parent
-// that went too would open the picker on an error. Undefined, the
-// picker opens at home.
+// The closest folder that still exists: a gone parent would open the picker on
+// an error.
 async function locateStartFolder(
   api: HostApi,
   path: string,

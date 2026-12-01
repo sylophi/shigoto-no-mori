@@ -1,8 +1,3 @@
-// Settings' Keyboard section (KeyboardSectionView) over the form's
-// staged bindings, saved with this window's other settings. Recording
-// takes the next keys pressed, ahead of everything else in the window
-// (useKeymapRecording), and refuses keys an action that can hear them
-// already holds.
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
   bindingOf,
@@ -66,7 +61,6 @@ export function KeyboardSection({
       }
       bind(recording, chord);
     };
-    // A click anywhere but on the keys being recorded stops recording.
     const onPointer = (e: PointerEvent) => {
       if (!(e.target instanceof Element)) return;
       if (!e.target.closest('[aria-pressed="true"]')) setRecording(null);

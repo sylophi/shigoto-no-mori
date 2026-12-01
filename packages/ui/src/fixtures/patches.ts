@@ -1,9 +1,7 @@
-// What git prints for the fixture world's commits and working trees,
-// with the host's own arguments.
+// Git's output for the fixture world, with the host's own arguments.
 
 const patch = (lines: readonly string[]) => lines.join("\n");
 
-// The new DeviceBadge.tsx, in the commit and on the changes page.
 const DEVICE_BADGE = [
   "diff --git a/renderer/components/sidebar/DeviceBadge.tsx b/renderer/components/sidebar/DeviceBadge.tsx",
   "new file mode 100644",
@@ -20,7 +18,6 @@ const DEVICE_BADGE = [
   "+}",
 ];
 
-// The new commitComposer.test.ts repeats these lines.
 const TEST_FILLER = [
   '+import { cn } from "@/lib/utils";',
   '+import { pluralize } from "@/lib/pluralize";',
@@ -49,7 +46,6 @@ const TEST_FILLER = [
   '+export const scope = (all: boolean) => (all ? "all" : "some");',
 ];
 
-// A commit changing an image, adding a file and changing two.
 export const COMMIT_PATCH = patch([
   "diff --git a/public/icon.png b/public/icon.png",
   "index fd71f53be0b0be2e10c86b0c3d69e43d414f966c..0081a1eba3316323a2e7a75462ef228ba1f048b1 100644",
@@ -90,7 +86,6 @@ export const COMMIT_PATCH = patch([
   "",
 ]);
 
-// The image's two sides, by the blob ids the patch names.
 export const COMMIT_ICON_SIDES = [
   {
     oid: "fd71f53be0b0be2e10c86b0c3d69e43d414f966c",
@@ -102,8 +97,7 @@ export const COMMIT_ICON_SIDES = [
   },
 ];
 
-// WorktreeRow.tsx's two sides, by the blob ids the patch names, for its
-// hidden lines to expand.
+// For its hidden lines to expand.
 const WORKTREE_ROW = (button: string) =>
   [
     'import { cn } from "@/lib/utils";',
@@ -180,8 +174,6 @@ const change = (
   };
 };
 
-// The changes page's files: each one's patch as the changes page reads
-// it, its counts and the hunks its ticks pick from.
 export const CHANGE_PATCHES: Record<string, ChangePatch> = {
   "README.md": change(
     [

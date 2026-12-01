@@ -1,15 +1,3 @@
-// A worktree move or removal interrupted at each step (a cancelled call,
-// a closing graph): from the record of the move to its commit nothing
-// cuts in, a copy across volumes is undone and frees its folder, and an
-// interrupt after the commit finds the move made. A resume deletes only
-// what the move made, finishes the delete of an original a crash cut
-// short, leaves a live process's move to it, and carries a capture's
-// ref the crash left behind. The removal's tail, git's remove,
-// the forget and the branch, runs whole too, and a removal whose git was
-// killed mid-delete is finished by a forced one. Each step is held by the
-// wrappers in lib/stopAt.ts, or in node:fs/promises where the engine
-// copies and removes in process. The same steps killed outright are the app's
-// proof `interrupted-workflows`.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import {
@@ -65,9 +53,6 @@ const held = (mark: string) =>
     Effect.timeout("10 seconds"),
   );
 
-// A worktree marked and titled, its move to a sibling folder started with
-// the wrappers holding `stop`, interrupted there. Answers where git lists
-// it after, and what its id holds.
 const interruptedMove = (
   stop: (to: string, from: string) => Stop,
   crossVolume = false,
@@ -237,12 +222,6 @@ it("an interrupt after git's remove waits for the forget and the branch", async 
   });
 });
 
-// git killed as it deletes a checkout (an agent's process tree stopped,
-// a logout) leaves the folder without its `.git` and git's entry, which
-// git's remove refuses, forced or not. An unforced remove says so. A
-// forced one finishes it, without the cleanup that ran before the
-// delete (a teardown in what is left would fail), and drops no other
-// entry git holds for a folder that is gone.
 it("a removal whose git was killed mid-delete is finished by a forced one", async () => {
   const quiet = { report: () => Effect.void, color: false };
   const result = await box.engine(
@@ -343,7 +322,6 @@ it("a removal whose git was killed mid-delete is finished by a forced one", asyn
   });
 });
 
-// A project with a worktree fox, marked, and what a resume reads.
 const withFox = <A, E>(
   then: (fox: {
     project: Registry.RegisteredProject;
@@ -372,7 +350,7 @@ const withFox = <A, E>(
     }),
   );
 
-// The record a process left that is gone (no pid 2^22 runs here).
+// No pid 2^22 runs here.
 const deadRecord = (
   project: Registry.RegisteredProject,
   from: string,
@@ -395,20 +373,17 @@ const deadRecord = (
       })}`,
   );
 
-// A live process for a record to name.
 const sleep = () =>
   spawn(process.execPath, ["-e", "setTimeout(() => {}, 30_000)"], {
     stdio: "ignore",
   });
 
-// A live process's birth, as a move's record names its process.
 const birthOf = (pid: number) =>
   Effect.gen(function* () {
     const table = yield* ProcessTable.ProcessTable;
     return Option.getOrThrow(yield* table.startedAt(pid));
   });
 
-// A checkout's entry of git's, as a move records it.
 const linkOf = (dir: string) =>
   realpath(
     resolve(
@@ -471,11 +446,8 @@ it("a cancelled copy across volumes frees its folder for the next move", async (
   assert.deepEqual(result, { left: 0, at: true });
 });
 
-// A crash partway through the delete of the original a copy across
-// volumes leaves, its record left as a dead process's (a defect at the
-// delete stands for it). It lands where the delete reaches the `.git`,
-// which it takes while anything else is left: an rm takes a folder's
-// entries in no set order.
+// The cut lands at the `.git`, which an rm takes while other entries are left,
+// in no set order.
 it("a copy across volumes whose delete of the original was cut short is finished by the resume", async () => {
   let cut: string | undefined;
   const crashing = sandbox({
@@ -872,8 +844,6 @@ it("a resume undoes a copy git links relatively that a crash left before git was
   assert.deepEqual(result, { copy: false, original: true, records: 0 });
 });
 
-// The replacement is made before the checkout it replaces goes, so an
-// add that fails leaves the external checkout as it was.
 it("an adopt whose add fails leaves the checkout it would replace, a detached one's commit with it", async () => {
   const result = await box.engine(
     Effect.gen(function* () {
@@ -1048,8 +1018,6 @@ it("an adopt of a locked checkout is refused before anything is made", async () 
   assert.deepEqual(result, { reason: "adopt-locked", checkouts: 2 });
 });
 
-// A removal of the external checkout that fails takes the replacement
-// back, so a later adopt finds the name free.
 it("an adopt whose removal fails takes its replacement back, and adopts when asked again", async () => {
   const result = await box.engine(
     Effect.gen(function* () {
@@ -1094,9 +1062,6 @@ it("an adopt whose removal fails takes its replacement back, and adopts when ask
   });
 });
 
-// Something still at work in the external checkout writes to it while
-// the replacement is built: the adopt is refused and takes the
-// replacement back, the edit kept where it was made.
 it("an adopt refuses a checkout edited while its replacement was built", async () => {
   const result = await box.engine(
     Effect.gen(function* () {
@@ -1134,8 +1099,6 @@ it("an adopt refuses a checkout edited while its replacement was built", async (
   assert.deepEqual(result, { failed: true, checkouts: 2, edit: "hi\nlate\n" });
 });
 
-// git can let go of the external checkout and then fail to delete its
-// folder: the replacement stays, holding a detached checkout's commits.
 it("an adopt whose removal fails after git let go keeps the replacement, the detached commit held", async () => {
   const outside = join(box.home, "outside", "otter");
   const stuck = join(outside, "stuck");
@@ -1172,9 +1135,6 @@ it("an adopt whose removal fails after git let go keeps the replacement, the det
   assert.deepEqual(result, { failed: true, held: true });
 });
 
-// Sol's round 4: git can remove the checkout and its admin HEAD and then
-// fail on its logs, still listing the original with no HEAD: the
-// replacement stays, holding the detached commit.
 it("an adopt whose removal leaves the original listed without a HEAD keeps the replacement", async () => {
   const outside = join(box.home, "outside", "otter");
   let logs = "";
@@ -1216,9 +1176,6 @@ it("an adopt whose removal leaves the original listed without a HEAD keeps the r
   assert.deepEqual(result, { failed: true, held: true });
 });
 
-// Sol's rounds 5 and 6: a commit made in a detached original after it
-// was listed is held by no ref the replacement has, so both checkouts
-// stay (each holding its commits) and the adopt is refused.
 it("an adopt whose original moved on after it was listed keeps both checkouts, the commit kept", async () => {
   const outside = join(box.home, "outside", "otter");
   const result = await box.engine(

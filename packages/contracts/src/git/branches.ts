@@ -1,19 +1,15 @@
 import { isValidWorktreeDirName } from "../predicates/worktreeDirName.ts";
 
-// For live input. A leading dash survives editing (stripping it would eat
-// an interior dash whose prefix was just deleted), and the schemas
-// refuse it at submit.
+// A leading dash survives editing (stripping it would eat an interior dash
+// whose prefix was just deleted). The schemas refuse it at submit.
 const INVALID_BRANCH_INPUT_CHARS = /[^A-Za-z0-9._/-]/g;
 
 export function sanitizeBranchName(name: string): string {
   return name.replace(INVALID_BRANCH_INPUT_CHARS, "-");
 }
 
-// A query as a new branch's name: the branch inputs' own filter
-// (sanitizeBranchName) over it, a run of whitespace as one dash, then
-// the ref rules that filter leaves to git: no "..", no empty component,
-// none starting with a dot or ending in a dot or ".lock", and no
-// leading dash. Null when nothing usable is left.
+// Applies the ref rules sanitizeBranchName leaves to git. Null when nothing
+// usable is left.
 export function newBranchName(query: string): string | null {
   const name = sanitizeBranchName(query.trim().replace(/\s+/g, "-"))
     .replace(/\.{2,}/g, ".")
@@ -32,8 +28,8 @@ export function sanitizeWorktreeNameInput(name: string): string {
   return name.replace(INVALID_WORKTREE_NAME_INPUT_CHARS, "-");
 }
 
-// The renderer can't see the remote list, so this drops the first
-// segment of refs in the project's remote-ref list.
+// The renderer can't see the remote list, so this drops the first segment of
+// remote refs.
 export function localBranchOf(
   ref: string,
   remoteRefs: ReadonlySet<string>,
@@ -41,9 +37,8 @@ export function localBranchOf(
   return remoteRefs.has(ref) ? ref.replace(/^[^/]+\//, "") : ref;
 }
 
-// In the resolver's order (pickForkBranchName). A fork head is named by
-// its author, so collisions are routine, hence the owner-prefixed
-// fallback.
+// A fork head is named by its author, so collisions are routine, hence the
+// owner-prefixed fallback.
 export function forkBranchCandidates(
   number: number,
   headRefName: string,
@@ -55,18 +50,16 @@ export function forkBranchCandidates(
   ];
 }
 
-// A primary is on the main line, which the other device's primary
-// almost always holds, and git allows a branch in one worktree at a time.
-// So the copy takes mirror/<branch>, which the follower reads as the same
-// branch.
+// The other device's primary almost always holds the main line, and git allows
+// a branch in one worktree at a time. So the copy takes mirror/<branch>, read
+// as the same branch.
 const MIRROR_BRANCH_PREFIX = "mirror/";
 
 export function mirrorBranchFor(branch: string): string {
   return `${MIRROR_BRANCH_PREFIX}${branch}`;
 }
 
-// Null without the prefix: following that branch would move the
-// original's primary onto it and bounce the copy onto its mirror.
+// Following an unprefixed branch would move the original's primary onto it.
 export function originalBranchOf(mirrorBranch: string): string | null {
   return mirrorBranch.startsWith(MIRROR_BRANCH_PREFIX)
     ? mirrorBranch.slice(MIRROR_BRANCH_PREFIX.length)
@@ -82,9 +75,8 @@ export function pullLandingBranch(worktree: {
     : worktree.branch;
 }
 
-// The source's folder name, so the two sides read as one worktree, or
-// mirror-<name> for a primary. Undefined when it isn't a valid managed
-// dirname: the create picks a fresh name.
+// The source's folder name, so both sides read as one worktree. Undefined when
+// it isn't a valid managed dirname, so the create picks a fresh name.
 export function pullWorktreeName(worktree: {
   name: string;
   isPrimary: boolean;

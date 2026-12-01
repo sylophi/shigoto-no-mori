@@ -1,6 +1,3 @@
-// The page a window shows in place of the app while it gets ready: the
-// v3 migration in each of its states (its import under way or stuck,
-// the worktrees on the move, a locked one stuck, every step done).
 import { MigrationView } from "../views/steps/MigrationView.tsx";
 import {
   MIGRATION_POSES,

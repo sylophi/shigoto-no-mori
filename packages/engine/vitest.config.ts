@@ -1,13 +1,11 @@
-// The tests spawn real processes, so each file runs in a process of
-// its own (EFFECT.md section 9), and a test that builds repos and runs
-// git against them gets longer than vitest's default to finish.
+// The tests spawn real processes, so each file gets its own (EFFECT.md section
+// 9), and tests that run git on real repos need more than vitest's default
+// timeout.
 import { defineConfig } from "vitest/config";
 import { isolateGit } from "../../test/gitIsolation";
 import { ownTestTemp } from "../../test/testTemp.mts";
 
-// Before any test's process forks, so none inherits a way into this
-// repository (../../test/gitIsolation.ts), and every one leaves its temp
-// files in the run's folder (../../test/testTemp.mts).
+// Before any test's process forks, so none inherits a way into this repository.
 isolateGit();
 ownTestTemp("engine");
 

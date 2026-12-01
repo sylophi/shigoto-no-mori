@@ -32,15 +32,11 @@ export function DangerZone() {
       setNuking(true);
       setProgress(null);
       try {
-        // The host's half, then the shell's (sign-out, the marker that
-        // deletes the files at the next start). Either may leave
-        // something it says why for.
         const host = await api.run(api.runtime.nuke());
         const shell = await api.run(api.window.nuke());
-        // Every cached query now describes what is going. A blanket
-        // invalidateQueries() would refetch them all and raise a burst
-        // of "Unknown project/worktree" toasts. Cancel in-flight fetches
-        // and drop the cache, so nothing draws the old state.
+        // A blanket invalidateQueries() would refetch everything and raise a
+        // burst of "Unknown project/worktree" toasts, so cancel and drop the
+        // cache instead.
         await queryClient.cancelQueries();
         queryClient.clear();
         setOpenProject(null);

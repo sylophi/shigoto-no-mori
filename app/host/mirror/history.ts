@@ -1,13 +1,3 @@
-// What happened to each mirror, as a short thread the mirror page
-// shows: the control ops (started, paused, stopped, ignores changed)
-// noted by the handlers, and the transitions read off the daemon's
-// snapshots and the git follower's verdicts (a disconnect, a halt, a
-// conflict appearing, the git halves diverging and agreeing again).
-// Keyed by the LOCAL worktree, not the session: an ignore change opens
-// a fresh session on the same pair, and the thread must not restart
-// with it. Bounded per worktree and persisted in the store (the engine's
-// MirrorHistory), so a restart keeps the recent past. Electron-free like the
-// daemon: the store is injected.
 import { pluralize } from "@shigomori/contracts/words";
 import {
   isHaltedStatus,
@@ -19,21 +9,13 @@ import {
 } from "@shigomori/contracts/modules/mirror";
 import type { MirrorSessionRaw } from "@host/mirror/registry";
 
-// The two rows the link chatter around a pause or re-open repeats.
 const LINK_KINDS: ReadonlySet<MirrorEventKind> = new Set([
   "connected",
   "disconnected",
 ]);
 
-// The words of the engine's errors for a cut stream, however the sync
-// wraps them: its remote endpoint client's requests and responses
-// ("beta polling error: unable to receive poll response: … EOF"), and
-// the file copy's own encoding over the stream, for a cut mid-copy.
-// This side's own failures carry none of them, but for its message
-// codec's below. A peer whose serve ends (it quit or died, or couldn't
-// read a huge tree's request, past its size cap) reads as a cut too:
-// Mutagen carries no cause across it. Its disk full doesn't end it:
-// the file is skipped and comes back as a transition problem.
+// Mutagen error substrings for dropped streams (disconnections, not sync
+// failures).
 const LINK_WORDS = [
   "unable to send ",
   "unable to receive ",
@@ -41,9 +23,7 @@ const LINK_WORDS = [
   "unable to encode transmission",
   "unable to flush encoded messages",
 ];
-// The message codec's own failures under those words, which aren't a
-// cut: a message coming in past its size cap (a huge tree's snapshot),
-// or one that can't be marshaled or parsed.
+// Codec errors that share LINK_WORDS substrings but are not stream disconnects.
 const CODEC_WORDS = [
   "message size too large",
   "unable to marshal message",
@@ -53,13 +33,10 @@ const isLinkError = (error: string) =>
   LINK_WORDS.some((words) => error.includes(words)) &&
   !CODEC_WORDS.some((words) => error.includes(words));
 
-// What the recorder remembers of a session between two snapshots, the
-// facts whose change is an event.
 type Seen = {
   connected: boolean;
-  // A "disconnected" row was noted and the link has not come back
-  // since, so the next connection is news rather than the expected
-  // first one.
+  // Tracks an unrecovered disconnect so only regained connections log
+  // connected.
   lostConnection: boolean;
   halted: boolean;
   lastError: string;
@@ -67,8 +44,6 @@ type Seen = {
   git: MirrorGitStatus["status"] | null;
 };
 
-// The git states worth a note: each on arrival, and the agreement
-// that ends one.
 function gitTroubled(
   status: MirrorGitStatus["status"] | null,
 ): status is "diverged" | "blocked" | "error" {
@@ -84,8 +59,7 @@ export function createMirrorHistory(deps: {
   const now = Date.now;
   const events = deps.threads;
   const seen = new Map<string, Seen>();
-  // Writes are coalesced to one per turn: an observe pass can note
-  // several events off one snapshot, and the save rewrites the file.
+  // Coalesce multiple events from a single observe pass into one save.
   let flushQueued = false;
 
   function queueFlush(): void {
@@ -105,11 +79,8 @@ export function createMirrorHistory(deps: {
   ): void {
     if (localWorktreeId === "") return;
     const thread = events[localWorktreeId] ?? [];
-    // The link flips more than once around a pause or a re-open (the
-    // session that replaced the old one is observed from scratch), and
-    // two "disconnected" rows in a row say nothing the first did not.
-    // Only the link kinds: a second conflict or a second git verdict
-    // with the same words is its own event.
+    // Suppress duplicate link chatter from pause/reopen while allowing repeated
+    // conflict or git rows.
     const newest = thread[0];
     if (
       LINK_KINDS.has(kind) &&
@@ -119,8 +90,6 @@ export function createMirrorHistory(deps: {
     ) {
       return;
     }
-    // Newest first, so the page reads top-down and the cap drops the
-    // oldest.
     events[localWorktreeId] = [{ at: now(), kind, detail }, ...thread].slice(
       0,
       MIRROR_HISTORY_LIMIT,
@@ -128,23 +97,17 @@ export function createMirrorHistory(deps: {
     queueFlush();
   }
 
-  // The thread's newest word on the link, for a session's baseline.
   function lastLinkEvent(localWorktreeId: string): MirrorEventKind | null {
     const thread = events[localWorktreeId] ?? [];
     return thread.find((event) => LINK_KINDS.has(event.kind))?.kind ?? null;
   }
 
-  // The worktree is gone (the tombstone protocol says so), and with it
-  // the only page the thread shows on. Without this the store keeps
-  // one thread per worktree ever mirrored.
   function forget(localWorktreeId: string): void {
     if (!(localWorktreeId in events)) return;
     delete events[localWorktreeId];
     queueFlush();
   }
 
-  // The worktree moved, and its id (path derived) with it: the thread
-  // follows, ahead of anything the new id already had.
   function move(from: string, to: string): void {
     const thread = events[from];
     if (thread === undefined || from === to) return;
@@ -156,16 +119,10 @@ export function createMirrorHistory(deps: {
     queueFlush();
   }
 
-  // The daemon restarted: the sessions it brings back are seen for the
-  // first time, as they come back as they were.
   function restarted(): void {
     seen.clear();
   }
 
-  // Reads every session against what was last seen of it and notes
-  // the transitions. A session seen for the first time sets its
-  // baseline silently: its start was noted by the handler that made
-  // it.
   function observe(
     sessions: readonly MirrorSessionRaw[],
     gitStatusOf: (session: string) => MirrorGitStatus | undefined,
@@ -178,14 +135,9 @@ export function createMirrorHistory(deps: {
       const previous = seen.get(session.session);
       const connected = session.local.connected && session.remote.connected;
       const error = session.lastError ?? "";
-      // A session's first connection is the expected course after
-      // "started" and stays quiet, like the first git agreement below:
-      // only a connection regained after a noted loss is news. A
-      // paused session drops its link on purpose, so that is not a
-      // loss either (the "paused" row says it). A session seen for the
-      // first time (a daemon restart, a re-open) takes the thread's
-      // word for whether a loss is outstanding, so the recovery after
-      // a restart is still recorded.
+      // Stay quiet on initial connect and deliberate pauses. After a restart or
+      // reopen, seed lostConnection from the thread so a subsequent reconnect
+      // is still logged.
       const lost =
         !connected &&
         (previous === undefined
@@ -195,20 +147,16 @@ export function createMirrorHistory(deps: {
         connected,
         lostConnection: lost,
         halted: isHaltedStatus(session.status),
-        // The link's own error (its stream cut: the peer away, or a
-        // switch of its off) is the loss the "disconnected" row says,
-        // read too just after the link is back, until the sync's start
-        // clears it, and none while the link is down isn't a recovery:
-        // the error last noted stands. The sync's own (a disk full),
-        // which also leaves the link down, is noted.
+        // A link error is the loss the disconnected row says, and no error
+        // while the link is down isn't a recovery, so the last noted error
+        // stands for both.
         lastError:
           isLinkError(error) || (!connected && error === "")
             ? (previous?.lastError ?? "")
             : error,
         conflicts: session.conflicts.length + session.excludedConflicts,
-        // An off follow says nothing of the git state (the peer turned
-        // this device away, or isn't reached): the verdict before it
-        // stands, so trouble cleared after it still reads as cleared.
+        // Hold the previous verdict while follow is off so later recovery still
+        // logs.
         git:
           git?.status === "off"
             ? (previous?.git ?? null)
@@ -247,8 +195,8 @@ export function createMirrorHistory(deps: {
         if (gitTroubled(next.git)) {
           note(localWorktreeId, `git-${next.git}`, git.detail);
         } else if (next.git === "synced" && gitTroubled(previous.git)) {
-          // Agreement after trouble is news. The first agreement
-          // after a start is the expected course and stays quiet.
+          // Only log git-synced when recovering from trouble, not on initial
+          // sync.
           note(localWorktreeId, "git-synced", "");
         }
       }

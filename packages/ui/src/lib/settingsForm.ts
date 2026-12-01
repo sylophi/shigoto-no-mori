@@ -14,8 +14,6 @@ import {
   resolveDoubutsuPicks,
 } from "./themes.ts";
 
-// The settings forms' staged state, one form per store: what this
-// window shows (client config) and what a device stores.
 export interface ClientFormState {
   theme: Theme;
   doubutsu: boolean;
@@ -28,8 +26,7 @@ export interface ClientFormState {
   darkTerminals: boolean;
   terminalFontSize: number | undefined;
   widenForSideTerminals: boolean;
-  // Whether villager extras show is villageLifeShows' call (the
-  // villager data downloaded too), never this field alone.
+  // Whether extras show is villageLifeShows' call, never this field alone.
   villageLife: boolean;
   villageNews: boolean;
   markTerrierProjects: boolean;
@@ -39,8 +36,6 @@ export interface ClientFormState {
   notifyAgentWaiting: boolean;
   notifyAgentDone: boolean;
   inlineWorktrees: boolean;
-  // The keymap's actions bound to keys other than their defaults
-  // (lib/keymap.ts), as the client config stores them.
   keybindings: Readonly<Record<string, string>>;
 }
 
@@ -48,9 +43,8 @@ export type DeviceFormState = Required<DeviceSettingsPatch>;
 
 const DEVICE_FIELDS = Object.keys(DEFAULTS) as (keyof DeviceFormState)[];
 
-// Decode, the encoders' other half (useSettingsSave.ts,
-// useDeviceSettingsSave.ts). Each default comes from the table its
-// store omits it by, never respelled here.
+// Each default comes from the table its store omits it by, never respelled
+// here.
 export function fromClientConfig(clientConfig: ClientConfig): ClientFormState {
   const picks = resolveDoubutsuPicks(clientConfig);
   return {
@@ -84,9 +78,7 @@ export function fromDeviceConfig(config: GlobalConfig): DeviceFormState {
   const form = Object.fromEntries(
     DEVICE_FIELDS.map((key) => [key, config[key] ?? DEFAULTS[key]]),
   ) as DeviceFormState;
-  // Sorted here and on every toggle so the id list has one canonical
-  // order. useDirtyForm compares FormState by JSON.stringify, and
-  // hiding is set-semantic -- without this, re-hiding a tool in a
-  // different order would read as an unsaved change.
+  // One canonical order, since useDirtyForm compares by JSON.stringify and
+  // hiding is set-semantic.
   return { ...form, hiddenLaunchers: form.hiddenLaunchers.toSorted() };
 }

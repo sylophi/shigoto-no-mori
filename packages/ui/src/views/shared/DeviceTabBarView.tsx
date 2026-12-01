@@ -1,13 +1,3 @@
-// The device tab bar (DeviceTabs.tsx has the pick and the body under
-// it): one tab per device, each the pill the worktree header marks a
-// device with (DeviceChipView, with its connection on the dot, which
-// this device has no need of), the picked one in the accent fill every
-// selection in the app wears. One row that scrolls sideways when the
-// devices outnumber the width, never wrapping, so the title row below
-// keeps its place however many machines there are. Left and right
-// arrows move the pick, as tabs do. A page with something that belongs
-// to the devices as a group (Configure's shared settings) leads the row
-// with one tab for it, ahead of the machines it spans.
 import { Fragment, type ReactNode } from "react";
 import { Tabs } from "@base-ui/react/tabs";
 import { ArrowRight, MonitorSmartphone } from "lucide-react";
@@ -20,28 +10,16 @@ import { useRevealPicked } from "../../hooks/useRevealPicked.ts";
 import type { DeviceStatusView } from "../../lib/deviceStatus.ts";
 import { cn, dragRegion } from "../../lib/utils.ts";
 
-// The id the all-devices tab is picked by. Not a device id (those are
-// UUIDs), so it can share onSelect with them.
 export const ALL_DEVICES_TAB_ID = "all-devices";
 
-// What the bar draws of a device: a roster entry, plus what a page
-// may say about it beyond its name.
 export type DeviceBarTab = {
   deviceId: string;
   label: string;
   icon: DeviceIcon;
-  // Null for this device, which has no connection to describe.
   status: DeviceStatusView | null;
-  // A word after the name (a mirror's "original" and "copy").
   note?: string;
-  // An arrow ahead of the pill, from the tab before it (a mirror's
-  // original to its copy).
   arrowBefore?: boolean;
-  // A mark after the name (Settings' UpdateMark on a device holding a
-  // staged update).
   badge?: ReactNode;
-  // Why the tab can't be picked now, its tip (Configure's other devices
-  // while one's form holds unsaved edits).
   disabledReason?: string;
 };
 
@@ -57,22 +35,11 @@ export function DeviceTabBarView({
   tabs: readonly DeviceBarTab[];
   selectedId: string;
   onSelect: (deviceId: string) => void;
-  // Leads the row with the tab for what every device shares, picked
-  // as ALL_DEVICES_TAB_ID.
   allDevicesTab?: boolean;
-  // Leaves the all-devices tab the only one to pick (Configure while
-  // the settings sync).
   devicesDisabled?: boolean;
-  // An action for every tab at once (Settings' Update all), after the
-  // last tab in the same scrolling row, so it never covers one. It
-  // keeps to the row's end while the tabs leave room, and takes their
-  // height.
   trailing?: ReactNode;
-  // Overrides the page inset for a bar that sits in a dialog instead.
   className?: string;
 }) {
-  // One list for the row, so the order kept in view and the rendered
-  // order cannot disagree.
   const pills = [
     ...(allDevicesTab
       ? [
@@ -90,8 +57,6 @@ export function DeviceTabBarView({
       : []),
     ...tabs.map((tab) => ({
       id: tab.deviceId,
-      // The device's connection dot, then its glyph: this device has
-      // no connection to show and wears the glyph alone.
       lead: <DeviceLeadView icon={tab.icon} tone={tab.status?.tone} />,
       label: tab.label,
       note: tab.note,
@@ -106,11 +71,6 @@ export function DeviceTabBarView({
     pills.map((pill) => pill.id),
   );
 
-  // The row scrolls as one, a trailing action with it, while only the
-  // tabs are the tablist. The page inset is padding rather than the
-  // header's, so a long row scrolls out under the header's edge (which
-  // cancels the inset with a matching negative margin) instead of
-  // clipping.
   return (
     <Tabs.Root
       ref={listRef}
@@ -141,8 +101,7 @@ export function DeviceTabBarView({
                   value={pill.id}
                   disabled={pill.disabled}
                   data-slot="device-chip"
-                  // A page header puts the row under the window's drag strip
-                  // (AppShell): each pill carves its own click out of it.
+                  // Carve clicks out of the window title-bar drag region.
                   style={dragRegion("no-drag")}
                   className={cn(
                     DEVICE_PILL_CLASS,
@@ -155,8 +114,7 @@ export function DeviceTabBarView({
                   )}
                 >
                   {pill.lead}
-                  {/* A tip on the name would take the hover from the
-                      reason's, which covers the whole pill. */}
+                  {/* Omit truncation tooltip when disabledReason is set so it doesn't shadow the outer tooltip. */}
                   <SimpleTooltip
                     whenTruncated
                     tip={
@@ -183,7 +141,6 @@ export function DeviceTabBarView({
         })}
       </Tabs.List>
       {trailing !== undefined && (
-        // Under the drag strip like the pills (AppShell).
         <div
           style={dragRegion("no-drag")}
           className="ml-auto flex shrink-0 self-stretch"
@@ -195,8 +152,6 @@ export function DeviceTabBarView({
   );
 }
 
-// What stands in for the body under a peer's tab while the page can't
-// be (DeviceTabPanel): offline, or not running commands from here.
 export function DeviceTabNoteView({ note }: { note: string }) {
   return (
     <div className="p-6 phone:p-4">
@@ -205,7 +160,6 @@ export function DeviceTabNoteView({ note }: { note: string }) {
   );
 }
 
-// Over a body kept from an offline peer's last answers.
 export function StaleDeviceNoteView({ note }: { note: string }) {
   return (
     <p className="border-b border-amber-500/30 bg-amber-500/10 px-6 py-2 text-xs text-amber-700 dark:text-amber-300 phone:px-4">

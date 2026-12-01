@@ -1,4 +1,3 @@
-// The doctor's checklist: every check in order, given the store's services.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -70,15 +69,13 @@ export const makeChecklist = ({
       return [...(yield* checkOrphanTunnel), ...(yield* checkOrphanScripts)];
     });
 
-    // Every check. With `files`, the store's services read the 2.x files
-    // (`Store.fromFiles`), and the lines that judge those files come from
-    // reading them leniently.
+    // With `files`, the store's services read the 2.x files (`Store.fromFiles`)
+    // leniently.
     const checkAll = (input: RunInput, files: Option.Option<FileReads>) =>
       Effect.gen(function* () {
         const terrier = yield* Terrier.Terrier;
         const config = yield* Config.Config;
         const data = yield* WorktreeData.WorktreeData;
-        // Read once a pass, and handed to each check that asks.
         const listing = yield* terrier.listing;
         const listed = yield* listProjects(listing);
         const { projects } = listed;
@@ -110,8 +107,7 @@ export const makeChecklist = ({
                     ...files.value.refused,
                   ]
                 : [
-                    // The store keeps no trace of an empty config.json, so
-                    // no settings reads as none.
+                    // The store keeps no trace of an empty config.json.
                     checkGlobalConfig(
                       Option.liftPredicate(
                         device,
@@ -121,8 +117,8 @@ export const makeChecklist = ({
                     yield* checkRegistry,
                   ]),
               yield* checkStaleLocks,
-              // The files the store reads around an import it refused
-              // are no leftovers.
+              // The files the store reads around an import it refused are no
+              // leftovers.
               ...(Option.isSome(files) ? [] : yield* checkV2Files),
               ...checkStagingLock(holder),
               ...(yield* checkUpdateLeftovers(input.version, holder)),
@@ -146,8 +142,7 @@ export const makeChecklist = ({
           }),
           portPool,
         );
-        // Last of the data dir's lines, once the projects' checkouts are
-        // listed.
+        // Once the projects' checkouts are listed.
         const bookkeeping = dir.usable
           ? yield* checkBookkeeping(
               projects,
@@ -169,8 +164,8 @@ export const makeChecklist = ({
           ...processes,
           ...checked.flatMap(({ entries: found }) => found),
         ];
-        // A repair that writes what the store keeps would write the copy
-        // in memory, so it is left out.
+        // A repair that writes what the store keeps would write the copy in
+        // memory.
         return Option.isNone(files)
           ? entries
           : entries.map((entry) =>

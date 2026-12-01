@@ -1,22 +1,3 @@
-// Byte channels on the device link: a forwarded TCP connection or a
-// mirror stream crossing as bytes beside the link's calls. A channel is
-// opened by an ordinary call (forward:open, mirror:openStream,
-// sync:openSource, sync:receiveBundle) naming an id the dialing side
-// minted and attached first, so nothing the host sends can find it
-// missing. From then on either side writes, ends its direction, or
-// resets the whole channel.
-//
-// On the wire a channel is the link's own calls (modules/link.ts), each
-// direction numbered calls, as many in flight as fill the link and no
-// more (makeWindow): the host's bytes come as the answers to `read`
-// calls, more asked as this side's endpoint takes them, so a slow
-// reader holds the host back. The
-// dialer's bytes are `write` calls, each answered once the host's sink
-// took them, so a slow sink holds the dialer back. A read is never
-// answered with more than this side asked for, so what waits on the
-// socket for a busy reader is bounded and never stalls the link's other
-// calls, as a stream's pieces would (the RPC client queues those in its
-// socket's read loop). The host's half is host/socket/channels.ts.
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -28,20 +9,13 @@ import {
   CHANNEL_MAX_WRITE_BYTES,
 } from "@shigomori/contracts/modules/link";
 
-// Bytes a side queues before its writer is told to pause.
+// Bytes ride numbered read and write calls, not a stream: the RPC client
+// queues a stream's pieces in its socket's read loop, so a busy reader would
+// stall the link's other calls.
 export const CHANNEL_WINDOW_BYTES = 4 * 1024 * 1024;
 
-// How much of a channel's bytes one direction keeps in flight: what the
-// link carries in a round trip, plus a few milliseconds' worth queued at
-// its narrowest point, so a transfer fills the link without the
-// terminal, the pushes and the calls beside it waiting behind its
-// backlog. Each answered call says how long it took. The quickest seen
-// is the link's own round trip and any more is time in a queue, so the
-// window moves toward the bytes that round trip carries plus
-// QUEUE_TARGET_MS of them (FAST TCP's update, with the queue as a time),
-// never less than two calls' worth, which a link waits behind anyway.
-// It starts at two calls and grows by one per answer until a queue
-// shows. Between one call's bytes and CHANNEL_CALLS_IN_FLIGHT of them.
+// Delay-based congestion window (FAST TCP style): targets 20ms queueing so bulk
+// transfers don't starve RPCs.
 const QUEUE_TARGET_MS = 20;
 const WINDOW_GAIN = 1 / 8;
 
@@ -75,7 +49,6 @@ function makeWindow(callBytes: number): Window {
   };
 }
 
-// The link calls a dialer's channels ride.
 export type ChannelCalls = {
   readonly call: (
     tag: "link:write" | "link:end" | "link:reset",
@@ -85,16 +58,12 @@ export type ChannelCalls = {
     channelId: string,
     seq: number,
   ) => Effect.Effect<Uint8Array, unknown>;
-  // Runs a fiber for as long as the link lives.
   readonly fork: <A, E>(effect: Effect.Effect<A, E>) => Fiber.Fiber<A, E>;
 };
 
 type Piece = Uint8Array | "end";
 
-// The dialing side's channels on one link. Attach throws when the id is
-// attached already or the link is gone.
 export function createChannelMux(calls: ChannelCalls): LinkChannels & {
-  // The link is gone: every channel resets, and attach refuses.
   readonly closeAll: () => void;
 } {
   type Channel = {
@@ -119,7 +88,6 @@ export function createChannelMux(calls: ChannelCalls): LinkChannels & {
     channel.endpoint.onComplete?.();
   }
 
-  // The far end reset it, or the link died: the endpoint hears it.
   function lost(channelId: string, channel: Channel): void {
     if (channel.gone) return;
     finish(channelId, channel);
@@ -144,10 +112,6 @@ export function createChannelMux(calls: ChannelCalls): LinkChannels & {
       let queued = 0;
       let paused = false;
 
-      // The far end's bytes, read ahead by as many calls as the window
-      // holds and handed to the endpoint in turn, more asked once it took
-      // one. An empty answer is the far end's end. Reads still in flight
-      // then are interrupted with the reader.
       const reading = makeWindow(CHANNEL_MAX_READ_BYTES);
       const reader = Effect.gen(function* () {
         const asked: Fiber.Fiber<Uint8Array, unknown>[] = [];
@@ -204,8 +168,6 @@ export function createChannelMux(calls: ChannelCalls): LinkChannels & {
         }),
       );
 
-      // This side's bytes, numbered, as many writes in flight as the
-      // window holds. The end goes once every write was answered.
       const writing = makeWindow(CHANNEL_MAX_WRITE_BYTES);
       let seq = 0;
       let sending = 0;
@@ -216,7 +178,6 @@ export function createChannelMux(calls: ChannelCalls): LinkChannels & {
         sending === 0 ||
         (sending < CHANNEL_CALLS_IN_FLIGHT &&
           sendingBytes + bytes <= writing.bytes);
-      // Once a write in flight was answered, since `seen` were.
       const anAnswer = (seen: number) =>
         Effect.callback<void>((resume) => {
           if (answers !== seen) return resume(Effect.void);
@@ -277,7 +238,8 @@ export function createChannelMux(calls: ChannelCalls): LinkChannels & {
               offset + CHANNEL_MAX_WRITE_BYTES,
             );
             while (!roomFor(data.byteLength)) yield* anAnswer(answers);
-            // In the link's fibers: a reset leaves it to fail on its own.
+            // Forked on the link scope so a channel reset lets in-flight writes
+            // fail on their own.
             calls.fork(send(data));
           }
         }

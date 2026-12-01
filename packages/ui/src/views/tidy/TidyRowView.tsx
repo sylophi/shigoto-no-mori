@@ -23,17 +23,14 @@ interface TidyRowProps {
   status: RowStatus;
   disabled: boolean;
   onToggle: () => void;
-  // The list spans every project, so a bare directory name isn't an
-  // identity: two repos can both hold a "misty-otter". Off only inside a
-  // project group, where the heading above already says it.
+  // Two repos can both hold a "misty-otter", so a bare directory name isn't an
+  // identity.
   showProject: boolean;
-  // Its project's icon (ProjectIcon).
   icon: ReactNode;
 }
 
-// One worktree in the tidy list. Wrapped in a <label> containing a
-// native checkbox: that is the shape doubutsu.css hangs its row-hover
-// stripe off, so the Animal Crossing treatment comes for free.
+// A <label> around a native checkbox: doubutsu.css hangs its row-hover stripe
+// off that shape.
 export function TidyRowView({
   entry,
   checked,
@@ -58,8 +55,8 @@ export function TidyRowView({
     ageAt !== null
       ? `Last commit ${new Date(ageAt).toLocaleString()}`
       : undefined;
-  // Only worth showing when someone actually touched files after the last
-  // commit. Otherwise it just restates the commit date.
+  // Only for files touched past the last commit: otherwise it just restates
+  // the commit date.
   const editedSince =
     ageAt !== null &&
     lastActivityAt !== null &&
@@ -87,9 +84,7 @@ export function TidyRowView({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <TidyEntryTitleView entry={entry} showProject={showProject} icon={icon}>
           {worktree.isExternal && <RowTag>External</RowTag>}
-          {/* Shelved worktrees are hidden from the sidebar by default,
-              which is exactly how one ends up forgotten on disk, so
-              this list shows them, labelled. */}
+          {/* Hidden from the sidebar by default, which is how one gets forgotten on disk. */}
           {worktree.shelved && <RowTag>Shelved</RowTag>}
         </TidyEntryTitleView>
 
@@ -167,8 +162,6 @@ export function TidyRowView({
   );
 }
 
-// What removing the worktree frees, with the footprint on hover when it
-// is bigger.
 function DiskFigure({ disk }: { disk: WorktreeDiskUsage }) {
   const figure = (
     <span className="text-sm tabular-nums">

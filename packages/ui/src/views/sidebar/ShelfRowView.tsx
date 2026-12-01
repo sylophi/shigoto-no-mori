@@ -22,9 +22,6 @@ interface ShelfRowProps {
   onToggle: () => void;
 }
 
-// A shelf header, the inbox's and a tree group's alike. Collapsed, the
-// count is the shelf's whole footprint. That's the point, since every
-// shelf holds work the user has already decided not to look at.
 export function ShelfRowView({
   shelf,
   count,

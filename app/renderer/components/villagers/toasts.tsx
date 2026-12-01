@@ -25,24 +25,8 @@ import {
 } from "@shigomori/ui/views/villagers/VillageToastsView.tsx";
 import { VillagerLetterView } from "@shigomori/ui/views/villagers/VillagerLetterView.tsx";
 
-// The toasts villagers speak in (DESIGN.md, "Village life: rarity").
-
 const VILLAGE_TOASTER = "village";
 
-// The toaster village news goes to (toastVillagerMove), mounted beside
-// the everyday one (AppChrome.tsx) with its look and on its side. A
-// lane of its own in the top corner, so a villager moving in never
-// covers the toasts that matter: an error, or an undo waiting on its
-// button. It sits below the title-bar drag strip (AppShell.tsx), which
-// would swallow clicks on its top edge, and answers Alt+Shift+T,
-// leaving Alt+T to the everyday toasts.
-//
-// News goes at a click anywhere on it, or Enter on it focused, the way
-// a villager's line goes at a press of A, so it wears no close button,
-// only the arrow a finished line waits on (NextArrowView). Its words can't
-// be selected, unlike the everyday toasts', so a click meant to send it
-// off never lands in a selection instead. Each news toast carries its
-// id as its test id, since sonner puts no other on the card.
 export function VillageToaster({
   classNames,
   corner,
@@ -57,6 +41,8 @@ export function VillageToaster({
         containerAriaLabel="Village news"
         hotkey={["altKey", "shiftKey", "KeyT"]}
         position={`top-${corner}`}
+        // Below the title-bar drag strip, which would swallow clicks on its top
+        // edge.
         offset={{ top: 40, [corner]: 16 }}
         toastOptions={{
           className: "cursor-pointer",
@@ -78,12 +64,6 @@ function dismissCard(target: EventTarget): void {
   if (id) toast.dismiss(id);
 }
 
-// A success about one worktree, which its villager says when it has one
-// (lib/villagerVoice.ts): their catchphrase ends the title, and their
-// face takes the check's place, wearing the check as a badge so the
-// toast still reads as a success. Without a speaker it is a plain
-// success. Callers go through useWorktreeSuccessToast, which finds the
-// speaker. Failures never come through here.
 export function toastVillagerSuccess(
   speaker: Speaker | undefined,
   message: string,
@@ -102,16 +82,6 @@ export function toastVillagerSuccess(
   });
 }
 
-// Villagers moving in or out (lib/villagers/moves.ts), one toast for
-// everyone who moved at once. The rarer the one moving, the more of
-// Animal Crossing comes with it (DESIGN.md, "Village life: rarity"): a
-// rare character speaks in a dialogue box, and a legendary one writes a
-// letter. Everyone else, and several at once, get a toast with their
-// faces. All of it goes to the village lane (VillageToaster). An id
-// still showing is replaced in place, its time starting over, and
-// `onClose` hears when it goes, timed out or sent away. The villagers
-// who `joined` it (by slug) pop into the faces, and the title ticks
-// over to name them.
 export function toastVillagerMove(
   news: MoveNews,
   id: string,
@@ -121,9 +91,8 @@ export function toastVillagerMove(
     id,
     toasterId: VILLAGE_TOASTER,
     testId: id,
-    // sonner starts a toast's time over only when its duration changes,
-    // a hover having paused it or not, so news that grows lasts a
-    // millisecond longer for each worktree in it.
+    // Sonner only resets a toast's timer when duration changes, so bump by 1 ms
+    // per worktree.
     duration: MOVE_TOAST_MS[news.rarity] + news.worktreeIds.length,
     onDismiss: onClose,
     onAutoClose: onClose,
@@ -147,19 +116,15 @@ export function toastVillagerMove(
     !joined?.size ? (
       title
     ) : (
-      // Keyed by the title, so each change starts the tick over.
       <TickingTitleView key={news.title}>{title}</TickingTitleView>
     ),
     {
       ...lane,
-      // Moving out, the front face wears a moving box, not the check.
       ...faceOptions(
         news.speakers,
         news.kind === "out" ? <MovingBoxBadgeView /> : <SuccessBadgeView />,
         joined,
       ),
-      // sonner draws an element given as the action as it is, at the
-      // end of the row.
       action: (
         <NextArrowView className="mb-0.5 ml-auto self-end text-muted-foreground" />
       ),
@@ -168,10 +133,6 @@ export function toastVillagerMove(
   );
 }
 
-// The faces in the icon slot, overlapping like a group photo, the check
-// on the front one. Only speakers with a face are in it, the last three,
-// so one who joins news already showing (`joined`) pops in at the
-// front. With none, the toast keeps its plain check.
 function faceOptions(
   speakers: readonly Speaker[],
   badge: ReactNode = <SuccessBadgeView />,
@@ -185,8 +146,7 @@ function faceOptions(
   if (faces.length === 0) return {};
   return {
     icon: <ToastFacesView faces={faces} badge={badge} joined={joined} />,
-    // sonner's icon box is 16px square. The faces need room, and a note
-    // under the title keeps them at its top.
+    // Override sonner's default 16px icon box so overlapping faces fit.
     classNames: { icon: "!h-8 !w-auto !self-start" },
   };
 }

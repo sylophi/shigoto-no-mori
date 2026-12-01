@@ -4,22 +4,18 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as ProcessTable from "./ProcessTable.ts";
 
-// A script the app started and has not seen exit, and the app instance
-// that started it (its pid). Two instances on one data dir (a dev build
-// pointed at the packaged one's) each keep their own, so one's sweep
-// never takes the other's live scripts for a crash's leftovers.
+// Keyed by the app instance that started it, so two instances on one data dir
+// never take the other's live scripts for a crash's leftovers.
 export type RunningScript = {
   readonly runId: string;
   readonly ownerPid: number;
-  // What a stop ends: the script's shell, or on Windows the helper that
-  // holds a lifecycle script in a job (Shells.containedSh).
+  // The script's shell, or on Windows the helper that holds a lifecycle
+  // script in a job.
   readonly pid: number;
-  // Whether `pid` leads the script's process group: a PTY run's does,
-  // while a lifecycle script runs in the app's group.
+  // A PTY run's does, while a lifecycle script runs in the app's group.
   readonly groupLeader: boolean;
   readonly projectId: string;
   readonly worktreeId: string;
-  // Its birth as the process table read it once it ran.
   readonly startedAt: number;
   readonly command: string;
 };
@@ -90,14 +86,9 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(RunningScripts, make);
 
-// The recorded command is what we handed the script shell, but a shell
-// execs into the last command of what it runs, so the live command
-// line is often one program with its own argv: `pnpm i && pnpm dev`
-// shows up as `node .../pnpm.cjs dev`, and a shell-quoted absolute
-// path loses its quotes. Accept the whole recorded command, or the
-// program of any command in it (past its `NAME=value` words and an
-// `exec`, which aren't in the live line), or that program's basename,
-// and treat anything else as inconclusive.
+// A shell execs into the last command of what it runs, so the live line is
+// often one program with its own argv (`pnpm i && pnpm dev` shows up as
+// `node .../pnpm.cjs dev`). Anything else is inconclusive.
 const commandMatches = (recorded: string, live: string) => {
   const trimmed = recorded.trim();
   if (trimmed === "") return false;
@@ -113,12 +104,8 @@ const commandMatches = (recorded: string, live: string) => {
   });
 };
 
-// The identity proof. A live pid says nothing on its own, so three
-// independent facts have to agree: the process leads its own group when
-// it did (a script's PTY child leads a session of its own, and setsid
-// survives an exec, while a lifecycle script ran in the app's group),
-// where the OS has groups, it started when we recorded that it started,
-// and its command line still looks like the one we launched.
+// A live pid says nothing on its own, so the group leadership, the start time
+// and the command line all have to agree. setsid survives an exec.
 const isSameProcess = (
   record: RunningScript,
   live: ProcessTable.LiveProcess | undefined,
@@ -129,10 +116,8 @@ const isSameProcess = (
   sameBirth(record.startedAt, live.startedAt) &&
   commandMatches(record.command, live.command);
 
-// The recorded scripts still running as the processes they recorded:
-// what the doctor reports and the next boot's sweep stops. A record may
-// be days old and its pid a stranger's by now, so every inconclusive
-// answer leaves a record out.
+// A record may be days old and its pid a stranger's by now, so every
+// inconclusive answer leaves a record out.
 export const survivors = Effect.fnUntraced(function* (
   records: ReadonlyArray<RunningScript>,
 ) {

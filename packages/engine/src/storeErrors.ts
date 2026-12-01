@@ -1,16 +1,11 @@
-// The store's failures in words: a statement SQLite refused, sorted by
-// what a person can do about it. The services read the store as a given
-// (a failure there is a defect, in the driver's words "Failed to
-// execute statement"), so the transports read it back here
-// (errorDocument.ts, the host's call failures), and the store's open
-// says it too.
+// A store failure is a defect in the services, so the transports read it
+// back here into words.
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
-// What a write to the 2.x files read into memory raises
-// (Store.fromFiles).
+// Raised by a write to the 2.x files read into memory (Store.fromFiles).
 export const UNMIGRATED = "sm-unmigrated";
-// What a write to a store a data-folder move left behind raises.
+// Raised by a write to a store a data-folder move left behind.
 export const MOVED = "sm-data-folder-moved";
 
 const CATEGORIES = [
@@ -51,7 +46,6 @@ const storeWords: Record<Category, string> = {
   failed: "Couldn't read or write the store.",
 };
 
-// Everything the driver said about it, its code among it.
 const textOf = (error: unknown): string => {
   const parts: string[] = [];
   let at: unknown = error;
@@ -89,14 +83,11 @@ const categoryOf = (error: unknown): Category => {
   return "failed";
 };
 
-// A failure the store's SQL raised, in words, and none for anything
-// else.
 export const storeErrorOf = (error: unknown): StoreError | undefined => {
   if (error instanceof StoreError) return error;
   if (Predicate.isTagged(error, "SqlError")) {
     return new StoreError({ category: categoryOf(error), cause: error });
   }
-  // A migration's statement comes wrapped in the migrator's own error.
   return Predicate.isTagged(error, "MigrationError") &&
     Predicate.hasProperty(error, "cause")
     ? storeErrorOf(error.cause)

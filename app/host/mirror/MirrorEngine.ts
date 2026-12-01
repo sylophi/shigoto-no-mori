@@ -1,6 +1,3 @@
-// The mirror daemon as the mirror surfaces use it (MirrorLedger.ts,
-// sessions.ts, the handlers), with the git follower and the threads
-// over it (MirrorEngineLayer.ts).
 import type {
   MirrorDaemonStatus,
   MirrorEvent,
@@ -13,8 +10,6 @@ import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-// The create request the daemon takes (file-sync/engine.go
-// mirrorRequest, the create fields).
 export type MirrorCreateInput = {
   localRoot: string;
   deviceId: string;
@@ -22,18 +17,13 @@ export type MirrorCreateInput = {
   worktreeId: string;
   remoteRoot: string;
   name: string;
-  // This device's own worktree id, carried to the peer in the stream
-  // preface so its sidebar can fold the pair. A field of its own, not
-  // a label the engine would have to know the key of.
   localWorktreeId: string;
   labels: Record<string, string>;
   ignores: readonly string[];
-  // Which way files flow (file-sync/engine.go mirrorRequest.direction).
-  // Absent, a two-way mirror.
+  // Absent means two-way mirror.
   direction?: "pull" | "push" | "replica";
 };
 
-// What a mirror operation refused, in words for the user.
 export class MirrorError extends Schema.TaggedError<MirrorError>()(
   "MirrorError",
   { reason: Schema.String },
@@ -47,18 +37,12 @@ export class MirrorEngine extends Context.Service<
   MirrorEngine,
   {
     readonly status: Effect.Effect<MirrorDaemonStatus>;
-    // Why a "failing" engine last stopped or couldn't start.
     readonly failure: Effect.Effect<string | undefined>;
     readonly sessions: Effect.Effect<readonly MirrorSessionRaw[]>;
-    // Whether `sessions` is the running daemon's own (MirrorDaemon.ts).
     readonly fresh: Effect.Effect<boolean>;
     readonly create: (
       input: MirrorCreateInput,
     ) => Effect.Effect<string, MirrorError>;
-    // Opens a fresh session in place of one, whatever hangs off the old
-    // id (the git follower's agreement) carried across. The old one is
-    // paused while the new one is made, resumed if that fails, and
-    // ended once it is up.
     readonly recreate: (
       session: string,
       input: MirrorCreateInput,
@@ -66,30 +50,19 @@ export class MirrorEngine extends Context.Service<
     readonly terminate: (session: string) => Effect.Effect<void, MirrorError>;
     readonly pause: (session: string) => Effect.Effect<void, MirrorError>;
     readonly resume: (session: string) => Effect.Effect<void, MirrorError>;
-    // The git follower's verdict for a session (host/mirror/gitFollow.ts).
     readonly gitStatus: (session: string) => MirrorGitStatus | undefined;
-    // The verdict looked at again now, for a decision that must not
-    // read a cached one (the stop's safety check), or "timed-out" when
-    // the look took too long.
     readonly refreshGit: (
       session: string,
     ) => Effect.Effect<MirrorGitStatus | "timed-out" | undefined>;
-    // Where a session's copy was when the two last agreed (gitFollow.ts).
     readonly copyHead: (session: string) => ExpectedHead | undefined;
-    // The mirror's thread of events, by local worktree (host/mirror/
-    // history.ts), and the way a control op adds to it.
     readonly history: (localWorktreeId: string) => readonly MirrorEvent[];
     readonly noteEvent: (
       localWorktreeId: string,
       kind: MirrorEventKind,
       detail: string,
     ) => void;
-    // Drops a worktree's thread, once the worktree itself is gone.
     readonly forgetHistory: (localWorktreeId: string) => void;
-    // Moves a worktree's thread to the id it has after a move.
     readonly moveHistory: (from: string, to: string) => void;
-    // This device left its account: every mirror and transfer ends,
-    // copies kept, for as long as the sweep's bound allows.
     readonly leaveAccount: Effect.Effect<void>;
   }
 >()("sm/host/MirrorEngine") {}

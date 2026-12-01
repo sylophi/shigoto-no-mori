@@ -1,5 +1,3 @@
-// Worktrees' status card: one worktree's sync against its upstream and
-// its base, its changes, stashes and ports, as `sm status` shows it.
 import { isSafeRelPath } from "@shigomori/contracts/predicates/relPath";
 import { isUntracked } from "@shigomori/contracts/schemas";
 import { isRealBranch } from "@shigomori/contracts/schemas/project";
@@ -65,8 +63,6 @@ export const makeStatusCard = ({
         .readFileString(file)
         .pipe(Effect.option, Effect.map(Option.getOrUndefined));
 
-    // The worktree's port-pool config and the ports port-pool wrote into
-    // its env files: what the status card and the app's port list read.
     const poolPorts = Effect.fn("Worktrees.poolPorts")(function* (
       worktree: string,
     ) {
@@ -75,7 +71,6 @@ export const makeStatusCard = ({
       );
       const files = new Map(
         (yield* Effect.forEach(
-          // A name that would leave the worktree is no env file of its.
           Object.keys(config.envFiles).filter(isSafeRelPath),
           (name) =>
             readOptional(path.join(worktree, name)).pipe(
@@ -89,7 +84,6 @@ export const makeStatusCard = ({
       return { config, ports: matchPorts(config, files) };
     });
 
-    // The ports port-pool provisioned here, and whether it is set up.
     const portsOf = (worktree: string) =>
       Effect.gen(function* () {
         const [{ config, ports }, enabled, installed] = yield* Effect.all([
@@ -126,8 +120,6 @@ export const makeStatusCard = ({
           stashes: stashCount(worktree.path),
           commits: git.listCommits(worktree.path, { skip: 0, count: 1 }),
           upstream: git.upstreamSync(worktree.path),
-          // The base divergence needs the branch's base, else the
-          // primary ref, so it is asked beside them.
           context: Effect.all(
             {
               primary: measuredRefsOf(project, [worktree]).pipe(

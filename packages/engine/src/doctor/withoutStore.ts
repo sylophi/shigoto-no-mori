@@ -28,13 +28,8 @@ export const makeWithoutStore = ({
       checkUpdateLeftovers,
     } = dataDirChecks;
     const { checkEnvironment, checkOrphanTunnel } = checklist;
-    // The checks that need no state: the environment, the data dir's own
-    // lines (locks and what an update left) and a tunnel a crash left
-    // running. `failed` says the store wouldn't open, which is a line of
-    // its own unless the data dir's line already says why. Skipped, since
-    // they read what the store keeps: the settings' and projects'
-    // lines, the port pool, launchers, terrier, dormant state, worktree
-    // marks, the scripts a crash left running and every project.
+    // `failed` is a line of its own unless the data dir's line already says
+    // why.
     const checkWithoutState = (input: RunInput, failed: boolean) =>
       Effect.gen(function* () {
         const environment = yield* checkEnvironment(input);

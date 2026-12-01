@@ -1,22 +1,3 @@
-// The tab's local registrar: what a browser serves itself, in the page.
-// A web client is a device with no host: every host it shows is a peer,
-// reached over the device link through the hub
-// (shared/hub/directPlane.ts). What stays in the page are the client
-// modules (the account, the client config, the hub bridge, the shell,
-// the releases) and the browser's own copy of the shared settings,
-// registered (shared/ipc/served.ts) like every binding's, and called
-// through the runtime's Api like every window's.
-//
-// A host call nothing here serves is the renderer asking a local host
-// the browser does not have, which it does in a few places. Those
-// are answered FAIL-CLOSED: a read (`gated: false`) or a channel on
-// STUB_ALLOWED below gets the empty answer its output schema allows
-// (stubDefaults.ts), so a shared component renders an empty state, and
-// everything else is refused: a mutation, an unclassified channel, a
-// read with no empty answer, and a view. So a future channel is refused
-// until someone classifies it as a read, and no mutation or permission-
-// shaped query can report success on the web. A channel absent from the
-// contract entirely is a wiring bug, and dies.
 import {
   annotation,
   callsOf,
@@ -43,20 +24,12 @@ import { createServed, type Served } from "@shared/ipc/served";
 import type { PushKeys, PushProducerPayload } from "@shigomori/contracts/types";
 import { NO_STRUCTURAL_STUB, stubValueFor } from "./stubDefaults";
 
-// The hand-judged exceptions to the gated:false rule, each saying why a
-// stub is harmless:
-//
-//   - window:previewTheme: fired by LookProvider on every applied
-//     theme change to sync the native window chrome. There is no
-//     native chrome in a browser, so a void resolve is the truthful
-//     answer, and rejecting would surface an unhandled rejection on
-//     every theme flip.
+// Theme sync fires on every flip, so stub as void to avoid unhandled rejections
+// in browser.
 const STUB_ALLOWED = new Set(["window:previewTheme"]);
 
-// A host call the tab cannot answer, the browser having no host: one it
-// may not pretend to serve, or a read with no empty answer to give. A
-// call failing in the far side's own words (the page is that side), so
-// a window reading it as a view does not ask again every few seconds.
+// Use RemoteCallError so view callers treat unavailability as terminal instead
+// of retrying.
 const refusal = (channel: string, reason: "unavailable" | "noSafeAnswer") =>
   new RemoteCallError({
     text:
@@ -68,7 +41,6 @@ const refusal = (channel: string, reason: "unavailable" | "noSafeAnswer") =>
 export type LocalRegistrar = {
   served: Served<HandlerContext, unknown>;
   link: Link;
-  // A push to the page, as a host's reaches its windows.
   push: <M extends ContractModule, K extends PushKeys<M>>(
     module: M,
     key: K,
@@ -76,12 +48,6 @@ export type LocalRegistrar = {
   ) => void;
 };
 
-// Every invoke (of one scope, when given), keyed by channel, for the
-// stub fallback. Built from the same module list the runtime's Api is
-// built from (renderer/lib/runtime/Api.ts), so the inventory cannot
-// drift from the api surface. Exported for the
-// fake host's fixture wire (lab/fake-host/bridge.ts), which stubs the
-// same way and answers a view's fixture as it does an invoke's (`views`).
 export function invokeIndexFor(
   scope?: ContractScope,
   views = false,
@@ -99,22 +65,14 @@ export function invokeIndexFor(
 }
 
 export function createLocalRegistrar(options: {
-  // Each answer checked against its output schema, as a dev build does:
-  // the page has no RPC server to encode it.
   readonly validateOutputs: boolean;
 }): LocalRegistrar {
-  // What a handler rejects with (a contract error, any Error) is the
-  // call's failure as it is, and a synchronous throw is too.
   const served = createServed<HandlerContext, unknown>({
     failure: (error) => error,
   });
   const fanOut = pushFanOut();
   const invokeIndex = invokeIndexFor();
-  // Views among the calls, which viewOf picks out.
   const callIndex = invokeIndexFor(undefined, true);
-  // Fallback verdicts are computed once per channel: the policy is
-  // deterministic and some stub outputs are sizeable object shapes. A
-  // verdict is either a resolvable stub value or the refusal.
   type FallbackVerdict = { stub: unknown } | { refusal: RemoteCallError };
   const verdictCache = new Map<string, FallbackVerdict>();
 
@@ -123,15 +81,13 @@ export function createLocalRegistrar(options: {
     call: ContractCall,
   ): FallbackVerdict {
     const allowlisted = STUB_ALLOWED.has(channel);
+    // Fail closed: only a call annotated gated:false gets a stub, so a mutation
+    // or an unclassified channel never reports success on the web.
     if (annotation(call, Gated) !== false && !allowlisted) {
-      // Mutations, and local channels that never classified themselves
-      // as reads, must not pretend to succeed.
       return { refusal: refusal(channel, "unavailable") };
     }
     const stub = stubValueFor(outputOf(call), { fabricateArms: false });
     if (stub === NO_STRUCTURAL_STUB) {
-      // A read whose output demands a fabricated arm (an enum, a union,
-      // a bounded scalar) gets no invented answer either.
       return { refusal: refusal(channel, "noSafeAnswer") };
     }
     return { stub };
@@ -142,8 +98,6 @@ export function createLocalRegistrar(options: {
     fanOut.emit(resolved.channel, resolved.payload);
   };
 
-  // One handler context for the page's lifetime. In-page the caller IS
-  // the peer, so its connection never ends.
   const pageLifetime = new AbortController();
   const context: HandlerContext = {
     notifier: (module, key) => (payload) => push(module, key, payload),
@@ -158,8 +112,7 @@ export function createLocalRegistrar(options: {
           new Error(`no handler and no contract entry for channel ${channel}`),
         );
       }
-      // In the page, so nothing on a wire decodes the input: it is
-      // decoded here as a server's group would.
+      // In-page calls bypass RPC serialization, so decode input here.
       const handler = served.invokeOf(call);
       if (handler !== undefined) {
         return Effect.flatMap(
@@ -194,7 +147,6 @@ export function createLocalRegistrar(options: {
       if (call === undefined || view === undefined) {
         return Stream.fail(refusal(channel, "unavailable"));
       }
-      // Decoded here as a server's group would, like an invoke's input.
       return Stream.unwrap(
         Effect.map(
           Effect.try({

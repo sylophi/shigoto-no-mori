@@ -1,5 +1,3 @@
-// The leave-out section (LeaveOutPickerView.tsx) bound to a folder
-// browser over the caller's files.
 import { type ReactNode, useState } from "react";
 import {
   PathPickerModal,
@@ -17,18 +15,15 @@ import {
   LeaveOutTrailingView,
 } from "@shigomori/ui/views/worktreeDetail/flow/LeaveOutPickerView.tsx";
 
-// The row control and the close the picker hands the folder browser.
 export type LeaveOutBrowsing = Pick<
   PathPickerProps<PickerEntry>,
   "renderTrailing" | "onClose"
 >;
 
-// What the picker browses: a folder browser over the caller's files.
 export type LeaveOutBrowse = (browsing: LeaveOutBrowsing) => ReactNode;
 
 type BrowsedWorktree = { projectId: string; id: string; path: string };
 
-// One worktree, read under the surrounding scope.
 export function browseWorktree(worktree: BrowsedWorktree): LeaveOutBrowse {
   return (browsing) => (
     <WorktreeFolderPicker worktree={worktree} {...browsing} />
@@ -57,7 +52,6 @@ function WorktreeFolderPicker({
   );
 }
 
-// Each row's pick, by the rule being edited.
 function trailingOf({
   bringing,
   excepted,
@@ -69,8 +63,8 @@ function trailingOf({
     <LeaveOutTrailingView
       picked={excepted.has(path)}
       ignored={entry.ignored}
-      // The engine never walks into a folder it leaves out, so a path
-      // under one cannot be brought on its own.
+      // The engine never walks into a left-out folder, so a path under one
+      // can't be brought alone.
       unreachable={bringing && insideIgnored}
       full={full}
       copy={copy}
@@ -91,15 +85,13 @@ export function LeaveOutPicker({
   value: IgnoreSelection;
   onChange: (next: IgnoreSelection) => void;
   ignored: IgnoredPaths;
-  // What the custom picker browses.
   renderBrowser: LeaveOutBrowse;
   disabled?: boolean;
   note?: ReactNode;
   children?: ReactNode;
 }) {
-  // The browser is a modal over the caller's own. It owns Escape while
-  // it is up (PathPickerModal's capture listener), so the dialog under
-  // it needs no say.
+  // The browser modal owns Escape while it's up, so the dialog under it needs
+  // no say.
   const [picking, setPicking] = useState(false);
   return (
     <LeaveOutPickerView

@@ -22,18 +22,8 @@ import {
   DialogHeader,
 } from "../../primitives/dialog.tsx";
 
-// The update the preview is of: the version it brings, and the notes
-// the update feed sent with it when there are any (the stand-in when
-// GitHub can't be reached).
 export type StagedUpdate = { version: string; notes?: string };
 
-// The app's changelog, read from its GitHub releases and measured
-// against one device, whose release is marked. With news it is only
-// the news instead: with an update staged, what it brings (every
-// release after the device's up to the staged one, however many that
-// jumps), with the restart beside it, and right after an update, what
-// that one brought. The whole changelog is the Changelog link's.
-// The dialog's content (ChangelogDialog puts it in a ModalShell).
 export function ChangelogDialogView({
   installed,
   staged,
@@ -43,19 +33,12 @@ export function ChangelogDialogView({
   releasesPageUrl,
   onClose,
 }: {
-  // The device's version in either spelling ("v2.15.0" or "2.15.0"),
-  // and "" or "dev" when it has none to measure against.
+  // "v2.15.0" or "2.15.0", or "" or "dev" with nothing to measure against.
   installed: string;
   staged: StagedUpdate | null;
-  // The release this build just replaced (UpdateNews), for the
-  // releases the update brought.
   updatedFrom?: string;
-  // The caller's own update action, so the preview updates the same
-  // way (and with the same confirm) as the surface it opened from.
   restartButton?: ReactNode;
-  // The app's releases page on GitHub.
   releasesPageUrl: string;
-  // The app's releases on GitHub, as far as they have come.
   releases: {
     data: readonly Release[] | undefined;
     isError: boolean;
@@ -66,7 +49,6 @@ export function ChangelogDialogView({
 }) {
   const { openUrl } = useOutside();
   const version = releaseVersionOf(installed);
-  // What's new: the releases after `from` up to `to`.
   const news =
     updatedFrom !== undefined
       ? { from: releaseVersionOf(updatedFrom), to: version }
@@ -83,9 +65,8 @@ export function ChangelogDialogView({
       : entries?.filter((entry) =>
           isBetween(entry.version, news.from, news.to),
         );
-  // GitHub out of reach, or its list without the release: the preview
-  // still has the staged release's own notes, which the update feed
-  // delivered with it.
+  // GitHub out of reach, or its list lacks the release: fall back to the
+  // notes the update feed sent.
   const fallback: Release[] | undefined =
     news !== null && staged?.notes && (releases.isError || shown?.length === 0)
       ? [
@@ -151,8 +132,6 @@ export function ChangelogDialogView({
   );
 }
 
-// Under the title: how far a jump over several releases goes, else the
-// device's version.
 function subtitle(
   version: string,
   news: { from: string; to: string } | null,
@@ -166,9 +145,6 @@ function subtitle(
     : `Installed: v${version}`;
 }
 
-// One release: its version, marked when it is the build the device
-// runs (the list is newest first, so everything above it is newer),
-// its date and its notes.
 function ReleaseEntry({
   entry,
   installed,
@@ -207,9 +183,8 @@ function ReleaseEntry({
   );
 }
 
-// GitHub's generated notes end on a "**Full Changelog**: <compare
-// URL>" line. The entry's own GitHub button already leads there, and
-// in a list of releases the line repeats under every one.
+// GitHub's notes end on a "**Full Changelog**" line, which the entry's own
+// GitHub button already leads to.
 function withoutCompareLink(notes: string): string {
   return notes.replace(/\n*\*\*Full Changelog\*\*:\s*\S+\s*$/, "");
 }

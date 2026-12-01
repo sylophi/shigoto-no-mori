@@ -1,8 +1,5 @@
-// This device's copy of the shared settings
-// (packages/contracts/src/schemas/sharedSettings.ts), kept in the store
-// (engine SharedSettings.ts), which a project edit is also stamped into
-// (engine Config.ts). A change that changes nothing stores and announces
-// nothing, which is what ends an exchange.
+// A change that changes nothing stores and announces nothing, which is what
+// ends an exchange.
 import { sharedSettingsContract } from "@shigomori/contracts/modules/sharedSettings";
 import type {
   SharedSettingsDoc,
@@ -52,15 +49,12 @@ export const set = Effect.fnUntraced(function* (
 export const merge = (incoming: SharedSettingsDoc) =>
   update((current) => mergeSharedSettings(current, incoming));
 
-// For a device leaving the account. Not tombstones: those would
-// outrank the peers' entries and clear the picks everywhere.
+// Not tombstones: those would outrank the peers' entries and clear the
+// picks everywhere.
 export const clear = update((current) =>
   Object.keys(current.entries).length === 0 ? current : EMPTY_SHARED_SETTINGS,
 );
 
-// Every commit to the shared settings, by any writer (a pick or a merge
-// here, a project edit's stamps), to every window, which re-reads the copy
-// off it, and every peer's, which folds it into its own.
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const changes = yield* (yield* StoreChanges.StoreChanges).subscribe;

@@ -1,7 +1,3 @@
-// Every handler the shell serves its windows, assembled and registered
-// in registerShellHandlers, once at boot: the client modules whose
-// state is this machine as Electron sees it. The host's are
-// host/process/handlers.ts.
 import { accountContract } from "@shigomori/contracts/modules/account";
 import { clientConfigContract } from "@shigomori/contracts/modules/clientConfig";
 import { dialogContract } from "@shigomori/contracts/modules/dialog";

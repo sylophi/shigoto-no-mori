@@ -1,6 +1,3 @@
-// The worktree page's Scripts section (ScriptsSection binds it): the
-// package.json, justfile and Makefile scripts, then the lifecycle
-// scripts the project runs around a worktree's life.
 import type { ReactNode } from "react";
 import { Skeleton } from "../../../primitives/skeleton.tsx";
 import { ScriptListView } from "./ScriptListView.tsx";
@@ -11,14 +8,9 @@ export function ScriptsSectionView({
   lifecycle,
   onConfigure,
 }: {
-  // The config or the scripts are still being read.
   loading: boolean;
-  // The package.json, justfile and Makefile scripts (PackageScripts),
-  // when there are any.
   packageScripts?: ReactNode;
-  // The lifecycle rows (ScriptRow): setup, the port pool, teardown.
   lifecycle: ReactNode[];
-  // With no lifecycle script, the way to set one up, on this device.
   onConfigure?: () => void;
 }) {
   if (loading) {

@@ -1,12 +1,5 @@
-// Point every download link straight at its platform's file in the
-// latest release: its own (data-download="mac"), or with no value, the
-// visitor's. The asset names carry the version, so there is no fixed
-// URL for them. Ask GitHub which ones are current. Until this resolves,
-// or if it fails, the links keep their fallback: the latest release's
-// page.
 import { REPO_SLUG } from "../site";
 
-// Each platform's file, by the name release.yml gives it.
 const ASSET = { mac: "-macOS-arm64-", windows: "-Windows-x64-Setup-" };
 
 interface Release {

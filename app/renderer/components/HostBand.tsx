@@ -3,11 +3,8 @@ import { useExternalStore } from "@shigomori/ui/lib/externalStore.ts";
 import { HostBandView } from "@shigomori/ui/views/hostBand/HostBandView.tsx";
 import { hostAnswering, hostRestarted } from "@/lib/runtime/hostAnswering";
 
-// How long the band says why the host restarted once it is back.
 const RESTARTED_SHOWS_MS = 10_000;
 
-// The band over the page while this machine's host is away, and for a
-// moment after the shell started it again, saying why.
 export function HostBand() {
   const answering = useExternalStore(hostAnswering);
   const restarted = useExternalStore(hostRestarted);

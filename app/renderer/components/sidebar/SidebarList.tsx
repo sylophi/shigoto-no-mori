@@ -23,29 +23,18 @@ import { useWindowRoot } from "@/lib/themeRoot";
 interface SidebarListProps {
   rows: SidebarRow[];
   revealKey: SidebarViewModel["revealKey"];
-  // Opens the shut shelf a row stands for, saying whether it did.
   openFold: (row: SidebarRow) => boolean;
-  // The worktree the last shelf was opened for. Owned by the forest,
-  // which outlives this list while a page takes the sidebar over, so
-  // a shelf the user folds again stays folded when they come back to
-  // the worktree's page.
   foldsOpenedForRef: RefObject<string | null>;
   scrollerRef: RefObject<HTMLDivElement | null>;
   handlers: RowHandlers;
   level: Level;
-  // The level was asked for in the sidebar (a project picked, the way
-  // back taken) rather than reached by following the page on screen.
   asked: boolean;
 }
 
-// The view's level (SidebarViewModel): the open project's group key,
-// null on the list of projects, undefined for a view with no levels.
 type Level = SidebarViewModel["level"];
 
-// Owns the virtualizer, and only the virtualizer: useVirtualizer opts
-// its enclosing component out of React Compiler memoization and
-// re-renders it on every scroll offset. Isolating it here keeps
-// Sidebar's row-model build memoized.
+// Isolated here because useVirtualizer opts out of React Compiler memoization
+// and re-renders on scroll.
 export function SidebarList({
   rows,
   revealKey,
@@ -56,9 +45,7 @@ export function SidebarList({
   level,
   asked,
 }: SidebarListProps) {
-  // Tracks the project the cursor is over (header row OR one of its
-  // children) so ProjectRow keeps its actions visible. Lives here, not in
-  // Sidebar: a hover only ever repaints rows.
+  // Held here rather than Sidebar so hover only repaints rows.
   const [hoveredProjectId, setHoveredProjectId] = useState<string | null>(null);
   const root = useWindowRoot();
   const hasLocalHost = useHasLocalHost();
@@ -75,34 +62,19 @@ export function SidebarList({
     getItemKey: (index) => rows[index]?.key ?? index,
   });
 
-  // The virtualizer reads its scroll element on every render, but the
-  // ref belongs to the sidebar's scroller, an ancestor, and React
-  // attaches an ancestor's ref after this component's layout effects:
-  // on the mount pass the virtualizer sees null and lays out no rows.
-  // A second render heals it, and on a cold cache the queries landing
-  // provide one. With a warm cache (the phone layout's forest page
-  // remounting on every tab switch) nothing would, and the forest
-  // stays blank. One passive effect after the commit re-renders once
-  // with the element in hand.
+  // Ancestor scrollerRef attaches after child layout effects, so the first
+  // render sees null. Force one post-commit render so a warm cache (like phone
+  // tab switches) lays out rows.
   const [, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  // The level on screen and the one it was reached from, for the two
-  // things a change of level does. Tracked in render, so both read the
-  // same answer.
   const [shown, setShown] = useState<{ level: Level; left?: Level }>({
     level,
   });
   if (shown.level !== level) setShown({ level, left: shown.level });
-  // A move between the tree's two levels, as opposed to the first
-  // paint or a flip to or from the inbox.
   const moved = shown.left !== undefined && level !== undefined;
-  // It starts the scroll over: a project opens at its top, and the list
-  // comes back with the project just left in view, so the place the
-  // list was read from is found again. Before the selection's reveal
-  // below, which then has the last word on a worktree opened from
-  // outside the sidebar. Keyed on the level alone: the rows and the
-  // virtualizer are new every render.
+  // Runs before the selection reveal below so external navigation takes
+  // precedence.
   const startOver = useEffectEvent(() => {
     if (!moved) return;
     if (level !== null) {
@@ -122,14 +94,8 @@ export function SidebarList({
   const listRef = useRef<HTMLDivElement>(null);
   useSlideOnReorder(listRef, rows, items, handlers.arrangeMode);
 
-  // Reveal the selection when navigation comes from outside the sidebar
-  // (a ⌘K jump, a deep link) by scrolling the virtualized list to
-  // whichever row the active view says stands for it. A row behind a
-  // shut shelf opens the shelf first. The row can lag the route
-  // (worktree queries still loading), so this retries every render
-  // until it exists. The ref stops repeat scrolls afterwards so the
-  // user can still scroll away freely.
-  // Any device's detail page, so a peer's worktree is revealed too.
+  // Retries every render until async rows load, then stops so the user can
+  // scroll freely.
   const open = useMatch({
     from: WORKTREE_DETAIL_ROUTE_ID,
     shouldThrow: false,
@@ -149,9 +115,8 @@ export function SidebarList({
     const index = rows.findIndex((r) => r.key === key);
     const row = rows[index];
     if (!row) return;
-    // The shelf's header stood in for the row: open it, and reveal the
-    // row once it draws. Only a shut one opens, so a row the open shelf
-    // still lacks settles for its header, and once per worktree.
+    // Open a shut shelf once per worktree, then scroll on the next render when
+    // its row appears.
     if (foldsOpenedForRef.current !== revealed && openFold(row)) return;
     lastRevealedRef.current = revealed;
     foldsOpenedForRef.current = revealed;
@@ -161,12 +126,7 @@ export function SidebarList({
   return (
     <SidebarListView
       listRef={listRef}
-      // Remounted per level so the arrival plays again: going into a
-      // project and back out in the sidebar is a move between two
-      // places, so the rows arrive from the side they were gone to, a
-      // project from the right and the list from the left. A level the
-      // tree only followed the page to (a launch, a ⌘K jump) arrives
-      // plainly: the move was made somewhere else.
+      // Remount per level so the arrival animation replays.
       key={
         level === undefined ? "flat" : level === null ? "list" : `in:${level}`
       }
@@ -197,18 +157,8 @@ export function SidebarList({
 
 const MOVE = { duration: 200, easing: "ease-out" } as const;
 
-// Rows slide from where they were to where they are when the list
-// reorders in place (a worktree filed onto a shelf or back off it as an
-// agent starts or stops, new work raising it to the top), and a row new
-// to the screen fades in, rather than the list redrawing in a blink. A
-// new level is a different list (the node is remounted), not a move,
-// and the first rows to arrive have nowhere to move from. Nor while
-// arranging, where the drag has already moved the rows by the time the
-// order lands.
-//
-// Played on the drawn rows after the commit (FLIP) rather than as a CSS
-// transition on their transform: React moves a reordered row's node in
-// the DOM, and a moved node starts no transition.
+// FLIP via Web Animations because React DOM reorders cancel CSS transform
+// transitions.
 function useSlideOnReorder(
   listRef: RefObject<HTMLDivElement | null>,
   rows: SidebarRow[],
@@ -247,7 +197,6 @@ function useSlideOnReorder(
         continue;
       }
       if (from === item.start) continue;
-      // A row still sliding from the last move goes on from where it is.
       const sliding = node.getAnimations().length > 0;
       node.animate(
         {

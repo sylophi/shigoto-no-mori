@@ -1,9 +1,3 @@
-// A mirror link as its surfaces word it (the footer button, the
-// dialog): both devices by name, the line describeMirror
-// ranks off the session and what is known beside it (the runner out of
-// reach, its engine restarting, a switch off on the copy's device), and
-// the root this machine can reveal the session's paths under, when it
-// holds either side.
 import type { MirrorSession } from "@shigomori/contracts/modules/mirror";
 import { useCopyOff, type WorktreeMirrorLink } from "@/hooks/remote/useMirrors";
 import { useDeviceProperName } from "@/hooks/remote/useDevices";

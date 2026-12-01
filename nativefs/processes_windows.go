@@ -1,23 +1,5 @@
 package main
 
-// The process calls Node has no binding for on Windows, where no ps
-// tells a process's parent, birth or command line. Three verbs:
-//
-//	nativefs processes [<pid>...]         every process, those named with their command lines
-//	nativefs end [<pid>:<birth>...]       each process still the one born then, and all it started, ended
-//	nativefs job <program> [<arg>...]     the program run to its exit in a job of its own, its exit code the helper's
-//
-// processes prints one NDJSON line per process, in no particular order:
-//
-//	{"pid":1234,"parent":1000,"birth":1794609084082,"name":"node.exe","command":"node server.js"}
-//
-// birth is when it started, in epoch milliseconds. parent is 0 once the
-// process that started it is gone: Windows keeps a dead parent's pid,
-// which another process may hold by then, and a parent is born before
-// its child. console is the pid of the console host (conhost.exe, or
-// OpenConsole.exe) of the console it is attached to, absent for none.
-// command is absent where it can't be read.
-
 import (
 	"errors"
 	"fmt"
@@ -36,12 +18,10 @@ type process struct {
 	Name    string  `json:"name"`
 	Console uint32  `json:"console,omitempty"`
 	Command *string `json:"command,omitempty"`
-	// The birth as Windows keeps it, to 100 ns, which tells a parent
-	// from a child born the same millisecond.
+	// 100 ns precision distinguishes a parent from a child born in the same millisecond.
 	created windows.Filetime
 }
 
-// Every process, read in one call, so the table is one moment's.
 func snapshot() (map[uint32]*process, error) {
 	var buf []byte
 	size := uint32(1 << 20)
@@ -49,7 +29,6 @@ func snapshot() (map[uint32]*process, error) {
 		buf = make([]byte, size)
 		err := windows.NtQuerySystemInformation(windows.SystemProcessInformation, unsafe.Pointer(&buf[0]), size, &size)
 		if errors.Is(err, windows.STATUS_INFO_LENGTH_MISMATCH) {
-			// More processes may start before the next try.
 			size += 64 << 10
 			continue
 		}
@@ -61,7 +40,6 @@ func snapshot() (map[uint32]*process, error) {
 	table := map[uint32]*process{}
 	for at := uint32(0); ; {
 		info := (*windows.SYSTEM_PROCESS_INFORMATION)(unsafe.Pointer(&buf[at]))
-		// Pid 0 is the idle process, born at no time.
 		if pid := uint32(info.UniqueProcessID); pid != 0 {
 			created := windows.Filetime{LowDateTime: uint32(info.CreateTime), HighDateTime: uint32(info.CreateTime >> 32)}
 			table[pid] = &process{
@@ -77,6 +55,7 @@ func snapshot() (map[uint32]*process, error) {
 		}
 		at += info.NextEntryOffset
 	}
+	// Clear dead or reused parent PIDs: a real parent is always older than its child.
 	for _, p := range table {
 		if parent, ok := table[p.Parent]; !ok || parent.created.Nanoseconds() >= p.created.Nanoseconds() {
 			p.Parent = 0
@@ -87,9 +66,7 @@ func snapshot() (map[uint32]*process, error) {
 
 var consoleHosts = map[string]bool{"conhost.exe": true, "openconsole.exe": true}
 
-// The pid Windows keeps as the host of p's console, its low two bits
-// flags. A process with no console may name another process there,
-// which is no console host.
+// Low two bits of ProcessConsoleHostProcess are flags, not part of the PID.
 func consoleHostOf(p *process) uint32 {
 	h, ok := open(p, 0)
 	if !ok {
@@ -103,7 +80,6 @@ func consoleHostOf(p *process) uint32 {
 	return uint32(host &^ 3)
 }
 
-// A handle to p with `access`, while its pid still names p.
 func open(p *process, access uint32) (windows.Handle, bool) {
 	h, err := windows.OpenProcess(access|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, p.Pid)
 	if err != nil {
@@ -123,7 +99,6 @@ func commandLine(p *process) (string, bool) {
 		return "", false
 	}
 	defer windows.CloseHandle(h)
-	// A command line is at most 32K characters.
 	for size := uint32(4 << 10); ; size *= 2 {
 		buf := make([]byte, size)
 		err := windows.NtQueryInformationProcess(h, windows.ProcessCommandLineInformation, unsafe.Pointer(&buf[0]), size, nil)
@@ -172,9 +147,6 @@ func listProcesses(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// Every handle is open before any process is ended, and each was
-// checked to be the process the table read, so no pid in the tree can
-// pass to another process meanwhile.
 func endProcesses(args []string, _, stderr io.Writer) int {
 	type member struct {
 		pid   uint32
@@ -220,6 +192,7 @@ func endProcesses(args []string, _, stderr io.Writer) int {
 			add(p)
 		}
 	}
+	// Open and verify every handle before terminating any process so PIDs cannot be reused mid-walk.
 	var handles []windows.Handle
 	for _, p := range tree {
 		if h, ok := open(p, windows.PROCESS_TERMINATE); ok {
@@ -234,17 +207,6 @@ func endProcesses(args []string, _, stderr io.Writer) int {
 	return 0
 }
 
-// Runs the program in a job of its own, which holds everything the
-// program starts, whatever its parent (Git Bash's forked commands run
-// with theirs gone). The job has no name and its handle isn't
-// inherited, so the helper holds its one handle, and it ends what is
-// in it as that handle closes: the helper's end, however it comes,
-// ends the whole tree and nothing outside it. The program's success
-// lets the job go first, so what it left running outlives it, as a
-// script's background process outlives the script elsewhere. Any other
-// end takes what is left with the helper: a kill never ends it with 0,
-// and taskkill /T ends the program before the helper. No program may
-// leave the job, as Git Bash's leave any job that lets them.
 func runInJob(args []string, _, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprintln(stderr, "nativefs job: no program")
@@ -258,6 +220,8 @@ func runInJob(args []string, _, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
+	// No BREAKAWAY_OK: Git Bash's processes leave any job that lets them. The helper holds
+	// the job's one handle, so its end, however it comes, ends the whole tree.
 	if err := limitJob(job, windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE); err != nil {
 		return fail(err)
 	}
@@ -274,9 +238,7 @@ func runInJob(args []string, _, stderr io.Writer) int {
 	si.StdOutput, _ = windows.GetStdHandle(windows.STD_OUTPUT_HANDLE)
 	si.StdErr, _ = windows.GetStdHandle(windows.STD_ERROR_HANDLE)
 	var pi windows.ProcessInformation
-	// Suspended until it is in the job, so nothing it starts is born
-	// outside. It inherits the standard handles, the environment and the
-	// working folder the helper was given, and the helper's console.
+	// Start suspended so children cannot spawn before the process joins the job.
 	if err := windows.CreateProcess(program, line, nil, nil, true, windows.CREATE_SUSPENDED, nil, nil, &si, &pi); err != nil {
 		return fail(err)
 	}
@@ -295,6 +257,7 @@ func runInJob(args []string, _, stderr io.Writer) int {
 	if err := windows.GetExitCodeProcess(pi.Process, &code); err != nil {
 		return fail(err)
 	}
+	// Clear KILL_ON_JOB_CLOSE on clean exit so backgrounded children survive.
 	if code == 0 {
 		if err := limitJob(job, 0); err != nil {
 			fmt.Fprintf(stderr, "nativefs job: %v\n", err)

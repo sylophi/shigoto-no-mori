@@ -1,5 +1,3 @@
-// sm [worktrees] dirty <capture|apply> [<worktree>] [-f]: a worktree's
-// uncommitted state captured as a commit, and applied back.
 import * as Dirty from "@shigomori/engine/Dirty";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

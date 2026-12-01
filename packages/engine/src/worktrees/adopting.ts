@@ -1,5 +1,3 @@
-// Worktrees' adopting: an external checkout taken under management,
-// and setup run again in a worktree.
 import { adoptedDirName } from "@shigomori/contracts/predicates/worktreeDirName";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -47,23 +45,18 @@ export const makeAdopting = ({
           subject: "",
         });
       }
-      // git won't remove a locked checkout, which would leave both.
+      // git refuses to remove a locked checkout, which would leave both behind.
       if (worktree.locked) {
         return yield* new WorktreeRefused({
           reason: "adopt-locked",
           subject: worktree.path,
         });
       }
-      // Adopting re-checks-out the branch tip, so what is uncommitted goes.
       const clean = requireClean(worktree, options.force, "adopt", "adopting");
       yield* clean;
       const name = adoptedDirName(worktree);
-      // The replacement first, then the checkout it replaces. A removal
-      // that fails takes the replacement back only while the original
-      // still holds the commits. Otherwise the replacement stays, holding
-      // them. A crash between leaves both on the branch, never neither,
-      // and the add claims its place as git makes it. A detached one's tip
-      // is the new checkout's HEAD from the add on.
+      // Create the replacement before removing the original so a crash never
+      // leaves zero checkouts.
       const adopted = yield* Effect.uninterruptible(
         Effect.gen(function* () {
           const added = yield* addWorktree(project, {
@@ -74,9 +67,8 @@ export const makeAdopting = ({
             clone: true,
             replacing: worktree.id,
           });
-          // git's listing can outlive the checkout's HEAD, so the
-          // original holds the commits only while its own HEAD still
-          // resolves to the one the replacement has.
+          // Only remove the replacement on rollback if the original still holds
+          // the same HEAD.
           const takeBack = Effect.gen(function* () {
             const [held, tip] = yield* Effect.all([
               git.verifyRev(worktree.path, "HEAD").pipe(Effect.option),
@@ -92,15 +84,11 @@ export const makeAdopting = ({
               );
             }
           });
-          // Building the replacement took a while, and the forced
-          // removal looks at nothing: what was written to the original
-          // meanwhile is in neither checkout, so it is asked again.
+          // Re-check cleanliness after creating the replacement since forced
+          // removal skips git's check.
           yield* clean.pipe(Effect.onError(() => takeBack));
-          // A commit made in the original since it was listed is in no
-          // ref the replacement holds: just before the removal its HEAD
-          // must still be the replacement's, or both checkouts stay, the
-          // commits held either way, and the adopt is refused. (A commit
-          // made between this read and the removal isn't caught.)
+          // Ensure no commits landed in the original while adopting, otherwise
+          // keep both checkouts.
           const [original, replacement] = yield* Effect.all([
             git.verifyRev(worktree.path, "HEAD").pipe(Effect.option),
             git.verifyRev(added.made.path, "HEAD").pipe(Effect.option),
@@ -119,9 +107,6 @@ export const makeAdopting = ({
             Effect.onError(() => takeBack),
           );
           yield* registry.setMark("shelved", worktree.id, false);
-          // The checkout moved, so its id did too, like after a move.
-          // An adopt takes only a clean checkout, so there is no capture
-          // to carry. One that failed to follow is said, not fatal.
           if (added.made.id !== worktree.id) {
             yield* kept
               .rekey(project, worktree.id, added.made.id, {

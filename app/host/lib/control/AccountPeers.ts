@@ -1,8 +1,3 @@
-// The account as the control ops read it (ops.ts, peers.ts): the device
-// registry, and which peers have a
-// direct session up, which is the hub status snapshot's. The root
-// provides it (host/process/handlers.ts). The peers themselves are
-// reached through PeerReach (host/ipc/PeerReach.ts).
 import { ControlError } from "@shigomori/contracts/modules/control";
 import { messageOf } from "@shigomori/engine/errorDocument";
 import {
@@ -27,8 +22,6 @@ export type DirectPeer = {
   readonly acceptsCommands: boolean;
 };
 
-// The account's hub out of reach while listing the devices: a network
-// down, the hub redeploying.
 export class AccountUnreachableError extends Schema.TaggedError<AccountUnreachableError>()(
   "AccountUnreachableError",
   { reason: Schema.String },
@@ -41,24 +34,18 @@ export class AccountUnreachableError extends Schema.TaggedError<AccountUnreachab
 export class AccountPeers extends Context.Service<
   AccountPeers,
   {
-    // The account's device registry. Empty when signed out.
     readonly listDevices: Effect.Effect<
       DeviceInfo[],
       ControlError | AccountUnreachableError | HubRateLimitedError
     >;
-    // The devices a direct session is established to (the only ones a
-    // call can reach), each with whether it shares with this device and
-    // runs its commands: the hub status snapshot's peerSharesData and
-    // peerAcceptsCommands, the same reading the app's windows show.
+    // Only devices with a direct session up, the only ones a call can reach.
     readonly directPeers: Effect.Effect<Readonly<Record<string, DirectPeer>>>;
   }
 >()("sm/host/AccountPeers") {}
 
 const ACCOUNT_READ_SECONDS = 15;
 
-// The device list as the terminal's verbs wait on it: a hub that takes
-// the read and never answers, through a wait this host ran (not one it
-// was stopped for, answerWithin), ends as the account out of reach.
+// A hub that takes the read and never answers ends as the account out of reach.
 export const withinAccountRead = <A, E, R>(read: Effect.Effect<A, E, R>) =>
   answerWithin(read, ACCOUNT_READ_SECONDS * 1_000).pipe(
     Effect.flatMap((answered): Effect.Effect<A, E | AccountUnreachableError> =>
@@ -83,7 +70,6 @@ export const signedOut = () =>
     )}`,
   );
 
-// A blocked device's words in a window (BLOCKED), as a sentence.
 const sentenceOf = (words: string) =>
   `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
 
@@ -93,12 +79,6 @@ const signInAgain = () =>
     headless: "Sign in again (`login`).",
   });
 
-// Why the device list failed, in the words the terminal prints: a
-// device signed out since its account was read reads as signed out, a
-// hub that wants a newer build says so, a credential the hub no longer
-// honors or a device removed from the account is signed in again, the
-// hub's rate limit crosses as itself (the terminal says when to try
-// again), and anything else is the hub out of reach, with its cause.
 export function listDevicesFailure(
   error: unknown,
 ): ControlError | AccountUnreachableError | HubRateLimitedError {

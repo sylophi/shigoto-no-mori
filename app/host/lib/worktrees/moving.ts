@@ -1,7 +1,3 @@
-// The Worktrees service's moves (../Worktrees.ts): `sm worktrees move`
-// and a rename, which the engine commits, held off by the work running
-// in the checkout and by the tombstone, with the mirrors rooted in it
-// re-opened on its new path after. A mirror's copy doesn't move.
 import * as EngineWorktrees from "@shigomori/engine/Worktrees";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -36,8 +32,6 @@ export const makeMoving = <H>(host: Context.Context<H>) =>
           );
     };
 
-    // Named by its id or one it had before a move: the id resolved
-    // names it from here on.
     const move = <E, R>(
       input: { readonly projectId: string; readonly worktreeId: string },
       verb: RunningWorkError["verb"],
@@ -55,11 +49,10 @@ export const makeMoving = <H>(host: Context.Context<H>) =>
           input.worktreeId,
         );
         const { project, worktree } = located;
-        // The engine refuses to move the primary checkout, whatever runs
-        // in it, so that is what it hears.
+        // The engine refuses to move the primary checkout whatever runs in it.
         if (!worktree.isPrimary) yield* refuseRunningWork(worktree, verb);
-        // A copy is known here by the stream its mirror is served, so a
-        // paused mirror's isn't.
+        // A copy is known here by the stream its mirror is served, so a paused
+        // mirror's isn't.
         if (ledger.mirrorStreamInto(worktree.id) !== undefined) {
           return yield* new MirroredCopyError({ verb });
         }
@@ -78,8 +71,6 @@ export const makeMoving = <H>(host: Context.Context<H>) =>
               "move",
             ),
           ),
-          // A move to where the worktree already is, spelled the same,
-          // keeps its id and has no mirrors to carry.
           (moved) =>
             moved.id === worktree.id
               ? Effect.void
@@ -93,9 +84,6 @@ export const makeMoving = <H>(host: Context.Context<H>) =>
         readonly worktreeId: string;
         readonly destinationPath: string;
       }) {
-        // `git worktree move`, and what is kept under the worktree's
-        // path-derived id (marks, its data, a pending dirty capture)
-        // carried to the new one.
         return yield* move(input, "move", (located) =>
           Effect.flatMap(EngineWorktrees.Worktrees, (worktrees) =>
             worktrees.move(located, input.destinationPath),

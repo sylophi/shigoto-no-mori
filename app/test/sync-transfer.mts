@@ -1,31 +1,5 @@
-// Durable proof for the source teardown of a move between devices
-// (direct-only): the pull or the send lands the worktree on the other
-// device over an in-memory link between the two fixtures, where
-// Colibrii would carry it (test/lib/directBoot.mts), and the source
-// goes only once the copy holds it. The listener serves the REAL sync
-// and worktrees contracts and handlers on the REAL link server, and the
-// handlers run the REAL engine in-process, which runs REAL git against
-// fixture repos. Asserts:
-//   - a clean transplant (the pull plus the source's teardown over the
-//     peer's grant-gated worktrees:delete) removes the source worktree,
-//     its sm data and its branch;
-//   - a dirty one lands the capture applied, its index with it, before
-//     the still-dirty source is force removed;
-//   - a source a script still runs in is refused, and survives;
-//   - a teardown with no receipt is refused, and a source that changed
-//     after the move, or while its cleanup runs, is kept, for a pull
-//     and for a send alike;
-//   - a pull cancelled mid-create takes what it made and leaves the
-//     source as it was, so the same pull lands after, and a send
-//     cancelled on the peer leaves no receipt, so its teardown is
-//     refused. Neither leaves a capture's ref on either device.
-// And a queued transplant whose ignored files couldn't all be written
-// keeps the source its teardown was asked for.
-//
-// Both "devices" share one node process and one sandboxed
-// SHIGOMORI_DATA_DIR holding two projects (source and target repos);
-// what separates them is the link between them. Run: pnpm test
-// sync-transfer.
+// Both "devices" share one node process and one sandboxed data dir holding
+// two projects. What separates them is the link between them.
 import assert from "node:assert/strict";
 import * as Schema from "effect/Schema";
 import {
@@ -72,8 +46,6 @@ import { bootDirectWire, DIALER, LISTENER } from "./lib/directBoot.mts";
 import type { ShigomoriConfig } from "@shigomori/contracts/schemas";
 import { pidIn, SCRIPT_PID } from "../../test/testProcesses.mts";
 
-// The host's engine reads and moves as Promises, on the sandbox's
-// engine (runHost).
 const readShigomoriConfig = (projectId: string) =>
   runHost(Fixtures.readProjectConfig(projectId));
 const readWorktreeData = (projectId: string, worktreeId: string) =>
@@ -91,9 +63,6 @@ const sendWorktreeHere = (
 ) => runHost(syncHandlers.sendWorktree(...args));
 const repoIdentityOf = (path: string) => runHost(Fixtures.repoIdentity(path));
 
-// The sandbox, the scrubbed process.env with pinned idents, the git
-// wrappers, and the engine on the sandbox's data dir
-// (test/lib/cliSandbox.mts).
 const fixture = cliSandbox("sm-sync-check-");
 const { sandbox, git, gitOut, sm } = fixture;
 const { commitFile, addWorktree } = fixture;
@@ -117,8 +86,6 @@ let wt3Id: string;
 
 const { track, teardown } = makeTracker();
 
-// The transplant as the dialog drives it: the pull, then the
-// teardown reading the pull's own receipt.
 const transplant = async (
   input: Parameters<typeof syncHandlers.pullWorktree>[0],
 ) => {
@@ -138,46 +105,30 @@ const transplant = async (
 };
 
 beforeAll(async () => {
-  // ---- Fixtures: build the CLI, seed repos, register projects ----
   await fixture.buildSm();
 
   sourceRepo = await fixture.initRepo("source");
   await git(sourceRepo, ["commit", "-q", "--allow-empty", "-m", "init"]);
   await commitFile(sourceRepo, "readme.txt", "base\n", "base");
 
-  // Target repo: a clone holding only the base history -- the
-  // receiving device's copy of the same project.
   targetRepo = await fixture.cloneRepo(sourceRepo, "target");
 
   await fixture.useCli();
   const { projectIdOf } = fixture;
-  // Target first: both fixture projects share one registry AND one repo
-  // identity (target is a clone), and the pull handler's identity scan
-  // takes the first registry match -- which must be the pull's local
-  // target.
+  // Target first: both projects share one repo identity, and the pull
+  // handler's identity scan takes the first registry match.
   targetProjectId = await projectIdOf(targetRepo);
   sourceProjectId = await projectIdOf(sourceRepo);
 
-  // ---- The direct wire: the listener serves the real sync surface and
-  // the real worktrees surface (the transplant's teardown), the dialer
-  // reaches it through the real dialer and bridge cache, with the stub
-  // device hub carrying ONLY the broker exchange (bootDirectWire, the
-  // shared fixture). Teardowns collect on the shared tracker for the
-  // afterAll below.
   const { listener, toListener } = await bootDirectWire(track, {
     contracts: [
       [syncContract, syncHandlers],
       [worktreesContract, worktreesHandlers],
     ],
   });
-  // The grant every move's calls ride: the listener takes this device's
-  // commands.
   listener.setAccepts(true);
 
-  // The peer as the moves reach it. The handlers run HERE as the dialer
-  // (the registered surface above is the listener's), with their two
-  // real seams injected: the engine (already up) and the peer reach,
-  // the direct wire and its channels.
+  // The handlers run HERE as the dialer.
   standInPeers({
     ...toListener,
     invoke: (deviceId, channel, input) => {
@@ -191,8 +142,8 @@ beforeAll(async () => {
           new RemoteCallError({ text: "this proof asks for no mirror" }),
         );
       }
-      // The title's carry. Both devices share the data dir, so the
-      // listener's handlers answer in-process.
+      // Both devices share the data dir, so the listener's handlers answer
+      // in-process.
       if (channel === "worktreeData:read") {
         return Effect.tryPromise({
           try: () =>
@@ -236,9 +187,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
-    // Reverse creation order via the shared tracker: the direct
-    // sessions and listener first, then the hub connections, then
-    // the stub.
     await teardown();
   } finally {
     await fixture.remove();
@@ -246,16 +194,7 @@ afterAll(async () => {
 });
 
 it("transplant (clean): the worktree lands here and the source worktree, its sm data, and its branch are torn down", async () => {
-  // ---- The transplant: the pull plus tearing the source worktree
-  // down on the listener through its wire-served worktrees:delete,
-  // gated by the pull's receipt. A fresh worktree per scenario.
-
-  // (9) Clean transplant: the branch crosses, the worktree lands, and
-  // the SOURCE side loses the worktree directory, its sm worktree
-  // data, and the branch. A MANAGED worktree (sm create, the realistic
-  // transplant source): `sm rm` only deletes the branch for managed
-  // worktrees, and the sandbox's unset DeleteBranchOnRemove defaults
-  // to delete (Worktrees.remove in the engine).
+  // A managed worktree: `sm rm` only deletes the branch for managed ones.
   const wt3Create = await sm(
     "create",
     "--project-id",
@@ -270,8 +209,7 @@ it("transplant (clean): the worktree lands here and the source worktree, its sm 
   wt3Id = wt3.id;
   await commitFile(wt3Path, "third.txt", "third feature\n", "third feature");
   const feature3Tip = await gitOut(wt3Path, "rev-parse", "HEAD");
-  // Seed the worktree's own data (the ports the app keeps), so the
-  // teardown's sweep of it is observable.
+  // So the teardown's sweep of it is observable.
   await writeWorktreeData(sourceProjectId, wt3Id, { ports: [{ port: 4321 }] });
   const cleanTransplant = await transplant({
     sourceDeviceId: LISTENER,
@@ -311,10 +249,6 @@ it("transplant (clean): the worktree lands here and the source worktree, its sm 
 });
 
 it("transplant (dirty): the capture lands applied with its index and force removes the still-dirty source worktree", async () => {
-  // (10) Dirty transplant: staged + unstaged + untracked dirt on the
-  // source. The capture lands here applied, staged and unstaged as
-  // they were, and the teardown's captured-driven force removes the
-  // (legitimately still dirty) source anyway.
   const wt4Path = await addWorktree(
     sourceRepo,
     "wt4",
@@ -324,7 +258,6 @@ it("transplant (dirty): the capture lands applied with its index and force remov
     "fourth feature",
   );
   await commitFile(wt4Path, "gone.txt", "gone\n", "a file to delete");
-  // Edits the index is told to overlook still move.
   await commitFile(wt4Path, "hidden.txt", "hidden\n", "a file to hide");
   await git(wt4Path, ["update-index", "--assume-unchanged", "hidden.txt"]);
   writeFileSync(join(wt4Path, "hidden.txt"), "hidden, then edited\n");
@@ -371,7 +304,6 @@ it("transplant (dirty): the capture lands applied with its index and force remov
     false,
     "the overlooked delete came back",
   );
-  // Here the overlooked edits are edits like any other.
   assert.equal(
     (
       await gitOut(dirtyTransplant.worktree.path, "status", "--porcelain")
@@ -386,13 +318,9 @@ it("transplant (dirty): the capture lands applied with its index and force remov
 });
 
 it("transplant (scripts running): the teardown refuses, saying the scripts still run, and the source survives", async () => {
-  // (11) Scripts-running refusal: a live script in the source worktree
-  // makes the teardown refuse (never kill), so the pull half succeeds
-  // and the source survives with the worktree on both sides.
   const wt5Path = await addWorktree(sourceRepo, "wt5", "feature5");
   const wt5Id = worktreeIdFromPath(wt5Path);
-  // A REAL long-lived script through the app's registry (the registry
-  // is what the refusal flag consults), reaped in the finally below.
+  // Through the app's registry, which is what the refusal flag consults.
   const scripts = await runHost(Scripts.Scripts);
   await runHost(
     scripts.start({
@@ -439,11 +367,6 @@ it("transplant (scripts running): the teardown refuses, saying the scripts still
 });
 
 it("teardownSource: refuses without a receipt, refuses a source that changed after the pull, and removes it once it matches again", async () => {
-  // (12) The receipt gate: a teardown for a worktree this device never
-  // pulled refuses before dialing the peer. A receipt serves exactly
-  // one successful teardown. A source that changed after the pull
-  // (edits after the capture, or a moved tip) keeps its copy until it
-  // matches the receipt again.
   await assert.rejects(
     async () =>
       runHost(
@@ -502,7 +425,6 @@ it("teardownSource: refuses without a receipt, refuses a source that changed aft
   );
   assert.equal(latePull.captured, true);
   assert.equal(latePull.dirtyApplied, true);
-  // The user takes their time. Meanwhile something edits the source.
   writeFileSync(join(wt6Path, "draft.txt"), "draft, then edited\n");
   const refusedLate = await runHost(
     syncHandlers.teardownSource(wt6Source, pullCtx),
@@ -510,7 +432,6 @@ it("teardownSource: refuses without a receipt, refuses a source that changed aft
   assert.equal(refusedLate.sourceRemoved, false);
   assert.match(refusedLate.sourceError ?? "", /changed after/);
   assert.equal(existsSync(wt6Path), true, "a changed source must survive");
-  // Back to exactly the captured state, the receipt matches again.
   writeFileSync(join(wt6Path, "draft.txt"), "draft\n");
   const lateTeardown = await runHost(
     syncHandlers.teardownSource(wt6Source, pullCtx),
@@ -520,8 +441,6 @@ it("teardownSource: refuses without a receipt, refuses a source that changed aft
 });
 
 it("teardownSource: a source edited while its cleanup runs is kept, the check made again right before the delete", async () => {
-  // The receipt matches when the teardown starts. Its teardown script
-  // then waits on a gate, and an editor writes to the source meanwhile.
   // A managed worktree: only those run their cleanup.
   const wt8Create = await sm(
     "create",
@@ -587,7 +506,6 @@ it("teardownSource: a source edited while its cleanup runs is kept, the check ma
       "the edit made during the cleanup must survive",
     );
   } finally {
-    // Released whatever failed, so no teardown script waits on.
     writeFileSync(release, "");
     await torn?.catch(() => undefined);
     await writeProjectConfig(
@@ -599,11 +517,6 @@ it("teardownSource: a source edited while its cleanup runs is kept, the check ma
 });
 
 it("sendWorktree: a dirty worktree lands on the peer with its commit and its uncommitted work, a repeat is refused by the peer, and the teardown removes the local source only while it still matches what was sent", async () => {
-  // ---- The send, the pull turned around: the handler runs HERE as
-  // the device holding the source, and the peer lands it (its
-  // identity scan takes the target repo, registered first), asking
-  // back over the link this side opened. The landing and the local
-  // teardown are production code against real git.
   const wt7Path = await addWorktree(
     sourceRepo,
     "wt7",
@@ -653,8 +566,6 @@ it("sendWorktree: a dirty worktree lands on the peer with its commit and its unc
       ]),
     "the peer's incoming ref must be swept",
   );
-  // A second send meets the branch the first one landed, refused by
-  // the peer before a byte moves and attributed to it.
   await assert.rejects(
     async () => sendWorktreeHere(wt7, pullCtx),
     /The other device answered: feature7 is already checked out/,
@@ -671,8 +582,6 @@ it("sendWorktree: a dirty worktree lands on the peer with its commit and its unc
 });
 
 it("queued transplant: ignored files the copy couldn't write keep the source its teardown was asked for", async () => {
-  // The files step's engine reports a file this side couldn't write
-  // (mirror.mts makes one for real), so the file is only on the source.
   const heldPath = await addWorktree(sourceRepo, "wt-held", "held");
   await commitFile(heldPath, "held.txt", "held\n", "held");
   const problem = { path: "notes?.md", error: "unable to create file" };
@@ -716,18 +625,9 @@ it("queued transplant: ignored files the copy couldn't write keep the source its
   assert.equal(existsSync(heldPath), true, "the source must survive");
 });
 
-// ---- The cancel (sync:cancelMove, host/lib/sync/Moves.ts): a pull
-// cut short mid-create, with the target's setup script hung, ends
-// within moments with the script dead, the worktree it made
-// removed, the branch (kept by `sm rm` under the setting) and
-// incoming ref gone and the source untouched. The same for a send,
-// where the landing runs on the peer and meets the cancel as the link
-// torn down under it, and which leaves no receipt to tear the source
-// down on.
 describe("cancelMove", () => {
   let targetConfigBefore: ShigomoriConfig | null;
   const setupPidPath = join(sandbox, "setup.pid");
-  // The setup script's pid, once it has started.
   const setupPid = () =>
     existsSync(setupPidPath)
       ? pidIn(readFileSync(setupPidPath, "utf8"))
@@ -750,7 +650,6 @@ describe("cancelMove", () => {
       false,
       "the cancelled move left the capture it fetched",
     );
-    // A pull's source serves on the peer, which ends after the pull.
     await waitFor(
       async () => !(await refExists(sourceRepo, capture)),
       "the source to drop its capture",
@@ -779,13 +678,13 @@ describe("cancelMove", () => {
       ...targetConfigBefore,
       defaultBranch: "main",
       scripts: {
-        // Waited on, as bash execs a last command, which takes another
-        // pid under Git Bash.
+        // Waited on, as bash execs a last command, which takes another pid
+        // under Git Bash.
         setup: `echo ${SCRIPT_PID} > '${setupPidPath}'; sleep 600 & wait`,
       },
     });
-    // Branches kept on removal, so the rollback has to take the one
-    // the move made itself, or a retry would meet it.
+    // So the rollback has to take the branch the move made itself, or a
+    // retry would meet it.
     await sm("config", "set", "deleteBranchOnRemove", "false");
   });
 
@@ -798,7 +697,6 @@ describe("cancelMove", () => {
   });
 
   it("cancelMove (pull): the hung setup script dies, the worktree, branch and incoming ref are gone, the source survives, a second cancel finds nothing, and a retry lands", async () => {
-    // (a) The pull, cancelled by the caller.
     const wtCancelPath = await addWorktree(sourceRepo, "wt-cancel", "cancel1");
     const wtCancelId = worktreeIdFromPath(wtCancelPath);
     writeFileSync(join(wtCancelPath, "draft.txt"), "pull draft\n");
@@ -838,7 +736,6 @@ describe("cancelMove", () => {
       { cancelled: false },
       "a move that is over is not cancellable",
     );
-    // And the source is exactly as it was: the same pull lands.
     const retried = await pullWorktree(
       {
         sourceDeviceId: LISTENER,
@@ -855,8 +752,6 @@ describe("cancelMove", () => {
   });
 
   it("cancelMove (send): the peer's landing is cancelled by the link torn down under it, its setup script dies, the copy goes, and no receipt is kept", async () => {
-    // (b) The send: the landing runs on the peer, under the link this
-    // side tears down as it cancels.
     const wtCancel2Path = await addWorktree(
       sourceRepo,
       "wt-cancel2",
@@ -887,8 +782,6 @@ describe("cancelMove", () => {
       () => !processAlive(sendSetupPid),
       "the peer's setup script to die",
     );
-    // The peer unwinds on its own after the link drops: the branch goes
-    // with the worktree, and the incoming ref after them.
     await waitFor(
       async () =>
         !(await refExists(targetRepo, "refs/heads/cancel2")) &&

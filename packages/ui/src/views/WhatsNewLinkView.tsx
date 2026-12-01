@@ -1,5 +1,3 @@
-// The update toast's link to what the update brings (UpdateReadyToast),
-// under its title.
 export function WhatsNewLinkView({ onOpen }: { onOpen: () => void }) {
   return (
     <button

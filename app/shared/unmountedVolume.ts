@@ -1,11 +1,7 @@
-// The volume a path lives on when that volume isn't mounted (an
-// external drive unplugged or asleep), or null when it is, or the path
-// is on no such volume. The path is resolved a part at a time as the
-// system does, each link followed where it stands (a dangling one
-// included, and a `..` after it read from its target), since a data
-// folder reached by a link to a drive is on that drive. A path that
-// doesn't exist yet on a mounted volume is null: a pointer may name a
-// folder still to be made.
+// Resolved a part at a time as the system does, each link followed where
+// it stands, since a folder reached by a link to a drive is on that
+// drive. A path not yet made on a mounted volume is null: a pointer may
+// name a folder still to be made.
 import { existsSync, readlinkSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -41,8 +37,8 @@ export function unmountedVolume(path: string): string | null {
     const target = linkAt(next);
     if (target === undefined) {
       at = next;
-      // A mount point that isn't there ends the lookup, as it does the
-      // system's: a `..` after it can't step back out.
+      // A missing mount point ends the lookup, as it does the system's: a `..`
+      // after it can't step back out.
       if (dirname(at) === volumes && !existsSync(at)) {
         return join(VOLUMES, part);
       }

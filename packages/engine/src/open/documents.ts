@@ -1,8 +1,5 @@
-// The errors Open's areas share (EFFECT.md, section 2). `Open.ts`
-// re-exports what consumers use.
 import * as Schema from "effect/Schema";
 
-// The launcher wouldn't open, in the words of what refused.
 export class LaunchFailed extends Schema.TaggedError<LaunchFailed>()(
   "LaunchFailed",
   { label: Schema.String, said: Schema.String },
@@ -12,7 +9,6 @@ export class LaunchFailed extends Schema.TaggedError<LaunchFailed>()(
   }
 }
 
-// The app wouldn't open: not installed, or `open` refused.
 export class AppNotOpened extends Schema.TaggedError<AppNotOpened>()(
   "AppNotOpened",
   { appName: Schema.String, cause: Schema.Defect() },
@@ -22,7 +18,6 @@ export class AppNotOpened extends Schema.TaggedError<AppNotOpened>()(
   }
 }
 
-// On Linux the app is its host alone, with no window to open.
 export class NoAppWindow extends Schema.TaggedError<NoAppWindow>()(
   "NoAppWindow",
   {},
@@ -32,7 +27,6 @@ export class NoAppWindow extends Schema.TaggedError<NoAppWindow>()(
   }
 }
 
-// Where the installed app is on Windows comes with its installer.
 export class NoWindowsApp extends Schema.TaggedError<NoWindowsApp>()(
   "NoWindowsApp",
   {},

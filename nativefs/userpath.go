@@ -2,11 +2,6 @@ package main
 
 import "strings"
 
-// The edits user-path makes to a PATH value, as the registry holds it
-// unexpanded: one entry appended or taken out, every other entry, empty
-// ones too, left as it was and where it was. Windows matches folders
-// whatever their case.
-
 func hasEntry(path, dir string) bool {
 	for _, entry := range strings.Split(path, ";") {
 		if strings.EqualFold(entry, dir) {
@@ -16,8 +11,7 @@ func hasEntry(path, dir string) bool {
 	return false
 }
 
-// A value that ends in a separator keeps ending in one, so taking the
-// entry out again gives back the value it was added to.
+// Preserve a trailing separator so adding then removing round-trips.
 func withEntry(path, dir string) string {
 	switch {
 	case hasEntry(path, dir):

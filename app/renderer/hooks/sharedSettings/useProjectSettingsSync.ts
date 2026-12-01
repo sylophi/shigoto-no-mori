@@ -1,6 +1,3 @@
-// Whether a repo's settings are kept the same on every device holding
-// it (host lib/sharedSettings/projectSettings.ts). A shared setting by
-// repo identity, so the switch is one for all of them.
 import { useMutation } from "@tanstack/react-query";
 import { projectSettingsSync } from "@shigomori/contracts/sharedSettings";
 import { useHostScope } from "@/hooks/remote/useHostScope";

@@ -1,9 +1,5 @@
-// The leave-out rule of a mirror or transplant, from the selection (a
-// base and its exceptions) to the engine's ignore list the host takes.
-// Shared so the two surfaces that start one, the review dialog
-// (renderer/components/worktreeDetail/flow/ignoreChoice.ts) and the
-// CLI's control ops (host/lib/control/ops.ts), come to the same
-// rule and the same setup default from the same project preset.
+// Shared so the review dialog and the CLI come to the same rule and setup
+// default from one preset.
 import {
   anchorIgnoredPath,
   bringIgnores,
@@ -19,21 +15,16 @@ export type IgnoreBase = LeaveOutPresetBase;
 
 export type IgnoreSelection = {
   base: IgnoreBase;
-  // The exceptions, each base's own so a switch of base and back loses
-  // nothing: the ignored paths left out though nothing else is, and
-  // the ignored paths brought though the rest stay.
+  // Each base keeps its own, so switching base and back loses nothing.
   leftOut: ReadonlySet<string>;
   brought: ReadonlySet<string>;
 };
 
-// The rule and the engine patterns it resolves to, as the pull, send
-// and mirror payloads take them.
 export type MirrorIgnoreChoice = {
   ignoreMode: MirrorIgnoreMode;
   ignores: string[];
 };
 
-// The project's preset as a selection, and back.
 export function selectionOfPreset(preset: LeaveOutPreset): IgnoreSelection {
   return {
     base: preset.base,
@@ -50,15 +41,12 @@ export function presetOfSelection(selection: IgnoreSelection): LeaveOutPreset {
   };
 }
 
-// The exceptions to the base in force.
 export function exceptionsOf(selection: IgnoreSelection): ReadonlySet<string> {
   return selection.base === "everything"
     ? selection.leftOut
     : selection.brought;
 }
 
-// The rule the selection comes to. A base with no exceptions is the
-// plain rule.
 export function modeOf(selection: IgnoreSelection): MirrorIgnoreMode {
   const excepted = exceptionsOf(selection).size > 0;
   if (selection.base === "everything") {
@@ -67,17 +55,12 @@ export function modeOf(selection: IgnoreSelection): MirrorIgnoreMode {
   return excepted ? "bring" : "gitignored";
 }
 
-// Whether the rule resolves over the source worktree's gitignore rules
-// (sync:ignoredPaths), so a caller reads that list only when it must.
 export function needsIgnoredList(selection: IgnoreSelection): boolean {
   return selection.base === "gitignored";
 }
 
-// Whether the copy runs the setup script by default, by the rule: off
-// when every file crosses (what setup would build, node_modules and
-// the like, comes over with the rest), on when gitignored paths (or
-// the user's pick of them) stay behind and the copy has to build its
-// own. The dialog's switch overrides it.
+// Off when every file crosses, since what setup builds comes over too. On when
+// gitignored paths stay behind and the copy has to build its own.
 export function setupDefaultFor(selection: IgnoreSelection): boolean {
   return modeOf(selection) !== "everything";
 }

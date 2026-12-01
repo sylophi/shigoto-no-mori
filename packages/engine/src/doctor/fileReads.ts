@@ -36,7 +36,6 @@ export const makeFileReads = ({
     const registryFile = path.join(dataDir, "registry.json");
     const stateFile = path.join(dataDir, "state.json");
 
-    // A JSON file the store imports.
     const readJsonFile = (file: string) =>
       Effect.gen(function* () {
         const text = yield* Effect.result(fs.readFileString(file));
@@ -54,7 +53,6 @@ export const makeFileReads = ({
         });
       });
 
-    // config.json's line, read from the file.
     const configFromFile = Effect.gen(function* () {
       const line = check("Data dir", "config", "settings");
       const found: JsonFile = yield* readJsonFile(configFile);
@@ -79,8 +77,6 @@ export const makeFileReads = ({
       }
     });
 
-    // A registry document's line and projects, judged in order: the
-    // projects list, then the manual order, then each entry.
     const judgeRegistry = (doc: ConfigDoc) => {
       const projects = Schema.decodeUnknownOption(RegistryProjects)(
         doc["projects"],
@@ -117,7 +113,6 @@ export const makeFileReads = ({
       };
     };
 
-    // registry.json's line and its projects, read from the file.
     const registryFromFile = Effect.gen(function* () {
       const found: JsonFile = yield* readJsonFile(registryFile);
       switch (found.state) {
@@ -174,8 +169,6 @@ export const makeFileReads = ({
       }
     });
 
-    // A registered project's project.json, which the store reads as
-    // strictly as the registry: a line when it can't.
     const projectFileLine = (id: string, name: string) =>
       Effect.gen(function* () {
         const file = path.join(dataDir, "projects", id, "project.json");
@@ -200,9 +193,8 @@ export const makeFileReads = ({
         return Option.none<Entry>();
       });
 
-    // The lines that judge the 2.x files, for a store whose import
-    // refused one of them. A refused file none of them names (a folder it
-    // couldn't list, say) is the store's own line.
+    // A refused file none of them names (a folder it couldn't list, say) is
+    // the store's own line.
     const readFiles = (refused: StoreImportError) =>
       Effect.gen(function* () {
         const registered = yield* registryFromFile;

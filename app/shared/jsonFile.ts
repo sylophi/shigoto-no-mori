@@ -1,8 +1,5 @@
-// The JSON files a shell writes while it runs (the client config, the
-// updater's bridge), on FileSystem: whole-file writes through a temp
-// sibling, renamed in, so a reader (the terminal `sm` included) never
-// sees one half written, and schema-checked reads. The files the
-// Electron shell writes on the way out are main/core/files/exitFiles.ts's.
+// Whole-file writes through a renamed temp sibling, so a reader (the
+// terminal `sm` included) never sees one half written.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -10,7 +7,6 @@ import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
 import type { ContractSchema } from "@shigomori/contracts/contract";
 
-// A file the shell keeps that is there but doesn't read or decode.
 class JsonFileError extends Schema.TaggedError<JsonFileError>()(
   "JsonFileError",
   { path: Schema.String, cause: Schema.Defect() },
@@ -20,7 +16,6 @@ class JsonFileError extends Schema.TaggedError<JsonFileError>()(
   }
 }
 
-// The file, or null when it is absent.
 export const readJson = <S extends ContractSchema>(path: string, schema: S) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

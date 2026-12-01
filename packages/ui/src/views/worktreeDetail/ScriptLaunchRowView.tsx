@@ -1,6 +1,3 @@
-// The Launch section's row of the worktree's scripts (ScriptLaunchRow
-// binds it): the scripts pinned to it, wrapping, or the top scripts
-// trimmed to the ones that fit on one line, measured off a hidden copy.
 import { KEYS } from "../../lib/keys.ts";
 import type { ReactNode, Ref } from "react";
 import { Play, Square } from "lucide-react";
@@ -14,12 +11,8 @@ export function ScriptLaunchRowView({
   measurerRef,
   names,
 }: {
-  // The scripts pinned to the row, every one shown.
   pinned: boolean;
-  // The pills shown (ScriptLaunchButton).
   buttons: ReactNode;
-  // Unpinned: the row and the hidden copy of every candidate's pill
-  // (`names`) it measures them on, so the row shows the ones that fit.
   rowRef?: Ref<HTMLDivElement>;
   measurerRef?: Ref<HTMLDivElement>;
   names?: readonly string[];
@@ -31,15 +24,9 @@ export function ScriptLaunchRowView({
     <div ref={rowRef} className="relative flex items-center gap-2">
       {buttons}
 
-      {/* inert keeps the natural-width copy out of the tab order and the
-          accessibility tree, since pointer-events-none alone leaves the
-          duplicated buttons focusable. The wrapper is pinned to the row's width
-          and clips: a left-0 absolute nowrap box shrink-wraps to its full
-          content width, so unclipped it widens the scroll pane's scrollable
-          area (horizontal scrollbar). The observed inner div stays w-max so
-          pill-width changes (font swap, doubutsu weight remap) resize it and
-          re-trigger measurement even while it overflows the wrapper. Clipping
-          doesn't affect the children's measured rects. */}
+      {/* inert, since pointer-events-none alone leaves the copies focusable.
+          The wrapper clips, else the nowrap copy widens the scroll pane. The
+          inner div stays w-max so pill width changes still re-measure. */}
       <div
         aria-hidden
         inert
@@ -58,8 +45,6 @@ export function ScriptLaunchRowView({
   );
 }
 
-// A script's pill on the row: running it, or stopping it while it
-// runs, and its output on a click with Mod held.
 export function ScriptLaunchButtonView({
   name,
   command,
@@ -72,7 +57,6 @@ export function ScriptLaunchButtonView({
   command: string;
   busy: boolean;
   cancelling: boolean;
-  // Set while the pill is dead.
   disabledReason: string | undefined;
   onClick: (event: React.MouseEvent) => void;
 }) {
@@ -91,9 +75,8 @@ export function ScriptLaunchButtonView({
   );
 }
 
-// Presentational half, shared by the visible row and the measurer so the two
-// can't drift apart. Both icons render at the same size, so a running script
-// occupies exactly the width it was measured at.
+// Shared by the row and the measurer. Both icons are one size, so a running
+// script keeps the width it was measured at.
 function ScriptPillView({
   name,
   busy,
@@ -102,9 +85,8 @@ function ScriptPillView({
   name: string;
   busy: boolean;
 } & React.ComponentProps<typeof Button>) {
-  // Pill height tracks the launcher row above it, but the glyph and label
-  // inside are the Scripts section's (size-3 icon, text-xs mono). These are
-  // scripts, and reading them at the launcher's weight overstates them.
+  // Pill height tracks the launcher row, but the glyph and label are the
+  // Scripts section's: at the launcher's weight scripts read overstated.
   return (
     <Button variant="outline" size="sm" {...props}>
       {busy ? (

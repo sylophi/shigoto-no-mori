@@ -16,10 +16,7 @@ const DEVICE_ICONS: SegmentedOption<ShowDeviceIcons>[] = [
   { value: "all", label: "Worktrees and projects" },
 ];
 
-// How the sidebar dresses its rows, in Appearance: settings of this
-// window, saved with its other settings. A row with nothing to mark is
-// locked and reads off, whatever it stores, the way Village life does
-// without its data.
+// A row with nothing to mark is locked and reads off, whatever it stores.
 export function SidebarSectionView({
   form,
   setForm,
@@ -28,10 +25,8 @@ export function SidebarSectionView({
 }: {
   form: ClientFormState;
   setForm: Dispatch<SetStateAction<ClientFormState>>;
-  // Signed out, this machine is the only device, and a badge only
-  // tells devices apart.
+  // Signed out, this is the only device, and a badge only tells devices apart.
   signedIn: boolean;
-  // Terrier lists its projects here, so there is something to mark.
   terrierOn: boolean;
 }) {
   const setField = fieldSetter(setForm);

@@ -4,34 +4,18 @@ import { useLook } from "@/hooks/ui/useLook";
 import { DARK_THEMES, LIGHT_THEMES } from "@shigomori/ui/lib/themes.ts";
 import { useApi } from "@/lib/runtime/pageApi";
 
-// The swatches' own palettes, leaving hidden variants to their hotkey.
 const DARK_CYCLE = DARK_THEMES.map((option) => option.id);
 const LIGHT_CYCLE = LIGHT_THEMES.map((option) => option.id);
 
-// Dev-only hotkeys for flipping through the visual modes without
-// opening Settings:
-//   Ctrl+T  toggle light/dark
-//   Ctrl+D  toggle doubutsu
-//   Ctrl+P  cycle the current appearance's doubutsu palette (and turn
-//           doubutsu on, so the cycle always shows)
-//   Ctrl+R  drop every preview back to the saved appearance
-// They stage the same non-persisted overrides the Settings page uses,
-// so nothing is written to clientConfig.json, and a window reload also
-// resets. Bare Ctrl (not Cmd) keeps clear of the real menu accelerators.
-// e.code keeps the physical key stable across keyboard layouts.
-//
-// The listener runs in the capture phase so it can claim a key before a
-// raw-key surface (the script console's terminal) does: there Ctrl+D is
-// EOF, which dev servers (vite, electron-forge) read as "terminal
-// closed" and exit on, so a theme toggle typed into a focused console
-// would silently take the run down.
+// Dev-only: Ctrl+T light/dark, Ctrl+D doubutsu, Ctrl+P next palette, Ctrl+R
+// reset. Bare Ctrl keeps clear of the menu accelerators. Capture phase, to
+// claim a key before a raw-key surface (the script console) does: there Ctrl+D
+// is EOF, which dev servers read as "terminal closed" and exit on.
 export function DevThemeHotkeys() {
   const api = useApi();
-  // A client fact off the preload bridge, not runtime.info: the hotkeys
-  // must key off this build, never the host it talks to.
+  // This build's flag, never the host's.
   const isDev = api.isDev;
-  // The three primitives, not the look object: a fresh object each
-  // render would re-subscribe the listener on every one.
+  // Primitives, since a fresh look object each render would re-subscribe.
   const {
     resolved,
     applied: { doubutsu, light, dark },
@@ -44,18 +28,13 @@ export function DevThemeHotkeys() {
       if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) {
         return;
       }
-      // Ctrl+T/D/P/R are Emacs-style edit bindings inside macOS text
-      // fields (transpose, delete-forward, previous line, ...), so
-      // those win. Raw-key surfaces are the exception (see above).
+      // These are Emacs-style edit bindings in macOS text fields, so those win.
       const rawSurface = isRawKeySurface(e.target);
       if (isEditableTarget(e.target) && !rawSurface) return;
       if (!["KeyT", "KeyD", "KeyP", "KeyR"].includes(e.code)) return;
-      // Ctrl+P is a shell's previous-history key, worth more in the
-      // console than a palette preview: there it goes to the program.
+      // A shell's previous-history key, worth more in the console.
       if (e.code === "KeyP" && rawSurface) return;
       e.preventDefault();
-      // Only a raw-key surface would otherwise pass the key on to a
-      // program. Everywhere else the event may keep bubbling.
       if (rawSurface) e.stopPropagation();
       if (e.code === "KeyT") {
         setOverride({ theme: resolved === "dark" ? "light" : "dark" });

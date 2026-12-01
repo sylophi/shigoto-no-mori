@@ -1,16 +1,3 @@
-// A device's icon, picked in place: the mark on its account page row
-// is the trigger, and the menu lays out every icon the catalog has
-// (packages/contracts/src/deviceIcon.ts) as one grid of tiles: the device
-// shapes as the first row, with what the device detected about itself
-// named as such, then under a hairline the marks that are only ever
-// picked (a leaf, a cat, a rocket), which tell two laptops apart the
-// way a shape never can. No headings: the tiles say what they are.
-// Picking the detected shape drops the pick (the store's rule: no pick
-// means "what I detected"), so a device put back to its default carries
-// no override that a later, better detection could not move. The pick
-// is made on the device hub, so any row offers it, a peer's included,
-// online or not: every device sees the new mark on its next registry
-// read, the picked one too (shared/account/handlers.ts).
 import { ChevronDown } from "lucide-react";
 import {
   DEVICE_ICON_LABELS,
@@ -32,8 +19,6 @@ import { cn } from "../../lib/utils.ts";
 export function DeviceIconPickerView({
   icon,
   tone,
-  // "This device" for this one, the peer's name otherwise, for the
-  // control's accessible name.
   label,
   detected,
   disabled,
@@ -42,8 +27,6 @@ export function DeviceIconPickerView({
   icon: DeviceIcon;
   tone: StatusTone;
   label: string;
-  // What the device detected about itself, for the tile that means
-  // "back to the default". Undefined for a peer, which reports none.
   detected: DeviceIcon | undefined;
   disabled: boolean;
   onPick: (icon: DeviceIcon) => void;
@@ -56,8 +39,6 @@ export function DeviceIconPickerView({
         className="group relative -m-1 shrink-0 rounded-xl p-1 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
       >
         <DeviceMarkView icon={icon} tone={tone} size="lg" />
-        {/* A small cue that the mark opens something, kept off the
-              marks that open nothing. */}
         <span className="absolute right-0 bottom-0 flex size-3.5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground group-hover:text-foreground">
           <ChevronDown aria-hidden className="size-2.5" />
         </span>
@@ -81,11 +62,7 @@ export function DeviceIconPickerView({
   );
 }
 
-// One family as a grid of square tiles, seven across (the shapes are
-// seven, and the marks a multiple of it): the glyph alone, named to
-// assistive tech. The picked tile wears the accent
-// fill every selection in the app wears, and the detected one says so
-// in its name, since it is the entry that means "back to the default".
+// Seven across: there are seven shapes, and the marks are a multiple of seven.
 function IconTiles({
   icons,
   picked,
@@ -100,8 +77,6 @@ function IconTiles({
   return (
     <div className="grid grid-cols-7 gap-0.5 p-1">
       {icons.map((option) => {
-        // The tile's whole name: the icon, and whether it is the
-        // one worn now or the one the device detected.
         const name = [
           DEVICE_ICON_LABELS[option],
           option === picked ? "(current)" : null,

@@ -7,12 +7,8 @@ import {
   VolumeSchema,
 } from "../schemas/index.ts";
 
-// Every fs call is remote:true, gated:true.
-// They are reads, but the `gated` axis is enforced as "gated on the
-// command-access switch", and these handlers disclose ARBITRARY
-// absolute paths. So they sit behind that switch: while this host does
-// not accept commands from its other devices, a peer is refused exactly
-// as for a mutation.
+// Gated though they are reads: these handlers disclose arbitrary absolute
+// paths, so a host that accepts no commands refuses them as a mutation.
 export const fsContract = defineContract(
   "fs",
   { scope: "host", version: 1 },

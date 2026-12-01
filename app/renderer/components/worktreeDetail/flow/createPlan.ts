@@ -1,11 +1,3 @@
-// What the create on this device will do once a pull lands, read off
-// the LOCAL project before it runs: the files carry-over brings, the
-// setup command, and whether ports get provisioned. The review's
-// cards and the running view's steps read the same answers, so the
-// steps only name what the review already showed. Every hook here
-// reads this machine, so callers sit under its scope. Under a
-// project not there yet (the pull clones it first) every answer is
-// empty: nobody has configured the checkout its create goes into.
 import type { CreatePlan } from "@shigomori/ui/views/worktreeDetail/flow/PullProgressView.tsx";
 import {
   PROJECT_CONFIG_DEFAULTS,
@@ -18,8 +10,6 @@ import { worktreeIncludeExtras } from "@/lib/carryOverPaths";
 import { useWorktreeIncludeStatus } from "@/hooks/projects/useWorktreeIncludeStatus";
 import { useWorktrees } from "@/hooks/worktrees/useWorktrees";
 
-// The local project's setup command, "" when none is configured (or
-// the config has not loaded yet).
 function useSetupScript(localProject: Project | undefined): string {
   const { data: config } = useShigomoriConfig(localProject?.id ?? null);
   return config?.scripts?.setup?.trim() ?? "";
@@ -29,11 +19,8 @@ function useSetupScript(localProject: Project | undefined): string {
 const includesOn = (config: ShigomoriConfig | null | undefined) =>
   config?.useWorktreeInclude ?? PROJECT_CONFIG_DEFAULTS.useWorktreeInclude;
 
-// The local project's carry-over: manual entries plus the repo's
-// .worktreeinclude matches, merged by the same rule the Configure page
-// uses. The include status is read unconditionally (like Configure
-// does) so the two requests run side by side instead of the second
-// waiting on the config.
+// The include status is read unconditionally so the two requests run side by
+// side.
 export function useCarryOverRows(localProject: Project | undefined): {
   rows: { path: string; tag: string }[];
   isPending: boolean;
@@ -53,10 +40,7 @@ export function useCarryOverRows(localProject: Project | undefined): {
   };
 }
 
-// Whether the create provisions ports. The new worktree does not exist
-// yet, so the primary checkout answers for it: port-pool is on for a
-// managed worktree when the toggle is on and the repo carries its
-// config, which the primary shares with every worktree cut from it.
+// The new worktree doesn't exist yet, so the primary checkout answers for it.
 function useProvisionsPorts(localProject: Project | undefined): boolean {
   const { data: worktrees } = useWorktrees(localProject?.id ?? null);
   const primary = worktrees?.find((entry) => entry.isPrimary);
@@ -67,9 +51,8 @@ function useProvisionsPorts(localProject: Project | undefined): boolean {
   return active === true;
 }
 
-// Every answer empty for a project that is not there yet: the pull
-// that clones the repo first creates into a checkout nobody has
-// configured, so its create does nothing the plan could name.
+// A project not here yet is cloned into a checkout nobody configured, so its
+// create does nothing.
 export function useCreatePlan(localProject: Project | undefined): CreatePlan {
   return {
     carryOverCount: useCarryOverRows(localProject).rows.length,

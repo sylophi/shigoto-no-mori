@@ -12,23 +12,17 @@ interface ConfirmDestructiveButtonProps {
   idleLabel: string;
   armedLabel?: string;
   onClick: () => void;
-  // Off for a reason other than the removal under way. `disabledReason`
-  // names one and doubles as the tooltip.
+  // For a reason other than the removal under way.
   disabled?: boolean;
   disabledReason?: string;
-  // The button's mark, armed or not: a bin unless the act is not a
-  // removal (the Live page's Stop all takes the stop square).
   icon?: React.ReactNode;
   variant?: ButtonProps["variant"];
   size?: ButtonProps["size"];
-  // For a split button's half (ClosedPullRequestBox).
   className?: string;
 }
 
 const BIN = <Trash2 aria-hidden className="size-3.5" />;
 
-// Two-step "arm then confirm" button: a spinner while pending, else
-// its icon beside the idle or the armed label.
 export function ConfirmDestructiveButton({
   armed,
   pending,

@@ -23,16 +23,11 @@ import {
   ownBranchPullRequest,
 } from "@shigomori/ui/lib/pullRequest.ts";
 
-// How often, and for how long, to re-ask while GitHub is still
-// computing the merge state. Some PRs sit at UNKNOWN until something
-// else nudges GitHub, so the poll gives up rather than run forever.
+// Some PRs sit at UNKNOWN until something else nudges GitHub, so the poll
+// gives up.
 const SETTLE_POLL_MS = 3_000;
 const SETTLE_WINDOW_MS = 30_000;
 
-// One project's per-branch PR queries on a device, for its
-// refsRefreshed broadcast (lib/hostWatch.ts): refs landing (a merge or
-// a push) are what most often move a PR. The predicate skips the
-// project map, which the host reads again as the refs move.
 export function invalidateWorktreePullRequests(
   qc: QueryClient,
   keys: QueryKeyRegistry,
@@ -44,15 +39,8 @@ export function invalidateWorktreePullRequests(
   });
 }
 
-// Per-branch PR lookup for the open worktree page, on whichever device
-// the scope names. Fetches on mount so opening a worktree feels
-// instant, refetches when the window regains focus (a PR updated on
-// github.com while the app was backgrounded), when the device's refs
-// move (invalidateWorktreePullRequests), and when the project's map (the
-// host's view of its sweep) disagrees with it, so a PR flipped on
-// github.com reaches an open page by the map's next read. The host writes what
-// this read learns into that map. Silent on error to match the sweep's
-// swallow behavior. A transient gh failure shouldn't toast.
+// Also refreshes when the project's PR map disagrees with it, so a PR flipped
+// on github.com reaches an open page.
 export function useWorktreePullRequest(
   projectId: string,
   branch: string,
@@ -60,7 +48,6 @@ export function useWorktreePullRequest(
 ) {
   const queryClient = useQueryClient();
   const { api, keys } = useHostScope();
-  // When the current settling run began, so the poll below is bounded.
   const settlingSince = useRef<number | null>(null);
   const page = useQuery<PullRequestDetail | null>({
     queryKey: keys.worktreePullRequest(projectId, branch),
@@ -72,11 +59,9 @@ export function useWorktreePullRequest(
         ),
       ),
     enabled: options.enabled ?? true,
-    // Nothing else refetches once the merge state is the only thing
-    // lagging (the sweep's map doesn't carry it), so poll briefly. Not
-    // while a merge or draft toggle runs: its optimistic write reads as
-    // settling too, and a poll landing mid-mutation would put the old
-    // state back. Its own settle refetch starts the poll if needed.
+    // The sweep's map doesn't carry the merge state, so poll briefly. Not
+    // during a merge or draft toggle: its optimistic write reads as settling,
+    // and a poll landing mid-mutation would put the old state back.
     refetchInterval: (query) => {
       const pr = query.state.data;
       if (!pr || !mergeStateSettling(pr)) {
@@ -92,18 +77,14 @@ export function useWorktreePullRequest(
         ? SETTLE_POLL_MS
         : false;
     },
-    // gh failures here are stable (not in a github repo, gh not authed,
-    // network down), so the default 3-retry exponential backoff just
-    // turns a fast error into a 7s wait. The focus refetch and the
-    // refs-changed invalidation bring us back from a true transient.
+    // gh failures here are stable (no repo, not authed, offline), so retries
+    // only turn a fast error into a 7s wait.
     retry: false,
     meta: { silentError: true },
   });
-  // The map holds only the newest open and closed PRs, so one
-  // missing from it says nothing about this page's PR. A pending merge
-  // or draft toggle has written its optimistic result here, which the
-  // map can't match yet: the mutation refreshes the page as it settles.
-  // Only the map moving asks again: the page's own answer lands in it.
+  // The map holds only the newest open and closed PRs, so a missing entry
+  // says nothing. A pending mutation's optimistic result can't match the map
+  // yet, and the mutation refreshes the page itself.
   const entry = useProjectPullRequests(projectId).data?.[branch];
   useEffect(() => {
     const shown = queryClient.getQueryData<PullRequestDetail | null>(

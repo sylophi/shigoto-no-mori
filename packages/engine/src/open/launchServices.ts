@@ -1,5 +1,3 @@
-// A Mac's desktop to Open (desktop.ts): Launch Services through `open`,
-// and terminal apps driven by AppleScript.
 import { typedLines } from "@shigomori/contracts/typedLines";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
@@ -11,24 +9,18 @@ import type { CommandsArea } from "./commands.ts";
 import type { Desktop, LauncherTable } from "./desktop.ts";
 import { AppNotOpened, LaunchFailed } from "./documents.ts";
 
-// Where an installed .app can live, in the order they are looked in.
 export const appFoldersOf = (path: Path.Path, home: string) => [
   "/Applications",
   path.join(home, "Applications"),
   "/System/Applications",
 ];
 
-// A Mac finds the catalog's apps by bundle name in its app folders, and
-// Finder always.
 export const macLaunchers: LauncherTable = {
   placesOf: (app) => app.bundleNames ?? [],
   lookIn: appFoldersOf,
   fileManager: true,
 };
 
-// How each terminal runs a command line, as an AppleScript taking it as
-// its one argument: into a new window, or into the first one a terminal
-// opened as it launched.
 const terminalScript = (
   app: string,
   intoNewWindow: string,
@@ -95,13 +87,11 @@ export const makeLaunchServices = ({ ran, run }: CommandsArea) =>
     return {
       openApp: (label, found, target) =>
         run(label, "open", ["-a", path.basename(found, ".app"), target]),
-      // `open --args` only reaches an app as it launches, so this starts a
-      // new process each time (-n).
+      // `open --args` only reaches an app as it launches, hence -n.
       startApp: (label, found, args) =>
         run(label, "open", ["-n", "-a", found, "--args", ...args]),
       // An executable's default app runs it, and a file no app claims (a
-      // Makefile, often a .ts) has none, so those open in the default text
-      // editor (open -t).
+      // Makefile, often a .ts) has none.
       openFile: Effect.fnUntraced(function* (label, file, runnable) {
         if (!runnable && (yield* ran("open", [file])).code === 0) return;
         const { code, output } = yield* ran("open", ["-t", file]);
@@ -111,8 +101,6 @@ export const makeLaunchServices = ({ ran, run }: CommandsArea) =>
           said: output === "" ? `exit status ${code}` : output,
         });
       }),
-      // The command line in a new window of the chosen terminal app,
-      // driven by AppleScript.
       inTerminalApp: Effect.fnUntraced(
         function* (label, command, folder, chosen, installed) {
           const app =
@@ -136,8 +124,7 @@ export const makeLaunchServices = ({ ran, run }: CommandsArea) =>
         },
       ),
       terminal: config.device("terminal"),
-      // The installed app's bundle, opened by its id, which still finds
-      // it renamed or moved.
+      // By its id, which still finds it renamed or moved.
       openOwnApp: Effect.gen(function* () {
         const { code, output } = yield* ran("open", [
           ...openEnvArgs({

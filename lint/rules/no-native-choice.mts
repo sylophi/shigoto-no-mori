@@ -1,7 +1,3 @@
-// No `<input type="checkbox">` or `<input type="radio">`. The browser
-// draws those its own way in every theme, and doubutsu's fills never
-// reach them. A tick box is Checkbox, an on/off is Switch, and one of a
-// few is an OptionCard or a SegmentedControl (primitives/).
 import type { Rule } from "../types.mts";
 
 const message =
@@ -26,7 +22,6 @@ export default {
           ) {
             continue;
           }
-          // `type="radio"`, or the same in braces.
           const value =
             attribute.value?.type === "JSXExpressionContainer"
               ? attribute.value.expression

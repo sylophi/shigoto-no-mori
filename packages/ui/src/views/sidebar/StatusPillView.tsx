@@ -11,8 +11,7 @@ interface StatusPillProps {
   children?: ReactNode;
 }
 
-// Compact icon-and-optional-count badge. Numeric children get tabular
-// figures so adjacent pills don't shift width as counts change.
+// Tabular figures so adjacent pills don't shift width as counts change.
 export function StatusPillView({
   icon: Icon,
   tone,

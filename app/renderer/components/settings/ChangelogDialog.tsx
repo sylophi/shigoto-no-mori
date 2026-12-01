@@ -7,8 +7,6 @@ import {
   type StagedUpdate,
 } from "@shigomori/ui/views/settings/ChangelogDialogView.tsx";
 
-// The app's changelog (ChangelogDialogView), read from its GitHub
-// releases.
 export function ChangelogDialog({
   onClose,
   ...props

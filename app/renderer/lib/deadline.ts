@@ -1,8 +1,5 @@
-// A deadline in this page's memory, read on both clocks: it has passed
-// once either says so, so neither a sleep (the monotonic clock stands
-// still while the wall one runs on) nor a clock step (the wall one
-// jumps, backwards included) stretches it. A timer that only redraws
-// can fire late, but whatever the deadline decides is checked here.
+// Passed once either clock says so, so neither a sleep (the monotonic
+// clock stands still) nor a clock step (the wall one jumps) stretches it.
 export interface Deadline {
   readonly monotonic: number;
   readonly wall: number;

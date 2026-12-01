@@ -1,5 +1,3 @@
-// Worktrees' resolving: the worktree or project a command means, from
-// where it runs, a name, a path or an id.
 import {
   UnknownProjectError,
   UnknownWorktreeError,
@@ -53,9 +51,8 @@ export const makeResolving = ({
         binary,
       });
 
-    // The worktree at `toplevel` among the projects whose primary is
-    // `primaryPath`. `owned` tells "not a registered repo" from
-    // "registered, but its worktrees unreadable".
+    // Returns owned separately to distinguish unregistered repos from
+    // registered ones with unreadable worktrees.
     const worktreeAt = (
       projects: ReadonlyArray<RegisteredProject>,
       toplevel: string,
@@ -74,8 +71,6 @@ export const makeResolving = ({
         return { located: undefined, owned };
       });
 
-    // In order, stopping at the first: the app asks this on every
-    // per-worktree call.
     const worktreeWithId = (
       projects: ReadonlyArray<RegisteredProject>,
       worktreeId: string,
@@ -122,7 +117,6 @@ export const makeResolving = ({
       unregisteredRepo: undefined,
     })).pipe(Effect.withSpan("Worktrees.nowhere"));
 
-    // A typed path made absolute against the command's cwd, ~ expanded.
     const absolute = (here: Here, ref: string) =>
       path.resolve(here.cwd, paths.expandHome(ref));
 
@@ -136,9 +130,8 @@ export const makeResolving = ({
           ? targetError(here, "unregistered-project", here.unregisteredRepo)
           : targetError(here, "not-in-project");
       }
-      // A path resolves against the registered paths, which are unique
-      // where names are not: by string first, so an entry whose folder is
-      // gone stays addressable, then by the repository it is inside.
+      // Match registered paths by string first so projects whose directory is
+      // missing remain addressable.
       if (looksLikePath(ref)) {
         const abs = absolute(here, ref);
         const exact = here.projects.find((project) => project.path === abs);
@@ -155,7 +148,6 @@ export const makeResolving = ({
       );
       if (named.length === 1) return named[0] as Registry.ListedProject;
       if (named.length > 1) {
-        // Never guess: the path is how to say which.
         return yield* targetError(
           here,
           "ambiguous-project",
@@ -163,7 +155,6 @@ export const makeResolving = ({
           named.map((project) => project.path),
         );
       }
-      // The id the app names it by works too. Names win.
       const byId = here.projects.find((project) => project.id === ref);
       if (byId) return byId;
       return yield* targetError(here, "unknown-project", ref);
@@ -224,8 +215,6 @@ export const makeResolving = ({
 
       const ref = target.ref ?? "";
       if (ref === "") {
-        // -p with no name targets that project, never whatever project
-        // the cwd is in. A cwd inside the named project keeps its default.
         if (target.project) {
           const project = yield* resolveProject(here, target.project);
           if (here.current?.project.id !== project.id) {
@@ -238,8 +227,8 @@ export const makeResolving = ({
           : targetError(here, "not-in-worktree");
       }
 
-      // A ref that is a directory resolves by identity, not name, so
-      // externals with colliding basenames stay addressable (`sm rm .`).
+      // Resolve existing directories by git identity so externals with
+      // colliding basenames stay addressable.
       if (looksLikePath(ref)) {
         const abs = absolute(here, ref);
         if (yield* isDirectory(fs, abs)) {
@@ -266,8 +255,6 @@ export const makeResolving = ({
         name = ref.slice(cut + 1);
       }
 
-      // The reserved names beat the name scan: a narrowed scope answers
-      // directly, an unqualified one prefers the project at the cwd.
       if (isPrimaryKeyword(name)) {
         if (scope.length === 1)
           return yield* primaryOf(here, scope[0] as RegisteredProject);
@@ -286,7 +273,6 @@ export const makeResolving = ({
                 .filter((id) => id.name.toLowerCase() === name.toLowerCase())
                 .map((worktree) => ({ project, worktree })),
             ),
-            // A missing or broken repo: the others can still match.
             Effect.orElseSucceed((): Located[] => []),
           ),
         { concurrency: "unbounded" },
@@ -311,7 +297,6 @@ export const makeResolving = ({
     });
 
     return {
-      // In this file `here` is the Here each resolver takes.
       here: locate,
       nowhere,
       resolveProject,

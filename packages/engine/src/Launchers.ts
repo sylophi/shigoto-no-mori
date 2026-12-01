@@ -14,14 +14,10 @@ import { thisDesktop } from "./open/desktop.ts";
 import * as Paths from "./Paths.ts";
 import * as Usage from "./Usage.ts";
 
-// One app the launcher row knows, as the catalog lists it: found by its
-// bundle name in a Mac's app folders, by its program on PATH on Windows
-// (either one FILE_MANAGER, the desktop's own), or by its command line
-// tool on PATH. A deep link with {path} opens it, and
-// openArgs are the launch arguments of one that takes the folder that
-// way. A terminal tool is the command line inTerminal runs in the
-// user's terminal, found by its first word on PATH. editor marks the
-// tools the editor setting can name, which open a file (Open.edit).
+// programs are looked up on PATH on Windows (FILE_MANAGER for the desktop's
+// own). A deep link opens the folder through {path}. inTerminal runs in the
+// user's terminal, found by its first word on PATH. editor marks the tools
+// the editor setting can name, which open a file.
 export type CatalogApp = {
   readonly id: string;
   readonly label: string;
@@ -42,19 +38,14 @@ export type CatalogEntry = {
   readonly editor?: true;
 };
 
-// One launcher on a project's row: an installed app or a custom command
-// (the device's, then the project's). A detected app is installed by
-// being listed.
+// A detected app is installed by being listed.
 export type RowEntry = LauncherEntry;
 
-// A launcher with what launching it takes: an installed app with what
-// it was found by, or a custom command line.
 export type Launchable =
   | (RowEntry & {
       readonly kind: "detected";
       readonly app: CatalogApp;
-      // What opens it: the first bundle or program found (FILE_MANAGER
-      // for the desktop's), if any.
+      // FILE_MANAGER for the desktop's.
       readonly target: string | undefined;
       readonly cliOnPath: boolean;
     })
@@ -70,32 +61,25 @@ export type LauncherRow = {
 export class Launchers extends Context.Service<
   Launchers,
   {
-    // Every app the catalog knows, installed or not, by label.
     readonly catalog: Effect.Effect<ReadonlyArray<CatalogEntry>>;
-    // The launchers `sm open` offers for a project.
     readonly row: (project: {
       readonly id: string;
       readonly path: string;
     }) => Effect.Effect<LauncherRow>;
-    // Every launcher the project has, hidden ones included, in the row's
-    // order of assembly: installed apps, the device's custom commands,
-    // then the project's.
+    // Hidden ones included, in the row's order of assembly: installed apps,
+    // the device's custom commands, then the project's.
     readonly launchable: (project: {
       readonly id: string;
       readonly path: string;
     }) => Effect.Effect<ReadonlyArray<Launchable>>;
-    // The catalog's app `id`, when it is installed here.
     readonly installed: (id: string) => Effect.Effect<CatalogApp | undefined>;
   }
 >()("sm/engine/Launchers") {}
 
-// A JSON field read as a string: absent, null or text.
 const text = (value: unknown) =>
   value === undefined || value === null || typeof value === "string";
 
-// A settings document's custom launchers, each field as stored, and its
-// hidden ids: a missing field reads as empty, and a document holding
-// one of the wrong type reads as the defaults (none of either).
+// A document holding a field of the wrong type reads as the defaults.
 export const decodedLaunchers = (
   doc: Readonly<Record<string, unknown>> | null,
 ): {
@@ -150,8 +134,7 @@ const launchersOf = (
   };
 };
 
-// The desktop's file manager, always there where the OS has one, which
-// opens a folder as the desktop does (Open).
+// Always there where the OS has one.
 export const FILE_MANAGER = "__file_manager__";
 
 const catalogApps: ReadonlyArray<CatalogApp> = catalog;
@@ -198,8 +181,6 @@ const make = Effect.gen(function* () {
       ? (name: string) => Effect.map(pathTo(name), Option.getOrUndefined)
       : inAppFolders(lookIn(path, home));
 
-  // The catalog's apps this OS can have: those with a place to look for
-  // them here, a command line tool or a terminal tool.
   const apps = catalogApps.filter(
     (app) =>
       placesOf(app).length > 0 ||
@@ -207,7 +188,6 @@ const make = Effect.gen(function* () {
       app.inTerminal !== undefined,
   );
 
-  // What an app was found by, in its own order.
   const targetOf = (app: CatalogApp) =>
     Effect.gen(function* () {
       for (const place of placesOf(app)) {
@@ -223,7 +203,6 @@ const make = Effect.gen(function* () {
     return tool === undefined ? Effect.succeed(false) : onPath(tool);
   };
 
-  // What an installed app was found by.
   const foundBy = (app: CatalogApp) =>
     Effect.gen(function* () {
       const target = yield* targetOf(app);

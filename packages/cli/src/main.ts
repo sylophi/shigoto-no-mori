@@ -1,5 +1,3 @@
-// The terminal `sm`: the engine's services under a command line, built
-// with `bun build --compile`, its flavor from the build (build.ts).
 import * as BunCrypto from "@effect/platform-bun/BunCrypto";
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as BunServices from "@effect/platform-bun/BunServices";
@@ -66,8 +64,7 @@ import { uppercasePath } from "@shigomori/engine/environment";
 
 uppercasePath();
 
-// --json, --verbose and --version are global wherever they sit, up to
-// a `--`, past which everything is the command's.
+// Global wherever they sit, up to a `--`.
 function globalFlags(args: ReadonlyArray<string>) {
   const { own, past } = splitAtDashes(args);
   return {
@@ -107,7 +104,6 @@ const help = helpPages({
 
 // Provided per command group, so help and usage errors open no store.
 const services = engine(flavor);
-// A command that reads where it runs.
 const loaded = <Name extends string, Input, E, R>(
   command: Command.Command<Name, Input, {}, E, R>,
 ) =>
@@ -187,10 +183,8 @@ const platform = canonicalPlatform(
 
 const program = commandLine(sm, canonical(rest, worktreesCommand)).pipe(
   Effect.flatMap(Command.runWith(sm, { version, renderErrors: false })),
-  // None of effect/cli's built-in flags: the help is the catalog's
-  // (help.ts), answered before parsing, and a command line the parser
-  // refuses reports with the catalog's usage line where it has one,
-  // without the parser's help page.
+  // None of effect/cli's built-in flags: help and usage lines come from the
+  // catalog (help.ts).
   Effect.provide(
     Layer.mergeAll(
       verbose
@@ -201,10 +195,8 @@ const program = commandLine(sm, canonical(rest, worktreesCommand)).pipe(
     ),
   ),
   Effect.provideService(Console.Console, { ...console, log: () => {} }),
-  // Stdout's reader gone ends the command where it is (output.ts), and
-  // says nothing.
+  // Stdout's reader gone ends the command where it is, silently.
   untilReaderGone,
-  // A command whose output met a failed stream didn't say what it did.
   Effect.andThen((ended) => {
     const failed = outputFailure();
     return ended === READER_GONE || failed === undefined
@@ -229,9 +221,8 @@ const program = commandLine(sm, canonical(rest, worktreesCommand)).pipe(
   Effect.flatMap(({ code, error }) =>
     Effect.sync(() => {
       process.exitCode = code;
-      // On the way out, once the runtime has let go of its own handlers,
-      // so the signal's default action ends sm. The code stands in should
-      // it not.
+      // Once the runtime has let go of its own handlers, so the signal's
+      // default action ends sm. The code stands in should it not.
       if (error instanceof Killed && error.raised) {
         process.once("exit", () => process.kill(process.pid, error.signal));
       }
@@ -239,7 +230,6 @@ const program = commandLine(sm, canonical(rest, worktreesCommand)).pipe(
   ),
 );
 
-// The version alone, whatever else was asked, then the help.
 const asked = askedVersion ? undefined : help.asked(rest);
 if (askedVersion) {
   process.stdout.write(`${version}\n`);

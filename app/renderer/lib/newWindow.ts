@@ -3,9 +3,7 @@ import { fillRoutePath, WORKTREE_ROUTE_PATHS } from "@/lib/routePaths";
 import type { RendererApi } from "@/lib/runtime/pageApi";
 import { notifyError } from "@/lib/toast";
 
-// Another window of the app on a worktree's page, on whichever device
-// it lives (main/electron/windows.ts). Desktop only: a browser tab is
-// already one of as many as the user opens.
+// Desktop only: a browser tab is already one of as many as the user opens.
 export function openWorktreeInNewWindow(
   api: WindowApi,
   target: WorktreeTarget,
@@ -13,14 +11,11 @@ export function openWorktreeInNewWindow(
   openWindow(api, fillRoutePath(WORKTREE_ROUTE_PATHS.detail, target));
 }
 
-// The terminals window's tabs: its script consoles, as their slots'
-// params, and the tab picked.
 export type TerminalsSearch = {
   readonly scripts?: readonly string[];
   readonly tab?: string;
 };
 
-// A worktree's terminals in a window of their own (TerminalsWindow).
 export function openTerminalsInNewWindow(
   api: WindowApi,
   target: WorktreeTarget,

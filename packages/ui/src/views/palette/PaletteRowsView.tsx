@@ -22,13 +22,6 @@ import type {
   PaletteProject,
 } from "./paletteEntries.ts";
 
-// The palette's rows, each kind drawn (PaletteRows.tsx binds them).
-
-// The sidebar's reading of a worktree: project and folder under the
-// branch with its last activity, its one most pressing status (the
-// sidebar's rows have the room for both), the device badge a peer's
-// row wears, and the mirror badge a pair's kept row wears. The letters
-// the query matched are marked.
 export function WorktreeRowView({
   entry,
   query,
@@ -41,18 +34,14 @@ export function WorktreeRowView({
   entry: PaletteEntry;
   query: string;
   now: number;
-  // The one most pressing status, in words.
   status: string | undefined;
   showBadge: boolean;
-  // The project's icon (ProjectIcon).
   icon: ReactNode;
-  // The worktree's kind (WorktreeKindIcon).
   kindIcon: ReactNode;
 }) {
   const { worktree, project, device, mirror, pr } = entry;
 
   const activeAt = worktreeLastActivityAt(worktree);
-  // The sidebar's line: what the work is called, the branch without.
   const title = worktreeTitle(worktree, pr);
 
   return (
@@ -102,8 +91,7 @@ export function WorktreeRowView({
   );
 }
 
-// A project under its owner, the sidebar's header for it, so a query
-// naming the owner shows why the project is in the list.
+// Under its owner, so a query naming the owner shows why it is listed.
 export function ProjectRowView({
   item,
   query,
@@ -111,7 +99,6 @@ export function ProjectRowView({
 }: {
   item: PaletteProject;
   query: string;
-  // The project's icon (ProjectIcon).
   icon: ReactNode;
 }) {
   const { project, device, worktreeCount, deviceCount } = item;
@@ -161,8 +148,6 @@ export function PageRowView({
   );
 }
 
-// The worktree a query could make: its branch, the project it goes in,
-// and what it forks from.
 export function CreateRowView({
   branch,
   projectName,
@@ -171,7 +156,6 @@ export function CreateRowView({
 }: {
   branch: string;
   projectName: string;
-  // The project's default branch, once read.
   base: string | undefined;
   creating: boolean;
 }) {
@@ -213,9 +197,8 @@ function PaletteRowLayoutView({
   dim?: boolean;
   children?: ReactNode;
 }) {
-  // The detail, truncating. Only a row with a status sets it in a line
-  // with the status after it, and a row without one keeps its detail
-  // one run of text.
+  // Only a row with a status sets the detail in a line with it. Without
+  // one the detail stays one run of text.
   const detailLine = (className: string) => (
     <SimpleTooltip whenTruncated lazy tip={detail}>
       <span className={cn("truncate", className)}>{detail}</span>
@@ -248,8 +231,6 @@ function PaletteRowLayoutView({
   );
 }
 
-// `text` with the letters the query matched drawn heavier and
-// underlined, so a row shows why it is in the list.
 function HighlightView({ text, query }: { text: string; query: string }) {
   const positions = matchPositions(query, text);
   if (!positions) return text;

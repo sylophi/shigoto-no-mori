@@ -1,28 +1,3 @@
-// What every snapshot of a running daemon is checked against (the root
-// wires it to the daemon's onChange):
-//   - the stops that came while the daemon was down, replayed,
-//   - a session whose original is gone (removed from Finder, or while
-//     the app was not running, neither of which passes the delete that
-//     stops its mirror): every session's root is looked at on every
-//     snapshot, and one whose root is missing ends with its copy kept.
-//     One whose original moved (the move recorded) re-opens there
-//     instead, once its peer takes this device's calls (moves.ts, as a
-//     move in the app does), and ends if another worktree takes the old
-//     folder first, if the worktree it became is mirrored meanwhile, or
-//     if the peer comes too late.
-//     The engine has more than one word for a root that went (a halt
-//     when the copy stood still, a conflict at the root when the copy
-//     had changed too, a problem at the root when the parent folder
-//     went with it), and the look is one stat on a snapshot the engine
-//     only sends on a change, so no word is waited for. Ended rather
-//     than left there, since its Stop would otherwise remove the copy
-//     that is now the only one there is, and the git half keeps
-//     failing to read a worktree that is not there,
-//   - a session a re-open replaced (MIRROR_LABEL_REPLACES) that
-//     outlived it (a quit or a failed terminate between the re-open's
-//     create and its terminate), so a pair never has two sessions.
-// A terminate that fails is logged and asked again on a later
-// snapshot.
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -52,21 +27,12 @@ const PEER_LATE_DETAIL =
 const MIRRORED_AGAIN_DETAIL =
   "This worktree moved, and it was mirrored again before the device its earlier mirror waited on could be reached to re-open that one, so that mirror ended. Its copy there stays as a worktree.";
 
-// The longest a re-open waits for the peer: a peer coming up just after
-// this device. A re-open is a new session, with no record of what the
-// two sides last agreed on, so whatever changed on either side since
-// the old session's last cycle comes back as a creation or a conflict,
-// which host/mirror/sessions.ts's reopenMirror refuses on a pair that isn't
-// settled. That includes the time the app was closed, which no wait
-// bounds: the bound keeps the wait from adding much to it. A peer
-// that comes later (asleep, or a v3 migration's peer upgraded later)
-// finds the mirror ended, its copy kept.
+// Max wait for a peer to reopen a moved mirror before ending it and keeping the
+// copy.
 const PEER_WAIT_MS = 2 * 60_000;
 
-// Where the store records a folder moved to, null when it records no
-// move, undefined when the read fails: the store's read dies on a
-// failure rather than fail, and a look that can't read the record leaves
-// the session to the next one.
+// Returns undefined on store read defect so the session is retried on the next
+// sweep.
 const recordedMove = (path: string) =>
   Effect.map(
     Effect.exit(
@@ -97,9 +63,6 @@ export const makeSweep = ({
       worktreeIdNow,
     } = marks;
 
-    // One session of a snapshot looked at: `sessions` is the whole
-    // snapshot, `replaced` the sessions a re-open replaced, and
-    // `reopening` the roots whose re-open this sweep began.
     const lookAt = Effect.fnUntraced(function* (
       daemon: MirrorEngine["Service"],
       raw: MirrorSessionRaw,
@@ -133,10 +96,8 @@ export const makeSweep = ({
           if (!ended) rootLooks.delete(raw.session);
         });
       if (yield* Effect.promise(() => rootExists(raw.localRoot))) {
-        // The worktree came back to its folder (the folder it was
-        // found at moved back): the wait is over, its thread back with
-        // it, and the session stays paused for a person's Resume, which
-        // keeps what the pair agreed on.
+        // If the moved worktree returned to its old path, cancel the wait and
+        // leave it paused for resume.
         if (waiting !== undefined) {
           const movedBack = yield* recordedMove(waiting.path);
           if (movedBack === undefined) {
@@ -151,9 +112,8 @@ export const makeSweep = ({
             daemon.moveHistory(waiting.id, raw.localWorktreeId);
           }
         }
-        // A waiting session's old folder, there to see, is another
-        // worktree's now. One the look can't see (its volume not
-        // mounted) keeps waiting.
+        // End if another worktree now occupies the old path. Keep waiting if
+        // the volume is unmounted.
         const taken =
           waitingOnPeer.has(raw.session) &&
           (yield* Effect.promise(() => pathVisible(raw.localRoot)));
@@ -161,8 +121,6 @@ export const makeSweep = ({
         else rootLooks.delete(raw.session);
         return;
       }
-      // The v3 migration moved the original into wt/: the mirror
-      // re-opens there, as after a move.
       const movedTo = yield* recordedMove(raw.localRoot);
       if (movedTo === undefined) {
         rootLooks.delete(raw.session);
@@ -173,8 +131,6 @@ export const makeSweep = ({
         (yield* Effect.promise(() => rootExists(movedTo)))
       ) {
         const movedId = worktreeIdFromPath(movedTo);
-        // The worktree it became mirrors on its own now, and a
-        // worktree has one mirror.
         if (sessions.some((other) => other.localWorktreeId === movedId)) {
           yield* end(MIRRORED_AGAIN_DETAIL, movedId);
           return;
@@ -184,9 +140,7 @@ export const makeSweep = ({
           yield* end(PEER_LATE_DETAIL, movedId);
           return;
         }
-        // One re-open per worktree carries all of its sessions, and
-        // leaves one whose peer doesn't take this device's calls yet
-        // waiting.
+        // Deduplicate re-opens per localRoot within a single sweep.
         if (reopening.has(raw.localRoot)) return;
         reopening.add(raw.localRoot);
         yield* moves.moveMirrorsOfWorktree(raw.localWorktreeId, {
@@ -195,7 +149,7 @@ export const makeSweep = ({
         });
         return;
       }
-      // A delete here that began since the look did deals with it.
+      // A local delete started mid-sweep now owns this session.
       if (holdingRoots.has(worktreeIdNow(raw))) {
         rootLooks.delete(raw.session);
         return;
@@ -205,7 +159,7 @@ export const makeSweep = ({
 
     const settleMirrorBookkeeping = Effect.gen(function* () {
       const daemon = yield* runningEngine;
-      // Off the running daemon's own snapshot: its ready comes before it.
+      // Only off the running daemon's own snapshot: its ready comes before it.
       if (daemon === null || !(yield* daemon.fresh)) return;
       const ids = [...pendingStops];
       pendingStops.clear();

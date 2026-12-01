@@ -8,18 +8,10 @@ import { NextArrowView } from "./NextArrowView.tsx";
 import { MoveCaptionView } from "./VillagerDialogueView.tsx";
 import { TypedWordsView } from "./TypedWordsView.tsx";
 
-// A legendary character's news: a letter on their own stationery that
-// arrives as a small scene (DESIGN.md, "Village life: rarity", with the
-// timings in index.css), or moving out, a farewell with their photo. A
-// toast of its own (toastVillagerMove), so it draws its whole card.
-
-// When the words start writing, in ms from the toast's arrival, once
-// the letter is out of its envelope, and how fast.
+// In ms from the toast's arrival, once the letter is out of its envelope.
 const WORDS_AT = 1100;
 const LETTER_MS = 22;
 
-// The stamp's perforated edge: the content solid, and the padding
-// around it bitten by a row of half circles.
 const PERFORATED: CSSProperties = {
   mask: "linear-gradient(#000 0 0) content-box, radial-gradient(circle, transparent 1.9px, #000 2.3px) -4px -4px / 8px 8px padding-box",
 };
@@ -45,8 +37,6 @@ export function VillagerLetterView({
         data-slot="villager-letter-paper"
         className="relative overflow-hidden rounded-[18px] bg-popover px-3.5 pt-7 pb-3.5 text-popover-foreground shadow-md [perspective:700px]"
       >
-        {/* The stationery's print, over the paper and under the page
-            written on. */}
         <StationeryPrintView paper={paper} className="opacity-55" />
         <div className="villager-rise relative rounded-xl bg-popover/90 px-4 pt-3 pb-2.5">
           <div className="pr-14">
@@ -71,7 +61,6 @@ export function VillagerLetterView({
           shown={signed}
           className={cn("absolute right-4 bottom-1", paper.ink)}
         />
-        {/* The envelope it came in, its flap swinging open. */}
         <div
           aria-hidden
           className="villager-flap absolute inset-x-0 top-0 z-20 h-[62%] bg-popover [clip-path:polygon(0_0,100%_0,50%_100%)]"
@@ -90,8 +79,6 @@ export function VillagerLetterView({
   );
 }
 
-// The name, signed once the words are out: it writes on from the left,
-// then a swash underlines it. A farewell signs off as a friend first.
 function Signature({
   name,
   ink,
@@ -141,9 +128,6 @@ function Signature({
   );
 }
 
-// Their face on a postage stamp with perforated edges, over a wash of
-// their stationery's color (`tint`). Size, lean and placement are the
-// caller's, and so is the stamp's paper (a background utility).
 export function FaceStampView({
   face,
   tint,
@@ -160,8 +144,6 @@ export function FaceStampView({
   );
 }
 
-// Their face as printed on a stamp or a photo: over a wash of the
-// stationery's color.
 function FacePrint({
   face,
   tint,
@@ -189,8 +171,6 @@ function FacePrint({
   );
 }
 
-// The face on a postage stamp with perforated edges, leaning in the
-// letter's corner, cancelled with a postmark of the day it came.
 function Stamp({
   face,
   tint,
@@ -258,9 +238,6 @@ function Stamp({
   );
 }
 
-// Their photo, the keepsake a villager leaves when they move out: a
-// print with a warm border, leaning out of the letter's corner, held on
-// by a strip of tape in the stationery's color.
 function Photo({ face, tint }: { face: string; tint: string }) {
   return (
     <span
@@ -279,8 +256,6 @@ function Photo({ face, tint }: { face: string; tint: string }) {
   );
 }
 
-// The twinkles that pop around the stamp as it lands, the four-pointed
-// kind Animal Crossing sprinkles on anything special.
 const SPARKLES = [
   { top: "-4px", right: "64px", size: 16, delay: "1.05s" },
   { top: "46px", right: "-8px", size: 13, delay: "1.15s" },

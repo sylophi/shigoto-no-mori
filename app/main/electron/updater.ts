@@ -1,7 +1,3 @@
-// The app's updater (shared/updater/machine.ts) in the Electron shell:
-// the version and the bundled `sm` are the app's, the host is asked
-// over its port, a busy restart is the person's to confirm, and the
-// install is the detached installer the app quits for.
 import { spawn } from "node:child_process";
 import { app } from "electron";
 import * as Effect from "effect/Effect";
@@ -14,11 +10,8 @@ import { requireCliBinary } from "./cliBinary";
 import { debugPortOpened } from "./devCdp";
 import { updateEndpoints } from "@shared/updater/endpoints";
 
-// The installer, `sm update --finish-install`, which waits for this
-// process to exit, swaps the bundle and opens the new one, so it must
-// outlive the app: detached and never reaped. Settles only once the
-// child actually spawned (or failed to): spawn errors arrive
-// asynchronously, and the caller is about to quit on success.
+// Wait for spawn (not exit) before resolving because the caller quits right
+// after.
 function spawnInstaller(): Promise<void> {
   const binary = requireCliBinary();
   const { feedUrl, releasesUrl } = updateEndpoints();
@@ -55,7 +48,8 @@ const updater = makeUpdater({
   packaged: app.isPackaged,
   version: app.getVersion(),
   cliBinary: requireCliBinary,
-  // Called through: hostProcess.ts imports this module back.
+  // Indirection avoids circular import initialization order with
+  // hostProcess.ts.
   noteState: (state) => noteUpdaterState(state),
   busy: (quitAfter) => Effect.runPromise(hostBusy(quitAfter)),
   confirmRestart: {

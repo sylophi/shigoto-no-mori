@@ -21,15 +21,6 @@ import {
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { cn } from "../../lib/utils.ts";
 
-// The Live page's surfaces (LiveCard.tsx binds them): a device's
-// heading, and the card of one worktree's live things. A card is built
-// like a project tile and is a way into the worktree as much as a
-// report on it: its header opens the worktree's page, each live thing
-// has its controls in its block (LiveItemsView.tsx), and the ports that
-// answer sit along the bottom.
-
-// A device's heading over its cards: its mark in its connection tone,
-// its name, where it stands, and how much runs there.
 export function DeviceHeadingView({
   icon,
   tone,
@@ -44,8 +35,6 @@ export function DeviceHeadingView({
   summary: string;
 }) {
   return (
-    // The summary drops under the name where the two don't fit on one
-    // line, rather than squeezing the name out.
     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
       <DeviceMarkView icon={icon} tone={tone} />
       <SimpleTooltip whenTruncated tip={name}>
@@ -59,16 +48,13 @@ export function DeviceHeadingView({
   );
 }
 
-// One worktree's card: its header, its live things, and its ports.
 export function LiveCardView({
   header,
   ports,
   children,
 }: {
   header: ReactNode;
-  // The ports strip, for a card with a script running here.
   ports: ReactNode;
-  // The live things, each a block (LiveItemsView.tsx).
   children: ReactNode;
 }) {
   return (
@@ -83,27 +69,19 @@ export function LiveCardView({
   );
 }
 
-// The props a header's way into its worktree carries, for the
-// container's router link to take.
 export interface WorktreeLinkProps {
   "aria-label": string;
   className: string;
   children: ReactNode;
 }
 
-// The worktree a card is for: its project's icon, its title (else its
-// branch) and its folder and project under it, the whole of it the way
-// to its page. One the device no longer lists (removed while something
-// still ran there) says so, and one on a device out of reach says that.
 export function LiveWorktreeHeaderView({
   icon,
   heading,
   subline,
   renderLink,
 }: {
-  // The project's icon, or what stands in for it.
   icon: ReactNode | "unreachable" | "pending";
-  // What the work is called, or a note in its place.
   heading:
     | {
         title: string | null;
@@ -113,9 +91,7 @@ export function LiveWorktreeHeaderView({
       }
     | { note: string }
     | "pending";
-  // Its folder and project, or null while they are loading.
   subline: string | null;
-  // The way to the worktree's page, once it is found.
   renderLink: ((props: WorktreeLinkProps) => ReactNode) | null;
 }) {
   const title = (
@@ -196,8 +172,6 @@ export function LiveWorktreeHeaderView({
   );
 }
 
-// A device's loose forwards, the ones switched on from the account
-// page rather than a worktree.
 export function LivePortsHeaderView() {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
@@ -214,10 +188,6 @@ export function LivePortsHeaderView() {
   );
 }
 
-// The worktree's ports that answer right now, along the card's foot:
-// on this machine a link to each, on a peer a one-click forward to the
-// same local port (the line above takes it over once on). "All ports"
-// opens the worktree's Ports dialog, for everything else a port can do.
 export function PortsStripView({
   onAllPorts,
   dialog,
@@ -225,7 +195,6 @@ export function PortsStripView({
 }: {
   onAllPorts: () => void;
   dialog: ReactNode;
-  // The ports, each a LocalhostPortView, PeerPortView or PortReadoutView.
   children: ReactNode;
 }) {
   return (
@@ -265,8 +234,6 @@ export function LocalhostPortView({
   );
 }
 
-// A peer's port not forwarded yet: one click reaches it at the same
-// local port here.
 export function PeerPortView({
   port,
   label,
@@ -298,7 +265,6 @@ export function PeerPortView({
   );
 }
 
-// A peer's server this window cannot forward is only news.
 export function PortReadoutView({
   port,
   label,
@@ -314,10 +280,8 @@ export function PortReadoutView({
   );
 }
 
-// A port's words as one run of text, so the mono number and the sans
-// words around it share a baseline. As separate flex items each would
-// be centered on its own box, and the mono font's different metrics
-// set the number off the words beside it.
+// Keep mono and sans in one inline text run so they share a baseline instead of
+// flex-centering separately.
 function PortText({
   prefix,
   port,
@@ -336,7 +300,6 @@ function PortText({
   );
 }
 
-// A port's dot: a server answers on it.
 function ListeningDot() {
   return (
     <SimpleTooltip tip="A server is listening">

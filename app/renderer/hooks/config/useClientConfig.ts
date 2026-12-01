@@ -1,14 +1,6 @@
-// The app instance's client store (theme, palettes, villageLife,
-// keepReachable, the sidebar's view and folds), as its owner streams it
-// (clientConfig:watch: the shell on the desktop, the tab on the web), so
-// every window follows one copy. Device-wide settings stay in
-// useGlobalConfig.
-//
-// A change is a patch of its own keys (patchClientConfig), applied by
-// the store's owner over the config as it stands, so one window's
-// write never puts back what another changed. Until the store's owner
-// hands the patched config back, this window shows the patch over what
-// it had: a second press reads the first one's value.
+// A change is a patch of its own keys, applied by the store's owner over the
+// config as it stands, so one window's write never puts back what another
+// changed.
 import { clientConfigContract } from "@shigomori/contracts/modules/clientConfig";
 import type { ClientConfig } from "@shigomori/contracts/schemas";
 import * as Effect from "effect/Effect";
@@ -29,7 +21,6 @@ import {
   whenViewShows,
 } from "@/lib/runtime/viewHooks";
 
-// Asked again if the link drops it, for as long as the window lives.
 const storedAtom = Atom.keepAlive(
   clientAtoms.atom(
     Stream.unwrap(
@@ -40,7 +31,6 @@ const storedAtom = Atom.keepAlive(
   ),
 ) as Atom.Atom<AsyncResult.AsyncResult<ClientConfig, unknown>>;
 
-// This window's patches the store's owner has not handed back yet.
 const pendingAtom = Atom.keepAlive(
   Atom.make<ReadonlyArray<Partial<ClientConfig>>>([]),
 );
@@ -70,8 +60,6 @@ export function useClientConfig(): LiveViewState<ClientConfig> {
   return { ...state, refetch: () => registry.refresh(storedAtom) };
 }
 
-// The config as this window shows it now, for a handler outside React
-// (a key press), or undefined before it has loaded.
 export function clientConfigNow(
   registry: AtomRegistry.AtomRegistry,
 ): ClientConfig | undefined {
@@ -79,8 +67,6 @@ export function clientConfigNow(
   return AsyncResult.isSuccess(result) ? result.value : undefined;
 }
 
-// Settles once this window's config passes `shows`, or after a few
-// seconds whatever it shows.
 export function whenClientConfigShows(
   registry: AtomRegistry.AtomRegistry,
   shows: (config: ClientConfig) => boolean,
@@ -88,14 +74,12 @@ export function whenClientConfigShows(
   return whenViewShows(registry, clientConfigAtom, shows);
 }
 
-// The config once it has loaded, for a reader outside React.
 export function clientConfigOnce(
   registry: AtomRegistry.AtomRegistry,
 ): Promise<ClientConfig | undefined> {
   return firstValueOf(registry, clientConfigAtom);
 }
 
-// Equal whatever order an object's keys came back in.
 const canonical = (value: unknown): unknown =>
   value !== null && typeof value === "object" && !Array.isArray(value)
     ? Object.fromEntries(
@@ -107,9 +91,7 @@ const canonical = (value: unknown): unknown =>
 const sameValue = (a: unknown, b: unknown) =>
   JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
-// Sets the patch's keys, and clears the ones it gives as undefined
-// (back to their default: the store's omit-on-default serialization).
-// Shown in this window at once; a failed patch takes it back.
+// Undefined keys are cleared, back to their default.
 export async function patchClientConfig(
   api: Pick<RendererApi, "clientConfig" | "run">,
   registry: AtomRegistry.AtomRegistry,
@@ -125,9 +107,8 @@ export async function patchClientConfig(
     else set[key] = value;
   }
   registry.update(pendingAtom, (pending) => [...pending, patch]);
-  // With the ones before it: the store's owner applies a window's
-  // patches in the order they were sent, so a later one it handed back
-  // stands over every earlier one.
+  // The store's owner applies a window's patches in order, so a later one
+  // handed back stands over every earlier one.
   const settle = () =>
     registry.update(pendingAtom, (pending) => {
       const at = pending.indexOf(patch);
@@ -139,8 +120,8 @@ export async function patchClientConfig(
     settle();
     throw error;
   }
-  // Held until the store's owner hands back a config that has it, so
-  // the window never shows the value it had in between.
+  // Held until the owner hands back a config that has it, so the window never
+  // shows the old value in between.
   await whenViewShows(registry, storedAtom, (config) =>
     Object.entries(patch).every(([key, value]) =>
       value === undefined

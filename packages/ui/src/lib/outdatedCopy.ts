@@ -1,11 +1,8 @@
-// What a device on another release of the app can't do with this one,
-// said to a person (contracts' README.md, "Wire samples").
 import type { OutdatedSide } from "@shigomori/contracts/errors";
 import { listed } from "@shigomori/contracts/words";
 import type { RemoteDeviceStatus } from "./deviceStatus.ts";
 
-// A module as a person reads it, mid-sentence, where its own name
-// doesn't do. Modules that read as one thing share a name.
+// Modules that read as one thing share a name.
 const MODULE_NAMES: Record<string, string> = {
   updater: "updates",
   worktreeData: "worktrees",
@@ -27,7 +24,6 @@ const MODULE_NAMES: Record<string, string> = {
   terrier: "Terrier",
 };
 
-// As many as a banner's line names before it counts the rest.
 const NAMED = 4;
 
 // "terminals, scripts and 3 more".
@@ -43,10 +39,6 @@ function modulesListed(modules: readonly string[]): string {
       ]);
 }
 
-// What stands between this device and a peer on another release of
-// the app, until the older of the two updates: what of the peer can't
-// be used from here over a session to it, or that the two are too far
-// apart to hold one.
 export function outdatedNote(
   label: string,
   status: Extract<RemoteDeviceStatus, { outdated: OutdatedSide }>,
@@ -62,11 +54,8 @@ export function outdatedNote(
     : `This device runs an older version of Shigoto no Mori than ${label}. Until it updates, it can't use ${label}'s ${what}.`;
 }
 
-// One action two devices on different releases of the app can't take
-// between them (a ModuleOutdatedError), for its toast: each by its
-// name, undefined for the one that is this device. The refusal can be
-// one a peer passed on about a third device, so both may have names.
-// Undefined when neither does, and the error's own words stand.
+// The refusal can be one a peer passed on about a third device, so both may
+// have names.
 export function outdatedCallNote(
   older: string | undefined,
   newer: string | undefined,

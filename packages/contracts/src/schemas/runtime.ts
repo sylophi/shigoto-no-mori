@@ -79,13 +79,12 @@ export function isUpdating(state: UpdaterState | null | undefined): boolean {
   );
 }
 
-// updater.json, published for `sm update`, which has no IPC into the
-// app: it tells whether a live instance must restart around the swap.
+// `sm update` has no IPC into the app, so this file tells it whether a live
+// instance must restart around the swap.
 const UpdaterStatusSchema = Schema.Struct({
   pid: Schema.Int.check(Schema.isGreaterThan(0)),
   appVersion: Schema.String,
   state: UpdaterStateSchema,
-  // What became of the last install request the app took.
   handoff: Schema.optional(
     Schema.Struct({
       id: Schema.String,
@@ -115,9 +114,7 @@ export const UpdateRequestSchema = Schema.Struct({
 });
 export type UpdateRequest = typeof UpdateRequestSchema.Type;
 
-// What a failed finish-install leaves for the next app start, the
-// relaunch of the current app it falls back to among them, which shows
-// it as the updater's error.
+// Shown as the updater's error at the next start.
 export const InstallFailureSchema = Schema.Struct({ message: Schema.String });
 export type InstallFailure = typeof InstallFailureSchema.Type;
 

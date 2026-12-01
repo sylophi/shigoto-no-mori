@@ -1,6 +1,3 @@
-// A project header's `+` and `…` (ProjectGroupActions binds them): the
-// quick create, and the action list under a menu, revealed by hover
-// (and by keyboard focus or an open menu), always shown on a phone.
 import type { ReactNode, RefObject } from "react";
 import { MoreHorizontal } from "lucide-react";
 import {
@@ -27,7 +24,6 @@ export function ProjectActionsView({
   // The `…` trigger, so the header's right-click can pop the same menu.
   triggerRef: RefObject<HTMLButtonElement | null>;
   onOpenChange: (open: boolean) => void;
-  // The `+` (QuickCreateButton), and the menu's items.
   quickCreate: ReactNode;
   menu: ReactNode;
 }) {

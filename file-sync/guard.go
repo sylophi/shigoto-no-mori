@@ -1,9 +1,5 @@
 package main
 
-// The rules serve.go's header lists, held at the endpoint itself on both
-// sides of a session: serve's side (serveMirrorEndpoint) and the
-// daemon's own (guardedLocalHandler).
-
 import (
 	"context"
 	"fmt"
@@ -21,10 +17,6 @@ import (
 	urlpkg "github.com/mutagen-io/mutagen/pkg/url"
 )
 
-// A local endpoint that holds those rules on every call that names a
-// path: a read through .git, at any depth, is refused, and a path staged
-// or changed through one, a folder whose old or new contents hold one, a
-// link into one, or a name this side can't keep is left out.
 type guardedEndpoint struct {
 	synchronization.Endpoint
 }
@@ -36,8 +28,6 @@ func (e guardedEndpoint) Supply(paths []string, signatures []*rsync.Signature, r
 	return e.Endpoint.Supply(paths, signatures, receiver)
 }
 
-// The paths left out are never staged: their changes come back as
-// problems from Transition.
 func (e guardedEndpoint) Stage(paths []string, digests [][]byte) ([]string, []*rsync.Signature, rsync.Receiver, error) {
 	var allowedPaths []string
 	var allowedDigests [][]byte
@@ -50,8 +40,7 @@ func (e guardedEndpoint) Stage(paths []string, digests [][]byte) ([]string, []*r
 	return e.Endpoint.Stage(allowedPaths, allowedDigests)
 }
 
-// The inner endpoint is called at most once: the local one refuses a
-// second transition without a scan between.
+// Local endpoints refuse a second Transition without a scan in between, so call the inner endpoint once.
 func (e guardedEndpoint) Transition(ctx context.Context, transitions []*core.Change) ([]*core.Entry, []*core.Problem, bool, error) {
 	results := make([]*core.Entry, len(transitions))
 	var problems []*core.Problem
@@ -69,8 +58,6 @@ func (e guardedEndpoint) Transition(ctx context.Context, transitions []*core.Cha
 			problems = append(problems, &core.Problem{Path: change.Path, Error: refusal})
 			continue
 		}
-		// A folder keeps the rest of its contents. What it leaves out
-		// comes again next cycle as a change of its own, refused above.
 		if kept, left := keepable(change.Path, change.New); len(left) > 0 {
 			change = &core.Change{Path: change.Path, Old: change.Old, New: kept}
 			problems = append(problems, left...)
@@ -95,14 +82,8 @@ func touchesGit(p string) bool {
 	return p != "" && slices.ContainsFunc(strings.Split(path.Clean(p), "/"), isGitName)
 }
 
-// A name a volume reads as .git, held on every OS since the worktree
-// may live on any of them: APFS and HFS+ fold case by default, so .GIT
-// opens the same folder, and HFS+ also skips the code points it ignores
-// in a name, so .g\u200cit does too (git's is_hfs_dotgit). NTFS drops
-// trailing dots and spaces, reads what follows a colon as one of the
-// folder's streams, and answers to the 8.3 short name, GIT~1 or a later
-// digit when that one was taken (git's is_ntfs_dotgit, which checks
-// ~1 alone).
+// Matches .git aliases across filesystems: APFS/HFS+ case folding and ignored runes,
+// NTFS trailing dots/spaces, ADS colons, and 8.3 short names (GIT~1..9).
 func isGitName(name string) bool {
 	name, _, _ = strings.Cut(strings.Map(hfsVisible, name), ":")
 	name = strings.TrimRight(name, ". ")
@@ -119,9 +100,7 @@ func hfsVisible(r rune) rune {
 	return r
 }
 
-// A link this side would make that points into .git: Mutagen never
-// follows one, but whatever here opens the worktree does (an editor,
-// the files page, an agent writing through it).
+// Mutagen never follows a link, but whatever opens the worktree does (an editor, an agent).
 func linksIntoGit(at string, entry *core.Entry) bool {
 	if entry == nil {
 		return false
@@ -149,7 +128,6 @@ func holdsGit(entry *core.Entry) bool {
 	return false
 }
 
-// Why this side can't make p under p's own name (unkeepable), or "".
 func unkeepablePath(p string) string {
 	for _, name := range strings.Split(p, "/") {
 		if refusal := unkeepable(name); refusal != "" {
@@ -159,9 +137,7 @@ func unkeepablePath(p string) string {
 	return ""
 }
 
-// The entry at `at` without the names this side can't keep, each left
-// out as a problem. The entry given is never changed: the daemon's side
-// passes its own.
+// Returns a copy when filtering because callers share the input Entry.
 func keepable(at string, entry *core.Entry) (*core.Entry, []*core.Problem) {
 	var contents map[string]*core.Entry
 	var left []*core.Problem
@@ -187,19 +163,13 @@ func keepable(at string, entry *core.Entry) (*core.Entry, []*core.Problem) {
 	return &core.Entry{Kind: entry.Kind, Contents: contents}, left
 }
 
-// What a side makes, files and folders, gets the modes a checkout gives
-// them (umask 022). Mutagen's own defaults are owner-only, and its
-// portable permissions carry only the executable bit across, which it
-// adds for whoever may read.
+// Override Mutagen's owner-only defaults to match normal git checkout permissions.
 const (
 	madeFileMode      = 0o644
 	madeDirectoryMode = 0o755
 )
 
-// The daemon's own side of each session, which applies what the peer's
-// scan reports, holds .git as serve does: a peer's serve can be changed
-// to report it. It makes files with a checkout's modes, as serve does,
-// whatever the session was created with.
+// The daemon's own side holds .git too, since a peer's serve can be changed to report it.
 type guardedLocalHandler struct {
 	synchronization.ProtocolHandler
 }
@@ -224,7 +194,6 @@ func (h guardedLocalHandler) Connect(
 	return guardedEndpoint{endpoint}, nil
 }
 
-// Once, before a session connects.
 func holdGitOnLocalEndpoints() {
 	local := synchronization.ProtocolHandlers[urlpkg.Protocol_Local]
 	if _, held := local.(guardedLocalHandler); !held {

@@ -10,8 +10,7 @@ export const dialogHandlers: Handlers<typeof dialogContract> = {
       title: opts?.title ?? "Add a project",
       buttonLabel: opts?.buttonLabel ?? "Add project",
       message: opts?.message,
-      // Electron 43 defaults pickers to ~/Downloads. Home is the
-      // sensible starting point when the caller has no better one.
+      // Electron defaults pickers to ~/Downloads when defaultPath is omitted.
       defaultPath: opts?.defaultPath ?? app.getPath("home"),
     });
     const picked = result.canceled ? undefined : result.filePaths[0];

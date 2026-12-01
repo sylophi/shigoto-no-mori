@@ -1,12 +1,3 @@
-// Effect is imported a module at a time, as a namespace from its
-// subpath (EFFECT.md, section 2):
-//
-//   import * as Effect from "effect/Effect";
-//
-// never from the root barrel (`import { Effect } from "effect"`) and
-// never as named values from a subpath, so a call site always reads
-// `Effect.gen`, `Layer.effect`, `Schema.String`. A type-only import from a
-// subpath is fine: it brings in no value. The root is never imported.
 import type { Rule } from "../types.mts";
 
 export default {

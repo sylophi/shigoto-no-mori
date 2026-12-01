@@ -1,16 +1,5 @@
 package main
 
-// The user's own PATH, the Path value under HKCU\Environment, which
-// Windows adds to the machine's for every process the user starts:
-//
-//	nativefs user-path has <dir>      prints true or false
-//	nativefs user-path add <dir>      the folder appended, unless there
-//	nativefs user-path remove <dir>   the folder taken out, all else kept
-//
-// The value is read and written as stored, unexpanded and with its
-// type, then every window hears that the environment changed, so a
-// terminal started after it sees the change.
-
 import (
 	"errors"
 	"fmt"
@@ -76,7 +65,6 @@ func editUserPath(verb, dir string, stdout io.Writer) error {
 
 var sendMessageTimeout = windows.NewLazySystemDLL("user32.dll").NewProc("SendMessageTimeoutW")
 
-// A window that doesn't answer in time misses the news, not the change.
 func announceEnvironment() {
 	const (
 		hwndBroadcast   = 0xffff

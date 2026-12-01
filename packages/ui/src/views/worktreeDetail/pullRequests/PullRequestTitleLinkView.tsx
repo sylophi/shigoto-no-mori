@@ -3,9 +3,6 @@ import type { PullRequest } from "@shigomori/contracts/schemas";
 import { cn } from "../../../lib/utils.ts";
 import { useOutside } from "../../../outside.tsx";
 
-// The PR's title as the link to it on GitHub. Shared with the stack
-// list, whose rows are the same link one per layer, and the page's PR
-// header, whose number is the link (`children` in place of the title).
 export function PullRequestTitleLinkView({
   pr,
   className,

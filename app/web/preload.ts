@@ -1,9 +1,3 @@
-// The browser's preload: the twin of main/preload.ts. Makes the web
-// bridge once, on the profile's device id (settled under a lock, so it
-// may wait on another tab), reading the real browser globals and Vite
-// build facts, and wires another tab's writes, which the bridge cannot
-// see from inside.
-// Its api is the page's, which the entry hands to the boot (main.tsx).
 import { viteEnv } from "./account/config";
 import { browserHintsOf } from "./account/deviceName";
 import { disposeWithPage } from "@/lib/runtime/client";
@@ -17,8 +11,7 @@ import {
 } from "./ipc/register";
 
 export function installWebBridge(): Promise<WebBridge> {
-  // A storage the page can't open throws on its first read: rejected,
-  // so the entry's handler says so.
+  // Wrap so synchronous localStorage errors reject the returned promise.
   return Promise.resolve()
     .then(() => establishWebDeviceId(window.localStorage))
     .then(install);
@@ -38,11 +31,7 @@ async function install(deviceId: string): Promise<WebBridge> {
     appVersion: __APP_VERSION__,
   });
   disposeWithPage({ dispose: bridge.stop });
-  // Another tab's rename, client config or shared settings rewrite a
-  // shared localStorage key, and the storage event fires only in the
-  // OTHER tabs. Fan it out like a local change so every tab follows
-  // without a reload (key === null is a full clear). The device follows
-  // its own.
+  // Forward cross-tab localStorage updates (key === null means a full clear).
   window.addEventListener("storage", (event) => {
     if (event.key === PROFILE_KEY || event.key === null) {
       bridge.notifyProfileChanged();

@@ -1,5 +1,3 @@
-// Why a peer's worktree offers no mirror or transplant: its repo has no
-// identity the two devices could match a copy by.
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 
 const NO_IDENTITY_NOTE =

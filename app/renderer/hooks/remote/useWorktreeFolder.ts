@@ -2,10 +2,6 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { SyncWorktreeFolderEntry } from "@shigomori/contracts/modules/sync";
 import { type HostScope, useHostScope } from "@/hooks/remote/useHostScope";
 
-// One folder of a worktree with git's ignore verdict per entry
-// (sync:worktreeFolder, which says what `ruleIgnored` adds), read
-// against the scope's device: the mirror dialog browses the source's
-// copy, the mirror's own page and the files page the local one.
 // Dampened like the carry-over listing, since each read walks the
 // checkout's ignored tree on the host.
 export function worktreeFolderQuery(

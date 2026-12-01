@@ -1,4 +1,3 @@
-// Git's branches and remotes: local branches, upstreams and the configured remotes.
 import { MIRROR_IGNORES_LIMIT } from "@shigomori/contracts/mirrorIgnores";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -121,9 +120,8 @@ export const makeBranches = ({
       (effect) => Effect.ignore(effect),
     );
 
-    // The branch a bare repo's HEAD names: the default it was cloned
-    // with, which no remote's HEAD records there. A checkout's HEAD is
-    // only where it is.
+    // A bare repo's HEAD names the default branch it was cloned with, which
+    // no remote's HEAD records there.
     const bareHead = (repo: string) =>
       run(repo, ["rev-parse", "--is-bare-repository"]).pipe(
         Effect.flatMap((bare) =>
@@ -140,7 +138,6 @@ export const makeBranches = ({
       override?: string,
       remotes?: readonly string[],
     ) {
-      // None when the branches can't be read.
       const refs = yield* Effect.option(branchRefs(repo));
       if (Option.isNone(refs)) return Option.none<string>();
       const picked = pickDefaultRef(
@@ -196,10 +193,9 @@ export const makeBranches = ({
       branch: string,
       remotes?: readonly string[],
     ) {
-      // `git checkout origin/main` would detach HEAD, so a remote ref
-      // whose local branch is missing makes it, tracking the qualified
-      // ref (unambiguous when several remotes share the name). The
-      // trailing `--` keeps the name out of the pathspec slot.
+      // `git checkout origin/main` would detach HEAD, so a missing local
+      // branch is made tracking the qualified ref (unambiguous when several
+      // remotes share the name).
       const { target, track } = yield* resolveCheckoutRef(
         worktree,
         branch,
@@ -227,10 +223,8 @@ export const makeBranches = ({
       readonly base?: string | undefined;
     }) {
       // Tracking set explicitly, so it doesn't hang on the user's
-      // branch.autoSetupMerge: a branch tracks the remote branch of its
-      // own name (origin/foo for foo), and is otherwise unpublished. A
-      // local base (even feature/foo) must not track, which would pin
-      // the upstream to a local ref.
+      // branch.autoSetupMerge. A local base (even feature/foo) must not
+      // track, which would pin the upstream to a local ref.
       const track =
         input.base !== undefined &&
         splitRemoteRef(input.base, yield* listRemotes(input.repo))?.branch ===
@@ -322,10 +316,10 @@ export const makeBranches = ({
       return yield* listOthersIgnored(repo, "--exclude-standard");
     });
 
-    // Without `--directory` git walks the ignored folders too, and names
-    // a repository it finds in one by a trailing-slash entry, never
-    // looking inside it. It lists every ignored file on the way, which
-    // for a node_modules runs to megabytes.
+    // Without `--directory` git names a repository it finds in an ignored
+    // folder by a trailing-slash entry, never looking inside it. It also
+    // lists every ignored file on the way, which for a node_modules runs to
+    // megabytes.
     const listIgnoredRepos = Effect.fn("Git.listIgnoredRepos")(function* (
       repo: string,
     ) {
@@ -346,8 +340,8 @@ export const makeBranches = ({
     const listIgnoreRules = Effect.fn("Git.listIgnoreRules")(function* (
       worktree: string,
     ) {
-      // Every .gitignore git can see: tracked ones, and untracked ones it
-      // doesn't itself ignore. The pathspec's * spans folders.
+      // Tracked .gitignores, and untracked ones git doesn't itself ignore.
+      // The pathspec's * spans folders.
       const files = yield* run(worktree, [
         "ls-files",
         "-z",

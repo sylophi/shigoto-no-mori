@@ -1,11 +1,3 @@
-// The one route tree, served by both shells. The desktop mounts it on
-// a memory history, the browser on real history (deep links must
-// survive a reload, which is also why the web deploy rewrites every
-// path to index.html). A hostless client only ever reaches its peers'
-// device pages: it has no projects of its own. Registering the router
-// type once here is what lets every typed Link and navigate in the
-// shared components check against the same tree whichever shell
-// mounts them.
 import {
   createRootRouteWithContext,
   createRoute,
@@ -38,9 +30,6 @@ import {
   type WorktreeDialog,
 } from "@/lib/routePaths";
 
-// The window the router serves: its theme root, which the phone
-// layout is measured on, and whether a machine of its own stands
-// behind it.
 interface WindowContext {
   root: HTMLElement;
   hasLocalHost: boolean;
@@ -51,12 +40,6 @@ const rootRoute = createRootRouteWithContext<WindowContext>()({
   notFoundComponent: NotFoundPage,
 });
 
-// "/" is where a fresh window opens and where leaving a worktree's
-// pages lands. With projects of its own the app waits there for a pick
-// from the sidebar (or shows the first-run state). A hostless
-// client has no local forest, so its home is the account's devices (on
-// a phone, the inbox tab), redirected at load time (no frame rendered)
-// and replaced in history so Back never lands on the dispatcher again.
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
@@ -74,28 +57,20 @@ const indexRoute = createRoute({
   component: EmptyState,
 });
 
-// The v3 migration, which a window shows in place of the app while it
-// runs: no sidebar, no palette (AppShell).
 const migrationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: MIGRATION_PATH,
   component: MigrationPage,
 });
 
-// The phone layout's two forest tabs, the inbox and the project tree,
-// as one route with the view as its param (see ForestPage). One route
-// rather than two so a tab flip re-renders the same page instance and
-// keeps its query graph, where a second route would remount it and
-// re-list every peer. Off the root like settings. A wide viewport has
-// the forest in its sidebar, so the page only points at it.
+// Single parameterized route so switching forest tabs keeps the page mounted
+// and avoids re-listing peers.
 const forestRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/forest/$view",
   component: ForestPage,
 });
 
-// Settings and the pages its list leads to share that list (see
-// SettingsPages).
 const settingsPagesRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "settings-pages",
@@ -108,11 +83,6 @@ const settingsRoute = createRoute({
   component: Settings,
 });
 
-// The pages below are lazy: a session that never opens one (a project
-// page, the tidy page) does not download it at boot.
-
-// App-wide, like settings: the tidy page spans every project rather than
-// scoping to one, so it sits beside settings instead of under a device.
 const tidyRoute = createRoute({
   getParentRoute: () => settingsPagesRoute,
   path: "/tidy",
@@ -122,8 +92,6 @@ const tidyRoute = createRoute({
   ),
 });
 
-// App-wide like the forest page: what runs on every device, off the
-// root so the sidebar keeps the forest beside it.
 const liveRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/live",
@@ -133,7 +101,6 @@ const liveRoute = createRoute({
   ),
 });
 
-// `/devices` alone is the account page.
 const devicesRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/devices",
@@ -147,10 +114,6 @@ const devicesRedirectRoute = createRoute({
   },
 });
 
-// The diff pages bring the diff renderer and the syntax
-// highlighter along, over a quarter of what boot would otherwise
-// download, and a session starts on a forest or a worktree, never on a
-// diff.
 const WorktreeDiff = lazyRouteComponent(
   () => import("@/components/diff/WorktreeDiff"),
   "WorktreeDiff",
@@ -172,15 +135,11 @@ const StashDiff = lazyRouteComponent(
   "StashDiff",
 );
 
-// The files page shows code through the same highlighter the diffs
-// use, so it is lazy for the same reason.
 const WorktreeFiles = lazyRouteComponent(
   () => import("@/components/files/WorktreeFiles"),
   "WorktreeFiles",
 );
 
-// `path` is the file the files page shows. Shared by both trees like
-// the diff search.
 function validateFilesSearch(search: Record<string, unknown>): {
   path?: string;
 } {
@@ -188,20 +147,14 @@ function validateFilesSearch(search: Record<string, unknown>): {
   return typeof path === "string" && path.length > 0 ? { path } : {};
 }
 
-// `amend` opens the changes page already set to rewrite the last
-// commit (a commit row's "Amend" lands here).
 function validateDiffSearch(search: Record<string, unknown>): { amend?: true } {
   return search["amend"] === true ? { amend: true } : {};
 }
 
-// `list` keeps the Git page's sidebar on its tab's list (the commits,
-// the stashes) rather than the files of the one the page shows.
 function validateListSearch(search: Record<string, unknown>): { list?: true } {
   return search["list"] === true ? { list: true } : {};
 }
 
-// `base` is the ref the branch's changes are read against, in place of
-// the primary branch.
 function validateBranchDiffSearch(search: Record<string, unknown>): {
   base?: string;
   list?: true;
@@ -213,8 +166,6 @@ function validateBranchDiffSearch(search: Record<string, unknown>): {
   };
 }
 
-// `dialog` opens the worktree page with one of its dialogs up
-// (useTakeWorktreeDialog).
 function validateDetailSearch(search: Record<string, unknown>): {
   dialog?: WorktreeDialog;
 } {
@@ -222,28 +173,14 @@ function validateDetailSearch(search: Record<string, unknown>): {
   return dialog === undefined ? {} : { dialog };
 }
 
-// The device pages: every worktree and project page, for this machine
-// and every peer alike, under /devices/$deviceId. withDeviceScope
-// resolves the device (this machine's id to the page's api, a peer's to its
-// session) and scopes the page to it, so the page itself never knows
-// which it is showing. Local-only affordances inside them gate on
-// useHostScope().remote.
-//
-// remountDeps on the detail, changes, files and project pages: the
-// router keeps one component instance across a params change and just
-// re-renders it, so without this a route would keep showing the
-// previous entity's data until its queries happened to refetch, and
-// carry its state over (the changes page's commit message, saved as the
-// next worktree's). The router keys the match on this value.
-//
-// A worktree's pages share a layout (WorktreePages), scoped once for
-// all of them, which keeps its terminal drawer across them.
 const worktreePagesRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: WORKTREE_PAGES_ID,
   component: withDeviceScope(WorktreePages),
 });
 
+// remountDeps keys routes by params so switching worktrees drops prior entity
+// state.
 const worktreeRoute = createRoute({
   getParentRoute: () => worktreePagesRoute,
   path: WORKTREE_ROUTE_PATHS.detail,
@@ -293,8 +230,6 @@ const commitDiffRoute = createRoute({
   validateSearch: validateListSearch,
 });
 
-// Params only: a new worktree is a fresh page (its folders), a new
-// pick within one is not.
 const worktreeFilesRoute = createRoute({
   getParentRoute: () => worktreePagesRoute,
   path: WORKTREE_ROUTE_PATHS.files,
@@ -326,8 +261,6 @@ const terminalsRoute = createRoute({
   validateSearch: validateTerminalsSearch,
 });
 
-// The project pages, each lazy. A peer's project header offers the
-// same actions this machine's does, and they all land here.
 function projectRoute(
   page: keyof typeof PROJECT_ROUTE_PATHS,
   component: ReturnType<typeof lazyRouteComponent>,
@@ -378,12 +311,6 @@ const projectRoutes = [
   ),
 ];
 
-// App-wide like settings: the account and its device registry span
-// machines rather than describing this one, so they get their own page
-// beside it, sharing its list. A hostless client's account page is its
-// home rather than a section of Settings, so there it hangs off the
-// root and the sidebar keeps the peers' forest. The tree is built once
-// for the page's flavor, since the routes it hangs together are shared.
 function buildRouteTree(hasLocalHost: boolean) {
   const accountRoute = createRoute({
     getParentRoute: () => (hasLocalHost ? settingsPagesRoute : rootRoute),
@@ -395,7 +322,6 @@ function buildRouteTree(hasLocalHost: boolean) {
     migrationRoute,
     forestRoute,
     liveRoute,
-    // Where accountRoute hangs, as its getParentRoute says.
     ...(hasLocalHost
       ? [
           settingsPagesRoute.addChildren([
@@ -456,7 +382,6 @@ function RouteErrorFallback({
   );
 }
 
-// The shell's one choice: which history the tree rides.
 export function createAppRouter(
   history: RouterHistory,
   root: HTMLElement,

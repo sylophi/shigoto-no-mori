@@ -1,9 +1,3 @@
-// Shared plumbing for the two script-run entry points (configured
-// project scripts and package.json scripts): the connection-guarded
-// notifier, and for the configured scripts, the context a run
-// needs to set the SHIGOMORI_* env (a package.json script's comes
-// from the engine with its command). A worktree's terminal starts with
-// the same env.
 import * as Effect from "effect/Effect";
 import {
   isEntityGoneError,
@@ -37,11 +31,6 @@ export const prepareScriptRun = Effect.fnUntraced(function* (
   project: Pick<Project, "id" | "path">,
   worktreeId: string,
 ) {
-  // One engine read answers the worktree, the primary's branch and the
-  // project's primary ref alike. The data is read alongside it and
-  // dropped below for an external worktree, which keeps none (the
-  // engine's describedOf). A broken one costs the run its title, not
-  // the run.
   const registered = yield* findProject(project.id);
   const [config, identities, data] = yield* Effect.all(
     [
@@ -76,7 +65,6 @@ export function scriptEventNotifier(ctx: HandlerContext): NotifyScriptEvent {
   });
 }
 
-// What a create's run tells the calling window or peer as it goes.
 export function worktreeNotifiers(ctx: HandlerContext) {
   return {
     notifyPhase: ctx.notifier(worktreesContract, "lifecyclePhase"),
@@ -88,9 +76,6 @@ export function worktreeNotifiers(ctx: HandlerContext) {
   };
 }
 
-// Where a terminal starts (host/lib/terminals): in its worktree's
-// folder with its scripts' SHIGOMORI_* env. TERM and COLORTERM say what
-// xterm in the renderer draws.
 export const terminalStart = (owner: {
   readonly projectId: string;
   readonly worktreeId: string;
@@ -108,14 +93,12 @@ export const terminalStart = (owner: {
       },
     } satisfies Start;
   }).pipe(
-    // Anything but the worktree or project being gone is a defect.
     Effect.catchIf(
       (cause) => !isEntityGoneError(cause),
       (cause) => Effect.die(cause),
     ),
   );
 
-// A project's identities, primary first.
 const identitiesOf = (
   project: Registry.RegisteredProject,
   primaryRef: boolean,
@@ -127,7 +110,6 @@ const identitiesOf = (
     ),
   );
 
-// The worktrees a project's terminals may stay in.
 export const terminalWorktrees = (projectId: string) =>
   Effect.flatMap(findProject(projectId), (project) =>
     identitiesOf(project, false),

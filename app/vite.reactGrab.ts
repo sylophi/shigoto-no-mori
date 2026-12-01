@@ -1,8 +1,5 @@
-// What React Grab reads in a packaged build of the renderer tree (the
-// desktop renderer, the web client): the functions' own names for its
-// components, and sourcemaps for their files. The maps leave the
-// sources out and name each file from the repo's root, not from the
-// machine that built them.
+// Keeps component names and repo-relative sourcemaps (without sources) for
+// React Grab.
 import { dirname, relative, resolve } from "node:path";
 import type { BuildEnvironmentOptions } from "vite";
 

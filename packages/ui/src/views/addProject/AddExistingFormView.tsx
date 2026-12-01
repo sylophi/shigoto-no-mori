@@ -4,10 +4,6 @@ import type { BrowseListing } from "../../lib/browseListing.ts";
 import { Button } from "../../primitives/button.tsx";
 import { PathBrowserView } from "../shared/PathBrowserView.tsx";
 
-// The add-existing tab's browse stage: the path as typed, the folders
-// it lists, each repo among them addable, and the way to scan the
-// folder for repos (AddExistingForm.tsx runs the adds, the scan and the
-// keys).
 export function AddExistingFormView({
   query,
   onQuery,
@@ -26,7 +22,6 @@ export function AddExistingFormView({
   onPickFolder,
   confirmKeys,
 }: {
-  // The input value IS the path.
   query: string;
   onQuery: (query: string) => void;
   inputRef?: Ref<HTMLInputElement>;
@@ -34,19 +29,17 @@ export function AddExistingFormView({
   highlighted: string;
   onHighlight: (value: string) => void;
   browse: BrowseListing;
-  // The listed folders already added as projects.
   registeredNames: ReadonlySet<string>;
-  // What ↩ does: add the repo typed, or scan the folder for repos.
+  // ↩ adds the repo typed, else scans the folder for repos.
   targetIsGitRepo: boolean;
   canPrimary: boolean;
   pending: boolean;
   onPrimary: () => void;
   canBrowseUp: boolean;
   onAdd: (path: string) => void;
-  // The native folder dialog, this machine's alone: absent on a peer.
+  // This machine's alone: absent on a peer.
   onPickFolder?: () => void;
-  // The keys that add what is typed past a highlighted row (the
-  // keymap's).
+  // Adds what is typed past a highlighted row.
   confirmKeys: string;
 }) {
   const submitLabel = targetIsGitRepo ? "Add" : "Scan for repos in folder";

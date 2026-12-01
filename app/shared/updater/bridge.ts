@@ -1,14 +1,7 @@
-// The updater's on-disk bridge to the CLI. `sm update` reaches the
-// shell's updater through the data dir rather than the host's
-// loopback, so it works while the host is down too: the shell publishes
-// its updater state to updater.json ({ pid, appVersion, state,
-// handoff }) on boot and on every state change, and takes the install
-// request in updater-request.json ({ action, id, appPid, requesterPid })
-// the CLI writes, saying what became of it in `handoff`. The request is
-// looked for every second from boot on, not watched for: the data dir
-// holds the worktrees, and under their churn macOS's FSEvents drops
-// events, which Node's fs.watch passes over in silence. A failed
-// publish degrades `sm update`, never the updater itself.
+// `sm update` reaches the updater through the data dir, not the host's
+// loopback, so it works while the host is down. The request is polled,
+// not watched: under the worktrees' churn macOS's FSEvents drops events,
+// which fs.watch passes over in silence.
 import path from "node:path";
 import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
@@ -34,27 +27,20 @@ const REQUEST_POLL_MS = 1000;
 
 const files = () => updaterFiles(path, dataDir());
 
-// What an install asked for here came to: restarting, or why not.
 export type InstallOutcome = "installing" | "declined" | "nothing-staged";
 
-// The bridge of the shell running `version`.
 export const makeBridge = (version: string) => {
-  // One publish at a time: setState can fire twice in one tick (a
-  // synchronous throw right after entering "checking"), and two racing
-  // writes could land out of order, freezing the file on the older state.
+  // setState can fire twice in one tick, and two racing writes could land
+  // out of order, freezing the file on the older state.
   const publishing = Semaphore.makeUnsafe(1);
 
-  // The last state and the last request's fate, published together.
   let state: UpdaterState = { kind: "idle" };
   let handoff: UpdateHandoff | undefined;
-  // Once the data dir is let go of, nothing writes into it again.
   let released = false;
-  // The poll, so the data-folder move can let go of the data dir.
   let polling: FiberHandle.FiberHandle | null = null;
 
-  // What is current when the write gets its turn, so the last write
-  // carries the latest state and the request's fate, whichever call it
-  // was.
+  // Reads what is current when the write gets its turn, so the last write
+  // carries the latest state.
   const publish = publishing.withPermit(
     Effect.suspend(() => {
       if (released) return Effect.void;
@@ -64,7 +50,6 @@ export const makeBridge = (version: string) => {
         state,
         ...(handoff === undefined ? {} : { handoff }),
       };
-      // The CLI treats a missing or stale file as "app not reachable".
       return Effect.ignore(writeJson(files().status, status));
     }),
   );
@@ -81,15 +66,10 @@ export const makeBridge = (version: string) => {
       return publish;
     });
 
-  // Takes the requests, for the length of the scope (the updater's layer).
   // A request is claimed by renaming it aside before it is read, so a fresh
-  // one landing mid-read keeps its own file instead of being deleted
-  // unread, and the claimed file always goes, since an unparseable leftover
-  // must not shadow the next request. Only a
-  // request for this app, from a CLI still waiting on it, is acted on:
-  // acting on a leftover would restart the app out of nowhere. A claim
-  // that fails for any reason but there being no request is `failed`'s,
-  // every poll until it clears.
+  // one landing mid-read isn't deleted unread. Only a request for this app,
+  // from a CLI still waiting on it, is acted on: a leftover would restart
+  // the app out of nowhere.
   const serve = ({
     install,
     failed,
@@ -120,8 +100,8 @@ export const makeBridge = (version: string) => {
         yield* Effect.ignore(fs.remove(consumingPath(), { force: true }));
         return request;
       });
-      // Whole, the claim to the install handed to its fiber: a stop waits
-      // for it rather than leave a request taken and never acted on.
+      // Uninterruptible: a stop waits rather than leave a request taken and
+      // never acted on.
       const consume = Effect.gen(function* () {
         const request = yield* claim;
         if (
@@ -158,9 +138,8 @@ export const makeBridge = (version: string) => {
       );
     });
 
-  // Before the data-folder move renames the data dir: the poll stopped,
-  // once a claim under way has settled, and nothing published after. The
-  // post-move relaunch starts a fresh bridge.
+  // Before the data-folder move renames the data dir. The post-move relaunch
+  // starts a fresh bridge.
   const release = (): Promise<void> =>
     Effect.runPromise(
       Effect.gen(function* () {

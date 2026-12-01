@@ -7,11 +7,8 @@ import {
   VoidSchema,
 } from "../schemas/index.ts";
 
-// The villager data, downloaded to and served from this device's data
-// dir (host/lib/VillagerData.ts) for Village life, a setting of the
-// desktop window (Settings, Appearance). Local only: no peer reads or
-// manages another device's copy, and a web client, which has no device
-// of its own, offers no Village life.
+// Local only: no peer reads or manages another device's copy, and a web
+// client, which has no device of its own, offers no Village life.
 export const villagersContract = defineContract(
   "villagers",
   { scope: "host", remote: false },

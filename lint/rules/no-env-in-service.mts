@@ -1,6 +1,3 @@
-// A service module (../serviceModule.mts) reads the environment through
-// `Config`, never `process.env` (EFFECT.md, section 7). A test then sets
-// it with a layer.
 import { isServiceModule } from "../serviceModule.mts";
 import type { Rule } from "../types.mts";
 

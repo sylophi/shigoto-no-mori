@@ -1,4 +1,3 @@
-// The updater's files: the commands it runs, the files it shares with the app and a v2 sm, read leniently and written whole, the download's digest, and whether the app is running.
 import { createHash } from "node:crypto";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -39,16 +38,12 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const paths = yield* Paths.Paths;
     const processTable = yield* ProcessTable.ProcessTable;
-    // CFBundleExecutable of the app (forge names it for the flavor), which
-    // survives bundle moves and renames, so it tells the app from a
-    // process that got a recycled pid.
+    // Survives bundle moves and renames, so it tells the app from a process
+    // that got a recycled pid.
     const appExecutable = flavorNames(flavor).appName;
     const at = updaterFiles(path, paths.dataDir);
     const statusPath = at.status;
     const temporaries = yield* Ref.make(0);
-    // A command run to the end, `from` its stdout or both its streams,
-    // with `env` over this process's own. One that couldn't start reads
-    // as a failure with no output.
     const run = (
       command: string,
       args: ReadonlyArray<string>,
@@ -79,11 +74,9 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
         ),
       );
 
-    // By rm, not FileSystem.remove: in the app, Electron's fs takes the
-    // app.asar inside a bundle for a folder, so a recursive remove of an
-    // .app fails on it, leaving a husk a rename onto then refuses.
-    // Windows has no rm: there it is FileSystem.remove, which clears a
-    // read-only file and takes a junction without what it names.
+    // rm on POSIX, not FileSystem.remove: Electron's fs takes the app.asar
+    // inside a bundle for a folder, so a recursive remove of an .app fails
+    // on it.
     const removeAll = (target: string) =>
       byFamily({
         posix: removeByRm,
@@ -111,12 +104,10 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
               ),
         ),
       );
-    // A removal of what nothing needs gone: a leftover a later run
-    // sweeps or clears, its failure no step's.
     const prune = (target: string) => removeAll(target).pipe(Effect.ignore);
 
-    // A file the terminal, the app and a v2 Go sm share, read leniently: one
-    // that is missing, unreadable or malformed reads as absent.
+    // Shared with the app and a v2 Go sm, so anything malformed reads as
+    // absent.
     const readShared = <A>(
       file: string,
       decode: (value: unknown) => Option.Option<A>,
@@ -126,7 +117,6 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
         Effect.orElseSucceed(() => Option.none<A>()),
       );
 
-    // Written whole through a temporary file beside it.
     const writeShared = Effect.fn("Updater.writeShared")(function* (
       file: string,
       text: string,
@@ -153,9 +143,7 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
       return hash.digest("hex");
     });
 
-    // The download holds to the digest its release names, read from
-    // GitHub's API over HTTPS: the trust of a build with no signature to
-    // check (Linux's, Windows').
+    // The only trust for a build with no signature to check (Linux, Windows).
     const checkDigest = Effect.fn("Updater.checkDigest")(function* (
       release: ReleaseInfo,
       input: UpdateInput,
@@ -189,18 +177,14 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
           ),
         );
 
-    // The host of a Linux install, as its unit runs it: none when the
-    // service manager can't be asked.
     const unit = unitState(linuxInstall(flavor, paths)).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.option,
     );
 
-    // A live pid isn't yet the app: pids recycle across reboots, and handing
-    // the install to a recycled one would wait on a process that never
-    // restarts. On a Mac and on Windows its program has to be the app's.
-    // On Linux it has to be the pid the host's unit runs.
+    // Pids recycle across reboots, and handing the install to a recycled one
+    // would wait on a process that never restarts.
     const runsApp = Effect.fnUntraced(function* (pid: number) {
       if (!(yield* pidAlive(pid))) return false;
       return Option.exists(
@@ -218,9 +202,7 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
         win32: runsApp(pid),
       });
 
-    // The app running, even one that hasn't published updater.json yet:
-    // any process with its executable's name (on a Mac the "... Helper"
-    // processes don't count), on Linux the host's unit.
+    // Even one that hasn't published updater.json yet.
     const anyApp = processTable.running(programFile(appExecutable));
     const appRunning = byPlatform({
       darwin: anyApp,
@@ -231,7 +213,6 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
       win32: anyApp,
     });
 
-    // The app's updater.json, none when it is missing or malformed.
     const readStatus = readShared(statusPath, (value) =>
       Option.fromNullishOr(appStatusOf(value)),
     );

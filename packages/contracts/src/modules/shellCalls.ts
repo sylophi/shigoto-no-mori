@@ -9,8 +9,6 @@ import { HostAddressSchema } from "./window.ts";
 
 // Served by the shell alone, so kept out of allContractModules.
 
-// A host that could not start, and its store when that was what failed:
-// the doctor's report, and whether a newer version of the app made it.
 export const HostFailureSchema = strict(
   Schema.Struct({
     message: Schema.String,
@@ -64,15 +62,11 @@ export const shellCallsContract = defineContract(
   // Before the folder moves: the bridge `sm update` asks through stopped.
   invoke("stopUpdaterBridge", VoidSchema, VoidSchema),
   invoke("guide", GuideDrivePayloadSchema, GuideReplySchema),
-  // The account page's switches the shell keeps, which a terminal sets
-  // too (control:setAccess).
   invoke("setAcceptsCommands", Schema.Boolean, VoidSchema),
   invoke("keepReachable", VoidSchema, Schema.Boolean),
-  // This device's place on the account, at start and on every change.
   invoke("account", DeviceAccountSchema, VoidSchema),
-  // The key the host's Colibrii store is sealed with, which the shell
-  // keeps in the OS keychain. Null where there is none: the store is
-  // then a file only its owner reads.
+  // Null where the OS keychain has none: the store is then a file only its
+  // owner reads.
   invoke("deviceStoreKey", VoidSchema, Schema.NullOr(Schema.String)),
   invoke("setKeepReachable", Schema.Boolean, VoidSchema),
 );

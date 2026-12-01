@@ -26,12 +26,6 @@ import {
 
 type BrowseEntry = BrowseListing["filtered"][number];
 
-// A typed path browsed as folders, for the folder picker and Add
-// Project's browse stage: the input is the path, listed live, over the
-// `..` row and the folders, with the key hints and the button that takes
-// it in the footer. The keys on the input are the container's. The
-// query is spelled as the engine spells it, and the input shows and
-// reads it as the device's paths go.
 export function PathBrowserView({
   label,
   placeholder,
@@ -60,22 +54,14 @@ export function PathBrowserView({
   highlighted: string;
   onHighlight: (value: string) => void;
   browse: BrowseListing;
-  // Off where the folders can't be listed (an offline device's): the
-  // path is typed, with no list under it.
   browsable?: boolean;
   canBrowseUp: boolean;
   primary: { label: ReactNode; disabled: boolean; onClick: () => void };
-  // The keys that press the primary button past a highlighted row (the
-  // keymap's). With none highlighted ↩ does.
+  // With no row highlighted, ↩ does.
   confirmKeys: string;
-  // The native folder dialog, this machine's alone: absent on a peer's
-  // disk.
   onPickFolder?: () => void;
-  // One line under the input saying what the folder is for.
   hint?: string;
-  // A folder's mark, a plain folder unless given.
   renderIcon?: (entry: BrowseEntry) => ReactNode;
-  // What ends a folder's row, by its path.
   renderTrailing?: (entry: BrowseEntry, path: string) => ReactNode;
 }) {
   const { paths, browseDir, leafFilter, listing, isLoading, error, filtered } =
@@ -89,8 +75,6 @@ export function PathBrowserView({
       shouldFilter={false}
       value={highlighted}
       onValueChange={onHighlight}
-      // Fills what holds it, so its footer sits at the bottom however few
-      // folders the list has.
       className={cn(MODAL_COMMAND_CLASS, "flex-1")}
     >
       <div

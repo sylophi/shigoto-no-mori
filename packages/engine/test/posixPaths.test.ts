@@ -1,5 +1,3 @@
-// A path typed on macOS or Linux names the folder it named before the
-// helpers learned Windows' spelling, `//x` read as `/x` as the OS reads it.
 import assert from "node:assert/strict";
 import {
   cleanPath,
@@ -16,7 +14,6 @@ afterAll(() => Object.defineProperty(process, "platform", { value: platform }));
 
 const home = "/home/me";
 
-// What was typed, and the folder it named before.
 it.each([
   ["/tmp/work/../other", "/tmp/other"],
   ["//tmp/work/../other", "/tmp/other"],

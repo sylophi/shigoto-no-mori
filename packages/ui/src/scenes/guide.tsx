@@ -1,5 +1,3 @@
-// The guide: the band while an agent drives a window, and its ring and
-// sentence on what it points at.
 import { Button } from "../primitives/button.tsx";
 import { GuideBandView, GuideCalloutView } from "../views/guide/GuideView.tsx";
 import { ScenePart } from "./frame.tsx";

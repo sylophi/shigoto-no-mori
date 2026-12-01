@@ -23,22 +23,15 @@ import { cn } from "../../lib/utils.ts";
 import type { AgentSession } from "@shigomori/contracts/schemas";
 import { FooterVerbView, LABEL_RANK } from "./FooterVerbView.tsx";
 
-// The agent sessions bound to the worktree (`sm agents`), as a footer
-// verb in their combined state's tone that opens the list. Marking them
-// idle is for a turn whose end no hook reported (Claude Code reports
-// none when it is interrupted), and unbinding one is for a session
-// that bound itself where it doesn't belong. An idle session on this
-// machine can be resumed in a terminal.
+// Mark idle is for a turn whose end no hook reported (Claude Code reports none
+// when it is interrupted).
 export function AgentSessionsMenuView({
   sessions,
   rows,
   markIdle,
 }: {
   sessions: readonly AgentSession[];
-  // A row per session (SessionRowView).
   rows: ReactNode;
-  // While any session is busy: Mark idle, off while it or a delete is
-  // under way.
   markIdle: { disabled: boolean; onClick: () => void };
 }) {
   const state = agentSessionsState(sessions);
@@ -82,11 +75,6 @@ export function AgentSessionsMenuView({
   );
 }
 
-// One session: what it is about (its title, else its harness) in its
-// state's dot, its state under that (as a sentence about its harness
-// once a title leads, led by the icon of the prompt it waits on) with
-// when it changed, then what that prompt is about, or the message its
-// last turn ended on.
 export function SessionRowView({
   session,
   resumable,
@@ -96,7 +84,6 @@ export function SessionRowView({
   onUnbind,
 }: {
   session: AgentSession;
-  // An idle session on this machine, whose harness resumes.
   resumable: boolean;
   resumeDisabled: boolean;
   unbindDisabled: boolean;
@@ -160,8 +147,6 @@ export function SessionRowView({
   );
 }
 
-// Copies the harness's own session id (what `claude --resume` and
-// `codex resume` take), which the tooltip spells out.
 function SessionId({ id }: { id: string }) {
   const [copied, copy] = useCopied(id);
   return (

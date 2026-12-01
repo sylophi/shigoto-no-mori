@@ -1,4 +1,3 @@
-// The process table as ps tells it, on a Mac and on Linux.
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -24,8 +23,7 @@ const MONTHS = [
   "Dec",
 ];
 
-// ps's `lstart` ("Sat Oct 17 03:21:24 2026"), as ps prints it under
-// PS_BIRTH_ENV, in epoch milliseconds, and none for anything else.
+// "Sat Oct 17 03:21:24 2026" as ps prints it under PS_BIRTH_ENV.
 const parseLstart = (text: string): Option.Option<number> => {
   const match =
     /^\w{3}\s+(\w{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})\s+(\d{4})$/.exec(
@@ -49,8 +47,8 @@ const parseLstart = (text: string): Option.Option<number> => {
   );
 };
 
-// What `ps -o lstart` runs under: UTC, so a zone or a daylight-saving
-// change doesn't move a birth, and C, so its names are English.
+// UTC, so a zone or a daylight-saving change doesn't move a birth, and C, so
+// its names are English.
 const PS_BIRTH_ENV = { TZ: "UTC", LC_ALL: "C" };
 
 // "  1234  1234 Mon Aug 17 18:42:41 2026 /bin/zsh -l -c pnpm dev"
@@ -74,14 +72,13 @@ const parseProcessTable = (stdout: string) => {
   return table;
 };
 
-// ps counts in whole seconds. A few of them, still far tighter than any
-// pid reuse here, where pids climb before they wrap.
+// ps counts in whole seconds. A few of them are still far tighter than any
+// pid reuse.
 const sameBirth = (recorded: number, live: number) =>
   Math.abs(live - recorded) <= 5_000;
 
-// Every process that descends from `pid` by the ppid chain, those that
-// called setsid() and left its group included, as long as they haven't
-// been handed to init.
+// By the ppid chain, so it includes those that called setsid(), as long as
+// they haven't been handed to init.
 export const readDescendants = (pid: number) =>
   exec("ps", ["-A", "-o", "pid=,ppid="]).pipe(
     Effect.map(({ stdout }) => descendantsIn(stdout, pid)),
@@ -95,8 +92,7 @@ export const makePs = Effect.gen(function* () {
     spawner,
   );
 
-  // The stamp the kernel took at its fork, which no later clock step
-  // moves.
+  // The kernel's fork stamp, which no later clock step moves.
   const startedAt = Effect.fn("ProcessTable.startedAt")(function* (
     pid: number,
   ) {
@@ -117,8 +113,7 @@ export const makePs = Effect.gen(function* () {
       ["-p", pids.join(","), "-ww", "-o", "pid=,pgid=,lstart=,command="],
       { env: PS_BIRTH_ENV, extendEnv: true, timeout: "15 seconds" },
     ).pipe(Effect.option);
-    // `ps` exits non-zero when none of the pids are live. A genuine
-    // failure to run it lands here too, and both read as an empty table.
+    // `ps` exits non-zero when none of the pids are live.
     return parseProcessTable(Option.isSome(ps) ? ps.value.stdout : "");
   }, withSpawner);
 
@@ -131,21 +126,18 @@ export const makePs = Effect.gen(function* () {
       const space = output.indexOf(" ");
       const ppid = space < 0 ? output : output.slice(0, space);
       const comm = space < 0 ? "" : output.slice(space + 1);
-      // A Mac names the program by its whole path.
       const name =
         current() === "darwin" ? comm.slice(comm.lastIndexOf("/") + 1) : comm;
       return { parent: Number(ppid), name };
     });
   }, withSpawner);
 
-  // -x matches the name whole.
   const running = Effect.fn("ProcessTable.running")(function* (name: string) {
     const pgrep = yield* exec("pgrep", ["-x", name]).pipe(Effect.option);
     return Option.isSome(pgrep);
   }, withSpawner);
 
-  // One is held while its terminal's foreground process group is not
-  // its own. Untraced, as the terminals ask every two seconds.
+  // Untraced, as the terminals ask every two seconds.
   const held = Effect.fnUntraced(function* (pids: ReadonlyArray<number>) {
     if (pids.length === 0) return new Set<number>();
     const { stdout } = yield* exec("ps", [
@@ -163,7 +155,6 @@ export const makePs = Effect.gen(function* () {
     );
   }, withSpawner);
 
-  // By lsof on a Mac, and on Linux by the link the kernel keeps in /proc.
   // Untraced, as the terminals ask at every save.
   const cwdOf =
     current() === "darwin"

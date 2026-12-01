@@ -11,10 +11,6 @@ import { MovingBoxView } from "./MovingBoxView.tsx";
 import { NextArrowView } from "./NextArrowView.tsx";
 import { TypedWordsView } from "./TypedWordsView.tsx";
 
-// The look a character's words take on screen: their color as
-// --villager-ink (a face with no clear one takes amber, and their
-// birthday's wash takes it too), the name plate in it, and the cream
-// box.
 export function villagerInk(color: string | null): CSSProperties {
   return {
     "--villager-ink": color ?? "var(--color-amber-600)",
@@ -23,8 +19,6 @@ export function villagerInk(color: string | null): CSSProperties {
 const DIALOGUE_BOX =
   "relative bg-[color-mix(in_oklab,var(--color-amber-300)_22%,var(--popover))] dark:bg-[color-mix(in_oklab,var(--color-amber-400)_9%,var(--popover))]";
 
-// A character's name on a plate in their own color (--villager-ink),
-// leaning. The caller places and sizes it.
 export function NameplateView({
   children,
   className,
@@ -45,10 +39,6 @@ export function NameplateView({
   );
 }
 
-// The dialogue box itself: the cream box in the character's color,
-// their name plate leaning over its top edge, and their face and words
-// inside, laid out by the caller. VillagerDialogueView's, and anywhere else
-// a character speaks in their own box.
 export function DialogueFrameView({
   name,
   color,
@@ -82,12 +72,6 @@ export function DialogueFrameView({
   );
 }
 
-// A rare character's news, the way Animal Crossing puts a character's
-// words on screen: a soft cream dialogue box, their name on a plate in
-// their own color leaning over its top edge, their words typed in a
-// letter at a time, and the little arrow bobbing once the line is out.
-// Moving out, they sit packed in a moving box. A toast of its own
-// (toastVillagerMove), so it draws its whole card.
 export function VillagerDialogueView({
   news,
   speaker,
@@ -126,9 +110,6 @@ export function VillagerDialogueView({
   );
 }
 
-// "Moved into shigoto-no-mori on MacBook, living on katrina", the branch
-// picked out in `ink` (a text color class) the way a dialogue picks out
-// its key words.
 export function MoveCaptionView({
   news,
   ink,

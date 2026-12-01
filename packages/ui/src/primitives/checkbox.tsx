@@ -5,25 +5,10 @@ import { Check, Minus } from "lucide-react";
 import { cn } from "../lib/utils.ts";
 import type { WithoutTitle } from "./tooltip.tsx";
 
-// The app's checkbox, on the same Base UI footing as `primitives/switch.tsx`.
-// Base UI renders a real hidden input underneath, so native semantics,
-// keyboard handling and label association all survive, and the
-// `label:has(input[type="checkbox"])` row-hover hook doubutsu.css hangs
-// off keeps matching.
-//
-// Plain mode draws the empty box the way the rest of plain mode draws things, with a
-// hairline. doubutsu strips hairlines, so it fills the box instead. See
-// the `[data-unchecked]` rule in doubutsu.css.
-//
-// The destructive variant swaps which fill the ticked state takes. It
-// exists for the one checkbox whose job is to confirm losing work, and
-// it keeps the same weight as the default: the solid fill means ticked,
-// either way round.
-//
-// `indeterminate` (a file with only some hunks staged, a select-all box
-// over a mixed list) takes the ticked fill with a dash: Base UI sets
-// neither data-checked nor data-unchecked in that state, so it has its
-// own rule here and doubutsu's unchecked fill leaves it alone.
+// Base UI's hidden input keeps the `label:has(input[type="checkbox"])`
+// row-hover hook in doubutsu.css matching. Base UI sets neither
+// data-checked nor data-unchecked when indeterminate, so that state has
+// its own rule here.
 export function Checkbox({
   className,
   variant = "default",
@@ -48,9 +33,8 @@ export function Checkbox({
       <CheckboxPrimitive.Indicator
         className={cn(
           "flex items-center justify-center",
-          // `text-background` rather than a foreground token: the tick
-          // sits on the destructive fill, and the surface colour is the
-          // one thing guaranteed to contrast with it in all four modes.
+          // The surface colour is the one thing guaranteed to contrast
+          // with the destructive fill in all four modes.
           destructive ? "text-background" : "text-primary-foreground",
         )}
       >

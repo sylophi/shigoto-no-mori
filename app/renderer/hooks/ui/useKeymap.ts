@@ -1,9 +1,3 @@
-// This window's keymap: the table in @shigomori/ui's lib/keymap.ts
-// under the device's bindings, and the one listener that runs an action
-// when its keys are pressed. A component says what an action does with
-// useKeymapAction while it is on screen, and shows its keys with
-// useBinding. The menu's actions are the shell's: their keys go to its
-// menu (useMenuChords), which runs them.
 import { useEffect, useEffectEvent, useState } from "react";
 import {
   createExternalStore,
@@ -31,8 +25,6 @@ import {
 import { useHasLocalHost } from "@/lib/localHost";
 import { useApi } from "@/lib/runtime/pageApi";
 
-// `stored` (the client config's keybindings, or a form's) over the
-// defaults, for this window.
 export const keymapOf = (
   stored: Readonly<Record<string, string>> | undefined,
   desktop: boolean,
@@ -42,8 +34,6 @@ export function useKeymap(): ReadonlyMap<string, Binding> {
   return keymapOf(useClientConfig().data?.keybindings, useHasLocalHost());
 }
 
-// While Settings records an action's keys, nothing else hears them:
-// the listener stands aside and the menu holds no keys.
 const recording = createExternalStore(false);
 
 export function useKeymapRecording(on: boolean): void {
@@ -54,8 +44,6 @@ export function useKeymapRecording(on: boolean): void {
   }, [on]);
 }
 
-// An action's keys here. Every window has every action but the menu's,
-// which a web client lacks: those are read off useKeymap.
 export function useBinding(id: string): Binding {
   const binding = useKeymap().get(id);
   if (!binding) throw new Error(`No action ${id} in this window's keymap`);
@@ -63,18 +51,13 @@ export function useBinding(id: string): Binding {
 }
 
 type Handler = {
-  // False when the press is not for it after all, which leaves the key
-  // to whatever else hears it.
+  // Return false to decline the key and let later handlers run.
   readonly run: (e: KeyboardEvent) => boolean | void;
-  // Whether it acts while a dialog or a menu is open over the page.
   readonly overOverlays: boolean;
 };
 
-// What each action does, as the components on screen say: the last to
-// mount wins, and an unmount hands it back.
 const handlers = new Map<string, Handler[]>();
 
-// What `id` does while the caller is on screen and `enabled`.
 export function useKeymapAction(
   id: string,
   run: (e: KeyboardEvent) => boolean | void,
@@ -83,13 +66,11 @@ export function useKeymapAction(
   useKeymapActions([id], (_id, e) => run(e), options);
 }
 
-// What each of `ids` does, as useKeymapAction, told which was pressed.
 export function useKeymapActions(
   ids: readonly string[],
   run: (id: string, e: KeyboardEvent) => boolean | void,
   { enabled = true, overOverlays = false } = {},
 ): void {
-  // The latest closure, so a render does not re-register.
   const latest = useEffectEvent(run);
   const key = ids.join(" ");
   useEffect(() => {
@@ -109,7 +90,6 @@ export function useKeymapActions(
   }, [key, enabled, overOverlays]);
 }
 
-// The actions whose keys `e` presses, with what they do.
 function pressedActions(
   keymap: ReadonlyMap<string, Binding>,
   e: KeyboardEvent,
@@ -130,9 +110,8 @@ const MENU_ACTIONS = KEYMAP_ACTIONS.filter((action) => action.menu).map(
   (action) => action.id,
 );
 
-// On Windows, a Ctrl chord no shell is sent, as Windows Terminal keeps
-// its own: Ctrl+Shift on a letter, or Ctrl on a digit or a comma. Every
-// other Ctrl chord (Ctrl+C, D, W, R, K, N...) is the shell's.
+// Windows Ctrl chords reserved for the app (Ctrl+Shift+letter, Ctrl+digit,
+// Ctrl+,) so shell Ctrl chords pass through.
 const pastShell = (e: KeyboardEvent): boolean =>
   viewerOs === "windows" &&
   e.ctrlKey &&
@@ -144,16 +123,8 @@ const CTRL_TWIN_ACTIONS = new Set(
   KEYMAP_ACTIONS.filter((action) => action.ctrlTwin).map((action) => action.id),
 );
 
-// The window's listener, mounted once (AppShell). A text field keeps
-// every key but a `Mod` chord and its Ctrl twin, which the action may
-// still leave to the field (Enter's, arrows' and the editing keys'
-// meanings are the field's), and a focused terminal every key a shell
-// can be sent: it gives up a ⌘ chord bound here, on Windows a chord no
-// shell is sent (pastShell), and the terminal's own toggle. Those are
-// claimed in the capture phase, before the terminal sees them. The rest
-// wait for the bubble, so a control that spent the key (an editor's
-// Escape) keeps it. The terminal tabs' own actions act only from a
-// terminal, or the tabs, with what a terminal gives up.
+// Terminal shortcuts capture before xterm sees them. Page shortcuts bubble so
+// editors can consume keys first.
 export function useKeymapListener(): void {
   const keymap = useKeymap();
   const paused = useExternalStore(recording);
@@ -164,7 +135,6 @@ export function useKeymapListener(): void {
       found: { id: string; handler: Handler }[],
     ) => {
       const overlay = isOverlayOpen();
-      // The terminal's own first, as it takes its keys before the window.
       found.sort(
         (a, b) =>
           Number(TERMINAL_SCOPE_ACTIONS.has(b.id)) -
@@ -185,7 +155,8 @@ export function useKeymapListener(): void {
         ({ id }) => TERMINAL_ACTIONS.has(id) || (isMac && e.metaKey) || app,
       );
       if (run(e, found)) e.stopPropagation();
-      // Kept from the terminal and left to the menu, which runs it.
+      // Stop xterm from consuming Windows menu chords so Electron's menu can
+      // handle them.
       else if (app && MENU_ACTIONS.some((id) => keymap.get(id)?.matches(e))) {
         e.stopPropagation();
       }
@@ -214,9 +185,8 @@ export function useKeymapListener(): void {
   useMenuChords(keymap, paused);
 }
 
-// The menu's actions' keys, handed to the shell's menu, which shows the
-// focused window's: without those the terminal tabs hold while they
-// have focus, as the menu would take them first.
+// Strips terminal-scoped chords from the native menu while terminal tabs have
+// focus so the menu does not steal them.
 function useMenuChords(
   keymap: ReadonlyMap<string, Binding>,
   paused: boolean,
@@ -256,13 +226,11 @@ const modifiersOf = (e: KeyboardEvent): HeldModifiers => ({
 
 const MODIFIER_KEYS = new Set(["Meta", "Control", "Alt", "Shift"]);
 
-// How long modifiers stay down alone before they count as held, so a
-// chord typed straight through (⌘C) doesn't flash them.
+// Delay before showing held-modifier hints so normal chords (Cmd+C) do not
+// flash them.
 const HOLD_MS = 400;
 
-// Which modifier keys are held down alone in this window while
-// `enabled`. Cleared when the window loses focus because a launched app
-// or app switch takes it before the keyup arrives.
+// Cleared on blur because switching apps swallows the keyup event.
 export function useHeldModifiers(enabled: boolean): HeldModifiers {
   const [held, setHeld] = useState<HeldModifiers>(NO_MODIFIERS);
 

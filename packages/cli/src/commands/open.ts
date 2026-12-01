@@ -1,6 +1,3 @@
-// sm [worktrees] open <tool> [<worktree>]: a worktree opened in one of
-// its launchers, and sm [worktrees] edit <file> [<worktree>]: one of its
-// files in the editor.
 import { flavorNames } from "@shigomori/engine/flavor";
 import * as Open from "@shigomori/engine/Open";
 import * as Paths from "@shigomori/engine/Paths";
@@ -17,12 +14,7 @@ import { pickLauncher, pickWorktree } from "../pickers.ts";
 import { interactive, runEditor, terminalEditor } from "../prompt.ts";
 import { emit, out, Output } from "../output.ts";
 
-// The worktree `open` and `edit` act on, from their shared addressing:
-// --project-id and --worktree-id exactly, a name after the command's
-// first positional, the worktree containing cwd, or menus.
-// fromCwd says it was cwd's, which is when a relative path argument
-// reads from cwd. usage is the command and its first positional, for
-// the error that asks for a name.
+// fromCwd is when a relative path argument reads from cwd.
 const commandTarget = (
   input: {
     readonly worktreeId: Option.Option<string>;
@@ -109,10 +101,8 @@ export const open = Command.make(
     }),
 );
 
-// sm [worktrees] edit <file> [<worktree>]: a worktree's file in the
-// editor the settings name, or its default app. A relative path reads
-// from cwd when the worktree is cwd's, and from the worktree's root
-// when it's named. The app opens a file through Open.edit itself.
+// A relative path reads from cwd when the worktree is cwd's, else from the
+// worktree's root.
 export const edit = Command.make(
   "edit",
   { ...worktreeFlags, args: Argument.String("args").pipe(Argument.variadic()) },
@@ -130,9 +120,8 @@ export const edit = Command.make(
       const target = fromCwd ? path.resolve(yield* cwd, file) : file;
       const opened = yield* (yield* Open.Open).edit(located, target).pipe(
         Effect.asSome,
-        // With no screen to open it on (a Linux server over SSH), it
-        // opens in $VISUAL or $EDITOR at this terminal, as `config edit`
-        // opens the settings.
+        // With no screen to open it on (a Linux server over SSH), it opens in
+        // $VISUAL or $EDITOR.
         Effect.catchTag("LaunchFailed", (error) =>
           Effect.gen(function* () {
             const editor = terminalEditor();
@@ -166,7 +155,6 @@ export const edit = Command.make(
     }),
 );
 
-// sm app: the installed app, opened or brought forward.
 export const app = Command.make("app", { rest }, (input) =>
   Effect.gen(function* () {
     if (input.rest.length > 0) {

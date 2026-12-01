@@ -1,6 +1,3 @@
-// A device of the account as Colibrii lists it, as sm shows it: its
-// platform and icon are what sm keeps in its data (DeviceDataSchema). An
-// icon this build's catalog lacks reads as its platform's.
 import type { Device, DeviceRecord } from "@colibrii/sdk";
 import {
   errorMessageOf,
@@ -34,8 +31,6 @@ const deviceInfoOf = (record: DeviceRecord): DeviceInfo => {
   };
 };
 
-// The account's devices. The service's refusals and its rate limit
-// cross as the contract's, which a window and the terminal word apart.
 const listDevicesOf = (device: Device) =>
   device.devices.list.pipe(
     Effect.map((records) => records.map(deviceInfoOf)),
@@ -56,7 +51,6 @@ const listDevicesOf = (device: Device) =>
     }),
   );
 
-// The account calls on a Colibrii device, run on it as `onDevice` has it.
 export const devicePortOf = (
   onDevice: <A, E>(call: (device: Device) => Effect.Effect<A, E>) => Promise<A>,
 ): DevicePort => ({

@@ -8,8 +8,6 @@ import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
 import { hostViewAtom, noView } from "@/lib/runtime/atoms";
 import { useView } from "@/lib/runtime/viewHooks";
 
-// A device's open terminals, as its host streams them (terminals:list):
-// a worktree page's drawer, and the Live page's.
 export const terminalsAtom = Atom.family((deviceId: string) =>
   hostViewAtom({
     deviceId,
@@ -17,9 +15,7 @@ export const terminalsAtom = Atom.family((deviceId: string) =>
   }),
 );
 
-// The scoped device's open terminals. Null until the first answer, and
-// while the device gives none (a peer that runs no commands from here,
-// asked again as atoms.ts paces a refusal).
+// Null until the first answer, and while a peer refuses commands from here.
 export function useTerminals(): readonly Terminal[] | null {
   const { deviceId, hasHost } = useHostScope();
   return (
@@ -27,10 +23,7 @@ export function useTerminals(): readonly Terminal[] | null {
   );
 }
 
-// The sidebar's terminal mark for a worktree: "busy" while a command
-// holds one of its shells, "open" while any is open, read through the
-// row's api (useCommandableDeviceApi). Only a row whose mark changes
-// renders again.
+// Selected, so only a row whose mark changes renders again.
 export function useWorktreeTerminalMark(
   worktreeId: string,
   deviceId: string,

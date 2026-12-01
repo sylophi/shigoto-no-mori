@@ -19,13 +19,9 @@ import {
 } from "@/lib/runtime/viewHooks";
 import { noteWorktreeList } from "@/lib/viewFeed";
 
-// The key of one device's project's list.
 export const worktreeListKey = (deviceId: string, projectId: string) =>
   `${deviceId}\n${projectId}`;
 
-// One device's project's worktrees, as its host streams them
-// (worktrees:watch), told to the watchers of every list
-// (lib/viewFeed.ts) as they come.
 export const worktreesAtom = Atom.family((key: string) => {
   const [deviceId = "", projectId = ""] = key.split("\n");
   return hostViewAtom({
@@ -36,22 +32,15 @@ export const worktreesAtom = Atom.family((key: string) => {
   });
 });
 
-// The list as shown: the stream's, with a row change on its way, or a
-// row the host just made or removed (useWorktreeMutations.ts), laid
-// over it.
 const shownWorktreesAtom = Atom.family((key: string) =>
   optimisticView(worktreesAtom(key)),
 );
 
-// The view of the worktree's list on that device, and the list shown.
 const listOf = (deviceId: string, projectId: string) => {
   const key = worktreeListKey(deviceId, projectId);
   return { view: worktreesAtom(key), shown: shownWorktreesAtom(key) };
 };
 
-// A row the host answered a change with, shown in its list until the
-// list's next value: a working-tree change (a discard, a restore) moves
-// no ref, so the view may not read again for a while.
 export function writeBackWorktree(
   registry: AtomRegistry.AtomRegistry,
   deviceId: string,
@@ -67,10 +56,6 @@ export function writeBackWorktree(
   );
 }
 
-// A new or re-keyed worktree (in place of `replacesId`, the id it had
-// before a convert or move) shown in its list until the host's view has
-// it: the callers route onto the row's page as soon as the mutation
-// resolves. The counterpart of forgetWorktreeRows.
 export function spliceWorktreeRow(
   registry: AtomRegistry.AtomRegistry,
   deviceId: string,
@@ -83,7 +68,6 @@ export function spliceWorktreeRow(
     shown,
     view,
     (list) => {
-      // In place, so the sidebar row and the sibling order don't shift.
       const at = list.findIndex(
         (w) => w.id === worktree.id || w.id === replacesId,
       );
@@ -93,9 +77,6 @@ export function spliceWorktreeRow(
   );
 }
 
-// A row changed by a call, shown changed while the call runs, then as
-// the host answered until the list's next value, or as it was if the
-// call failed.
 export function changeWorktreeRow(
   registry: AtomRegistry.AtomRegistry,
   deviceId: string,
@@ -118,8 +99,6 @@ export function changeWorktreeRow(
   };
 }
 
-// Removed worktrees gone from their list at once, until the host's view
-// drops them too: a caller routing off a deleted row must not read it.
 export function forgetWorktreeRows(
   registry: AtomRegistry.AtomRegistry,
   deviceId: string,
@@ -133,12 +112,8 @@ export function forgetWorktreeRows(
   });
 }
 
-// How many times a device's worktree id has gone (forgetWorktreeViews),
-// in the keys of the views read under it (useTreeView, useWorktreePorts).
-// A view is kept a while after its last reader (hostViewAtom), and the
-// id is the path's, so it comes back with the next worktree made under
-// the same name: a reader after the removal asks afresh, rather than
-// find the removed one's last value or failure.
+// Bumped on worktree removal so recreated worktrees with the same path-hash id
+// do not reuse idle-cached views.
 const viewGenerations = new Map<string, number>();
 
 export const worktreeViewGeneration = (deviceId: string, worktreeId: string) =>
@@ -154,9 +129,6 @@ export function forgetWorktreeViews(
   );
 }
 
-// A device's project's worktrees: nothing is read with no project, for
-// a device with no host behind it (a peer without a session, the web
-// client's own scope), or while `enabled` holds it off.
 export function useDeviceWorktrees(
   deviceId: string,
   projectId: string | null,
@@ -174,9 +146,6 @@ export function useWorktrees(projectId: string | null) {
   return useDeviceWorktrees(deviceId, projectId, hasHost);
 }
 
-// Every listed project's worktrees on one device, positionally aligned
-// with `projects`. A project whose path is gone is skipped, since git
-// would just ENOENT.
 export const someWorktreesAtom = viewsOf((key) => shownWorktreesAtom(key));
 
 export function useAllProjectWorktrees(

@@ -1,4 +1,3 @@
-// The updater's swap: the staged update put in place of the installed app, as the installation swaps it, and the staging area cleared.
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -23,12 +22,9 @@ export const makeSwap = ({
     const stagedDir = files.at.staged;
     const { lock, readManifest, clearStaged } = staging;
 
-    // Installs the staged update over `installed` and clears the staging
-    // area. Under the lock, since the swap's scratch names are what a
-    // stager's prune sweeps. A stager holding it is waited out for a while:
-    // the app's periodic check can be mid-run when a restart is asked for,
-    // and it dies with the app a moment later. The manifest is read once
-    // the lock is held, since that stager may have replaced the bundle.
+    // Under the lock, since a stager's prune sweeps the swap's scratch names.
+    // The manifest is read once the lock is held, since a stager may have
+    // replaced the bundle.
     const installStaged = Effect.fn("Updater.installStaged")(function* (
       installed: string,
       pid: number,
@@ -49,8 +45,6 @@ export const makeSwap = ({
         pid,
         carried,
       );
-      // The update is in: a staged copy left over is this version, which
-      // nothing offers again, and the next stage clears it.
       yield* clearStaged.pipe(Effect.ignore);
       return manifest.value;
     }, Effect.scoped);

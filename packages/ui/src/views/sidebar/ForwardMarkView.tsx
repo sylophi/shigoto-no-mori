@@ -1,8 +1,3 @@
-// The mark a peer's worktree wears while this machine forwards its
-// ports (switched on from its port list): the Ports glyph in the
-// live tone, the mappings in the tooltip. Worn in the tree's rows and
-// the inbox's, beside the device and mirror marks. The tip comes off
-// this machine's forwards (useWorktreeForwardTip).
 import { Cable } from "lucide-react";
 import { TONE_TEXT } from "../../primitives/status-dot.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";

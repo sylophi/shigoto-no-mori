@@ -1,6 +1,3 @@
-// The worktree page's location (WorktreeLocationView), its rename sent
-// to the device the worktree is on (the hook takes the page to the new
-// id).
 import { useState } from "react";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";

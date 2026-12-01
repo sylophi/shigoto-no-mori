@@ -1,10 +1,6 @@
 import type { VillagerProfile } from "@shigomori/contracts/schemas";
 
-// Every doubutsu character has a rarity, like a card's, and the
-// villager extras scale their flair with it (DESIGN.md, "Village life:
-// rarity"). Regular villagers are common, special characters rare, and
-// the household names below legendary. Rare follows the downloaded
-// profile's kind. Legendary is picked by hand and holds names only.
+// Rare follows the downloaded profile's kind. Legendary is picked by hand.
 export type VillagerRarity = "common" | "rare" | "legendary";
 
 const LEGENDARY = new Set([

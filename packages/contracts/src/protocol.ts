@@ -1,14 +1,7 @@
-// What crosses the wire between two builds is versioned in parts
-// (README.md, "Wire samples"). The core is what any link needs: the
-// greeting a peer link opens with and the loopback's hello, the byte
-// channels (modules/link.ts), the frame encoding and the failure union
-// (errors.ts). Two builds link only on the same core.
-// Every other module another build calls names a version of its own
-// (defineContract), and a call into one the two builds hold at
-// different versions is refused alone (link.ts, outdatedModules). The
-// two switches a link keeps current (account's command access,
-// sharing) are at the core's version: a session reads what its peer
-// allows from their pushes, whatever else the two disagree on.
+// Two builds link only on the same core. Every other module names a version
+// of its own, and a call into one the two builds hold at different versions
+// is refused alone. The switches a link keeps current (command access,
+// sharing) are at the core's version.
 export const CORE_VERSION = 22;
 
 // A mirror runs on sync's calls (its follower takes the bundles sync

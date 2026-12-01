@@ -1,15 +1,3 @@
-// Handlers for the renderer-facing hub bridge.
-// Thin by design: status reads the plane's snapshot, invokePeer
-// forwards over the cached peer session, and the session cache lives
-// here so the view layer never owns a link of its own, which would
-// replace the one every query rides. Pure aside from the injected deps (no
-// electron, no node builtins), which is why both bindings share it:
-// the host serves it to its windows (host/process/handlers.ts) and
-// the web bridge serves it in-page (web/ipc/register.ts).
-//
-// Every session here is a Colibrii link from the injected dialer, and
-// the keeper is dialPeer's only caller: an invoke joins an in-flight
-// dial, and a miss fails at once with the keeper's last failure.
 import type { hubContract, HubStatus } from "@shigomori/contracts/modules/hub";
 import type { LinkChannels, OutdatedModules } from "@shigomori/contracts/link";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
@@ -37,16 +25,12 @@ type DirectPeerFacts = Pick<
 >;
 type PeerFact = "acceptsCommands" | "sharesData";
 
-// No session to the peer, with what the dial or the drop said.
 const noSession = (deviceId: string, error: unknown) =>
   error instanceof NoDirectConnectionError
     ? error
     : new NoDirectConnectionError({ deviceId, reason: errorMessageOf(error) });
 
-// How a call or a view on a session ended short of its caller stopping
-// it. Interrupted, it went with its link's scope (the quit),
-// which is the session gone. A defect (the peer's handler died) is the
-// failure it is.
+// Interruption means the link scope closed, so treat it as a disconnect.
 const sessionFailure = (deviceId: string, cause: Cause.Cause<unknown>) => {
   const error = Cause.hasInterruptsOnly(cause)
     ? new RemoteDisconnectedError()
@@ -56,22 +40,9 @@ const sessionFailure = (deviceId: string, cause: Cause.Cause<unknown>) => {
     : error;
 };
 
-// Values of a peer's view this host holds for a window that has not
-// taken them, as many as a terminal's client may fall behind its shell
-// by (host/lib/terminals/Terminals.ts).
+// Matches terminal client backlog limit (host/lib/terminals/Terminals.ts).
 const RELAY_BACKLOG = 64;
 
-// The hub module as a window's host and a web tab serve it, over the
-// bridge `hub` answers with. A call interrupted where it was made (a
-// query superseded or dropped) cancels it on the peer too, and the
-// peer's work stops. A failure crosses as the contract error, or
-// RemoteCallError with its message.
-//
-// A window that falls RELAY_BACKLOG values behind a peer's view has it
-// ended as no session, which it asks again on (a terminal picking up
-// after the last chunk it has), so a flood it cannot keep up with is
-// not buffered here. Not held back to the peer's pace instead: the RPC
-// client's buffer for a stream, full, stops its whole link's reading.
 export const servedHub = (hub: () => HubHandlers) => ({
   handlers: {
     status: () =>
@@ -87,6 +58,8 @@ export const servedHub = (hub: () => HubHandlers) => ({
     },
   } satisfies EffectHandlers<typeof hubContract>,
   views: {
+    // Drop lagging windows instead of applying backpressure that stalls the
+    // whole RPC link.
     watchPeer: (input) =>
       Stream.callback<unknown, unknown>(
         (queue) =>
@@ -107,79 +80,34 @@ export const servedHub = (hub: () => HubHandlers) => ({
 
 type HubHandlerDeps = {
   status(): HubStatus;
-  // The peer dial (directPlane.ts), the only way a peer session comes
-  // to exist.
   connectDirect(
     deviceId: string,
   ): Effect.Effect<PeerConnection, unknown, Scope.Scope>;
-  // Fired whenever a direct session is cached or a cached one drops,
-  // so the owner can fan a fresh status snapshot out exactly like the
-  // hub's own transitions.
   onDirectChange: () => void;
-  // Fired when an established session dies on its own: the keeper's
-  // redial signal. The quit's closes never fire it, or it would schedule
-  // dials against a host being torn down.
   onPeerDropped: (deviceId: string) => void;
-  // The keeper's explanation for a rostered peer with no session (its
-  // last dial failure, cleared the moment a dial succeeds), folded
-  // into the no-session rejection.
   peerUnavailableReason: (deviceId: string) => string | null;
 };
 
 export type HubHandlers = {
   status(): HubStatus;
-  // One dial attempt (or a join onto the cached session or in-flight
-  // dial) for one peer. Not a contract channel: the keeper is its only
-  // production caller, which is what makes sessions desired state
-  // instead of use-triggered. Interrupting the wait leaves the dial to
-  // its owner, the bridge: the scope's close ends it.
+  // Called only by DirectKeeper so peer sessions stay desired-state driven.
   dialPeer(deviceId: string): Effect.Effect<void, unknown>;
-  // hub:invokePeer: a call on the peer's session, which interrupting
-  // cancels on the peer. One the link dropped under fails as no session,
-  // which a query waits out quietly until the redial lands, not the
-  // peer's own failure.
   invokeOnPeer(
     deviceId: string,
     channel: string,
     input: unknown,
   ): Effect.Effect<unknown, unknown>;
-  // hub:watchPeer: a peer's view over its session. No way to the peer
-  // (whatever the dial said, or the link going) is the redial's to
-  // mend, so it ends as no session, which a view asks again on, where
-  // the peer's own failure (a refusal, an answer this build can't read)
-  // ends it as it is.
   watchPeer(input: {
     deviceId: string;
     channel: string;
     input?: unknown;
   }): Stream.Stream<unknown, unknown>;
-  // Each established direct session's facts, keyed by deviceId, as
-  // HubStatus carries them: the appVersion its welcome confirmed
-  // (membership is what "has a direct session" means: the renderer
-  // derives connectedness from the keys, and the skew check reads the
-  // values), and whether its peer runs this device's commands and
-  // shares with it at all, the welcome's readings at dial
-  // time, moved since by the peer's own pushes (setPeerFact).
   directPeers(): DirectPeerFacts;
-  // A peer's account:commandAccessChanged or sharing:changed push:
-  // recorded on its session, with a fresh status fanned out when it
-  // moved on an established one. One that lands while the session sets
-  // up wins over its welcome. A push for a peer with no session is
-  // dropped, since its next dial's answer carries it.
   setPeerFact(deviceId: string, fact: PeerFact, value: boolean): void;
-  // The peer's direct session's byte channels (shared/remote/
-  // channels.ts), for a caller that attaches its end under a minted id
-  // before opening the far end with forward:open / mirror:openStream. Same
-  // session rules as invokePeer: joins an in-flight keeper dial, fails
-  // at once with the keeper's reason when there is none.
   peerChannels(deviceId: string): Effect.Effect<LinkChannels, unknown>;
-  // Close and drop every cached session, for the quit path. The plane's
-  // close calls it once the keeper is latched (directPlane.ts).
   closeDirectPeers(): void;
 };
 
-// The bridge, until its scope closes, which ends every dial and
-// session it holds.
 export const makeHubHandlers = (
   deps: HubHandlerDeps,
 ): Effect.Effect<HubHandlers, never, Scope.Scope> =>
@@ -189,23 +117,10 @@ function hubHandlers(
   deps: HubHandlerDeps,
   run: <A, E>(effect: Effect.Effect<A, E>) => Fiber.Fiber<A, E>,
 ): HubHandlers {
-  // Peer sessions opened by the keeper's dials, cached by deviceId, and
-  // dropped the moment they die, so the keeper's redial lands on an
-  // empty slot and handshakes fresh. Each entry is one fiber, its dial
-  // and then its session, up until the link drops or the fiber is
-  // interrupted (the quit, the scope's close), which closes
-  // whatever it opened, mid-dial or established. A dialPeer overlapping
-  // an in-flight dial joins it. The welcome's version lives on the
-  // entry itself, set on the exact entry the dial belongs to (held
-  // lexically, never re-read from the map: the entry may be dropped and
-  // replaced mid-dial). A non-null version is also the established
-  // marker directPeers reads, so a still-dialing entry is never
-  // reported as a live session. acceptsCommands and sharesData
-  // ride the same entry, null until the welcome or a push says: a push
-  // that lands while the link sets up is newer than its welcome.
   type PeerEntry = {
     connection: Deferred.Deferred<PeerConnection, unknown>;
     fiber: Fiber.Fiber<void> | null;
+    // Non-null marks an established session.
     version: string | null;
     outdated: OutdatedModules | undefined;
     acceptsCommands: boolean | null;
@@ -218,14 +133,10 @@ function hubHandlers(
     entry: PeerEntry,
     selfClosed = false,
   ): void {
-    // Drop only the named entry: a stale close must not evict the
-    // replacement session.
+    // Guard against a stale close evicting a replacement session.
     if (peers.get(deviceId) !== entry) return;
     peers.delete(deviceId);
-    // Only an actual transition notifies: dropping an entry whose dial
-    // never completed changed nothing on the status surface. The
-    // keeper hears about self-closes only (see onPeerDropped above),
-    // and after the delete, so its redial finds an empty slot.
+    // Notify keeper after delete so its redial sees an empty slot.
     if (entry.version !== null) {
       deps.onDirectChange();
       if (selfClosed) {
@@ -235,8 +146,6 @@ function hubHandlers(
     }
   }
 
-  // Close a cached session, or end its dial, and drop its entry. An
-  // owner close is silent (no onPeerDropped).
   function closeDirectPeer(deviceId: string, entry: PeerEntry): void {
     dropPeer(deviceId, entry);
     if (entry.fiber !== null) run(Fiber.interrupt(entry.fiber));
@@ -245,9 +154,6 @@ function hubHandlers(
   function openPeer(deviceId: string): PeerEntry {
     const existing = peers.get(deviceId);
     if (existing !== undefined) return existing;
-    // A failed dial fails through here untouched: the dialer's errors are
-    // typed (structural vs transient) and user-explainable, and there is
-    // deliberately nothing to fall back to.
     const entry: PeerEntry = {
       connection: Deferred.makeUnsafe<PeerConnection, unknown>(),
       fiber: null,
@@ -262,13 +168,12 @@ function hubHandlers(
         const connection = yield* deps.connectDirect(deviceId);
         entry.version = connection.remoteAppVersion;
         entry.outdated = connection.outdated;
+        // Preserve pushes received while the handshake was in flight.
         entry.acceptsCommands ??= connection.acceptsCommands;
         entry.sharesData ??= connection.sharesData;
         yield* Deferred.succeed(entry.connection, connection);
         if (peers.get(deviceId) === entry) deps.onDirectChange();
         yield* connection.dropped;
-        // The established link ended on its own: the keeper's redial
-        // signal.
         dropPeer(deviceId, entry, true);
       }).pipe(
         Effect.scoped,
@@ -280,11 +185,8 @@ function hubHandlers(
               new NoDirectConnectionError({ deviceId, reason: "closed" }),
             );
           }
-          // A failed dial, or one that died, must not poison the cache,
-          // or the peer would stay unreachable until restart even after
-          // its listener came back.
-          // A session that ends so after it was up dropped on its own,
-          // which the keeper hears.
+          // Evict failed dials so the peer can recover once its listener
+          // returns.
           return Effect.andThen(
             Deferred.fail(entry.connection, Cause.squash(exit.cause)),
             Effect.sync(() =>
@@ -298,12 +200,6 @@ function hubHandlers(
     return entry;
   }
 
-  // The keeper's session, or the honest refusal. A present entry may
-  // still be an in-flight keeper dial: awaiting it is what makes an
-  // invoke racing the eager dial seamless instead of flaky, and a
-  // failed dial fails the invoke with the dialer's typed error. A miss
-  // never dials (see the header): the peer is offline, or the keeper is
-  // between attempts, and the failure says which.
   const requirePeer = (
     deviceId: string,
   ): Effect.Effect<PeerConnection, NoDirectConnectionError> =>

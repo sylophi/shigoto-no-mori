@@ -1,43 +1,10 @@
 /*
- * The doubutsu palettes beyond the two defaults. Each block remaps the
- * surface tokens doubutsu.css declares in its default blocks (cream for
- * light, charcoal for dark), --primary and --ring among them, which
- * carry the palette's accent to the switches and the loud button. The
- * status families, the diff tints, the radius, the font and every
- * recipe keep flowing from there. How a pick reaches here: DESIGN.md,
- * "Theming".
- *
- * A palette whose accent leaves the leaf green also moves the positive
- * status (emerald: the online dots, a device's tile) onto it, at the
- * steps the status tones read (-500 and -600 in light, -400 and -500
- * in dark). Where that lands on another status family's hue, it moves
- * that family aside too, at every step the app reads (sky's info goes
- * teal). The default blocks declare the emerald steps, and a swatch
- * matches them itself, so a green palette leaves them out.
- *
- * A light block ties its default on specificity and wins on order
- * (index.css imports this file after doubutsu.css). A dark block
- * carries .dark too and outranks its default outright, so a light id
- * can never be shadowed by the dark default while the window is dark.
- *
- * Every palette declares the same set, so a token a rule reaches for
- * can never fall through to another palette's value: the six surface
- * pairs (background, card, popover, primary, secondary, muted, each
- * with its foreground), then destructive, input and ring, then
- * --doubutsu-sidebar, -stripe, -watermark, -pattern, -button-outline,
- * -edge, -accent, -accent-foreground and
- * -rail-muted-foreground, and for a dark palette -modal-card and
- * -modal-muted as well. A palette with variants declares that set once
- * for all of them, and each variant's own block after it moves only
- * what sets it apart.
- * The names are the catalog's (lib/themes.ts). The terminal blocks at
- * the end are the exception: not picks, and declaring less.
+ * Every palette declares the same token set, so no token falls through to
+ * another palette's value. A light block wins over its default on order
+ * (index.css imports this file after doubutsu.css). A dark block carries
+ * .dark too, so the dark default never shadows a light id.
  */
 
-/* --- Snow ---
-   Cool white with the color kept for the rail: the light twin of
-   charcoal. A near-neutral canvas (hue 250, next to no chroma), slate
-   text rather than brown, and the mint on the sidebar alone. */
 [data-theme-scope].doubutsu[data-palette="snow"] {
   --background: oklch(0.985 0.004 250);
   --foreground: oklch(0.3 0.02 250);
@@ -65,10 +32,6 @@
   --doubutsu-rail-muted-foreground: oklch(0.5 0.03 165);
 }
 
-/* --- Meadow ---
-   Mint all over: the canvas carries a tint of it, the rail a deeper
-   one, and the text is a green-gray instead of brown. Grass in the
-   daytime, the forest the app is named for. */
 [data-theme-scope].doubutsu[data-palette="meadow"] {
   --background: oklch(0.972 0.022 160);
   --foreground: oklch(0.33 0.045 165);
@@ -96,11 +59,8 @@
   --doubutsu-rail-muted-foreground: oklch(0.48 0.06 160);
 }
 
-/* --- Sakura ---
-   Blossom season: a pink-tinted paper and a pink rail, with the
-   selection pillow, the action and the positive status pink too. The
-   accent sits at hue 350, a blossom pink rather than the danger red
-   (hue 30), so an online dot never reads as an error. */
+/* Sakura: the accent sits at hue 350, clear of the danger red (30), so an
+   online dot never reads as an error. */
 [data-theme-scope].doubutsu[data-palette="sakura"] {
   --background: oklch(0.975 0.013 10);
   --foreground: oklch(0.37 0.05 20);
@@ -130,11 +90,7 @@
   --doubutsu-rail-muted-foreground: oklch(0.54 0.05 10);
 }
 
-/* --- Wisteria ---
-   Late-spring arbor: lilac-tinted paper, a soft wisteria rail, plum-slate
-   text, and an iris-wisteria accent (hue 298) for the action, pillow and
-   positive status. Merged-PR violet sits at hue 300 in the default block,
-   so here violet shifts toward berry (332) to stay distinct. */
+/* Wisteria: violet moves to berry (332) to stay clear of the accent (298). */
 [data-theme-scope].doubutsu[data-palette="wisteria"] {
   --background: oklch(0.974 0.012 302);
   --foreground: oklch(0.35 0.045 295);
@@ -165,12 +121,7 @@
   --doubutsu-rail-muted-foreground: oklch(0.52 0.05 298);
 }
 
-/* --- Sky ---
-   A clear morning: white with a wash of blue, a pale sky rail, slate
-   text, and the selection pillow, the action and the positive status
-   in the same blue. That blue is where the info family sits in every
-   other palette, so here info moves to a teal, and a staged update or
-   a following mirror stays apart from a connected device. */
+/* Sky: the accent takes info's blue, so info moves to a teal. */
 [data-theme-scope].doubutsu[data-palette="sky"] {
   --background: oklch(0.975 0.012 230);
   --foreground: oklch(0.34 0.04 245);
@@ -204,14 +155,7 @@
   --doubutsu-rail-muted-foreground: oklch(0.52 0.05 235);
 }
 
-/* --- Latte ---
-   Cocoa by day: coffee with the milk in, a canvas held to low chroma
-   so it reads as brown and not as cream's yellow or a peach, lighter
-   cards on it, chocolate text, and the rail, the action and the
-   positive status a matcha green, greyed toward olive to sit on the
-   brown. Its hidden variants (lib/themes.ts) share this block and
-   move only their greens below: sage, a cooler grey-green, and mocha,
-   a brown rail with a sage action. */
+/* Latte: its hidden variants share this block and move only their greens. */
 [data-theme-scope].doubutsu:is(
     [data-palette="latte"],
     [data-palette="latte-sage"],
@@ -269,11 +213,7 @@
   --doubutsu-rail-muted-foreground: oklch(0.48 0.035 58);
 }
 
-/* --- Midnight ---
-   Night in Animal Crossing: a navy sky (hue 265) over a teal-lit rail
-   (235) a step lighter, slate outline buttons, and a moonlit aqua
-   accent (185) on top, for the action, the positive status and the
-   wallpaper, far enough toward green to stay clear of info's blue. */
+/* Midnight: the accent (185) leans green to stay clear of info's blue. */
 [data-theme-scope].doubutsu.dark[data-palette="midnight"] {
   --background: oklch(0.22 0.03 265);
   --foreground: oklch(0.95 0.012 90);
@@ -305,11 +245,7 @@
   --doubutsu-modal-muted: oklch(0.4 0.04 265);
 }
 
-/* --- Yozakura ---
-   Sakura at night, blossoms under lanterns: a plum-black canvas (hue
-   340), a rail of the same plum a step lighter and pinker, cream-pink
-   text, and the blossom pink (350) lit up for the action, the pillow
-   and the positive status, still clear of the danger red (30). */
+/* Yozakura: the pink (350) stays clear of the danger red (30). */
 [data-theme-scope].doubutsu.dark[data-palette="yozakura"] {
   --background: oklch(0.22 0.028 340);
   --foreground: oklch(0.95 0.015 20);
@@ -341,11 +277,7 @@
   --doubutsu-modal-muted: oklch(0.4 0.042 340);
 }
 
-/* --- Twilight ---
-   Wisteria after dusk: a deep plum-indigo canvas (hue 292), a rail a
-   step lighter and more lilac, warm cream-lilac text, and a luminous
-   wisteria accent (298) for the action, pillow and positive status.
-   Merged-PR violet shifts to berry (332) to stay clear of the accent. */
+/* Twilight: violet moves to berry (332) to stay clear of the accent (298). */
 [data-theme-scope].doubutsu.dark[data-palette="twilight"] {
   --background: oklch(0.218 0.028 292);
   --foreground: oklch(0.95 0.014 300);
@@ -378,10 +310,6 @@
   --doubutsu-modal-muted: oklch(0.4 0.042 292);
 }
 
-/* --- Forest ---
-   The woods after dark: a green-black canvas, sage for the second
-   button, and a rail that is the same green a step lighter and more
-   saturated, so the two surfaces read as one place at two depths. */
 [data-theme-scope].doubutsu.dark[data-palette="forest"] {
   --background: oklch(0.215 0.02 165);
   --foreground: oklch(0.95 0.015 100);
@@ -411,10 +339,6 @@
   --doubutsu-modal-muted: oklch(0.39 0.03 165);
 }
 
-/* --- Cocoa ---
-   The warm one: chocolate rather than khaki, with enough chroma at low
-   lightness to read as wood by lamplight, cream text, and the mint
-   rail the light palette has, at night. */
 [data-theme-scope].doubutsu.dark[data-palette="cocoa"] {
   --background: oklch(0.225 0.022 55);
   --foreground: oklch(0.95 0.02 85);
@@ -444,10 +368,6 @@
   --doubutsu-modal-muted: oklch(0.41 0.032 55);
 }
 
-/* --- Wood ---
-   The cream layers darkened into warm wood tints (hue 70 to 85 at
-   low chroma), a dim mint rail, and milk-tea outline buttons. The
-   popover sits a step above the card. */
 [data-theme-scope].doubutsu.dark[data-palette="wood"] {
   --background: oklch(0.219 0.008 84.6);
   --foreground: oklch(0.942 0.011 76.6);
@@ -477,15 +397,10 @@
   --doubutsu-modal-muted: oklch(0.42 0.014 72);
 }
 
-/* --- Terminals ---
-   Not picks: the dark a terminal wears while terminals stay dark in a
-   light window (TerminalScope), one per light palette, so the drawer
-   reads as that palette's own panel rather than another palette's
-   night. Each declares only what a terminal and its tab strip read
-   (the emerald steps only off the green, as above): the rest is
-   charcoal's, and its popups mount on the window's root. */
+/* Terminals: not picks. The dark a terminal wears in a light window
+   (TerminalScope). Each declares only what a terminal and its tab strip
+   read, and the rest is charcoal's. */
 
-/* Snow: slate, the cool of its text, and the mint of its rail. */
 [data-theme-scope].doubutsu.dark[data-palette="terminal-snow"] {
   --foreground: oklch(0.95 0.006 250);
   --card: oklch(0.285 0.018 250);
@@ -499,7 +414,6 @@
   --doubutsu-accent-foreground: oklch(0.97 0.006 250);
 }
 
-/* Meadow: a pine green with the canvas's mint in it. */
 [data-theme-scope].doubutsu.dark[data-palette="terminal-meadow"] {
   --foreground: oklch(0.96 0.018 155);
   --card: oklch(0.29 0.04 168);
@@ -513,8 +427,6 @@
   --doubutsu-accent-foreground: oklch(0.97 0.018 155);
 }
 
-/* Cream: a blackboard, the mint rail's green gone deep and grey, with
-   chalk in the paper's warm white. */
 [data-theme-scope].doubutsu.dark[data-palette="terminal-cream"] {
   --foreground: oklch(0.95 0.018 88);
   --card: oklch(0.295 0.026 165);
@@ -528,8 +440,6 @@
   --doubutsu-accent-foreground: oklch(0.97 0.018 88);
 }
 
-/* Latte: espresso, with milk for the text and the matcha lit. Its
-   variants move only their greens. */
 [data-theme-scope].doubutsu.dark:is(
     [data-palette="terminal-latte"],
     [data-palette="terminal-latte-sage"],
@@ -563,7 +473,6 @@
   --doubutsu-accent: oklch(0.43 0.05 60);
 }
 
-/* Sky: the night after its morning, a deep blue with its blue lit. */
 [data-theme-scope].doubutsu.dark[data-palette="terminal-sky"] {
   --foreground: oklch(0.96 0.012 230);
   --card: oklch(0.29 0.045 255);
@@ -579,7 +488,6 @@
   --doubutsu-accent-foreground: oklch(0.97 0.012 230);
 }
 
-/* Sakura: a plum with the blossom pink lit. */
 [data-theme-scope].doubutsu.dark[data-palette="terminal-sakura"] {
   --foreground: oklch(0.96 0.014 10);
   --card: oklch(0.29 0.036 350);
@@ -595,7 +503,6 @@
   --doubutsu-accent-foreground: oklch(0.97 0.014 10);
 }
 
-/* Wisteria: dusk indigo-plum with the iris-wisteria lit. */
 [data-theme-scope].doubutsu.dark[data-palette="terminal-wisteria"] {
   --foreground: oklch(0.96 0.014 300);
   --card: oklch(0.29 0.038 295);

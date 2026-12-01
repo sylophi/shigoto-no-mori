@@ -1,4 +1,3 @@
-// The clone's pure phases: what it decides from what it has already read.
 import { dirname, join } from "node:path";
 import { type LstatEntry, S_IFDIR, S_IFMT } from "../NativeFs.ts";
 import {
@@ -22,10 +21,8 @@ const nanos = (sec: number, nsec: number) =>
 const maxOf = (...values: bigint[]) =>
   values.reduce((a, b) => (a > b ? a : b), 0n);
 
-// A path git's verify_path refuses: a "." or ".." part, or ".git" however
-// HFS+ or NTFS spell it (for a symlink, ".gitmodules" too). Git's own
-// checkout then turns the tree down, where a clone would put that .git
-// in place of the worktree's link.
+// Mirrors git's verify_path. Git's checkout turns such a tree down, where a
+// clone would put that .git in place of the worktree's link.
 const HFS_IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
 const DOT_GIT = /(^|[/\\])(\.\.?|(\.git|git~1)[. ]*(:[^/\\]*)?)([/\\]|$)/i;
 const DOT_GITMODULES =
@@ -36,9 +33,8 @@ export const refusedByGit = ({ path, mode }: TreeEntry) => {
   return DOT_GIT.test(name) || (mode === 0o120000 && DOT_GITMODULES.test(name));
 };
 
-// Names a case-insensitive disk takes for one are left to git, which
-// writes them in index order as a checkout does. APFS also folds
-// Unicode normalization, so names outside ASCII go to git too.
+// Left to git, which writes them in index order as a checkout does. APFS
+// also folds Unicode normalization, so names outside ASCII go to git too.
 export const caseCollisions = (targets: ReadonlyArray<TreeEntry>) => {
   const spelling = new Map<string, string>();
   const colliding = new Set<string>();
@@ -65,8 +61,7 @@ export const caseCollisions = (targets: ReadonlyArray<TreeEntry>) => {
   };
 };
 
-// What the source's index says can be cloned. The files themselves
-// are checked against it once cloned.
+// The files themselves are checked against the index once cloned.
 export const clonablePaths = ({
   targets,
   bySourcePath,
@@ -89,9 +84,8 @@ export const clonablePaths = ({
   const clonable = new Set<string>();
   for (const target of targets) {
     const entry = bySourcePath.get(target.path);
-    // The blob's size too: the conversions left (CRLF to LF on the way
-    // in) only ever shrink a file, so a file its blob's size holds the
-    // blob's bytes.
+    // The conversions left (CRLF to LF) only ever shrink a file, so a file
+    // its blob's size holds the blob's bytes.
     const size = blobSize.get(target.oid);
     if (
       entry === undefined ||
@@ -114,11 +108,8 @@ export const clonablePaths = ({
   return clonable;
 };
 
-// A directory is cloned whole when everything in it on the source side
-// is a file being cloned. Each other path marks its folders as needing
-// a walk. Each cloned path's unit is its outermost folder that can go
-// whole, else the file itself. The parents are the folders the units
-// are cloned into.
+// A directory is cloned whole when everything in it on the source side is a
+// file being cloned.
 export const planUnits = ({
   targets,
   sourceEntries,
@@ -173,8 +164,6 @@ export const planUnits = ({
   return { units: [...units].toSorted(), parents, targetDirs, tracked };
 };
 
-// Where the attributes outside the tree live, and the config files that
-// decide which one is the global one.
 export type AttributeFiles = {
   readonly globalAttrs: string;
   readonly infoAttrs: string;
@@ -184,15 +173,9 @@ export type AttributeFiles = {
 const attributesOf = (source: string, dir: string) =>
   join(source, dir, ".gitattributes");
 
-// When the attributes that apply to a path last changed, as far as
-// ctimes can tell: each attributes file's and its folder's (a deleted
-// .gitattributes shows there), for a path every folder above it. A
-// source file git last checked after all of them was checked under the
-// attributes in force now. One checked before may hold bytes a dropped
-// conversion made, so its clone is read back and hashed once: the
-// verified record keeps the proof while the file stays as it is.
-//
-// The cloned paths' folders, sorted, and the files to lstat for them.
+// A deleted .gitattributes shows in its folder's ctime. A file git last checked
+// before an attributes change may hold bytes a dropped conversion made, so its
+// clone is read back and hashed once.
 export const attributeLooks = (
   source: string,
   clonable: Iterable<string>,
@@ -224,9 +207,6 @@ export const attributeLooks = (
   return { folders: sortedFolders, toLstat };
 };
 
-// From the lstats attributeLooks asked for: when each folder's
-// attributes last changed, which folders are real ones, and the newest
-// attributes change seen.
 export const attributeCutoffs = (
   source: string,
   folders: ReadonlyArray<string>,
@@ -243,9 +223,8 @@ export const attributeCutoffs = (
   };
   const fileAndFolder = (file: string) =>
     file === "" ? 0n : maxOf(ctimeOf(file), ctimeOf(dirname(file)));
-  // A config file's own ctime, or its folder's when it's gone. Left out
-  // of `newest`: the folders include the home folder, which changes all
-  // the time, and a file stale for no reason only costs a read back.
+  // Left out of `newest`: the folders include the home folder, which changes
+  // all the time, and a file stale for no reason only costs a read back.
   let configChanged = 0n;
   for (const file of configFiles) {
     const st = stats.get(file) ?? stats.get(dirname(file));
@@ -264,9 +243,8 @@ export const attributeCutoffs = (
       ),
     ],
   ]);
-  // git doesn't look past a symlinked folder for a tracked path, and
-  // neither does this: a source path is only taken when each folder
-  // above it is a real one.
+  // git doesn't look past a symlinked folder for a tracked path, and neither
+  // does this.
   const realDir = new Map<string, boolean>([[".", true]]);
   for (const dir of folders) {
     const st = stats.get(join(source, dir));
@@ -287,9 +265,7 @@ export const attributeCutoffs = (
   return { newest, attrsChanged, realDir };
 };
 
-// Files git last checked before the attributes changed, proven by
-// hashing unless an earlier clone proved that very version. Strictly
-// before: a change at the very instant the file last changed is that
+// Strictly before: a change at the very instant the file last changed is that
 // change.
 export const stale = (
   p: string,
@@ -310,11 +286,9 @@ type ToHash = {
   readonly record: string;
 };
 
-// Each clone is kept only if the source file still has the stat its
-// index entry recorded when git last hashed it (a write moves ctime
-// forward for good), and carries nothing a checkout wouldn't give it:
-// the permissions git creates files with, no file flags or extended
-// attributes. Anything else goes to git.
+// A clone is kept only if the source still has the stat its index entry
+// recorded (a write moves ctime forward for good) and carries nothing a
+// checkout wouldn't give it. Anything else goes to git.
 export const verdicts = ({
   clonable,
   bySourcePath,
@@ -362,7 +336,6 @@ export const verdicts = ({
       !checkedOutPerm(after, entry.mode, mask) ||
       raw.flags !== 0 ||
       names.length > 0 ||
-      // A clone keeps the mtime and mode: anything else isn't ours.
       cloneStat.mtimeSec !== after.mtimeSec ||
       cloneStat.mtimeNsec !== after.mtimeNsec ||
       cloneStat.size !== after.size ||

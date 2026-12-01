@@ -1,7 +1,3 @@
-// Settings' Keyboard section: every action of the keymap with its
-// keys, by where it acts (KeyboardSection binds it). A click on the
-// keys records the next ones pressed, and a row bound to keys of its
-// own can go back to its default.
 import { RotateCcw } from "lucide-react";
 import { Button } from "../../primitives/button.tsx";
 import { IconButton } from "../../primitives/icon-button.tsx";
@@ -22,11 +18,8 @@ export function KeyboardSectionView({
   onResetAll,
 }: {
   groups: readonly KeymapGroup[];
-  // The action whose keys are being recorded.
   recording: string | null;
-  // Keys just refused for an action, and why.
   refused: { id: string; message: string } | null;
-  // Starts recording an action's keys, or stops while it records.
   onRecord: (id: string) => void;
   onReset: (id: string) => void;
   onResetAll: () => void;

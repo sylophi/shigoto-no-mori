@@ -12,9 +12,6 @@ import {
 } from "@shigomori/ui/views/worktreeDetail/git/GitPageSidebarView.tsx";
 import { StashList } from "./StashList";
 
-// The Git page's sidebar (GitPageSidebarView): its tabs are the
-// page's routes, and so is whether a picked stash or commit shows its
-// files or its tab's list (the routes' `list`).
 export function GitPageSidebar({
   worktree,
   tab,
@@ -25,7 +22,6 @@ export function GitPageSidebar({
   tab: GitTab;
   // On History, `branch` or `commit:<hash>`. On Stashes, the stash.
   selected?: string;
-  // The page's file list (on Changes, with its footer).
   files?: ReactNode;
 }) {
   const nav = useWorktreeNav();

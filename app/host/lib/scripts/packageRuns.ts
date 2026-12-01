@@ -1,7 +1,3 @@
-// A worktree's package scripts (package.json, justfile, Makefile) run in
-// its console: the engine picks the tool that runs one (the manager the
-// lockfile selects, just or make) and counts the run in the use log, and
-// the run is a PTY run like any other.
 import { shellQuote } from "@shigomori/contracts/lifecycleScripts";
 import * as EngineScripts from "@shigomori/engine/Scripts";
 import * as Worktrees from "@shigomori/engine/Worktrees";
@@ -29,9 +25,8 @@ export const makePackageRuns = (runs: Runs) =>
       scriptName: string,
       notify: NotifyScriptEvent,
     ) {
-      // Checked here though the engine checks again: a missing script
-      // fails the call rather than show as error output in a console
-      // run already open.
+      // Checked here too so a missing script fails the call rather than show as
+      // error output in a console run already open.
       const listed = yield* scripts
         .list({
           projectId: located.project.id,

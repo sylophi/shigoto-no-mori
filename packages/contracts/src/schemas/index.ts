@@ -1,12 +1,5 @@
-// Barrel: each domain owns its schemas in a sibling file, and this index
-// re-exports them so consumers import @shigomori/contracts/schemas
-// without caring about the split.
-//
-// host/lib/** should `import type` from this barrel. Schemas are part of
-// the contract: runtime parsing happens at the contract boundary (input
-// as the RPC server's group decodes it, payload as a push goes out),
-// not inside backend logic. Renderer code, main/ipc/**,
-// and host/ipc/** are free to runtime-import.
+// host/lib/** should `import type` from this barrel: runtime parsing happens
+// at the contract boundary, not inside backend logic.
 export * from "./payloads.ts";
 export * from "./project.ts";
 export * from "./worktree.ts";

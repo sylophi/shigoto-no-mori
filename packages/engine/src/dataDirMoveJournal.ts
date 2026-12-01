@@ -1,7 +1,4 @@
-// The journal a data-folder move keeps in the data dir while it runs
-// (dataDirMove.ts), and the start that finds a move a crash cut between
-// its rename and its pointer (Paths.ts), which every process runs
-// before it opens a store.
+// Every process runs the stranded-move rescue before it opens a store.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -15,17 +12,15 @@ export const JOURNAL = "data-dir-move.json";
 export const Journal = Schema.Struct({
   from: Schema.String,
   to: Schema.String,
-  // The sibling a copy to another volume fills, null for a rename.
+  // Null for a rename.
   partial: Schema.NullOr(Schema.String),
   moved: Schema.Array(
     Schema.Struct({
       projectId: Schema.String,
       oldPath: Schema.String,
       newPath: Schema.String,
-      // The commit of the worktree's dirty capture before the re-key,
-      // null for none: an undo carries back that one alone.
+      // Null for none. An undo carries back that one alone.
       capture: Schema.NullOr(Schema.String),
-      // How far the entry got.
       state: Schema.Literals(["planned", "rekeyed", "returned"]),
     }),
   ),
@@ -33,9 +28,8 @@ export const Journal = Schema.Struct({
 export type Journal = typeof Journal.Type;
 export const JournalJson = Schema.fromJsonString(Journal);
 
-// The journal written whole to `file`: beside itself, flushed to disk,
-// renamed in and the rename flushed, so neither a crash nor a lost
-// power leaves a journal half written or a step it records undone.
+// Beside itself, flushed, renamed in and the rename flushed, so neither a
+// crash nor a lost power leaves a journal half written or a step undone.
 export const writeJournal = (file: string, journal: Journal) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -52,20 +46,14 @@ export const writeJournal = (file: string, journal: Journal) =>
       }),
     );
     yield* fs.rename(staged, file);
-    // A folder's own flush, where the platform takes one.
+    // Where the platform takes one.
     yield* Effect.scoped(
       Effect.flatMap(fs.open(dir, { flag: "r" }), (handle) => handle.sync),
     ).pipe(Effect.ignore);
   });
 
-// A rename whose folder landed but whose pointer never moved: the
-// pointer (or its absence) still names `named`, the folder that left,
-// which is gone, and the journal at the destination names it as its
-// source. A copy keeps its source, whose journal undoes it instead, so
-// only a rename's journal counts. The destination is the pointer's
-// staged copy's target, or the default location, which needs no
-// pointer. The pointer is committed as the move would have, and the
-// destination answered, for the host's resume to finish the rest.
+// A rename whose folder landed but whose pointer never moved. A copy keeps its
+// source, whose journal undoes it instead, so only a rename's journal counts.
 export const rescueStrandedMove = (input: {
   readonly named: string;
   readonly pointerFile: string;
@@ -113,9 +101,8 @@ export const rescueStrandedMove = (input: {
           : fs.rename(file, pointerFile)
       ).pipe(Effect.result);
       if (Result.isFailure(published)) {
-        // Another process may have made the same rescue first. Otherwise
-        // the data dir is where no pointer leads, which no fallback to the
-        // folder that left may hide.
+        // Another process may have made the same rescue first. Otherwise no
+        // fallback to the folder that left may hide where the data dir is.
         const now = yield* fs.readFileString(pointerFile).pipe(
           Effect.map((text) => text.trim()),
           Effect.orElseSucceed(() => null),
@@ -133,8 +120,8 @@ export const rescueStrandedMove = (input: {
           });
         }
       }
-      // The pre-2.0 pointer is read once the current one is gone, so one
-      // left naming the folder that left would lead back to it.
+      // Read once the current one is gone, so one left naming the folder that
+      // left would lead back to it.
       if (legacyPointerFile !== null) {
         const removed = yield* fs
           .remove(legacyPointerFile, { force: true })
@@ -158,9 +145,8 @@ export const rescueStrandedMove = (input: {
     return null;
   });
 
-// A data folder a move landed whose pointer couldn't be made to lead to
-// it: every process refuses to start rather than make a fresh one where
-// the pointer still leads.
+// Every process refuses to start rather than make a fresh store where the
+// pointer still leads.
 class DataDirStranded extends Schema.TaggedError<DataDirStranded>()(
   "DataDirStranded",
   {
@@ -184,8 +170,7 @@ const tablesOf = (sql: SqlClient.SqlClient) =>
     (rows) => rows.map(({ name }) => name),
   );
 
-// The store made to refuse every write but its owner's, while a move's
-// journal is here (dataDirMove.ts).
+// Refuses every write but its owner's while a move's journal is here.
 export const retireStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   for (const table of yield* tablesOf(sql)) {
@@ -198,7 +183,6 @@ export const retireStore = Effect.gen(function* () {
   }
 });
 
-// Whether the store refuses writes, as a move left it.
 export const retired = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const triggers = yield* sql<{ name: string }>`SELECT name FROM sqlite_master
@@ -206,7 +190,6 @@ export const retired = Effect.gen(function* () {
   return triggers.length > 0;
 });
 
-// The store a move left let write again.
 export const reviveStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const triggers = yield* sql<{ name: string }>`SELECT name FROM sqlite_master

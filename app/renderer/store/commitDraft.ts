@@ -1,6 +1,3 @@
-// The changes page's commit message, per worktree and kept across
-// launches. The composer edits it, a landed commit empties it, amend
-// mode (useAmendDraft) swaps it out and back, and an undo can fill it.
 import type { CommitDraft } from "@shigomori/ui/views/diff/CommitComposerView.tsx";
 import {
   createWorktreeStore,
@@ -35,16 +32,13 @@ const drafts = createWorktreeStore<CommitDraft>({
 export const useCommitDraft = (ref: WorktreeRef): CommitDraft =>
   useWorktreeStore(drafts, ref);
 
-// The draft as it is now, outside a render.
 export const commitDraftOf = (ref: WorktreeRef): CommitDraft => drafts.get(ref);
 
 export function setCommitDraft(ref: WorktreeRef, draft: CommitDraft): void {
   drafts.update(ref, () => held(draft));
 }
 
-// Put `draft` in the box from outside the page, but only while it is
-// empty, so a message being written is never lost to it. An undone
-// commit's message comes back this way.
+// Only while it is empty, so a message being written is never lost to it.
 export function fillEmptyCommitDraft(
   ref: WorktreeRef,
   draft: CommitDraft,

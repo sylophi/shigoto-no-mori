@@ -1,23 +1,18 @@
-// Public endpoints and a publishable key, never a secret: safe to log
-// and to ship empty.
+// Public endpoints and a publishable key, never a secret: safe to log and to
+// ship empty.
 
 export type AccountServiceConfig = {
-  // The Colibrii instance's hub address, and this app's id there.
   hubUrl: string;
   app: string;
-  // Of the Clerk instance this app is registered with on the hub.
   publishableKey: string;
-  // The one origin the device's listener admits browser dials from. Not
-  // part of isConfigured.
+  // Not part of isConfigured.
   webOrigin: string;
-  // The Clerk OAuth application a machine with no browser signs in
-  // through (`sm login`, Clerk's device grant). Not part of
-  // isConfigured: only that sign-in needs it.
+  // Not part of isConfigured: only `sm login`'s device grant needs it.
   oauthClientId: string;
 };
 
-// Both build bakes derive from this, so a field can't be renamed on one
-// side and silently drop out of a shipped build.
+// Both build bakes derive from this, so a field can't be renamed on one side
+// and silently drop out.
 export const ACCOUNT_ENV = {
   hubUrl: "SM_DEVICE_HUB_URL",
   app: "SM_DEVICE_HUB_APP",
@@ -47,8 +42,8 @@ export function isConfigured(config: AccountServiceConfig): boolean {
   );
 }
 
-// Lowest to highest: dev .env.local, the bundle's baked values, the
-// real environment.
+// Lowest to highest: dev .env.local, the bundle's baked values, the real
+// environment.
 export function mergeServiceEnv(
   fileEnv: Record<string, string | undefined>,
   bakedEnv: Record<string, string>,
@@ -57,10 +52,8 @@ export function mergeServiceEnv(
   return { ...fileEnv, ...bakedEnv, ...processEnv };
 }
 
-// The Clerk instance's Frontend API host, which serves its script and
-// answers its calls: what a publishable key encodes, base64 after its
-// pk_test_ or pk_live_ prefix and ending in "$". None for an
-// unconfigured build or a key that isn't one.
+// A publishable key encodes it: base64 after its pk_test_ or pk_live_ prefix,
+// ending in "$".
 export function clerkFrontendHost(publishableKey: string): string | null {
   const match = /^pk_(?:test|live)_([A-Za-z0-9+/=_-]+)$/.exec(publishableKey);
   if (match === null) return null;

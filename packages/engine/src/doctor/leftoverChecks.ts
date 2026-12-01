@@ -1,4 +1,3 @@
-// The doctor's checks for what a crash left running: stale locks and orphaned processes.
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -22,13 +21,11 @@ export const makeLeftoverChecks = ({ reads }: { readonly reads: ReadsArea }) =>
     const processTable = yield* ProcessTable.ProcessTable;
     const { flavor, binaryName } = paths;
     const { readText } = reads;
-    // What stops a process the host left behind: its next start.
     const STOPS_LEFTOVERS = byHostKind({
       app: "Open the app, which stops",
       headless: `Restart the host (\`${binaryName} service restart\`), which stops`,
     });
-    // The app records its cloudflared child's pid and kills a leftover one
-    // at its next launch. Until then a tunnel whose app crashed keeps this
+    // Until the app's next launch, a tunnel whose app crashed keeps this
     // machine reachable.
     const checkOrphanTunnel = Effect.gen(function* () {
       const { userData } = appFolders(flavor, paths);
@@ -39,12 +36,10 @@ export const makeLeftoverChecks = ({ reads }: { readonly reads: ReadsArea }) =>
       const found = yield* processTable
         .identify(pid)
         .pipe(Effect.timeoutOption(CHECK_TIMEOUT), Effect.map(Option.flatten));
-      // Gone, which is the ordinary case.
       if (Option.isNone(found)) return [];
       const { parent, name } = found.value;
-      // With the app alive it is the host's child, and the app's
-      // business. Outliving the host is a parent that isn't the one the
-      // loopback names (launchd, init, a session's reaper).
+      // With the app alive it is the app's business. Outliving the host is a
+      // parent that isn't the one the loopback names (launchd, init, a reaper).
       const host = yield* readText(
         path.join(paths.dataDir, LOOPBACK_FILE),
       ).pipe(
@@ -64,9 +59,6 @@ export const makeLeftoverChecks = ({ reads }: { readonly reads: ReadsArea }) =>
       ];
     });
 
-    // The dev servers and scripts the app started outlive a crashed app
-    // until its next launch stops them, holding their ports. Read from
-    // the store, so a run that can't open it leaves them out.
     const checkOrphanScripts = Effect.gen(function* () {
       const recorded = yield* (yield* RunningScripts.RunningScripts).list;
       const owners = [...new Set(recorded.map(({ ownerPid }) => ownerPid))];

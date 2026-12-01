@@ -1,5 +1,3 @@
-// The close pull request dialog's content (ClosePullRequestDialog puts
-// it in a ModalShell).
 import { GitPullRequestClosed, Loader2 } from "lucide-react";
 import { Button } from "../../../primitives/button.tsx";
 import { ErrorBanner } from "../../../primitives/error-banner.tsx";
@@ -11,7 +9,6 @@ import {
   DialogHeader,
 } from "../../../primitives/dialog.tsx";
 
-// A PR closed unmerged, with a closing comment if one is written.
 export function ClosePullRequestDialogView({
   pr,
   comment,
@@ -29,7 +26,7 @@ export function ClosePullRequestDialogView({
   onComment: (comment: string) => void;
   onConfirm: () => void;
   onCancel: () => void;
-  // The header's close, which waits while the close runs.
+  // Waits while the close runs.
   onClose: () => void;
 }) {
   return (

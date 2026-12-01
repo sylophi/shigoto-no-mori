@@ -1,7 +1,5 @@
-// The shell's layer graph: the Electron side of the app. The host is a
-// process of its own, held by the top layer (main/hostProcess.ts), so
-// the quit stops it first: its own quit may still ask for the updater's
-// bridge below.
+// HostProcess sits on top so quit stops the host before tearing down Updater
+// below it.
 import { powerMonitor } from "electron";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -12,10 +10,7 @@ import { loginItemLayer } from "./electron/liveness";
 import * as Updater from "./electron/updater";
 import { shellLinkLayer } from "./ipc/register";
 
-// Sleep is the one event that reliably kills every remote socket
-// without a close: on resume, the host probes the hub socket and every
-// direct session, so the dead ones are redialed within seconds rather
-// than read as connected until the next heartbeat.
+// Sleep kills remote sockets silently, so probe immediately on resume.
 const wake = () => {
   void Effect.runFork(Effect.ignore(HostProcess.host().wake()));
 };
@@ -29,8 +24,6 @@ const resumeProbe = lifetime(
   },
 );
 
-// A headless nuke's run leaves the login item to the nuke
-// (electron/nuke.ts), and reconciles none.
 export const layer = (
   host: Parameters<typeof HostProcess.layer>[0],
   { loginItem }: { readonly loginItem: boolean },
@@ -40,7 +33,6 @@ export const layer = (
       Layer.mergeAll(
         Updater.layer,
         resumeProbe,
-        // The windows' links to the shell (ipc/ShellLink.ts).
         shellLinkLayer,
         Guide.layer,
         loginItem ? loginItemLayer : Layer.empty,

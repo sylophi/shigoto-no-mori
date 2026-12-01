@@ -1,7 +1,3 @@
-// The scripts this machine runs and what is under way in its worktrees:
-// the PTY runs and the engine's lifecycle runs, the marks that refuse a
-// run or a second mutation, the busy count a quit asks, and the reap of
-// a worktree removed behind the app's back.
 // The layer's close is the quit's stop of every run.
 import type { WorktreeSettingUpError } from "@shigomori/contracts/errors";
 import type { RunningScript } from "@shigomori/contracts/schemas";
@@ -35,57 +31,41 @@ export type { NotifyScriptEvent, ScriptEnvValues } from "./scripts/documents";
 export class Scripts extends Context.Service<
   Scripts,
   {
-    // A PTY run of the command in the worktree, answering its id.
     readonly start: (
       args: RunArgs,
     ) => Effect.Effect<
       string,
       ScriptRefusedError | PtySpawnError | NoScriptShell
     >;
-    // A PTY run of one of the worktree's package scripts, by name.
     readonly startPackage: (
       located: EngineWorktrees.Located,
       scriptName: string,
       notify: NotifyScriptEvent,
     ) => Effect.Effect<string, PackageRunError>;
-    // The console's keystrokes and viewport size, for a PTY run.
     readonly write: (runId: string, data: string) => void;
     readonly resize: (runId: string, cols: number, rows: number) => void;
-    // The console's Stop, of either kind of run: false when it is not
-    // running here.
+    // False when it is not running here.
     readonly cancel: (runId: string) => Effect.Effect<boolean>;
-    // Joins a run from a window that did not start it: every event from
-    // now on goes to `notify` too, until the run ends or the caller's
-    // connection goes. Answers the output so far, or null for a run not
-    // running here.
+    // Answers the output so far, or null for a run not running here.
     readonly attach: (
       runId: string,
       notify: NotifyScriptEvent,
     ) => { readonly output: string; readonly streaming: boolean } | null;
-    // Every run, PTY and lifecycle alike, oldest first.
     readonly list: () => ReadonlyArray<RunningScript>;
-    // The worktrees with a live PTY run.
     readonly worktrees: () => ReadonlyArray<RunningScriptWorktree>;
-    // How many PTY runs are live in the worktree.
     readonly runningIn: (worktreeId: string) => number;
-    // Books the lifecycle scripts one engine run reports, so the console
-    // shows them and its Stop reaches them.
     readonly lifecycleRuns: (
       notify: NotifyScriptEvent,
     ) => Effect.Effect<LifecycleRuns>;
     readonly stopWorktree: (worktreeId: string) => Effect.Effect<void>;
     readonly stopProject: (projectId: string) => Effect.Effect<void>;
     readonly stopAll: () => Effect.Effect<void>;
-    // The create run that is still working in the worktree's checkout,
-    // from the engine's "created" to its last phase.
     readonly markCreate: (worktreeId: string) => void;
     readonly clearCreate: (worktreeId: string) => void;
     readonly assertWorktreeMutable: (
       worktreeId: string,
       busyMessage: string,
     ) => Effect.Effect<void, WorktreeBusyError | WorktreeSettingUpError>;
-    // The tombstone protocol (./scripts/removing.ts) around a mutation
-    // that removes or moves worktrees.
     readonly withDeletesInflight: <A, E, R, E2, R2>(
       worktreeIds: readonly string[],
       mark: Mark,
@@ -96,13 +76,12 @@ export class Scripts extends Context.Service<
       E | E2 | WorktreeBusyError | WorktreeSettingUpError,
       R | R2
     >;
-    // The worktrees a removal or move that stops their scripts itself (a
-    // nuke, a data-folder move) works on, marked until the scope closes.
+    // For a removal or move that stops their scripts itself (a nuke, a data-
+    // folder move).
     readonly deleting: (
       worktreeIds: readonly string[],
       kind: MarkKind,
     ) => Effect.Effect<void, never, Scope.Scope>;
-    // The worktrees being removed or moved.
     readonly deleteIds: () => ReadonlySet<string>;
     readonly removingProject: <A, E, R>(
       projectId: string,
@@ -111,16 +90,13 @@ export class Scripts extends Context.Service<
     readonly busy: Effect.Effect<ScriptsBusy>;
     readonly refuseNew: Effect.Effect<void>;
     readonly reapRemoved: Effect.Effect<ReadonlyArray<RunningScriptWorktree>>;
-    // The scripts and terminals of every project no longer registered
-    // stopped and closed (./scripts/removing.ts).
     readonly reapRemovedProjects: Effect.Effect<void>;
   }
 >()("sm/host/Scripts") {}
 
 type Options = {
-  // Whether the quit is an update install or a relaunch.
   readonly hurried: () => boolean;
-  // The environment a run inherits, as it is when it starts.
+  // Read when the run starts.
   readonly env: () => NodeJS.ProcessEnv;
 };
 

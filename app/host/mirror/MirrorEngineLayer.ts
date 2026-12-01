@@ -1,8 +1,3 @@
-// The mirror engine (MirrorEngine.ts) as the host runs it: the daemon's
-// sessions with the git follower and the threads over them, and the
-// bookkeeping each snapshot runs. Apart from the tag because the
-// helpers it runs (MirrorLedger.ts, sessions.ts) reach the engine by
-// that tag.
 import { errorMessageOf } from "@shigomori/contracts/errors";
 import { gitContract } from "@shigomori/contracts/modules/git";
 import { hubContract } from "@shigomori/contracts/modules/hub";
@@ -43,13 +38,12 @@ import {
   mirrorSessions,
 } from "./registry";
 
-// A device leaving its account ends its mirrors within this, so a stuck
-// daemon request cannot hold the sign-out: the hub refresh that follows
-// closes the sessions the sweep's terminates ride.
+// Bounds sign-out sweep so a stuck daemon request cannot block leaving the
+// account.
 const LEAVE_ACCOUNT_LIMIT = "5 seconds";
 
-// A session waiting on its link. A halt waits on a person instead, and
-// a resume would clear it.
+// Statuses worth auto-resuming on reconnect. Halted sessions wait for user
+// action.
 const LINK_LOST: ReadonlySet<MirrorStatus> = new Set([
   "disconnected",
   "connecting-local",
@@ -73,7 +67,6 @@ const make = Effect.gen(function* () {
   const ledger = yield* MirrorLedger;
   const runFork = yield* FiberSet.makeRuntime<never>();
   const context = yield* Effect.context<Bookkeeping>();
-  // What reaches the engine through its tag, run on this one.
   const withEngine = <A, E>(
     effect: Effect.Effect<A, E, Bookkeeping | MirrorEngine>,
   ) =>
@@ -84,8 +77,6 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  // Every thread as the store had it, written back a turn after it
-  // changes, one write at a time.
   const threads = yield* MirrorHistoryStore.MirrorHistory;
   const saved = yield* threads.load;
   const writes = yield* Semaphore.make(1);
@@ -97,13 +88,6 @@ const make = Effect.gen(function* () {
     onChange: ledger.changed,
   });
 
-  // Every re-key the engine records (Worktrees.movedIds), this
-  // process's or another's (the terminal's adopt or relocate), carries
-  // the thread kept under the old id: those made while the app was
-  // closed as it comes up, and each one after as the store records it.
-  // The sessions follow at the daemon's next snapshot, which finds their
-  // root gone and the move recorded, once their peer takes this
-  // device's calls, within 2 minutes (settleMirrorBookkeeping).
   const worktrees = yield* Worktrees.Worktrees;
   const carried = new Map<string, string>();
   const carryRekeys = Effect.gen(function* () {
@@ -139,29 +123,17 @@ const make = Effect.gen(function* () {
       Effect.provide(switches),
     ),
     followDescription: true,
-    // The states both sides last agreed on, in the store so a restart
-    // resumes the follow rule rather than falling back to ancestry.
     agreedStore: yield* MirrorAgreements.MirrorAgreements,
     onChange: () => {
       ledger.changed();
       runFork(observeHistory);
     },
-    // The peer says the session's copy is gone, behind this device's
-    // back: confirmed against the peer's own list (an answer while its
-    // registry loads, or mid-move, is no removal), the session ends and
-    // the original keeps its own.
     onCopyGone: (session) =>
       runFork(Effect.ignore(withEngine(ledger.endMirrorIfCopyGone(session)))),
-    // Announced at once, so the pages showing it refetch without
-    // waiting on the git watcher, and the follower looks again.
     onLocalApplied: (projectId) =>
       pushes.publishUnsafe(gitContract, "projectChanged", { projectId }),
   });
 
-  // A project's git state moved here (the git watcher, the app's own
-  // git commands, a peer's follower landing its side), or on a peer, or
-  // the index of a worktree a peer serves: the follower looks at the
-  // sessions it touches.
   const moved = yield* HostPushes.payloads(gitContract, "projectChanged");
   yield* moved.pipe(
     Stream.runForEach(({ projectId }) =>
@@ -169,10 +141,8 @@ const make = Effect.gen(function* () {
     ),
     Effect.forkScoped,
   );
-  // A store write the terminal or the app made (git:externalChange) may be
-  // a title `sm describe` wrote, announced like a git change so a mirror
-  // of the worktree carries it now (gitFollow.ts). Which worktree it was
-  // is not told, so every mirrored project is.
+  // externalChange carries no worktree id (for example, sm describe updating a
+  // title), so notify every mirrored project to trigger a follow pass.
   const written = yield* HostPushes.payloads(gitContract, "externalChange");
   yield* written.pipe(
     Stream.runForEach(() =>
@@ -210,9 +180,6 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  // The daemon's sessions that are mirrors, into their threads, off its
-  // own snapshots: the one that stands through a restart moves nothing,
-  // and the sessions the next run brings back are seen afresh.
   let restarted = false;
   const observeHistory = Effect.gen(function* () {
     if (!(yield* daemon.fresh)) {
@@ -236,9 +203,7 @@ const make = Effect.gen(function* () {
   const create = Effect.fn("MirrorEngine.create")(function* (
     input: MirrorCreateInput,
   ) {
-    // A start's long leg (the copy across) can straddle a sign-out;
-    // the sweep that ran meanwhile found nothing, so this is the last
-    // gate before a session with a peer of no account.
+    // A slow start can straddle a sign-out after the sweep already ran.
     if ((yield* account.current).facts === null) {
       return yield* new MirrorError({
         reason: "This device is signed out, so it cannot mirror.",
@@ -247,21 +212,14 @@ const make = Effect.gen(function* () {
     return yield* fromDaemon(daemon.create(input));
   });
 
-  // The old session is paused, not ended, until the new one is up: two
-  // running sessions on one root would fight, but a paused one holds
-  // nothing, and a create that fails (peer away) then leaves the
-  // mirror as it was instead of gone with no way to re-open it. The
-  // agreement moves to the new id, so the follower picks up where it
-  // was instead of starting from the no-agreement fallback. Held as
-  // recreating throughout, so the leftover sweep (MirrorLedger's
-  // settleMirrorBookkeeping) does not end the old session under it.
+  // Pause rather than terminate the old session first so a failed create leaves
+  // the mirror intact instead of gone. whileRecreating shields it from cleanup
+  // sweeps.
   const recreate = Effect.fn("MirrorEngine.recreate")(
     (session: string, input: MirrorCreateInput) =>
       ledger.whileRecreating(
         session,
         Effect.gen(function* () {
-          // Undone however the create ends short of a session, an
-          // interrupt included.
           const next = yield* Effect.acquireUseRelease(
             fromDaemon(daemon.pause(session)),
             () => create(input),
@@ -273,7 +231,6 @@ const make = Effect.gen(function* () {
                     message: "[mirror] the paused session didn't resume",
                   }),
           );
-          // An old session already gone by now was ended all the same.
           yield* fromDaemon(daemon.terminate(session)).pipe(
             Effect.catch((error) =>
               Effect.flatMap(daemon.sessions, (sessions) =>
@@ -289,10 +246,8 @@ const make = Effect.gen(function* () {
       ),
   );
 
-  // An explicit stop ends the agreement too, or the git follower's
-  // store keeps one entry per session ever created. A terminate that
-  // failed still ends it: the session is doomed either way, and the
-  // entry would otherwise outlive the daemon that could ever match it.
+  // Forget agreement even on failure so entries do not leak past a dead
+  // session.
   const terminate = Effect.fn("MirrorEngine.terminate")((session: string) =>
     fromDaemon(daemon.terminate(session)).pipe(
       Effect.asVoid,
@@ -300,11 +255,6 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  // A transfer session no pull here is waiting on (MirrorLedger's
-  // isOrphanedTransfer) is ended on sight, since no mirror surface
-  // would ever show it, off the running daemon's own snapshot. Each is
-  // asked once while its end is under way or done, and the engine drops
-  // it from the next snapshot; one whose end failed is asked again.
   const reaped = new Set<string>();
   const reapOrphanedTransfers = Effect.gen(function* () {
     if (!(yield* daemon.fresh)) return;
@@ -331,16 +281,9 @@ const make = Effect.gen(function* () {
     );
   });
 
-  // The engine persists its sessions, so they come back on every
-  // spawn: a boot that starts signed out, or a daemon that was down at
-  // the sign-out, would otherwise resume mirroring with peers of an
-  // account this device is not on. Nothing is asked before the shell's
-  // first report, which asks itself. After it, each session is asked
-  // about one time, so the snapshots while it ends do not end it
-  // again. leaveAccount ends what was running itself and resets the
-  // asked set, so a session reported after it is asked again. Only the
-  // running daemon's own snapshot is asked about: the one that stands
-  // through a restart can end nothing.
+  // The daemon restores persisted sessions on startup. Sweep them once account
+  // status is reported if signed out. Each session is asked about once, so the
+  // snapshots while it ends do not end it again.
   const endAll = withEngine(
     ledger.endMirrorsWithPeers(() => false, LEFT_ACCOUNT_DETAIL),
   );
@@ -391,21 +334,13 @@ const make = Effect.gen(function* () {
         duration: LEAVE_ACCOUNT_LIMIT,
         orElse: () => Effect.void,
       }),
-      // After the sweep, so a snapshot during it does not sweep again.
+      // Cleared after the sweep so snapshots during leaveAccount do not
+      // re-trigger it.
       Effect.ensuring(Effect.sync(() => asked.clear())),
       Effect.withSpan("MirrorEngine.leaveAccount"),
     ),
   });
 
-  // A peer coming to take this device's calls (its link up, both of
-  // its switches on): git looks again, the bookkeeping re-opens what
-  // waited on the peer (a moved original's sessions, MirrorLedger's
-  // settleMirrorBookkeeping), or ends it past 2 minutes of waiting, and
-  // the sessions into it that wait on the link, that nobody paused and
-  // that no re-open holds reconnect at once, not at the engine's next
-  // retry. Side by side, each admission on its own: a resume waits on
-  // its reconnect, and one asked off a snapshot older than a pause
-  // would undo the pause.
   const admit = (deviceId: string) =>
     Effect.gen(function* () {
       follower.onPeerAdmitted(deviceId);
@@ -434,12 +369,6 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  // Every snapshot: the follower compares the session set itself (one
-  // that only moved a cycle count is a no-op there), and the history,
-  // the orphaned transfers, the stops that waited for the daemon,
-  // originals gone behind the app's back, sessions a re-open replaced
-  // (MirrorLedger.ts) and the sessions of a device on no account are
-  // looked at again.
   yield* daemon.changes.pipe(
     Stream.runForEach(() =>
       Effect.sync(() => {
@@ -465,10 +394,8 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  // Every move the store records or forgets: a session waiting on its
-  // peer to re-open on a moved original is paused, so no snapshot
-  // comes for it, and a worktree made at its old folder meanwhile ends
-  // it (MirrorLedger's settleMirrorBookkeeping).
+  // Paused sessions waiting on a moved original emit no snapshots, so trigger
+  // bookkeeping on wt_moves.
   yield* (yield* (yield* StoreChanges.StoreChanges).subscribe).pipe(
     Stream.filter((tables) => tables.has("wt_moves")),
     Stream.runForEach(() =>
@@ -482,9 +409,6 @@ const make = Effect.gen(function* () {
   return engine;
 });
 
-// An engine that failed to start (its stores unreadable) answers as
-// unavailable and refuses every change, saying why, and the rest of the
-// app comes up without mirrors.
 const unavailable = (cause: Cause.Cause<unknown>) => {
   const refused = new MirrorError({
     reason: `The mirror engine failed to start: ${errorMessageOf(Cause.squash(cause))}.`,

@@ -7,11 +7,7 @@ import {
   MediaDiffView,
 } from "@shigomori/ui/views/diff/MediaDiffView.tsx";
 
-// An image, video or audio file's sides in a diff (MediaDiffView), each
-// read by the blob id its patch names. An added or deleted file has the
-// one side. A patch that names a side only in short says so for the
-// file, with `retry` (a pull request's diff asked for again, which
-// fetches its commits again).
+// A patch that names a side only in short says so, with `retry`.
 export function MediaDiff({
   projectId,
   worktreeId,
@@ -26,8 +22,7 @@ export function MediaDiff({
   const { type, prevObjectId, newObjectId, name } = fileDiff;
   const before = type === "new" ? undefined : prevObjectId;
   const after = type === "deleted" ? undefined : newObjectId;
-  // A patch that shortens the ids shortens both, so the file says so
-  // once rather than once a side.
+  // A patch that shortens the ids shortens both, so the file says so once.
   if (!namesBlobsInFull(fileDiff)) {
     return (
       <MediaDiffView
@@ -59,7 +54,6 @@ export function MediaDiff({
   );
 }
 
-// One side, read once scrolled near.
 function MediaDiffSide({
   projectId,
   worktreeId,

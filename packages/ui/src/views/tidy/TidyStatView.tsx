@@ -5,9 +5,6 @@ interface TidyStatProps {
   label: string;
   value: string;
   detail: string;
-  // "positive" tints the headline when there is something worth acting
-  // on. Everything else stays on theme tokens so the strip reads as
-  // information, not as a SaaS metric card.
   tone?: "neutral" | "positive";
 }
 

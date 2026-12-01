@@ -1,7 +1,3 @@
-// The worktree's own options, one switch each, in a popover off the
-// footer: the footer keeps one button for all of them however many
-// there are. Below them, the page's rarer verbs (OptionActionView), which
-// close it to open a dialog.
 import { Archive, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { ToggleRowView } from "../shared/ToggleRowView.tsx";
@@ -28,12 +24,10 @@ export function WorktreeOptionsView({
   autoPull: OptionSwitch & { can: boolean };
   // Only a managed worktree shelves.
   shelve?: OptionSwitch;
-  // The page's rarer verbs (OptionActionView).
   children?: ReactNode;
 }) {
-  // Set when a row hands off to a dialog: focus then stays out of the
-  // footer rather than return to Options behind the dialog, where a
-  // keypress would reopen the popover over it.
+  // Set when a row hands off to a dialog: focus then stays out of the footer,
+  // where a keypress would reopen the popover over the dialog.
   const handedOff = useRef(false);
 
   return (
@@ -90,7 +84,6 @@ export function WorktreeOptionsView({
   );
 }
 
-// An option's icon and name, as a row in the popover wears them.
 function OptionLabel({ icon, name }: { icon: ReactNode; name: string }) {
   return (
     <span className="flex items-center gap-1.5 [&_svg]:size-3.5 [&_svg]:text-muted-foreground">
@@ -100,9 +93,7 @@ function OptionLabel({ icon, name }: { icon: ReactNode; name: string }) {
   );
 }
 
-// A verb in the Options popover: its icon and name, as an option's
-// row has them (OptionLabel), and what it does beneath. It closes the
-// popover, so the dialog it opens stands alone.
+// It closes the popover, so the dialog it opens stands alone.
 export function OptionActionView({
   icon,
   label,

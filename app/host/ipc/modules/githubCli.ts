@@ -42,8 +42,6 @@ const projectPath = (projectId: string) =>
 
 const maps = PullRequestMaps.PullRequestMaps;
 
-// The project's PR map as a view: read again as the map announces a
-// change, and as the GitHub integration is switched.
 export const githubCliViews: ViewHandlers<
   typeof githubCliContract,
   Views.Services | PullRequestMaps.PullRequestMaps | Engine.Services
@@ -51,7 +49,6 @@ export const githubCliViews: ViewHandlers<
   watchProjectPullRequests: ({ projectId }) =>
     Views.view(
       `githubCli:pullRequests:${projectId}`,
-      // Maps don't survive structured clone across IPC, so ship a record.
       () =>
         Effect.gen(function* () {
           const project = yield* findProject(projectId);

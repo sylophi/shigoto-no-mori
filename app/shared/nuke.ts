@@ -1,9 +1,6 @@
-// The start after a nuke (the shells' nuke writes the marker:
-// main/electron/nuke.ts, headless/nuke.ts): electron-free, so the
-// headless host and a proof under plain node (test/nuke.mts) drive it
-// too. It deletes what the marker names and everything in userData, the
-// marker last, so a start that dies halfway through finds the marker
-// and deletes the rest.
+// Electron-free, so the headless host and test/nuke.mts drive it too. The
+// marker goes last, so a start that dies halfway finds it and deletes
+// the rest.
 import {
   closeSync,
   existsSync,
@@ -33,9 +30,7 @@ import {
 
 export const NUKE_MARKER = "nuke.pending";
 
-// What goes at the next start besides userData: the data dir, the logs,
-// and the pointer that found the data dir. A data dir set by
-// SHIGOMORI_DATA_DIR (a dev profile) came from no pointer, and the
+// A data dir set by SHIGOMORI_DATA_DIR came from no pointer, and the
 // flavor's pointer is another instance's then.
 export function nukedPaths(logs: string): string[] {
   const pointers =
@@ -45,9 +40,8 @@ export function nukedPaths(logs: string): string[] {
   return [dataDir(), logs, ...pointers.filter((path) => path !== null)];
 }
 
-// Deletes `path` whole, or as much of it as goes: a folder that won't
-// go says only that it isn't empty, so what stayed in it is found by
-// deleting its entries one by one, each named with why.
+// A folder that won't go says only that it isn't empty, so its entries
+// are deleted one by one, each named with why.
 function remove(path: string, left: { path: string; why: string }[]): void {
   try {
     rmSync(path, { recursive: true, force: true });
@@ -78,7 +72,6 @@ const reasonOf = (error: unknown): string =>
   REASONS[Predicate.hasProperty(error, "code") ? String(error.code) : ""] ??
   errorMessageOf(error);
 
-// Why a file stayed, for the person who deletes it.
 const REASONS: Record<string, string> = {
   EACCES: "permission denied",
   EPERM: "not permitted (a locked file?)",
@@ -87,15 +80,13 @@ const REASONS: Record<string, string> = {
 };
 
 const NukeMarkerSchema = Schema.Struct({
-  // Each a file or a folder, deleted whole.
   paths: Schema.Array(Schema.String),
 });
 const decodeMarker = Schema.decodeUnknownOption(
   Schema.fromJsonString(NukeMarkerSchema),
 );
 
-// Written beside itself and renamed in once on disk, so a start finds
-// the whole marker or none: a torn one would read as naming nothing.
+// Renamed in once on disk: a torn marker would read as naming nothing.
 export function writeNukeMarker(
   userData: string,
   paths: readonly string[],
@@ -112,20 +103,15 @@ export function writeNukeMarker(
   renameSync(staged, marker);
 }
 
-// Chromium's single-instance lock in userData.
 const isLockFile = (entry: string) =>
   byFamily({
     posix: entry.startsWith("Singleton"),
     windows: entry === "lockfile",
   });
 
-// What a start that found a marker couldn't delete, and why, or null
-// for no marker. The lock's own files stay, since this process holds the
-// lock through them, and so do the plain dev instance's profiles, other
-// devices whose userData nests in its own. A marker that can't be read
-// deletes nothing and stays: half a nuke (userData gone, the data dir
-// kept) would be no install at all. So does one with something left,
-// for the next start to finish, after deleting all it could.
+// The lock's files stay, since this process holds the lock, and so do the
+// dev profiles nested in userData. An unreadable marker deletes nothing
+// and stays: half a nuke would be no install at all.
 export function finishPendingNuke(userData: string): {
   readonly left: readonly { readonly path: string; readonly why: string }[];
 } | null {

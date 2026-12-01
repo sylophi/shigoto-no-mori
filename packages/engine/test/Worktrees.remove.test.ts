@@ -52,9 +52,6 @@ it("deletes no branch when it removes a detached worktree", async () => {
   assert.notEqual(left, "", "a branch named like the detached head went");
 });
 
-// The default branch can be out in a worktree (a bare repo's, or one
-// whose primary checkout is on another branch), and nothing else holds
-// it then.
 it("keeps the project's default branch when it removes the worktree it is out in", async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   box.git(repo, "checkout", "-q", "-b", "other");
@@ -84,8 +81,6 @@ it("keeps the project's default branch when it removes the worktree it is out in
   assert.equal(box.git(repo, "branch", "--list", "main").trim(), "main");
 });
 
-// A bare clone's default branch is the one its HEAD names, which no
-// remote's HEAD records there, here sorted after another branch.
 it("keeps a bare clone's default branch when it removes the worktree it is out in", async () => {
   const upstream = box.repo("upstream", { "README.md": "hi\n" });
   box.git(upstream, "branch", "-m", "trunk");
@@ -119,8 +114,6 @@ it("keeps a bare clone's default branch when it removes the worktree it is out i
   );
 });
 
-// A worktree holding only an untracked file, in a repo whose git config
-// hides untracked files from status.
 const withLooseFile = async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   box.git(repo, "config", "status.showUntrackedFiles", "no");
@@ -173,9 +166,6 @@ it("git's own remove refuses an untracked file the user's git setting hides", as
   assert.ok(existsSync(loose));
 });
 
-// The app's side of MirrorsOnDelete, noting whether the worktree's files
-// were there when its mirror stopped, and how it was told the delete
-// ended.
 const removingMirrored = (
   located: Worktrees.Located,
   options: { readonly force: boolean },
@@ -297,9 +287,6 @@ it("removes a worktree holding read-only files", async () => {
   assert.ok(!existsSync(located.worktree.path));
 });
 
-// An id from before a rename follows to the worktree it became, until
-// that one is removed: a worktree made at its path later has its id,
-// and must never be taken for the one the old id named.
 it("a removed worktree's old ids don't follow to a new worktree at its path", async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   const result = (await box.engine(

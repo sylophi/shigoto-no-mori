@@ -4,9 +4,6 @@ import { Checkbox } from "../../primitives/checkbox.tsx";
 import type { LineChange } from "@shigomori/contracts/schemas";
 import type { Ticked } from "./changesPicks.ts";
 
-// What the changes page hands the pane for the picked file when it
-// ticks by hunk (a modified file): its changes, which of them are
-// ticked, and the two moves.
 export interface HunkControls {
   changes: readonly LineChange[];
   picked: readonly LineChange[];
@@ -14,9 +11,8 @@ export interface HunkControls {
   onDiscard: (changes: LineChange[]) => void;
 }
 
-// One hunk of the pane's diff and the changes it holds. The pane's
-// hunks carry context, so one can hold several of the zero-context
-// changes the host ticks, each placed by its range in HEAD.
+// The pane's hunks carry context, so one can hold several of the host's
+// zero-context changes, each placed by its range in HEAD.
 export interface HunkGroup {
   changes: LineChange[];
   ticked: Ticked;

@@ -1,7 +1,3 @@
-// The engine under the terminal: the store over Bun's SQLite, the
-// filesystem helper beside the binary, and the running app, which the
-// cross-device verbs ask and which is asked to stop a mirror before a
-// worktree's files go, and on Windows to let go of its terminals.
 import { dirname, join } from "node:path";
 import * as SqliteClient from "@effect/sql-sqlite-bun/SqliteClient";
 import * as DataDirLock from "@shigomori/engine/DataDirLock";
@@ -27,21 +23,17 @@ export const nativefs = join(
   dirname(process.execPath),
   programFile("nativefs"),
 );
-// What the agent hooks run: this binary (Agents names it by a path
-// that outlasts an update).
+// Agents names it by a path that outlasts an update.
 const sm = process.execPath;
 
-// Whether the data dir is a 2.x one the app has yet to migrate.
 export class Unmigrated extends Context.Service<
   Unmigrated,
   { readonly owed: boolean }
 >()("sm/cli/Unmigrated") {}
 
-// The engine. A 2.x data dir is the app's to migrate, or `doctor
-// --fix`'s: an agent's hook or a script must not move worktrees out
-// from under the work running in them. Until then the commands read
-// what v2 left, in memory, and a write there is refused
-// (`Store.fromFiles`).
+// A 2.x data dir is the app's or `doctor --fix`'s to migrate: a hook or script
+// must not move worktrees out from under running work. Until then writes are
+// refused (`Store.fromFiles`).
 export const engine = (flavor: Flavor) =>
   Layer.unwrap(
     Effect.map(Store.importOwed(open), (owed) =>
@@ -62,18 +54,14 @@ export const engine = (flavor: Flavor) =>
     ),
   ).pipe(Layer.provideMerge(Paths.layer(flavor)));
 
-// Before a command that changes a worktree on disk, which a data dir
-// still v2's would not record.
 export const refuseUnmigrated = Effect.gen(function* () {
   if ((yield* Unmigrated).owed) {
     return yield* new StoreError({ category: "unmigrated", cause: undefined });
   }
 });
 
-// A command that changes git, its refs or files, run while no
-// data-folder move can start: the lock held for the command's run
-// (`DataDirLock`). One that writes only the store needs none, since a
-// move's store refuses it.
+// Held so no data-folder move starts mid command. A store-only write needs
+// none, since a move's store refuses it.
 const holdingLock = Layer.effectDiscard(
   Effect.flatMap(DataDirLock.DataDirLock, (lock) => lock.held),
 );
@@ -81,7 +69,6 @@ export const changing = <Name extends string, Input, ContextInput, E, R>(
   command: Command.Command<Name, Input, ContextInput, E, R>,
 ) => Command.provide(command, holdingLock);
 
-// `sm doctor`, which changes something only with `--fix`.
 export const changingWithFix = <
   Name extends string,
   Input extends { readonly fix: boolean },
@@ -93,7 +80,7 @@ export const changingWithFix = <
 ) =>
   Command.provide(command, (input) => (input.fix ? holdingLock : Layer.empty));
 
-// `sm doctor`'s, which opens the store inside each run, so a store that
-// won't open still gets its checklist.
+// Opens the store inside each run, so a store that won't open still gets its
+// checklist.
 export const doctor = (flavor: Flavor) =>
   doctorLayer({ flavor, open, nativefs });

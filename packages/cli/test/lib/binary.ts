@@ -1,8 +1,4 @@
-// The terminal binary as its sources are now, for the cli's tests and
-// the app's proofs: built once per flavor and state of its sources into
-// the run's temp dir (../../../../test/testTemp.mts), keyed by a hash of
-// them, with the filesystem helper beside it, where the binary looks. No
-// side effects on import.
+// Built once per flavor and source hash. No side effects on import.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -22,8 +18,6 @@ import { nativefs } from "../../../engine/test/lib/nativefs.ts";
 
 const repoRoot = join(import.meta.dirname, "..", "..", "..", "..");
 
-// What goes into the binary: the sources of the terminal, the engine
-// and the contracts, and the filesystem helper's.
 const SOURCES = [
   "packages/cli/src",
   "packages/cli/build.mts",
@@ -46,8 +40,6 @@ function hashInto(hash: ReturnType<typeof createHash>, rel: string): void {
   }
 }
 
-// Where the binary of `flavor` built from the sources as they are now
-// goes.
 export function binaryPath(flavor: Flavor): string {
   const hash = createHash("sha256");
   for (const rel of SOURCES) hashInto(hash, rel);
@@ -58,9 +50,8 @@ export function binaryPath(flavor: Flavor): string {
   );
 }
 
-// That binary, built when no earlier test has. Built under a temp name
-// and renamed into place, so two building at once both end with a whole
-// binary.
+// Built under a temp name and renamed into place, so two concurrent builds both
+// end with a whole binary.
 export function builtBinary(flavor: Flavor): string {
   const binary = binaryPath(flavor);
   if (existsSync(binary)) return binary;

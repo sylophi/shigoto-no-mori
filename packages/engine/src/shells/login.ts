@@ -1,5 +1,3 @@
-// The user's login shell, on a Mac and on Linux, for scripts and
-// terminals alike.
 import { loginShellOf } from "@shigomori/contracts/loginShell";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -10,7 +8,6 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { envVar } from "../environment.ts";
 import { findExecutable } from "../executables.ts";
 
-// `program` started with `args`, as a POSIX sh.
 const shShell = (program: string, args: ReadonlyArray<string>) => ({
   program,
   args,
@@ -28,10 +25,8 @@ export const makeLogin = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
 
-  // The user's login shell (contracts' loginShellOf), run as one (no -i)
-  // so .zprofile sets PATH up without zsh's interactive init. The
-  // account's reading is the GUI case: a process launchd started may
-  // carry no $SHELL at all. /bin/sh only when neither names one.
+  // Run as a login shell (no -i) so .zprofile sets PATH up without zsh's
+  // interactive init. A process launchd started may carry no $SHELL at all.
   const accountShell = spawner
     .string(
       ChildProcess.make("/bin/sh", [
@@ -71,7 +66,6 @@ export const makeLogin = Effect.gen(function* () {
       syntax: "posix" as const,
       login,
     })),
-    // A POSIX shell hands a program its arguments as they are.
     untypable: () => Effect.succeed(Option.none<string>()),
     sh: Effect.succeed(sh),
     // Signals reach the tree here (ProcessTrees), so sh runs as it is.

@@ -13,9 +13,6 @@ import {
   ComboboxPopup,
 } from "../../../primitives/combobox.tsx";
 
-// Switching the worktree's branch, from its own button beside the name
-// or from the phone's branch menu (BranchActionsView), or onto a new one
-// named by what is typed. BranchSwitcher lists the branches.
 export function BranchSwitcherView({
   branch,
   entries,
@@ -26,14 +23,9 @@ export function BranchSwitcherView({
   open,
   onOpenChange,
 }: {
-  // The worktree's own branch, which the list checks.
   branch: string;
-  // The branches it can switch to (BranchSwitcher), local and remote.
   entries: readonly BranchEntry[];
-  // Every name a new branch can't take: the locals, the remotes (and
-  // their local names) and the worktree's own.
   taken: ReadonlySet<string>;
-  // A listing is on its way (the one opening asks for).
   fetching: boolean;
   // `create` for a new branch at the worktree's commit.
   onPick: (branch: string, create: boolean) => void;
@@ -42,13 +34,12 @@ export function BranchSwitcherView({
   onOpenChange: (open: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
-  // A fresh search each time it opens.
   useEffect(() => {
     if (open) setQuery("");
   }, [open]);
   const sorted = rankByScore(query, entries, (b) => b.name);
   const newName = newBranchName(query);
-  // Not before the list is in, which is what `taken` is checked against.
+  // Not before the list is in, which `taken` is checked against.
   const creatable =
     !fetching && newName !== null && !taken.has(newName) ? newName : null;
 
@@ -71,7 +62,7 @@ export function BranchSwitcherView({
           <IconButton
             aria-label="Switch branch"
             reveal
-            // Beside the branch, which shows it on hover (BranchTitleView).
+            // Beside the branch, which shows it on hover.
             className="group-hover/copy:opacity-100 data-[popup-open]:bg-accent data-[popup-open]:text-foreground data-[popup-open]:opacity-100"
           />
         }

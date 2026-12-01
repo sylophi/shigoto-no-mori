@@ -1,5 +1,3 @@
-// Adding and removing projects: the registry's entry, and what a new
-// project starts with.
 import { listed } from "@shigomori/contracts/words";
 import { isSameOrInside } from "@shigomori/contracts/projectPaths";
 import { UnknownProjectError } from "@shigomori/contracts/errors";
@@ -40,10 +38,6 @@ export class NotADirectory extends Schema.TaggedError<NotADirectory>()(
   }
 }
 
-// What a project's delete won't take, found before it deletes anything:
-// checkouts with uncommitted changes, or what its repo folder holds that
-// isn't the project's (the home folder, the data folder, another
-// project).
 export class DeleteRefused extends Schema.TaggedError<DeleteRefused>()(
   "DeleteRefused",
   {
@@ -61,29 +55,24 @@ export class DeleteRefused extends Schema.TaggedError<DeleteRefused>()(
   }
 }
 
-// The repos under a folder that aren't projects yet, each at its primary
-// checkout, and how many there already are.
 export type Found = {
   readonly repos: ReadonlyArray<string>;
   readonly known: number;
 };
 
-// What removing a project leaves and takes: its worktrees stay on disk,
-// and terrier's entry for it goes.
 export type Leftovers = {
   readonly worktrees: number;
   readonly inTerrier: boolean;
 };
 
-// Whether an added project goes into terrier too. By default it does
-// while the device lists terrier's repos and terrier answers.
+// Defaults to true while the device lists terrier's repos and terrier answers.
 type AddOptions = { readonly terrier?: boolean | undefined };
 
 export class Projects extends Context.Service<
   Projects,
   {
-    // Adds the repository `path` is in, at its primary checkout, so a
-    // folder inside it or one of its worktrees names the repo.
+    // At the primary checkout, so a folder inside the repo or one of its
+    // worktrees names it.
     readonly add: (
       path: string,
       options?: AddOptions,
@@ -91,9 +80,8 @@ export class Projects extends Context.Service<
       Registry.RegisteredProject,
       NotARepository | Registry.ProjectAlreadyAdded | Terrier.TerrierRefused
     >;
-    // Adds a repository at its primary checkout, as `scan` found it.
-    // Into terrier first: a refusal there adds nothing, and the project
-    // is minted under the id terrier's listing of it carries.
+    // Into terrier first: a refusal there adds nothing, and the project is
+    // minted under the id terrier's listing carries.
     readonly register: (
       primaryPath: string,
       options?: AddOptions,
@@ -101,29 +89,20 @@ export class Projects extends Context.Service<
       Registry.RegisteredProject,
       Registry.ProjectAlreadyAdded | Terrier.TerrierRefused
     >;
-    // The outermost repositories six levels under `root`, the way the
-    // app's folder scan finds them, less the registered ones.
+    // Six levels deep, like the app's folder scan.
     readonly scan: (root: string) => Effect.Effect<Found, NotADirectory>;
-    // What removing the project would leave, for the question asked
-    // before it.
     readonly leftovers: (
       project: Registry.ListedProject,
     ) => Effect.Effect<Leftovers>;
-    // Drops the entry, and terrier's while the integration is on. Its
-    // checkouts stay on disk.
     readonly remove: (
       project: Registry.ListedProject,
     ) => Effect.Effect<void, Terrier.TerrierRefused | UnknownProjectError>;
-    // What removeWithFiles refuses, checked alone.
     readonly checkDeletable: (
       project: Registry.ListedProject,
     ) => Effect.Effect<
       void,
       DeleteRefused | Git.GitError | PlatformError.PlatformError
     >;
-    // Removes its worktrees as a removal does (teardown, port release),
-    // then deletes its repo folder and drops the entry, once
-    // checkDeletable passes.
     readonly removeWithFiles: (
       project: Registry.ListedProject,
       reporter: Worktrees.Reporter,
@@ -172,18 +151,14 @@ const make = Effect.gen(function* () {
   const worktrees = yield* Worktrees.Worktrees;
   const { home, dataDir } = yield* Paths.Paths;
 
-  // What a project starts with: auto-pull on its primary per the
-  // autoPullNew setting, its default branch, and a `<pm> install` setup
-  // script per autoPopulateInstall. A repo without a default branch
-  // stays unconfigured until its first setting. Read before the
-  // register, whose transaction writes it.
+  // A repo without a default branch stays unconfigured until its first
+  // setting. Read before the register, whose transaction writes it.
   const seedOf = (primaryPath: string) =>
     Effect.all(
       [
         config.device("autoPullNew"),
         config.device("autoPopulateInstall"),
-        // git's and the folder's answers are hints: one that fails seeds
-        // nothing of its own.
+        // Hints only: one that fails seeds nothing of its own.
         git
           .resolveDefaultBranch(primaryPath)
           .pipe(Effect.orElseSucceed(() => Option.none<string>())),
@@ -209,14 +184,11 @@ const make = Effect.gen(function* () {
         );
       }
       const scope = Config.projectScope(project);
-      // Guesses, which the settings the repo's other devices share
-      // replace.
+      // Guesses, which the settings the repo's other devices share replace.
       const guess = { stamp: false };
       if (Option.isSome(branch)) {
         yield* config.set(scope, "defaultBranch", branch.value, guess);
       }
-      // A setup script is a setting a project without a default branch
-      // can't take yet.
       if (install && Option.isSome(manager) && Option.isSome(branch)) {
         yield* config.set(
           scope,
@@ -226,13 +198,11 @@ const make = Effect.gen(function* () {
         );
       }
     }).pipe(
-      // Inside the register's transaction: a write that fails takes the
-      // register with it, rather than leave a project half seeded.
+      // A failed write takes the register's transaction with it rather than
+      // leave a project half seeded.
       Effect.orDie,
     );
 
-  // The project and its seed in one transaction: a crash leaves both or
-  // neither.
   const register = Effect.fn("Projects.register")(function* (
     primaryPath: string,
     options: AddOptions = {},
@@ -270,7 +240,6 @@ const make = Effect.gen(function* () {
     return yield* register(repo.value.primaryPath, options);
   });
 
-  // A folder, not a link to one: readLink answers only for a link.
   const isFolder = (file: string) =>
     fs.stat(file).pipe(
       Effect.flatMap((info) =>
@@ -284,8 +253,6 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => false),
     );
 
-  // A repo is recorded and not descended into. A worktree's .git file
-  // doesn't make one.
   const walk = (
     dir: string,
     depth: number,
@@ -303,8 +270,8 @@ const make = Effect.gen(function* () {
         (name) => isFolder(path.join(dir, name)),
         { concurrency: 16 },
       );
-      // One folder at a time: a wide tree can't run out of file handles,
-      // which would read as folders with nothing in them.
+      // One folder at a time: running out of file handles would read as empty
+      // folders.
       const nested = yield* Effect.forEach(folders, (name) =>
         walk(path.join(dir, name), depth + 1),
       );
@@ -316,14 +283,13 @@ const make = Effect.gen(function* () {
     if (Option.isNone(rootInfo) || rootInfo.value.type !== "Directory") {
       return yield* new NotADirectory({ path: root });
     }
-    // Against the registry alone: a repo terrier lists is added as an
-    // ordinary project, as a single add does.
+    // Against the registry alone: a repo terrier lists is added as an ordinary
+    // project.
     const registered = new Set(
       (yield* registry.projects).map((project) => project.path),
     );
-    // Folded to the primary checkout like a single add, so a spelling of
-    // `root` that isn't the registered one still matches it. A repo git
-    // can't read stays as found.
+    // Folded to the primary so a spelling of `root` that isn't the registered
+    // one still matches. A repo git can't read stays as found.
     const primaries = yield* Effect.forEach(
       (yield* walk(root, 0)).toSorted(),
       (found) =>
@@ -363,7 +329,6 @@ const make = Effect.gen(function* () {
     yield* registry.unregister(project);
   });
 
-  // The checkouts, each with whether its folder is still there.
   const deletable = Effect.fnUntraced(function* (
     project: Registry.ListedProject,
   ) {
@@ -382,7 +347,6 @@ const make = Effect.gen(function* () {
         Effect.map(fs.exists(checkout.path), (there) => ({ checkout, there })),
       { concurrency: 8 },
     );
-    // A folder gone by hand has nothing left to lose.
     const dirty = yield* Effect.filter(
       checkouts.filter((it) => it.there),
       ({ checkout }) =>
@@ -413,8 +377,7 @@ const make = Effect.gen(function* () {
       if (worktree.isPrimary) continue;
       yield* worktrees.remove(
         { project, worktree },
-        // The repo goes with its branches. A teardown has no folder to
-        // run in once it went by hand.
+        // A teardown has no folder to run in once it went by hand.
         {
           force: false,
           keepBranch: true,

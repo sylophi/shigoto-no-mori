@@ -1,9 +1,5 @@
-// Path helpers for the add-project filesystem-browse flow, and every
-// surface that spells a folder the same way (the host's default clone
-// place among them, shared/cloneDestination.ts). Ported from T3 Code's
-// projectPaths.ts. Only "/" separates, since a backslash is a legal
-// filename character on POSIX. How paths are spelled, and where they are
-// made so: packages/engine/src/canonicalPath.ts.
+// Only "/" separates, since a backslash is a legal filename character on
+// POSIX.
 
 export function hasTrailingSlash(value: string): boolean {
   return value.endsWith("/");
@@ -41,10 +37,8 @@ export function getBrowseParentPath(currentPath: string): string | null {
   return `${trimmed.slice(0, idx)}/`;
 }
 
-// Whether a typed path names a fixed spot on disk: absolute, or under
-// the home folder. A bare relative path would resolve against whatever
-// cwd the host process happens to have, which is never what the user
-// meant when picking a folder.
+// A bare relative path would resolve against the host's cwd, never what the
+// user meant.
 export function isAnchoredPath(value: string): boolean {
   return pathRoot(value) !== "" || value === "~" || value.startsWith("~/");
 }
@@ -56,11 +50,9 @@ export function normalizeForSubmit(value: string): string {
   return trimTrailingSlashes(trimmed);
 }
 
-// The helpers below take a path as the engine spells it: `/` separated
-// on every OS, so the same folder always hashes to the same id. A
-// Windows path is told by its spelling, a drive (`C:/`) or a share
-// (`//server/share`), not by the OS this runs on: a browser can show
-// another device's paths. A macOS or Linux path never starts with `//`.
+// A Windows path is told by its spelling, a drive (`C:/`) or a share
+// (`//server/share`), not by the OS this runs on: a browser can show another
+// device's paths. A macOS or Linux path never starts with `//`.
 
 // "/", a drive's "C:/" or a share's "//server/share/" for an absolute
 // path, "" for a relative one.
@@ -70,21 +62,19 @@ function pathRoot(path: string): string {
   return /^([A-Za-z]:)?\//.exec(path)?.[0] ?? "";
 }
 
-// Spelled with a drive or a share: a root longer than "/".
 export const isWindowsPath = (path: string) => pathRoot(`${path}/`).length > 1;
 
 export function trimTrailingSlashes(path: string): string {
   return path.replace(/\/+$/, "");
 }
 
-// Whether two paths name the same folder. Windows' file systems ignore
-// case.
+// Windows' file systems ignore case.
 export function samePath(a: string, b: string): boolean {
   return isWindowsPath(a) ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
-// The part of `path` under `ancestor`, none when it isn't strictly under
-// it. Neither side's trailing slash is dropped.
+// None when `path` isn't strictly under `ancestor`. Neither side's trailing
+// slash is dropped.
 export function relativeInside(
   path: string,
   ancestor: string,
@@ -95,8 +85,6 @@ export function relativeInside(
     : undefined;
 }
 
-// The whole subtree, as destructive flows guarding against it want.
-// The engine's isManagedPath uses parent equality instead.
 export function isSameOrInside(path: string, ancestor: string): boolean {
   const folded = trimTrailingSlashes(path);
   const base = trimTrailingSlashes(ancestor);
@@ -115,9 +103,7 @@ export function lastSegment(path: string): string {
   return path.split("/").findLast((segment) => segment !== "") ?? "";
 }
 
-// A path as Go's filepath.Clean leaves it: `.` and `..` resolved, no
-// doubled or trailing slash, and `.` for a relative path that resolves
-// to nothing.
+// As Go's filepath.Clean leaves it.
 export function cleanPath(path: string): string {
   const root = pathRoot(path);
   const parts: string[] = [];
@@ -135,8 +121,7 @@ export function cleanPath(path: string): string {
     : `${root}${joined}`;
 }
 
-// A `~` or `~/` path joined to `home` and cleaned as Go's filepath.Join
-// cleans it, and any other path as it is.
+// Cleaned as Go's filepath.Join cleans it.
 export function expandHome(home: string, path: string): string {
   if (!/^~(\/|$)/.test(path)) return path;
   return joinPath(home, path.slice(2));
@@ -149,14 +134,10 @@ export function tildify(path: string, home: string | null | undefined): string {
   return inside === undefined ? path : `~/${inside}`;
 }
 
-// Tildify, then progressively abbreviate middle segments to a single
-// character (left to right) until the result fits within maxChars. A
-// hidden folder keeps its dot and the character after it, as fish's
-// prompt does: `.` alone would read as the current folder. The
-// anchor ("~" or the leading "/...") and the leaf (basename) stay
-// intact so the identity at both ends is preserved. Returns the
-// fully-abbreviated form when even that exceeds maxChars, which callers
-// can pair with CSS truncate as a final floor.
+// Abbreviates middle segments to one character, left to right, until it fits.
+// A hidden folder keeps its dot and the next character, since `.` alone reads
+// as the current folder. The anchor and the leaf stay intact, and the result
+// may still exceed maxChars.
 export function tildifyAndShorten(
   path: string,
   home: string | null | undefined,

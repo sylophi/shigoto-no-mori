@@ -6,12 +6,7 @@ import { AGENT_STATE_VIEW, waitingSession } from "../../lib/agentSessions.ts";
 import { cn } from "../../lib/utils.ts";
 import type { Worktree } from "@shigomori/contracts/schemas";
 
-// A worktree's row while one of its agent sessions waits on you (a
-// permission prompt or a question): the agent's icon and "Needs you" in
-// amber, the footer's agents verb in its waiting tone. Its tooltip says
-// what the agent asks. It holds still, like a failed script's mark: it
-// is news, not progress. Drawn while the sidebar marks waiting agents
-// (useSidebarMarks).
+// Holds still like a failed script's mark: it is news, not progress.
 export function AgentWaitingMarkView({ worktree }: { worktree: Worktree }) {
   const session = waitingSession(worktree.agentSessions);
   if (!session) return null;

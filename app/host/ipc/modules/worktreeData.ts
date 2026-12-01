@@ -7,9 +7,8 @@ import { currentWorktreeId, findProject } from "@host/lib/projects";
 import * as WorktreeData from "@shigomori/engine/WorktreeData";
 
 export const worktreeDataHandlers = {
-  // Validate projectId against the project list before any read, so a
-  // bogus id names nothing. A mirror's peer may name its copy by the id
-  // it had before a move, here and in describe.
+  // Validate projectId first, and fall back to currentWorktreeId for peers
+  // holding a pre-move id.
   read: ({ projectId, worktreeId }) =>
     Effect.gen(function* () {
       yield* findProject(projectId);
@@ -22,11 +21,7 @@ export const worktreeDataHandlers = {
         : yield* worktreeData.document(projectId, now);
     }),
 
-  // The renderer only surfaces a ports editor for managed worktrees
-  // and the primary checkout, so we don't re-verify here. Enforcing the
-  // "no external state" rule would mean asking the engine for the
-  // worktree list on every save. findProject + the WorktreeIdSchema
-  // regex keep the keys well formed against malformed input.
+  // Skips worktree-list verification to avoid spawning git on every port save.
   patchPorts: ({ projectId, worktreeId, remove, put }) =>
     Effect.andThen(
       findProject(projectId),

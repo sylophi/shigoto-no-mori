@@ -1,8 +1,4 @@
-// The words a count or a list is said in, for every side that writes
-// to a person: the views, the host's refusals, the engine's doctor.
-
-// The word for a count: "file" for one, "files" for any other. The
-// plural is the singular plus "s" unless given ("is", "are").
+// The plural is the singular plus "s" unless given ("is", "are").
 export function plural(
   count: number,
   singular: string,
@@ -11,7 +7,6 @@ export function plural(
   return count === 1 ? singular : many;
 }
 
-// The count and its word: "1 file", "3 files".
 export function pluralize(
   count: number,
   singular: string,
@@ -31,8 +26,6 @@ export function noMatch(nounPlural: string): string {
   return `No ${nounPlural} match.`;
 }
 
-// A sentence's first word as it starts one: "the other device" leads
-// "The other device is offline".
 export function capitalized(words: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

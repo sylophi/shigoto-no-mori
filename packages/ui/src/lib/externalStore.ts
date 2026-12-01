@@ -1,6 +1,4 @@
-// One value, many useSyncExternalStore readers: the unkeyed sibling of
-// KeyedSubscribers. `publish` swaps the snapshot (a new reference per
-// change, which is the contract) and wakes every subscriber.
+// `publish` needs a new snapshot reference per change.
 import { useSyncExternalStore } from "react";
 
 export type ExternalStore<T> = {
@@ -27,11 +25,8 @@ export function createExternalStore<T>(initial: T): ExternalStore<T> {
   };
 }
 
-// The React binding: the whole snapshot as the value. The server
-// snapshot is the same getter, since nothing here renders on a server.
-// A reader that wants one field of a snapshot writes its own selector
-// over useSyncExternalStore instead, so a change elsewhere in the
-// snapshot leaves it alone.
+// A reader of one field writes its own selector over useSyncExternalStore,
+// so a change elsewhere in the snapshot leaves it alone.
 export function useExternalStore<T>(store: ExternalStore<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, store.get);
 }

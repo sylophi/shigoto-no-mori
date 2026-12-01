@@ -1,9 +1,5 @@
-// The conflict list behind the mirror's conflict chip. A path both
-// devices changed since they last agreed is held still by the engine:
-// neither copy is overwritten, while everything else keeps moving.
-// Those paths sit in a menu the chip opens, with what each side did to
-// them and the one sentence that clears them, not in the chip's
-// `title`, which a keyboard or a touch screen can't reach.
+// The paths sit in a menu, not the chip's `title`, which a keyboard or a touch
+// screen can't reach.
 import { capitalized, pluralize } from "@shigomori/contracts/words";
 import { FolderOpen, RefreshCw } from "lucide-react";
 import type { MirrorSession } from "@shigomori/contracts/modules/mirror";
@@ -23,10 +19,6 @@ import { cn } from "../../lib/utils.ts";
 
 type MirrorConflict = MirrorSession["conflicts"][number];
 
-// A conflict is the root it happened at plus what each side did under
-// it: one change for an ordinary edited file, a whole subtree when a
-// directory was replaced. The kinds are what a person acts on, and the
-// count says how wide the root goes.
 function summarize(changes: MirrorConflict["localChanges"]): string {
   if (changes.length === 0) return "no change";
   const kinds = [...new Set(changes.map((change) => change.kind))].join(", ");
@@ -60,8 +52,6 @@ function ConflictRow({
       </span>
     </span>
   );
-  // Revealing is this machine's Finder, so it is offered only on a
-  // machine holding one side. Elsewhere the row is text.
   if (reveal === null) {
     return <div className="px-2 py-1 text-xs">{body}</div>;
   }
@@ -76,12 +66,8 @@ function ConflictRow({
   );
 }
 
-// Each side of the session by its device's name: the runner's (the
-// session's local side, the original) and the copy's.
 type ConflictNames = { runner: string; copy: string };
 
-// The conflict chip itself, a button because there is a list behind
-// it.
 export function MirrorConflictsChipView({
   session,
   tone,
@@ -93,10 +79,7 @@ export function MirrorConflictsChipView({
   tone: StatusTone;
   label: string;
   names: ConflictNames;
-  // The root the paths reveal under in this machine's Finder: the
-  // original's on the device running the session, the copy's on the
-  // copy's device. Absent on any other machine, where the rows are
-  // text.
+  // Absent on a machine holding neither side, where the rows are text.
   revealUnder?: string;
 }) {
   const { revealInFolder } = useOutside();
@@ -122,8 +105,7 @@ export function MirrorConflictsChipView({
         }
       />
       <DropdownMenuContent align="start" className="max-w-sm min-w-64">
-        {/* The label is a group part: Base UI throws when it renders
-            outside a group, which took the whole view down. */}
+        {/* Base UI throws when the label renders outside a group. */}
         <DropdownMenuGroup>
           <DropdownMenuLabel>
             {canReveal ? "Held still (click to reveal)" : "Held still"}

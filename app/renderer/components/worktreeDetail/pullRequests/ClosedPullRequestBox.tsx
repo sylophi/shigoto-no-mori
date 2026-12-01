@@ -17,15 +17,8 @@ import {
   type StackRunOptions,
 } from "@shigomori/ui/views/worktreeDetail/pullRequests/ClosedPullRequestBoxView.tsx";
 
-// The cleanup after a PR closed: this worktree goes, or, for a stack
-// with landed layers, all of their worktrees together, on every device
-// holding one (each device's host runs `sm rm --stack`, which removes
-// its merged layers as one). One button, and a menu beside it to reach
-// the whole stack only when that would take more than this worktree,
-// since otherwise the two would be the same removal. A failed stack
-// removal offers its way on beside deleting this worktree alone. A
-// device that can't be asked (asleep, or not granting this one) keeps
-// its worktrees, and the box says so.
+// The stack menu shows only when it would take more than this worktree,
+// since otherwise the two would be the same removal.
 export function ClosedPullRequestBox({
   worktree,
   stack,
@@ -47,14 +40,11 @@ export function ClosedPullRequestBox({
   const [chosenReach, setReach] = useState<DeleteReach>("one");
   const cleanup = useStackCleanup(worktree, stack);
   const count = cleanup?.count ?? 0;
-  // The stack only while there is one to take: a stack that shrank to
-  // this worktree has no menu left to choose it back from.
+  // A stack that shrank to this worktree has no menu left to choose it back.
   const reach = count > 1 ? chosenReach : "one";
 
-  // A failure shows here while the page is still this worktree's, and
-  // as a toast once the removal took the page's own worktree with it.
-  // The page's own worktree needn't be among the removed: a closed
-  // (unmerged) top over landed layers stays, and so does the page.
+  // A failure shows here while the page is still this worktree's, and as a
+  // toast once the removal took it. A closed top over landed layers stays.
   const runStack = (opts: StackRunOptions = {}) => {
     if (!cleanup) return;
     setStackError(null);

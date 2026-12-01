@@ -18,9 +18,6 @@ import {
 
 type Scope = { projectId: string; worktreeId: string };
 
-// The commit menu's history moves. Each answers with the worktree it
-// changed (for a cherry-pick, the one the commit landed on), which the
-// working-tree refresh writes back.
 export function useRevertCommit() {
   return useWorkingTreeMutation<Scope & { hash: string }, Worktree>(
     (api, input) => api.worktrees.revertCommit(input),
@@ -64,8 +61,6 @@ export function useSquashCommit() {
   );
 }
 
-// The stashes made on the worktree's branch: the host's view, read
-// again as the project's git moves.
 export function useWorktreeStashes(worktree: Worktree | undefined) {
   return useTreeView<readonly StashEntry[]>(
     "watchStashes",
@@ -77,8 +72,6 @@ export function useWorktreeStashes(worktree: Worktree | undefined) {
 }
 
 export function useStashChanges() {
-  // Stash and apply move the working tree and the list, which the
-  // working tree's refresh reads with it.
   return useWorkingTreeMutation<Scope & { message?: string }, Worktree>(
     (api, input) => api.worktrees.stashChanges(input),
     (worktree) => worktree,
@@ -121,8 +114,6 @@ export function useRestoreStash() {
   });
 }
 
-// The operation the worktree is stopped in, and how many files still
-// conflict: the host's view, read again as the tree moves.
 export function useWorktreeOperation(worktree: Worktree) {
   return useTreeView<GitOperationState>(
     "watchOperation",
@@ -158,9 +149,7 @@ export function useAbortOperation() {
   );
 }
 
-// How the worktree's branch and `ref` stand, for the merge and hard
-// reset dialogs. A ref that names nothing is the dialog's to say, not a
-// toast's.
+// A ref that names nothing is the dialog's to say, not a toast's.
 export function useMergePreview(
   worktree: Worktree,
   ref: string,
@@ -193,9 +182,8 @@ export function useMergePreview(
   });
 }
 
-// The dialog says a failure in place, so no toast. A failure can leave
-// the branch moved too (a squash whose commit a hook refused), so the
-// worktree is read again either way.
+// A failure can leave the branch moved too (a squash whose commit a hook
+// refused), so the worktree is read again either way.
 export function useMergeBranch() {
   const { api } = useHostScope();
   const writeBack = useWorkingTreeWriteBack();
@@ -212,7 +200,6 @@ export function useMergeBranch() {
   });
 }
 
-// The reset dialog says a failure in place, so no toast.
 export function useResetHard() {
   const { api } = useHostScope();
   const writeBack = useWorkingTreeWriteBack();
@@ -227,8 +214,7 @@ export function useResetHard() {
   });
 }
 
-// A hard reset undone: the branch back where it was, refused once it
-// has moved on from `at`, and the uncommitted files it threw away.
+// Refused once the branch has moved on from `at`.
 export function useUndoResetHard() {
   return useWorkingTreeMutation<
     Scope & { previousHead: string; at: string; snapshot: string | null },

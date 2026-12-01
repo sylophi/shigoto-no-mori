@@ -16,9 +16,6 @@ import { useKeymap } from "@/hooks/ui/useKeymap";
 import { useHasLocalHost } from "@/lib/localHost";
 import type { PalettePage } from "@shigomori/ui/views/palette/paletteEntries.ts";
 
-// The pages the palette can open: the sidebar footer's (Live, the
-// project grid, a hostless client's Devices), and Settings' list (the
-// account, its sections, Tidy), as this window offers them.
 export function usePalettePages(): PalettePage[] {
   const hasLocalHost = useHasLocalHost();
   const navigate = useNavigate();
@@ -32,8 +29,7 @@ export function usePalettePages(): PalettePage[] {
       icon: Radio,
       open: () => void navigate({ to: "/live" }),
     },
-    // A hostless client's account page is its home, the footer's
-    // Devices.
+    // A hostless client's account page is its home.
     {
       key: "page:account",
       label: hasLocalHost ? ACCOUNT_SECTION.label : "Devices",
@@ -58,7 +54,6 @@ export function usePalettePages(): PalettePage[] {
       },
     );
   }
-  // Settings itself, on the section it was left on.
   pages.push({
     key: "page:settings",
     label: "Settings",

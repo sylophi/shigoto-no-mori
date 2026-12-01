@@ -7,13 +7,8 @@ import {
 } from "../../primitives/popover.tsx";
 import { SCRIPT_ENV_DOCS } from "@shigomori/contracts/scriptEnv";
 
-// The SHIGOMORI_* variables every user-written command runs with
-// (setup, teardown, `sm run`, custom tools), a click away from the
-// heading of each section that takes one (SectionIntro's action)
-// rather than spelled out on the page. A plain button, not a chip with
-// a chevron, since it shows a reference and picks nothing. Copying a
-// row copies it as a quoted shell reference, since every one of those
-// fields is a shell command and the values are paths and free text.
+// A row copies as a quoted shell reference: every field that takes one is
+// a shell command, and the values are paths and free text.
 export function ScriptEnvPopoverView() {
   return (
     <Popover>

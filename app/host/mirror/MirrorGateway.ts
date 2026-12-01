@@ -1,25 +1,3 @@
-// The loopback gateway this device's `file-sync daemon` reaches peers
-// through (file-sync/engine.go, "Gateway protocol handler"). One listener for
-// the app's life. Every accepted socket is one mirror stream. The
-// daemon writes a JSON preface line naming the peer device and the
-// worktree there, the gateway opens the peer's `file-sync serve` on a
-// byte channel of the direct session (mirror:openStream), answers
-// "ok" (or "error <why>"), and from then on the socket is bridged onto
-// that channel exactly like a port forward (host/portForward/
-// bridge.ts). Nothing here knows Mutagen's protocol: the preface is
-// the only line the gateway reads.
-//
-// Loopback keeps the listener off the network but not away from other
-// accounts on this machine, which could find the port and drive mirror
-// streams against peer devices. So the preface carries a token minted
-// at bind and handed to the daemon through its environment, never
-// argv, which every account can read from `ps`.
-//
-// A live mirror's stream has the peer write into this device, which it
-// may only while this device's switches let it (mirrorHereBlocker): one
-// is refused while they don't, and those open close when one turns
-// off. The daemon asks again every 15 s, so the mirror goes on once
-// they are back on. A move's files step is the move's to allow.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -59,12 +37,9 @@ import {
 import { log } from "@shared/log";
 import { MirrorLedger } from "./MirrorLedger";
 
-// file-sync/engine.go reads this exact name.
+// Passed via env (not argv, which ps exposes). Read by file-sync/engine.go.
 export const MIRROR_GATEWAY_TOKEN_ENV = "SM_MIRROR_GATEWAY_TOKEN";
 
-// The preface (file-sync/engine.go mirrorPreface), reduced to the
-// fields the gateway acts on. A token that is not a string is checked
-// as an empty one, so it is refused as a bad token.
 const PrefaceSchema = Schema.fromJsonString(
   Schema.Struct({
     token: Schema.optional(
@@ -73,10 +48,6 @@ const PrefaceSchema = Schema.fromJsonString(
     deviceId: Schema.NonEmptyString,
     projectId: Schema.NonEmptyString,
     worktreeId: WorktreeIdSchema,
-    // This device's own worktree for the session, when the daemon named
-    // it (see engine.go mirrorParamLocalWorktreeID). Passed on so the
-    // peer's serving list can name the local copy. One that is not a
-    // worktree id is left out, not refused.
     localWorktreeId: Schema.optional(
       WorktreeIdSchema.pipe(Schema.catchDecoding(() => Effect.succeedNone)),
     ),
@@ -85,8 +56,6 @@ const PrefaceSchema = Schema.fromJsonString(
 const decodePreface = Schema.decodeUnknownResult(PrefaceSchema);
 type Preface = typeof PrefaceSchema.Type;
 
-// What keeps this device's switches from letting a peer mirror into it,
-// as they stand.
 export const ownMirrorHereBlocker = Effect.gen(function* () {
   const account = yield* (yield* HostAccount.HostAccount).current;
   return mirrorHereBlocker(
@@ -98,23 +67,13 @@ export const ownMirrorHereBlocker = Effect.gen(function* () {
   );
 });
 
-// A preface is a short JSON line. Anything longer is not our daemon.
 const PREFACE_LIMIT_BYTES = 8 * 1024;
-// The daemon's own connect timeout is 30s (file-sync/engine.go), so a
-// preface that has not arrived well before that is a dead dial.
+// Shorter than the daemon's 30s connect timeout.
 const PREFACE_TIMEOUT_MS = 10_000;
-// Sanity bound, not a quota: one stream per mirror session, and a
-// runaway loop should not exhaust the per-connection channel budget
-// it shares with the port forwards to the same device, so it takes
-// what the forwards leave.
+// Leaves room for port forwards within the per-link channel budget.
 const MAX_STREAMS = MAX_CHANNELS_PER_LINK - MAX_CONNS_PER_DEVICE;
-// A bind that fails (a loopback oddity) is tried again this often
-// rather than given up on: the daemon waits on its own restart ladder
-// and picks the address up once bound.
 const BIND_RETRY = "30 seconds";
 
-// Reads bytes until the first newline. Whatever follows it belongs to
-// the stream and is handed back untouched.
 function readPreface(
   socket: Socket,
 ): Promise<{ line: string; carried: Buffer }> {
@@ -161,7 +120,6 @@ function readPreface(
   });
 }
 
-// Where the daemon dials and the token it presents, for one bind.
 export type MirrorGatewayAddress = {
   readonly address: string;
   readonly token: string;
@@ -170,8 +128,6 @@ export type MirrorGatewayAddress = {
 export class MirrorGateway extends Context.Service<
   MirrorGateway,
   {
-    // The listener's address and token, none until a bind has
-    // succeeded. The daemon reads it at each spawn.
     readonly listening: Effect.Effect<Option.Option<MirrorGatewayAddress>>;
   }
 >()("sm/host/MirrorGateway") {}
@@ -181,7 +137,6 @@ const make = Effect.gen(function* () {
   const ledger = yield* MirrorLedger;
   const listening = yield* Ref.make(Option.none<MirrorGatewayAddress>());
   const streams = new Set<BridgedConn>();
-  // The live mirrors' among them.
   const mirrors = new Set<BridgedConn>();
   const run = yield* FiberSet.makeRuntimePromise<
     HostAccount.HostAccount | Sharing.Sharing
@@ -201,8 +156,7 @@ const make = Effect.gen(function* () {
   );
 
   const handleConnection = (token: string) => (socket: Socket) => {
-    // 'close' always follows 'error'. The listener must exist or the
-    // error is an uncaught throw.
+    // Prevent uncaught error before the trailing close.
     socket.on("error", () => {});
     if (streams.size >= MAX_STREAMS) {
       socket.end("error too many mirror streams\n");
@@ -217,14 +171,11 @@ const make = Effect.gen(function* () {
         }
         const preface = decoded.success;
         if (!secretsMatch(preface.token ?? "", token)) {
-          // Nothing legitimate reaches here, so log it.
           log.warn("[mirror] gateway refused a connection with a bad token");
           socket.end("error bad preface\n");
           return;
         }
-        // A move's files step, told to the peer so it counts the stream
-        // as under way (MirrorLedger's transferInto). A live mirror's is
-        // not.
+        // One-shot transfer streams bypass live-mirror switch checks.
         const transfer = ledger.transferInto(
           preface.deviceId,
           preface.worktreeId,
@@ -248,7 +199,6 @@ const make = Effect.gen(function* () {
     );
   };
 
-  // The socket bridged onto a stream the peer opens for it.
   const bridge = (
     socket: Socket,
     preface: Preface,
@@ -271,17 +221,12 @@ const make = Effect.gen(function* () {
           }),
         ),
       carried,
-      // The bridge resumes the socket itself once the far end is
-      // open. The answer line goes out just before.
       onOpened: () => {
         socket.write("ok\n");
       },
       onOpenFailed: (error) => {
-        // The peer turning this device away or out of reach is a
-        // mirror paused or waiting, which the engine asks again
-        // about every 15 s for as long as it lasts, or a move's
-        // files step failing, which the move reports itself: no
-        // news.
+        // Expected peer refusals and offline retries repeat every 15s, so skip
+        // warning logs.
         if (
           !isPeerRefusal(error) &&
           !isModuleOutdatedError(error) &&
@@ -302,12 +247,8 @@ const make = Effect.gen(function* () {
     return conn;
   };
 
-  // The loopback listener on an ephemeral port, held until the layer
-  // closes. Acquired whole, so a close while it binds waits for the
-  // bind and then releases it.
   const bind = Effect.acquireRelease(
     Effect.tryPromise(async () => {
-      // Minted per bind, so a token cannot outlive the listener it opened.
       const token = mintHexId();
       const listener = createServer(
         { allowHalfOpen: true },
@@ -334,9 +275,8 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  // The first bind is part of the layer's start, so the daemon above
-  // it spawns with an address; a failed one is retried in the layer's
-  // scope, which ends the retry and any bind it has under way.
+  // The first bind is part of the layer's start, so the daemon spawns with an
+  // address.
   if (Exit.isFailure(yield* Effect.exit(bind))) {
     yield* bind.pipe(
       Effect.retry(Schedule.spaced(BIND_RETRY)),

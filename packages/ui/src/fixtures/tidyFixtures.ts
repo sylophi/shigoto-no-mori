@@ -1,8 +1,5 @@
-// What a Tidy pass learns about a worktree: its commits against the
-// primary branch and its size on disk. The fake host has no hygiene
-// channel, so these are for a picture of the page (../scenes): a branch
-// whose pull request merged reads as merged, the rest as work still
-// going, and each worktree weighs a little more than the one before.
+// The fake host has no hygiene channel, so these are for a picture of the page
+// (../scenes).
 import type {
   Worktree,
   WorktreeDiskUsage,

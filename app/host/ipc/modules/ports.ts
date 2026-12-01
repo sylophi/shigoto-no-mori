@@ -21,8 +21,7 @@ export const portsViews: ViewHandlers<
   typeof portsContract,
   Views.Services | Ports.Ports
 > = {
-  // A server coming up on a port says nothing to the host, so the
-  // probes run again every few seconds.
+  // Poll every 5s because listening servers emit no host event.
   watch: (worktree) =>
     Views.view(
       `ports:watch:${worktree.projectId}:${worktree.worktreeId}`,

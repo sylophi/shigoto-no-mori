@@ -1,7 +1,3 @@
-// What a new pull request's description takes as an attachment: an
-// image or a video of a type gh uploads, within the size GitHub takes
-// for its kind. The dialog checks a file by it before staging, and the
-// host every staged chunk and every link it fetches.
 import {
   ATTACHMENT_IMAGE_EXTENSIONS,
   ATTACHMENT_VIDEO_EXTENSIONS,
@@ -9,13 +5,10 @@ import {
   MAX_ATTACHMENT_VIDEO_BYTES,
 } from "./schemas/pullRequest.ts";
 
-// How the description refers to an attachment by its name, which is how
-// gh's --attach finds where an uploaded file goes, and the host points
-// at the staged copy.
+// gh's --attach finds where an uploaded file goes by this reference.
 export const attachmentReference = (name: string) => `./${name}`;
 
-// The extension a type is named by, which is what gh goes by, or "" for
-// one gh won't upload.
+// "" for a type gh won't upload.
 export function attachmentExtension(type: string): string {
   if (Object.hasOwn(ATTACHMENT_IMAGE_EXTENSIONS, type)) {
     return ATTACHMENT_IMAGE_EXTENSIONS[type] ?? "";
@@ -26,8 +19,6 @@ export function attachmentExtension(type: string): string {
   return "";
 }
 
-// The type a staged name stands for, by its extension (the dialog and
-// the host name a file by its type's), or "" for one gh won't upload.
 export function attachmentTypeOfName(name: string): string {
   const dot = name.lastIndexOf(".");
   if (dot === -1) return "";
@@ -41,8 +32,7 @@ export function attachmentTypeOfName(name: string): string {
   );
 }
 
-// Why a file can't be attached, or null when it can. With no size yet
-// (a link whose body hasn't come), only its type is checked.
+// With no size yet (a link whose body hasn't come), only its type is checked.
 export function attachmentRefusal(file: {
   name: string;
   type: string;

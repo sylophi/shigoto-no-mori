@@ -1,11 +1,5 @@
-// The command line tool on PATH, through this OS's placement
-// (placement.ts).
-//
-// Install and uninstall are user actions in Settings (the cli IPC
-// module); the app never installs on its own. The only launch-time
-// behavior is repairCli: silently putting back an install the user
-// already made when its target moved, so it keeps working across app
-// updates and relocations.
+// The app never installs on its own. At launch it only repairs an install the
+// user already made whose target moved.
 import { byFamily } from "@shigomori/engine/platform";
 import { cliBinaryOf } from "./binary";
 import { callFailureOf } from "@shigomori/contracts/errors";
@@ -19,8 +13,6 @@ import type { Facts } from "./placement";
 
 const placement = () => byFamily({ posix: links, windows: launchers });
 
-// The install's state, and the install, for the handlers. A refusal
-// crosses the wire in its own words.
 export const cliStatus = Effect.flatMap(HostFacts.HostFacts, (facts) =>
   Effect.tryPromise({
     try: () => placement().status(facts),
@@ -35,18 +27,13 @@ export const installCli = (force: boolean) =>
     }),
   );
 
-// The whole teardown, shared by the Settings uninstall action and
-// "Nuke everything": shell hooks first, while the binary is still
-// reachable, then the command. A hook failure must not strand the
-// command, so its removal always runs. The failure then surfaces
-// afterwards rather than being swallowed: a hook left behind is inert
-// (its guard line no-ops once the command is gone), yet the user should
-// hear it stayed.
+// Hooks first, while the binary is still reachable. A hook failure must not
+// strand the command, so its removal always runs and the failure surfaces
+// after.
 export const uninstallCliEverything = Effect.gen(function* () {
   const facts = yield* HostFacts.HostFacts;
-  // No binary means the hook-removal spawn can't run. The guarded hook
-  // line is inert without the command anyway, so skipping is not a
-  // failure worth reporting.
+  // The guarded hook line is inert without the command, so skipping isn't a
+  // failure.
   const hooks =
     cliBinaryOf(facts) === null
       ? Exit.void

@@ -1,70 +1,44 @@
 pre-commit:
-  # Formatting runs alone first: it rewrites staged files, which every
-  # check below reads. stage_fixed re-stages what oxfmt changed, and
-  # lefthook holds back the unstaged hunks of a partly staged file
-  # while it does.
   piped: true
   jobs:
     - name: format
       run: node_modules/.bin/oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
-    # Every job that runs tests starts without the repository git hands
-    # a hook (GIT_DIR, GIT_INDEX_FILE, GIT_WORK_TREE): a test's git that
-    # inherited them would run against this repository. The runners
-    # scrub every GIT_* as well (test/gitIsolation.ts), so a runner added
-    # here without that is still covered.
+    # Unset git hook env vars so test git calls cannot target this repository.
     - name: checks
       group:
         parallel: true
         jobs:
           - name: typecheck
             run: pnpm run typecheck
-          # Unused files, exports and dependencies across every workspace,
-          # which CI checks too: about two seconds for the whole repo, run
-          # alongside the typecheck, so here rather than at the push.
           - name: knip
             run: pnpm run check:knip
           - name: lint
             run: node_modules/.bin/oxlint --no-error-on-unmatched-pattern {staged_files}
-          # format and lint only see staged files, so a change to the
-          # tools' config (or their versions, pinned in the root
-          # package.json and oxlint's in the catalog) reruns them over the
-          # whole repo.
           - name: lint-all
             glob: "{.oxlintrc.json,lint/**,package.json,pnpm-workspace.yaml}"
             run: node_modules/.bin/oxlint
-          # The functions the React Compiler skips, held to the list
-          # (app/scripts/react-compiler-check.mts). A change to the
-          # check or its list checks every file.
           - name: react-compiler
             glob: "{app/renderer/**,packages/ui/src/**,app/scripts/react-compiler-*}"
             run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON app/scripts/react-compiler-check.mts {staged_files}
           - name: format-all
             glob: "{.oxfmtrc.json,packages/ui/src/styles/index.css,package.json}"
             run: pnpm run format:check
-          # The proofs (app/test/README.md), whole, for a change to what
-          # they run: the host, the shell, the shared code, the engine,
-          # the terminal, the contracts and the Go helpers. Not on
-          # Windows: beside the other suites there they take minutes
-          # longer than alone and come out unreliable.
           - name: proofs
+            # Skipped on Windows because running proofs alongside the other suites is slow and flaky there.
             skip:
               - run: test "$OS" = Windows_NT
             glob: "{app/host/**,app/main/**,app/shared/**,app/test/**,app/vitest.config.ts,packages/engine/**,packages/cli/**,packages/contracts/**,file-sync/**,nativefs/**,test/**,pnpm-lock.yaml}"
             run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm -C app test
-          # The contracts' golden fixtures (packages/contracts/README.md).
           - name: contracts
             glob: "packages/contracts/**"
             run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm run check:contracts
-          # The engine's tests (packages/engine/README.md).
           - name: engine
             glob: "{packages/engine/**,packages/contracts/**,nativefs/**,test/**}"
             run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm run check:engine
-          # The terminal binary, built as it ships (packages/cli/README.md).
           - name: cli
             glob: "{packages/cli/**,packages/engine/src/**,packages/engine/test/lib/**,packages/contracts/**,nativefs/**,test/**}"
             run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm run check:cli
-          # The Go modules, vetted and tested (test/goChecks.mts).
           - name: go
             glob: "{file-sync/**,nativefs/**,cli-launcher/**,test/**}"
             run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm run check:go

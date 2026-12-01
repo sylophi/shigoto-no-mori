@@ -1,8 +1,5 @@
-// A window whose host can't start because the import of a 2.x data dir
-// is stuck (the shell parks the host, main/electron/migration.ts):
-// the app mounts only once its host is up, so the window shows the
-// migration's page alone, over its link to its shell. Once a Retry gets
-// the import past stuck, the window boots again, its host up.
+// The app mounts only once its host is up, so a window whose 2.x import is
+// stuck shows the migration page alone. A Retry past stuck boots it again.
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { migrationContract } from "@shigomori/contracts/modules/migration";
@@ -16,8 +13,6 @@ const stuck = (
   progress: MigrationProgress | null,
 ): progress is MigrationProgress => progress?.import?.state === "stuck";
 
-// Settles with the shell's migration once its import reads stuck: as the
-// window asks, or as the shell next tells it.
 export function stuckImport(api: ClientApi): Promise<MigrationProgress> {
   return new Promise((resolve) => {
     const settle = (progress: MigrationProgress | null) => {

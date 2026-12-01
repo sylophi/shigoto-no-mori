@@ -1,7 +1,3 @@
-// What main.log says as the shell starts its host again (main/
-// hostProcess.ts): why, the spans the host had open at its last beat,
-// and the last it finished, from the tail of host-trace.log
-// (host/process/host.ts). A hang names its call there.
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 import type { HostBeat } from "@shared/hostBeat";
@@ -18,14 +14,12 @@ const decodeLine = Schema.decodeUnknownOption(
 
 const two = (n: number) => String(n).padStart(2, "0");
 
-// An ISO time as main.log writes its own, local and to the millisecond.
 function clockTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "?";
   return `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}.${String(date.getMilliseconds()).padStart(3, "0")}`;
 }
 
-// The last spans the host finished, oldest first, one line each.
 export async function lastEndedSpans(logsPath: string): Promise<string[]> {
   let text: string;
   try {
@@ -43,7 +37,6 @@ export async function lastEndedSpans(logsPath: string): Promise<string[]> {
     return [];
   }
   const spans: string[] = [];
-  // The first line may be cut by the tail, and fails to parse.
   for (const line of text.split("\n").toReversed()) {
     if (spans.length === ENDED) break;
     const decoded = decodeLine(line);
@@ -60,8 +53,6 @@ export async function lastEndedSpans(logsPath: string): Promise<string[]> {
   return spans.toReversed();
 }
 
-// The lines after the reason's: what the host was in at its last beat
-// (when it had one), and what it last finished.
 export function restartDetail(input: {
   readonly beat: { readonly at: number; readonly beat: HostBeat } | null;
   readonly now: number;

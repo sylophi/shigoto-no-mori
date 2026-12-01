@@ -1,17 +1,9 @@
-// No `title` attribute on a DOM element and no SVG `<title>`. The
-// browser's tooltip ignores the theme, waits its own delay, and can't be
-// styled. The app's is SimpleTooltip (primitives/tooltip.tsx). A component's own
-// `title` prop (a dialog's heading) is its business: the rule sees
-// elements whose name is lowercase (`<span>`) or dotted
-// (`<Combobox.Trigger>`, a library's primitive passing props to the
-// DOM). The shared wrappers that pass props through (Button, IconButton,
-// Chip) leave `title` out of their prop types instead.
 import type { Node, Rule } from "../types.mts";
 
 type JsxName = Node<"JSXOpeningElement">["name"];
 
-// Whether `title` on this element reaches the DOM: a lowercase tag, or
-// a library primitive reached through a namespace.
+// Lowercase tags and namespaced primitives pass title to the DOM. Custom
+// components may have their own title prop.
 function isDomElement(name: JsxName): boolean {
   if (name.type === "JSXIdentifier") return /^[a-z]/.test(name.name);
   return name.type === "JSXMemberExpression";

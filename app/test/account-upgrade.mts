@@ -1,8 +1,4 @@
-// A host signed in on a build before Colibrii reads, on its first start
-// after the upgrade, as waiting to be signed in again rather than signed
-// out, so the mirror sweep keeps its mirrors (host/process/handlers.ts,
-// noteDeviceAccount). The documents are what that build wrote to
-// account.json.
+// The documents are what a build before Colibrii wrote to account.json.
 import { describe, expect, it } from "vitest";
 import {
   type AccountShell,
@@ -30,8 +26,6 @@ const OLDER = {
   acceptsCommands: true,
 };
 
-// The account calls over that store, on a device that enrolls and signs
-// out without a service.
 const handlersOver = (store: ReturnType<typeof storeOf>) =>
   makeAccountHandlers({
     config: () => ({

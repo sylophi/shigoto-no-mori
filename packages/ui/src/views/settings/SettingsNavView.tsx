@@ -1,6 +1,3 @@
-// The Settings page's navigation, drawn (SettingsSidebarNav.tsx and
-// SettingsSectionChips.tsx bind it): the sidebar's list and the phone
-// layout's chip row.
 import type { ReactNode } from "react";
 import { ChipButton } from "../../primitives/chip-button.tsx";
 import { SectionHeading } from "../../primitives/section-heading.tsx";
@@ -11,33 +8,12 @@ import type {
   SettingsSectionLists,
 } from "./settingsSections.ts";
 
-// A row leading to a page beside Settings (the account, Tidy).
 export type SettingsPageRow = {
   section: SettingsSection;
   active: boolean;
   onSelect: () => void;
 };
 
-// The Settings page's navigation, drawn in the app sidebar in place of
-// the project tree while Settings or one of its pages is open
-// (SidebarTakeover, which also draws the Back row above it). On a
-// desktop the account leads, on a row of its own, then two labelled
-// groups: "Client" holds what this window shows and nothing else ever
-// sees, and "Host" what each machine stores (its device, worktree and
-// integration settings) and what spans its projects (Tidy). Every host
-// page picks its machine with the device tab bar in its header, one
-// pick for them all (settingsNav), so the list never grows with the
-// account. The split is the page's whole point, so the list shows it
-// rather than a panel explaining it. The sections come from
-// settingsSections, which the phone layout's chip row draws too.
-//
-// The account and Tidy are pages of their own (the account's sign-in
-// and device registry, Tidy's removals) rather than forms, so they
-// keep their routes and share this list (SettingsPages). Stepping
-// between them and Settings replaces the entry rather than pushing
-// one, so one step back still leaves Settings, whichever of them it
-// lands on. A hostless client offers neither: its account page is its
-// home, and it has no forest of its own to tidy.
 export function SettingsSidebarNavView({
   sections,
   activeId,
@@ -47,12 +23,9 @@ export function SettingsSidebarNavView({
   tidy,
 }: {
   sections: SettingsSectionLists;
-  // The section showing, null while a page beside Settings is open.
   activeId: string | null;
-  // The panel a section's row shows.
   controls: (id: string) => string | undefined;
   onSelect: (id: string) => void;
-  // The pages beside Settings, a desktop's only.
   account: SettingsPageRow | null;
   tidy: SettingsPageRow | null;
 }) {
@@ -83,9 +56,6 @@ export function SettingsSidebarNavView({
   );
 }
 
-// The same sections as one row of chips under the page header, for the
-// phone layout, where no sidebar holds the list, scrolling sideways
-// past the edge.
 export function SettingsSectionChipsView({
   sections,
   activeId,
@@ -125,11 +95,6 @@ export function SettingsSectionChipsView({
   );
 }
 
-// A section's icon and its name, the same in a sidebar row and in a
-// phone chip. The General section, while a device holds a staged
-// update, trails the sidebar Settings dot's own mark, so the dot that
-// brought the visitor here points at the row it meant (and the tab bar
-// there at the device).
 function SectionLabelView({ section }: { section: SettingsSection }) {
   const Icon = section.icon;
   return (
@@ -141,9 +106,6 @@ function SectionLabelView({ section }: { section: SettingsSection }) {
   );
 }
 
-// A labelled group of rows: the eyebrow is the scope, the page's own
-// section heading at the sidebar's size so it reads as structure
-// rather than as another row.
 function NavGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
@@ -155,8 +117,6 @@ function NavGroup({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// One row, with the sidebar rows' selection fill, so the list reads as
-// the sidebar's rather than a foreign widget dropped in.
 function NavRow({
   section,
   active,
@@ -165,8 +125,6 @@ function NavRow({
 }: {
   section: SettingsSection;
   active: boolean;
-  // The settings panel the row shows. Tidy's and the account's rows
-  // lead to pages.
   controls?: string;
   onSelect: () => void;
 }) {

@@ -13,21 +13,14 @@ import { scriptEventNotifier } from "../scriptRun";
 import type { HostServices } from "@host/process/services";
 import * as Effect from "effect/Effect";
 
-// A call on the engine's Scripts, which keeps each project's
-// arrangement of them.
 const withScripts = <A, E, R>(
   call: (scripts: EngineScripts.Scripts["Service"]) => Effect.Effect<A, E, R>,
 ) => Effect.flatMap(EngineScripts.Scripts, call);
 
 export const packageScriptsHandlers = {
-  // The worktree's scripts in file order (an object keeps that order),
-  // grouped by the file they come from, the manager the lockfile
-  // selects, and each script's use stats. Null when there is no
-  // package.json, justfile or Makefile, or none of them reads.
   list: ({ projectId, worktreeId }) =>
     Effect.gen(function* () {
       const located = yield* findProjectAndWorktree(projectId, worktreeId);
-      // Missing and unparseable read the same: no scripts to offer.
       const doc = yield* withScripts((scripts) =>
         scripts.list({
           projectId: located.project.id,
@@ -46,9 +39,6 @@ export const packageScriptsHandlers = {
         packageManager: doc.packageManager,
         groups: groupByFile(doc.scripts),
         usage: doc.usage,
-        // The scripts put on the launch row by hand, which the row limits
-        // itself to under the "manual" sort. Project-wide like the order,
-        // so it can name scripts a given worktree lacks.
         launchRow: yield* withScripts((scripts) =>
           scripts.launchRow(located.project.id),
         ),
@@ -65,8 +55,6 @@ export const packageScriptsHandlers = {
       return mode === "manual" && !knowsManual ? "manifest" : mode;
     }),
 
-  // "frequent" is the implicit default: switching back to it deletes
-  // the stored entry instead of writing it.
   setSort: ({ projectId, mode }) =>
     Effect.flatMap(findProject(projectId), (project) =>
       withScripts((scripts) => scripts.setSort(project.id, mode)),
@@ -79,17 +67,11 @@ export const packageScriptsHandlers = {
       ),
     ),
 
-  // `arranged` is one worktree's scripts in their new order, merged
-  // against the stored order rather than by the client against its
-  // cached copy, which another window may have written past.
   setOrder: ({ projectId, arranged }) =>
     Effect.flatMap(findProject(projectId), (project) =>
       withScripts((scripts) => scripts.arrange(project.id, arranged)),
     ).pipe(Effect.asVoid),
 
-  // One script on or off the row, applied against the stored row rather
-  // than as a whole list from the client, so two windows picking
-  // different scripts both land.
   setLaunchRow: ({ projectId, scriptName, onRow }) =>
     Effect.flatMap(findProject(projectId), (project) =>
       withScripts((scripts) =>
@@ -116,7 +98,8 @@ export const packageScriptsHandlers = {
 function groupByFile(
   scripts: PackageScriptsDoc["scripts"],
 ): ReadonlyArray<ScriptGroup> {
-  // Maps, not object keys, so a script named "__proto__" is a script.
+  // Use Map instead of plain objects so a script named "__proto__" works
+  // safely.
   const groups = new Map<string, Map<string, string>>();
   for (const script of scripts) {
     const labels = groups.get(script.file) ?? new Map<string, string>();

@@ -1,10 +1,5 @@
-// Everything of a flavor's on the machine, outside its bundle: the
-// files and folders it makes, each of them its own (the flavor's names
-// key every one). A nuke removes them, and what it keeps in places
-// other flavors share goes with the host's half (the shell hook block,
-// the agent hooks, the login item, the device on the hub). So nothing
-// of one build is another's, and nothing of a nuked build stays (the
-// terminal's `nuke`, commands/nuke.ts).
+// Everything of a flavor's on the machine outside its bundle. The flavor's
+// names key every path, so nothing of one build is another's.
 import { readdirSync, rmdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { errorMessageOf } from "@shigomori/contracts/errors";
@@ -13,21 +8,13 @@ import { byPlatform } from "./platform.ts";
 
 export type FootprintPlace = {
   readonly home: string;
-  // XDG_CONFIG_HOME, or ~/.config.
   readonly configHome: string;
-  // XDG_DATA_HOME and XDG_STATE_HOME (Paths), where Linux keeps the
-  // app's own folders.
   readonly dataHome: string;
   readonly stateHome: string;
-  // APPDATA (Paths), where Windows keeps them.
   readonly appData: string;
-  // Where the terminal command is linked (XDG_BIN_HOME, or ~/.local/bin).
   readonly binHome: string;
 };
 
-// The app's own folders outside the data dir: its userData (the
-// single-instance lock, the hub credential, the Clerk tokens) and its
-// logs, where each OS keeps an app's, and on a Mac its preferences.
 // Electron keeps a Windows app's logs in its userData.
 export const appFolders = (
   flavor: Flavor,
@@ -54,13 +41,11 @@ export const appFolders = (
   });
 };
 
-// The data-folder lock's file (DataDirLock.ts), beside the pointer.
 export const DATA_DIR_LOCK = "data-dir.lock";
 
 export type Footprint = {
-  // Each a file or a folder of this flavor's alone, deleted whole, but
-  // the config folder, which goes once empty: it may hold the owner's
-  // own files beside the pointer and the lock.
+  // Each deleted whole, but the config folder, which goes once empty: it
+  // may hold the owner's own files.
   readonly paths: ReadonlyArray<{
     readonly id:
       | "data"
@@ -107,11 +92,6 @@ export const footprint = (flavor: Flavor, place: FootprintPlace): Footprint => {
   };
 };
 
-// What the terminal's nuke deletes once the app's own is done: the
-// app's own folder (but a kept app's that holds the nuke's marker), its
-// logs and preferences, the data-folder lock, and the config folder
-// once empty, as anything else in it is the owner's. What stayed, with
-// why.
 export const removeLeftovers = (
   flavor: Flavor,
   place: Omit<FootprintPlace, "binHome">,
@@ -140,24 +120,16 @@ export const removeLeftovers = (
   return left;
 };
 
-// The app started to nuke itself with no window (`<binary> nuke`): it
-// takes its things off the machine and exits saying how far it got.
-// The files go on a second start, the way a nuke from Settings
-// finishes at the next one, so the command starts it until it says
+// The files go on a second start, so the command starts it until it says
 // `finished`.
 export const NUKE_SWITCH = "sm-nuke";
 export const NUKE_EXIT = {
-  // The files are gone: nothing is left to do.
   finished: 0,
-  // The same, with something it couldn't delete, said on its output.
   finishedWithLeft: 13,
-  // Files it couldn't delete, said on its output: the marker stays in
-  // the app's own folder, for the next start to finish.
+  // The marker stays in the app's own folder, for the next start to finish.
   marked: 14,
   // The live half ran: start it again to delete the files.
   again: 10,
-  // The same, with something it couldn't take off, said on its output.
   againWithLeft: 11,
-  // Another copy of the app holds the lock: quit it first.
   running: 12,
 } as const;

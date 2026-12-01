@@ -1,13 +1,7 @@
 import type { ITheme } from "@xterm/xterm";
 
-// xterm paints its own canvas-like surface, so it can't pick the app's
-// theme up from CSS the way DOM text does. Resolve the tokens it needs
-// through probe elements instead: `color: var(--token)` computed on a
-// child of the console host yields whatever the active theme (light,
-// dark, doubutsu) assigns, in a form xterm's color parser accepts.
-// Callers re-read on every theme root change (see TerminalView).
-// The eight ANSI base colors. Each also has a --ansi-bright-* twin
-// feeding xterm's bright* key.
+// xterm can't read the theme from CSS, so tokens resolve through probe
+// elements' computed `color`. Callers re-read on every theme root change.
 const ANSI_BASES = [
   "black",
   "red",
@@ -22,10 +16,8 @@ type AnsiBase = (typeof ANSI_BASES)[number];
 
 type ThemeColorKey = Exclude<keyof ITheme, "extendedAnsi">;
 
-// xterm parses hex and rgb() directly and hands anything else to a
-// canvas, which it only accepts when fully opaque, so the computed
-// colors (oklch, and the translucent selection) go through a canvas
-// here and come out as #rrggbb[aa].
+// xterm only accepts canvas-parsed colors when fully opaque, so oklch and the
+// translucent selection go through a canvas into #rrggbb[aa].
 let scratch: CanvasRenderingContext2D | null = null;
 function toHex(color: string, doc: Document): string {
   if (!scratch) {
@@ -50,7 +42,6 @@ export function readTerminalTheme(host: HTMLElement): ITheme {
     ["cursor", "var(--foreground)"],
     ["cursorAccent", "var(--card)"],
     ["selectionBackground", "var(--terminal-selection)"],
-    // The native scrollbars' color (index.css), on xterm's own bar.
     [
       "scrollbarSliderBackground",
       "color-mix(in oklab, var(--foreground) 25%, transparent)",

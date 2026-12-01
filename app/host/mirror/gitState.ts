@@ -1,42 +1,3 @@
-// The git half of a mirrored worktree (PRODUCT.md: "both sides are
-// real git worktrees whose branch, commits, and uncommitted changes
-// agree"). The file-sync engine keeps the working tree identical. This
-// module makes the rest of what `git status` shows agree too. A
-// worktree's git state, for mirroring purposes, is three facts:
-//
-//   - HEAD: the branch it is on (or detached),
-//   - the tip: the commit HEAD resolves to,
-//   - the index: WHAT is staged, as the tree the index would commit.
-//
-// The index is captured as a tree rather than as the index file, since
-// the file is full of machine-specific stat data and lock semantics.
-// When that tree differs from HEAD's (something is staged), it is
-// wrapped in a throwaway commit on refs/shigomori/index/<worktreeId>
-// so the existing bundle transfer can carry it. When nothing is
-// staged, the ref is removed and the tree is HEAD's own.
-//
-// Reads are made cheap because the follower reads on every signal and
-// on a sweep: one rev-parse answers HEAD, the tip, the tip's tree and
-// the git dir together. The index tree is recomputed only when the
-// index file's identity (size, mtime, ctime, inode) moved, from a
-// scratch copy so write-tree never touches the real index (it would
-// echo through every index watcher, this module's included).
-//
-// A worktree in the middle of a git operation (a rebase, a merge, a
-// cherry-pick, a revert, a bisect) has no state worth mirroring: HEAD
-// is detached or the index holds conflicts for a moment the user is
-// still working through, and carrying that to the other side would
-// leave it somewhere the finished operation never goes. Both the read
-// and the apply refuse while one is under way, the read with
-// GitOperationInProgressError and the apply with its refusal, which the
-// follower tells apart from other failures.
-//
-// Applying a state is deliberately narrow and guarded: refs move by
-// compare-and-set against the state the caller last saw, branch
-// collisions refuse with the path that holds the branch, and the
-// working tree is never touched (the engine owns it). read-tree plus
-// an index refresh is what makes the staged view match without
-// rewriting a single file.
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { GitOperationInProgressError } from "@shigomori/contracts/errors";
@@ -60,9 +21,6 @@ import { worktreeIdFromPath } from "@shigomori/engine/worktreeLayout";
 import { untilWatchable } from "@host/lib/watchPath";
 import * as ScratchIndex from "./ScratchIndex";
 
-// A state that can't be read, in the words the other device hears (an
-// operation in progress is GitOperationInProgressError instead, which
-// the follower tells apart).
 class GitStateError extends Schema.TaggedError<GitStateError>()(
   "GitStateError",
   { reason: Schema.String },
@@ -84,21 +42,18 @@ export type GitState = {
   head: GitHead;
   tip: string;
   indexTree: string;
-  // The commit carrying indexTree for transfer, or null when the index
-  // equals HEAD's tree and there is nothing to carry.
+  // Throwaway commit carrying indexTree for bundle transfer, or null when
+  // clean.
   indexCommit: string | null;
 };
 
-// The part of a state that changes hands: head, tip and the staged
-// tree. The carrier commit is transport detail.
 export type GitStateCore = Pick<GitState, "head" | "tip" | "indexTree">;
 
 export function indexRefFor(worktreeId: string): string {
   return `refs/shigomori/index/${worktreeId}`;
 }
 
-// Pinned identity for the carrier commits, so they never depend on
-// the machine's git config.
+// Pinned so carrier commits never depend on the machine's git config.
 const CAPTURE_IDENT: Readonly<Record<string, string>> = {
   GIT_AUTHOR_NAME: "shigomori",
   GIT_AUTHOR_EMAIL: "shigomori@localhost",
@@ -106,9 +61,6 @@ const CAPTURE_IDENT: Readonly<Record<string, string>> = {
   GIT_COMMITTER_EMAIL: "shigomori@localhost",
 };
 
-// HEAD, the tip, the tip's tree and the git dir in one spawn, and the
-// operation under way if any. An unborn HEAD fails the rev-parse, which
-// is the one state this module refuses outright.
 type HeadFacts = {
   head: GitHead;
   tip: string;
@@ -156,13 +108,8 @@ const readHeadFacts = Effect.fnUntraced(function* (worktreePath: string) {
   } satisfies HeadFacts;
 });
 
-// The last index tree computed per worktree, keyed on the index file's
-// identity: the steady state of a mirrored worktree is "unchanged since
-// last look", and that costs one stat. Size and mtime alone can miss a
-// rewrite within the filesystem's timestamp granularity that happens
-// to keep the size (a stage swapped for another of the same length).
-// git writes the index by renaming a fresh file over it, so the inode
-// changes on every write, and ctime catches an in-place touch.
+// Key index cache on size, mtime, ctime, and inode: same-tick same-size
+// rewrites change inode (git atomic rename) or ctime.
 type IndexIdentity = {
   size: number;
   mtimeMs: number;
@@ -181,11 +128,9 @@ function sameIdentity(a: IndexIdentity, b: IndexIdentity): boolean {
 }
 const indexSnapshots = new Map<string, IndexSnapshot>();
 
-// Copies the index to a stable scratch index per worktree in the
-// scratch directory (ScratchIndex.ts), overwritten on every recompute,
-// so no directory is minted and removed per read. One computation at a
-// time per worktree (below), since two copies racing on the same
-// scratch file would hand write-tree a torn index.
+// write-tree runs on a scratch copy so it never touches the real index or
+// echoes to watchers. Callers serialize per worktree to avoid tearing the
+// scratch file.
 const copyIndexToScratch = Effect.fnUntraced(function* (
   worktreePath: string,
   indexPath: string,
@@ -197,9 +142,7 @@ const copyIndexToScratch = Effect.fnUntraced(function* (
     return fs.copyFile(indexPath, copy).pipe(Effect.as(copy));
   };
   return yield* copyInto(yield* scratch.dir).pipe(
-    // Either the source index vanished (nothing to retry) or the
-    // scratch directory did. Mint it again and let a second NotFound
-    // stand.
+    // Scratch dir may have been removed externally. Remint once and retry.
     Effect.catchIf(isNotFound, () => Effect.flatMap(scratch.remint, copyInto)),
   );
 });
@@ -209,8 +152,7 @@ const indexTreeInFlight = new Map<
   Deferred.Deferred<string, GitStateError>
 >();
 
-// The tree the index would commit right now. Concurrent readers of one
-// worktree (the follower and a peer's gitState call) share one run.
+// Coalesce concurrent index reads per worktree.
 const indexTreeOf = (worktreePath: string, gitDir: string, headTree: string) =>
   Effect.suspend(() => {
     const running = indexTreeInFlight.get(worktreePath);
@@ -245,8 +187,7 @@ const computeIndexTree = Effect.fnUntraced(function* (
     ),
   );
   if (identity === null) {
-    // No index yet (a worktree git has not touched since creation):
-    // the index would commit HEAD's tree.
+    // Untouched worktrees have no index file yet and match HEAD's tree.
     indexSnapshots.delete(worktreePath);
     return headTree;
   }
@@ -270,11 +211,8 @@ const computeIndexTree = Effect.fnUntraced(function* (
   return tree;
 });
 
-// The three facts, read-only: nothing is written. HEAD's tree rides
-// along for readGitState, which compares the index tree against it.
-// An operation in progress answers with its name alone: its index may
-// hold conflicts write-tree cannot snapshot, and neither caller wants
-// the facts of a state it is about to refuse.
+// Check operationInProgress before write-tree because conflicted indexes cannot
+// be snapshotted.
 type Peek =
   | { operation: string }
   | (GitStateCore & { headTree: string; operation: null });
@@ -296,16 +234,9 @@ const peekGitState = Effect.fnUntraced(function* (worktreePath: string) {
   } as Peek;
 });
 
-// Worktrees this process knows to carry NO index ref, so the clean
-// path deletes the ref only when one may exist: the first read per
-// worktree (a previous run may have left one) and every clean read
-// after a mint. A mint takes the worktree back out of the set.
+// Worktrees known to have no index ref, avoiding redundant deleteRef spawns.
 const carrierClean = new Set<string>();
 
-// The full state, with the carrier commit for a staged index minted
-// (or an obsolete one removed) so the transfer can name it. Fails with
-// GitOperationInProgressError while an operation is in progress, for
-// the follower reading here and the peer this read is served to alike.
 export const readGitState = Effect.fnUntraced(function* (
   projectPath: string,
   worktreePath: string,
@@ -352,14 +283,9 @@ export const readGitState = Effect.fnUntraced(function* (
   return { ...core, indexCommit: commit } satisfies GitState;
 });
 
-// The branches the mirror made on the copy's device (the one the copy
-// starts on, one a followed switch creates), a line each in a file of
-// the copy's own git dir, which goes with the worktree. Only a landing
-// makes the file, so it also tells a mirror's copy from a worktree made
-// at its folder later. A copy that follows a switch drops
-// the branch it leaves if it is listed: it would otherwise stay behind
-// at an old commit, its name held against the next worktree sent here.
-// A branch that was here before the mirror isn't listed, and stays.
+// Tracks branches created by mirroring in the copy's git dir so switching away
+// can delete them without touching pre-existing branches. Also marks mirror
+// copies.
 const madeBranches = Effect.fnUntraced(function* (worktreePath: string) {
   const fs = yield* FileSystem.FileSystem;
   const file = yield* (yield* Git.Git).gitPath(
@@ -377,7 +303,6 @@ const madeBranches = Effect.fnUntraced(function* (worktreePath: string) {
   };
 });
 
-// A git dir that can't be read is no proof of one.
 export const isMirrorCopy = (worktreePath: string) =>
   madeBranches(worktreePath).pipe(
     Effect.map(({ listed }) => listed !== undefined),
@@ -392,7 +317,6 @@ export const markMirrorMade = Effect.fnUntraced(
   (marking) => Effect.ignore(marking),
 );
 
-// Only while the branch is still at `tip`, where the two agreed it was.
 const dropMirrorMade = Effect.fnUntraced(
   function* (
     projectPath: string,
@@ -409,27 +333,14 @@ const dropMirrorMade = Effect.fnUntraced(
 );
 
 export type ApplyGitStateInput = {
-  // The state the caller last observed here. Anything else means the
-  // worktree moved under the caller, and the apply refuses so the
-  // caller can look again.
   expect: GitStateCore;
   state: GitStateCore;
-  // App-owned refs to drop once the state landed (a landed incoming
-  // branch, a consumed index carrier). Best effort.
   sweep?: readonly string[];
-  // The worktree is a mirror's copy (madeBranches).
   copy?: boolean;
 };
 
-// Moves this worktree's git state to `state`. Returns a refusal rather
-// than throwing for every case that is a fact about the repository
-// (someone changed it, a branch collision, missing objects), so the
-// follower can show the reason and wait. Throws only on git failing
-// to do what it was asked.
-// The landing refs the caller names in `sweep` are carriers the fetch
-// or push created for this apply. They go whatever the outcome, so a
-// refused apply cannot leave one behind to block a later branch nested
-// under its name (refs/shigomori/incoming/feat blocks .../feat/x).
+// Always delete sweep refs even on refusal, otherwise a leftover
+// refs/shigomori/incoming/feat blocks nested refs like .../feat/x.
 export const applyGitState = (
   project: Project,
   worktree: { id: string; path: string },
@@ -498,11 +409,6 @@ const applyGitStateUnswept = Effect.fnUntraced(function* (
         });
       }
     } else {
-      // A branch switch. The branch may exist here already: refuse if
-      // another worktree holds it (git would too, less clearly) or if
-      // it carries commits the incoming tip does not (moving it would
-      // orphan them). Otherwise create it or fast-forward it, then
-      // point HEAD at it.
       const checkouts = yield* git.listWorktrees(project.path);
       const elsewhere = checkouts.find(
         (w) => w.branch === targetRef && w.path !== worktree.path,
@@ -550,8 +456,6 @@ const applyGitStateUnswept = Effect.fnUntraced(function* (
       state.tip,
     ]);
   }
-  // The branch HEAD left was read at the tip the two agreed on
-  // (`expect`), which the original holds.
   if (
     input.copy === true &&
     current.head.kind === "branch" &&
@@ -565,12 +469,9 @@ const applyGitStateUnswept = Effect.fnUntraced(function* (
     );
   }
 
-  // The staged view: the index becomes the incoming tree, then a
-  // refresh re-stats every entry against the (already mirrored) files
-  // so unchanged ones do not read as modified. refresh exits non-zero
-  // when files differ from the index, which is the ordinary dirty case.
-  // A read-tree that can't get the lock leaves the state half applied,
-  // the ref moved already, which the follower heals on its next look.
+  // Refresh re-stats entries against already-mirrored files so unchanged ones
+  // do not show as modified. A lock failure after moving refs heals on the next
+  // pass.
   yield* git.withIndexLock(
     worktree.path,
     git
@@ -580,13 +481,6 @@ const applyGitStateUnswept = Effect.fnUntraced(function* (
   return { applied: true } satisfies MirrorApplyGitStateResult;
 });
 
-// Emits when the worktree's index file is rewritten (a stage, an
-// unstage, a checkout, also git's own refreshes: the consumer compares
-// trees to tell them apart), for as long as it is read. Resolves the git
-// dir once. A worktree whose git dir moves is a removed worktree. The
-// watch's event is a hint: every 10 seconds the index's stamp is read
-// too, and one that moved with no event (a dropped one, a watch that
-// failed and ended) emits as well.
 export const watchIndexFile = (
   worktreePath: string,
 ): Stream.Stream<void, Git.GitError, Git.Git | FileSystem.FileSystem> =>
@@ -595,10 +489,9 @@ export const watchIndexFile = (
       const fs = yield* FileSystem.FileSystem;
       const gitDir = yield* (yield* Git.Git).gitDir(worktreePath);
       const index = join(gitDir, "index");
-      // A git dir whose open hangs would hang the host with it: watched
-      // once it opens promptly (watchPath).
+      // Wait until gitDir opens promptly so a stalled volume cannot hang the
+      // host.
       yield* untilWatchable(gitDir);
-      // Null for a read that failed, which says nothing about a change.
       const stampOf = fs.stat(index).pipe(
         Effect.map(
           (info) =>
@@ -607,18 +500,15 @@ export const watchIndexFile = (
         Effect.catchIf(isNotFound, () => Effect.succeed("-")),
         Effect.orElseSucceed(() => null),
       );
-      // The index's stamp as of the last signal, read as each one fires.
       const seen = yield* Ref.make(yield* stampOf);
-      // From a signal until its stamp is read, so a beat in between
-      // doesn't take the old stamp for a change of its own.
+      // Suppresses poll ticks between an event and its debounced stamp update.
       const firing = yield* Ref.make(false);
       const heard = fs.watch(gitDir).pipe(
         Stream.filter((event) => event.path === "index"),
         Stream.ignore,
       );
-      // A beat waits for the last one's read: one held by a volume that
-      // stalls must not be joined by another each beat, on a thread pool
-      // of four.
+      // Serialized ticks prevent stalled volume stats from flooding the libuv
+      // thread pool.
       const beats = Stream.tick("10 seconds").pipe(
         Stream.drop(1),
         Stream.filterEffect(() =>

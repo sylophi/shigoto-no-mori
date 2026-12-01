@@ -1,10 +1,3 @@
-// The review step the transplant and the mirror both wear: the source
-// card, the destination card (with the pick of a peer and the setup
-// switch), the collision check and the footer band. Each flow's own
-// review composes them around what only it shows. The destination is this machine
-// unless the flow is a transplant to a peer (DestinationScope), so
-// `localProject` and `thisDeviceLabel` name the landing side, whichever
-// machine that is.
 import { type ReactNode, useState } from "react";
 import type { Project, Worktree } from "@shigomori/contracts/schemas";
 import {
@@ -49,24 +42,12 @@ import {
   type LandingTarget,
 } from "@shigomori/ui/views/worktreeDetail/flow/pullSteps.ts";
 
-// Where the pull would refuse at step 2 (host/lib/sync/landing.ts
-// refuseLandingCollision): the landing device already has the branch,
-// checked out in a worktree or merely existing, or a branch in its way, or
-// already has a worktree under the folder name the copy would take. Read
-// under DestinationScope. Both lists are the ordinary cached ones, so the
-// row and the footer asking the same question cost one read between them.
-// The disk half of the folder rule (a stray folder that is no worktree) is
-// the host's alone. With no landing project yet (a flow to a peer before
-// its pick) nothing is read and nothing refuses. The branch asked about is
-// the one the copy lands on (pullLandingBranch).
 function useLocalCollision(
   localProject: Project | undefined,
   worktree: Worktree,
   landing: Landing,
 ): {
-  // The branch the copy lands on.
   landingBranch: string;
-  // The refusal the footer shows and Start waits on, or null.
   refusal: string | null;
 } {
   const { data: branches } = useBranches(localProject?.id ?? null);
@@ -84,7 +65,6 @@ function useLocalCollision(
       (entry) => entry.name.toLowerCase() === name.toLowerCase(),
     ) ??
       false);
-  // A peer's refusal names the peer. This device's keeps its own words.
   const where = landing.onPeer ? landing.on : undefined;
   const refusal =
     localProject === undefined
@@ -99,31 +79,21 @@ function useLocalCollision(
   return { landingBranch, refusal };
 }
 
-// What a flow's review step takes, the transplant's and the mirror's.
 export type PullReviewProps = {
   worktree: Worktree;
   project: Project;
-  // Where it lands (flow/cloneDestination.tsx): this machine's
-  // project or the clone that makes one, or the picked peer's when the
-  // flow goes to one (`toPeer`), null until one is picked.
   target: LandingTarget | null;
   sourceDeviceLabel: string;
   thisDeviceLabel: string;
   landing: Landing;
   toPeer?: DestinationPick;
-  // The leave-out rule and the setup switch, the flows' shared pair.
   pull: PullChoiceState;
-  // The other device while it is offline, which the start queues the
-  // flow for (PullFlow.tsx), and that queueing under way.
   waitsFor: string | null;
   queueing: boolean;
   onCancel: () => void;
   onStart: () => void;
 };
 
-// Either flow's review step (PullReviewStepView). The source half
-// reads the device the page is scoped to, the destination half and the
-// footer re-pin to the landing device (DestinationScope).
 export function PullReviewStep({
   worktree,
   project,
@@ -145,16 +115,12 @@ export function PullReviewStep({
   details,
 }: PullReviewProps & {
   link: "move" | "mirror";
-  // The two cards' headings, in the flow's words.
   sourceHeading: string;
   destinationHeading: string;
-  // The footer's reassurance, "" for none, and its start button.
   idleNote: string;
   startLabel: string;
   details?: ReactNode;
 }) {
-  // What the work is called, read here in the source's scope: the copy
-  // carries the title over, so both cards lead with it.
   const { data: pr } = useWorktreePullRequest(project.id, worktree.branch);
   const title = worktreeTitle(worktree, pr);
   const noun = link === "move" ? "transplant" : "mirror";
@@ -228,8 +194,6 @@ function PullReviewFooter({
   ...props
 }: {
   worktree: Worktree;
-  // Where the flow lands, null while unpicked. A clone has no project
-  // to check for collisions in yet.
   target: LandingTarget | null;
   landing: Landing;
   waiting: boolean;
@@ -244,7 +208,6 @@ function PullReviewFooter({
     <PullReviewFooterView
       refusal={refusal ?? cloneRefusal(target?.clone)}
       unpicked={target === null}
-      // A clone's folder is the home folder until its default is read.
       waiting={waiting || target?.clone?.ready === false}
       {...props}
     />
@@ -259,8 +222,6 @@ function SourceCard({
   "projectName" | "icon" | "home"
 > & { project: Project }) {
   const { deviceId } = useHostScope();
-  // The card sits in the source device's scope, so this is the PEER's
-  // home, and a transplant already holds the grant that read needs.
   const { data: runtime } = useRuntimeInfo();
   return (
     <SourceCardView
@@ -291,7 +252,6 @@ function DestinationCard({
   landing: Landing;
   toPeer: DestinationPick | undefined;
   pull: PullChoiceState;
-  // The flow waits on the other device, which is offline.
   offline: boolean;
 }) {
   const { deviceId } = useDestinationScope();
@@ -332,7 +292,6 @@ function DestinationCard({
   );
 }
 
-// A project without a setup script has no row.
 function SetupRow({
   localProject,
   ...props

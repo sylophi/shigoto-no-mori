@@ -1,9 +1,8 @@
 import { InlineError } from "./inline-error.tsx";
 import { cn } from "../lib/utils.ts";
 
-// Copy written here goes in as children. An error's own text (git, gh,
-// a hook) goes in as `message`, clamped with the rest behind Details,
-// with `title` naming what failed for that dialog.
+// Our own copy goes in as children. An error's own text (git, gh) goes in
+// as `message`, clamped behind Details.
 type ErrorBannerProps = { className?: string } & (
   | { children: React.ReactNode; message?: never; title?: never }
   | { message: string; title: string; children?: never }

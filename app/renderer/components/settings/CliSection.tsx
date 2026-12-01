@@ -12,9 +12,7 @@ import {
 } from "@shigomori/ui/views/settings/CliSectionView.tsx";
 import { PeerReadError, peerStaleTime } from "./peerReads";
 
-// The CLI's install (CliSectionView) on whichever device the section
-// is mounted for, so a peer's section installs on the peer. A peer
-// refuses the status read without the command grant, and the section
+// A peer refuses the status read without the command grant, and the section
 // then renders nothing rather than toasting a permission state.
 export function CliSection() {
   const { api, keys, remote } = useHostScope();
@@ -68,8 +66,6 @@ export function CliSection() {
   );
 }
 
-// Shell integration's block (ShellIntegrationView), its rc-file
-// mechanics the CLI's own (`sm shell ...`).
 function ShellIntegrationBlock({ name }: { name: string }) {
   const { api, keys, remote } = useHostScope();
   const queryClient = useQueryClient();

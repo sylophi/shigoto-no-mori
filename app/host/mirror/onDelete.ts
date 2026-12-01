@@ -1,19 +1,3 @@
-// This device's side of the engine's MirrorsOnDelete: a worktree's
-// mirror stops before its delete's cleanup, its sessions here paused and
-// the streams this device serves into it ended, so nothing crosses while
-// the cleanup runs and the files go. A mirror is one worktree on two
-// devices, so once they have gone the other side goes too (`both`) when
-// the two were in step, judged before the pause and the streams' end
-// (ledger/tombstones.ts), and only if it still holds what its own device
-// read of it then, which its delete checks before its scripts stop and
-// again right before its files go: the copy of an original here is
-// deleted on its device, and the device holding the original of a copy
-// here hears that both sides go. A mirror not in step ends with the
-// other side kept, a worktree of its own, and so does one whose files
-// git's step kept. One whose delete stopped short of that step (a
-// cleanup that failed, a refusal, an interrupt) goes on. A move's
-// teardown, a removal that must happen, and a delete the other side
-// asked for leave the other side alone (`this`).
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import type { MovedSource } from "@shigomori/contracts/schemas";
 import * as Git from "@shigomori/engine/Git";
@@ -39,11 +23,6 @@ export const mirrorsOnDelete = (sides: "both" | "this") =>
     const worktrees = yield* EngineWorktrees.Worktrees;
     const git = yield* Git.Git;
 
-    // The other sides of a worktree about to be deleted, looked at while
-    // its mirrors still run: its copies, and its original when it is a
-    // copy, each against the branch's commit here. One with no branch
-    // looks at nothing, so they stay. A cancel isn't held up by a device
-    // slow to answer.
     const look = (projectId: string, worktreeId: string) =>
       Effect.gen(function* () {
         const { project, worktree } = yield* worktrees.resolveById(
@@ -72,8 +51,7 @@ export const mirrorsOnDelete = (sides: "both" | "this") =>
         Effect.gen(function* () {
           const { copies, original } =
             sides === "both" ? yield* look(projectId, worktreeId) : NO_LOOK;
-          // The root vanishing is this delete, which deals with the
-          // mirror itself, not one behind the app's back.
+          // Suppress missing-root sweeps while this delete handles the mirrors.
           const releaseRoots = ledger.holdRootChecks([worktreeId]);
           const paused = yield* ledger
             .pauseMirrorsOn([worktreeId])
@@ -94,8 +72,8 @@ export const mirrorsOnDelete = (sides: "both" | "this") =>
                 state: "removed",
                 ...(original === undefined ? {} : { expect: original }),
               });
-              // The delete is done here: the copy's, a call to another
-              // device, doesn't hold it up.
+              // Fork remote copy deletion so local delete does not wait on the
+              // peer.
               yield* Effect.forkDetach(
                 ledger
                   .deleteCopiesOf(worktreeId, copies)
@@ -106,10 +84,6 @@ export const mirrorsOnDelete = (sides: "both" | "this") =>
     });
   });
 
-// A delete from the terminal, which runs the engine in its own process
-// and asks the app around its cleanup and its files going (the CLI's
-// MirrorsOnDelete). A terminal gone between the two leaves its
-// worktree's mirror paused.
 const terminalDeleteEnded = (worktreeId: string, end: DeleteEnd) =>
   Effect.flatMap(MirrorLedger, (ledger) => {
     const stopped = ledger.takeTerminalStop(worktreeId);
@@ -121,7 +95,7 @@ export const stopMirrorForDelete = (worktree: {
   readonly worktreeId: string;
 }) =>
   Effect.gen(function* () {
-    // One a terminal gone before its answer left, kept.
+    // Clean up any prior CLI delete that died before reporting completion.
     yield* terminalDeleteEnded(worktree.worktreeId, "kept");
     const mirrors = yield* mirrorsOnDelete("both");
     (yield* MirrorLedger).keepTerminalStop(

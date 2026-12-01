@@ -35,15 +35,13 @@ export function strict<const Fields extends Schema.Struct.Fields>(
           return SchemaParser.decodeUnknownEffect(codec)(input, options);
         },
       {
-        // Generated as the struct it wraps, as the wire samples are
-        // (test/wire.test.ts).
+        // Generated as the struct it wraps.
         toCodecArbitrary: ({ typeParameters: [codec] }) =>
           Schema.link<Schema.Struct<Fields>["Type"]>()(
             codec,
             SchemaTransformation.passthrough(),
           ),
-        // Already JSON, as every contract schema's encoded side is
-        // (ContractSchema), so a JSON codec runs the key check above on the
+        // Already JSON, so a JSON codec runs the key check above on the
         // wire's object as it is.
         toCodecJson: () => undefined,
         // Any other codec (the device link's binary one) lays it out as

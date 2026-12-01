@@ -27,8 +27,6 @@ import { ShareDataToggle } from "./ShareDataToggle";
 import type { HostChip } from "@shigomori/ui/views/remote/DeviceHostsView.tsx";
 import type { DeviceRowStatus } from "@shigomori/ui/views/remote/deviceRegistryStatus.ts";
 
-// A registry row (DeviceRegistryRowView) with its rename and removal
-// state and the controls that write to the hub and this machine.
 export function DeviceRegistryRow({
   device,
   isThisDevice,
@@ -47,8 +45,6 @@ export function DeviceRegistryRow({
   device: RowDevice;
   isThisDevice: boolean;
   name: string;
-  // What the row's mark draws: this device's own answer, a peer's
-  // registry one, resolved by the registry like the name.
   icon: DeviceIcon;
   showId: boolean;
   status: DeviceRowStatus;
@@ -62,12 +58,7 @@ export function DeviceRegistryRow({
 }) {
   const canForwardPorts = useCanForwardPorts();
   const peer = usePeer(device.deviceId);
-  // The shared two-step confirm carries the armed flag, so an untouched
-  // banner disarms itself.
   const revoke = useConfirmTwice(CONFIRM_DESTRUCTIVE_MS);
-  // Held here rather than inside the name field so the Rename trigger
-  // can sit in the row's action column while the editor opens on the
-  // name itself.
   const [renaming, setRenaming] = useState(false);
   const { traits, controlLabel } = deviceRowLabels({
     device,
@@ -86,9 +77,8 @@ export function DeviceRegistryRow({
       tunnel={tunnel}
       access={access}
       renaming={renaming}
-      // The banner outlives the arming while the removal is in flight,
-      // so the row shows "Removing…" where the confirm button was
-      // instead of snapping back to its controls.
+      // Outlives the arming while the removal is in flight, so the row shows
+      // "Removing…".
       confirming={revoke.armed || revokePending}
       revokePending={revokePending}
       onRename={() => setRenaming(true)}
@@ -126,11 +116,6 @@ export function DeviceRegistryRow({
           deviceId={device.deviceId}
           chips={chips}
           loading={chipsLoading}
-          // A peer that is not reachable cannot be listing anything
-          // right now, so whatever chips it has are its last session's,
-          // and the strip says so instead of implying the counts are
-          // current. This device's chips are local and always live,
-          // whatever its hub socket is doing.
           cached={!isThisDevice && !status.reachable}
         />
       }
@@ -139,10 +124,7 @@ export function DeviceRegistryRow({
           ? // A browser exposes nothing to the account's other devices.
             traits.exposable && <ExposureSwitches />
           : // Forwarding binds a real listener on THIS machine, so it is
-            // app-only, and against a machine that serves calls, so never
-            // a browser. Whether the peer will ACCEPT a new forward is its
-            // switch (`access.granted`). The strip renders itself away
-            // when it can neither start one nor show a live one.
+            // app-only.
             canForwardPorts &&
             traits.exposable && (
               <PortForwardSection
@@ -155,7 +137,6 @@ export function DeviceRegistryRow({
   );
 }
 
-// Not sharing, there is nothing to control.
 function ExposureSwitches() {
   const sharing = useSharing().data !== false;
   return (

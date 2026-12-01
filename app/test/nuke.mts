@@ -1,14 +1,3 @@
-// Durable proof for "Nuke everything" against REAL git repositories:
-// the host's half refuses for a trap and touches nothing, and removes
-// every worktree the app made (and only those) with a second run
-// finishing what an interrupted first left. The next start's half
-// deletes what the marker names and all of userData but the lock and
-// the dev profiles, and finishes after a start that died halfway
-// through. The terminal's nuke then deletes the rest of its own and
-// nothing of another build's, keeping a kept app's own folder that
-// holds the marker.
-//
-// Run: pnpm test nuke.
 import assert from "node:assert/strict";
 import {
   existsSync,
@@ -42,8 +31,6 @@ const { dataDir, git, commitFile, sandbox } = fixture;
 
 const { nukeEverything, nukeTrap } = await import("../host/lib/nuke.ts");
 
-// A nuke with nothing installed outside the sandbox to take off: the
-// proof's own record of what it was asked to uninstall.
 const nuke = (
   uninstalled: string[],
   onProgress: (progress: { phase: string }) => void = () => {},
@@ -104,7 +91,6 @@ it("refuses for a project inside the data dir, touching nothing", async () => {
   await assert.rejects(nuke(uninstalled), /project "trapped" lives inside/);
   assert.ok(existsSync(kept), "no worktree went");
   assert.deepEqual(uninstalled, [], "nothing was uninstalled");
-  // Out of the way for the next proofs: the trap's repo, unregistered.
   await fixture.sm("projects", "unregister", "--yes", inside);
   rmSync(inside, { recursive: true, force: true });
 });
@@ -128,7 +114,6 @@ it("removes every worktree the app made, and a second run finishes an interrupte
   const external = join(sandbox, "external");
   await git(project, ["worktree", "add", "-q", "-b", "external", external]);
 
-  // Interrupted after its first removal, as a quit or a crash would.
   const first: string[] = [];
   await assert.rejects(
     nuke(first, (progress) => {
@@ -150,7 +135,6 @@ it("removes every worktree the app made, and a second run finishes an interrupte
   const report = await nuke(second);
   assert.deepEqual(report.left, []);
   assert.deepEqual(second, ["hooks"]);
-  // The outside project's worktree from the refusal went too.
   assert.deepEqual((await worktrees(project)).toSorted(), [external, project]);
   for (const path of [...managed, inProject]) {
     assert.ok(!existsSync(path), `${path} is gone`);
@@ -162,7 +146,6 @@ it("removes every worktree the app made, and a second run finishes an interrupte
   assert.ok(existsSync(join(project, "a.txt")), "the repo is untouched");
   assert.ok(existsSync(join(external, "a.txt")), "so is the external one");
 
-  // A third run finds nothing to do.
   assert.deepEqual((await nuke([])).left, []);
 });
 
@@ -196,7 +179,6 @@ it("deletes at the next start what the marker names and all of userData, the loc
   }
   writeNukeMarker(userData, [data, logs, pointer]);
 
-  // A start that died after the data dir went: the next one finishes.
   rmSync(data, { recursive: true, force: true });
   assert.deepEqual(finishPendingNuke(userData), { left: [] });
   for (const path of [data, logs, pointer]) assert.ok(!existsSync(path), path);
@@ -205,13 +187,11 @@ it("deletes at the next start what the marker names and all of userData, the loc
   assert.ok(!existsSync(join(userData, NUKE_MARKER)));
   assert.ok(existsSync(join(root, "config")), "only the pointer itself");
 
-  // And a start with no marker deletes nothing.
   writeFileSync(join(userData, "clientConfig.json"), "{}");
   assert.equal(finishPendingNuke(userData), null);
   assert.ok(existsSync(join(userData, "clientConfig.json")));
 
-  // Nor one whose marker can't be read, which stays: half a nuke would
-  // leave the data dir with userData gone.
+  // Half a nuke would leave the data dir with userData gone.
   mkdirSync(data, { recursive: true });
   writeFileSync(join(data, "store.db"), "x");
   writeFileSync(join(userData, NUKE_MARKER), '{"paths": ["');
@@ -232,7 +212,6 @@ it("deletes all it can past a path it can't, says which, and keeps the marker fo
   writeFileSync(join(data, "store.db"), "x");
   writeFileSync(join(held, "file"), "x");
   writeNukeMarker(userData, [join(held, "file"), data]);
-  // A folder its file can't leave (a worktree's read-only directory).
   const release = readOnly(held);
   try {
     const finished = finishPendingNuke(userData);
@@ -253,8 +232,6 @@ it("deletes all it can past a path it can't, says which, and keeps the marker fo
   assert.ok(!existsSync(join(userData, NUKE_MARKER)));
 });
 
-// Every build's things under one home, as the OS this runs on places
-// them.
 const homeOf = (name: string) => {
   const home = join(sandbox, name);
   return {
@@ -269,7 +246,6 @@ const homeOf = (name: string) => {
 const FLAVORS = ["lab", "prod", "dev"] as const;
 const within = (path: string, folder: string) =>
   isSameOrInside(canonicalPath(path), canonicalPath(folder));
-// Everything under home but the lab's.
 const othersUnder = (home: string): string[] =>
   readdirSync(home, { recursive: true, encoding: "utf8" })
     .filter((entry) => !entry.includes("lab"))
@@ -310,9 +286,6 @@ it("keeps each build's footprint its own: no path of one is or holds another's",
 
 it("deletes the rest of this build's own after the app's nuke, nothing of another's", () => {
   const place = homeOf("leftovers");
-  // Each build's files, written whole: the data dir with its store, the
-  // app's own folder and logs, and the config folder with its pointer
-  // and lock.
   const seed = (flavor: string) => {
     for (const { id, path } of footprint(flavor, place).paths) {
       if (["config", "data", "userData", "logs"].includes(id)) {
@@ -327,7 +300,6 @@ it("deletes the rest of this build's own after the app's nuke, nothing of anothe
   for (const flavor of FLAVORS) seed(flavor);
   const lab = (id: string) =>
     footprint("lab", place).paths.find((each) => each.id === id)?.path ?? "";
-  // The app's nuke took the data dir's files and the pointer.
   rmSync(join(lab("config"), "data-dir"));
   const others = othersUnder(place.home);
 
@@ -342,8 +314,6 @@ it("deletes the rest of this build's own after the app's nuke, nothing of anothe
     "no other build's file went",
   );
 
-  // A kept app whose start left files keeps its own folder, the marker
-  // in it, and a config folder holding the owner's file stays.
   seed("lab");
   rmSync(join(lab("config"), "data-dir"));
   writeFileSync(join(lab("config"), "notes.txt"), "mine");

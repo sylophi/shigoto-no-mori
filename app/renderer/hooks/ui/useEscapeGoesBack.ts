@@ -1,14 +1,8 @@
 import { useKeymapAction } from "./useKeymap";
 
-// Go back (Escape by default) presses the back button. A page's own comes last in the
-// document, after the ones the window keeps (the sidebar's way back to
-// the projects, the phone header's), so it is the one Escape takes
-// where there is one, and the window's where there isn't.
-// The keymap keeps it out of text fields, the terminal and any open
-// menu or dialog, which spend Escape on themselves. A page holding
-// unsaved changes (EditorFooterView's data-hold-escape) keeps it too: a
-// slip of the key would drop the draft, and the button is still there
-// for a deliberate exit.
+// A page's own back button comes last in the document, so it wins over the
+// window's. A page holding unsaved changes (data-hold-escape) keeps Escape:
+// a slip of the key would drop the draft.
 export function useEscapeGoesBack(): void {
   useKeymapAction("back", () => {
     if (all("[data-hold-escape]").some(visible)) return false;

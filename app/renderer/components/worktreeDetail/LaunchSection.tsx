@@ -14,12 +14,8 @@ export function LaunchSection({ worktree }: LaunchSectionProps) {
   const { canCommand } = useCommandAccess();
   const { candidates, loading, pinned } = useScriptLaunchCandidates(worktree);
 
-  // Launching opens editors and shells on the machine showing this window.
-  // On another device's worktree there is nothing honest to launch, so the
-  // tool row only exists locally. The script pills run on the worktree's own
-  // device like the Scripts section does, so they show either way. That
-  // leaves a peer's page with no section once the scripts resolve to none,
-  // or when it is a read-only mirror and every pill would sit disabled.
+  // Launching opens tools on the machine showing this window, so a peer's page
+  // shows only the script pills, which run on its own device.
   if (remote && (!canCommand || (candidates.length === 0 && !loading))) {
     return null;
   }

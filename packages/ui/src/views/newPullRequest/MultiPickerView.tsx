@@ -13,11 +13,10 @@ import { rankByScore } from "../../lib/fuzzyMatch.ts";
 
 export interface PickerOption {
   value: string;
-  // What the search matches beside the value (a person's name, a
-  // label's description).
+  // What the search matches beside the value (a person's name, a label's
+  // description).
   detail?: string | null;
-  // Leads the row and the chip as a dot: a label's color, hex without
-  // the hash as GitHub stores it.
+  // Hex without the hash, as GitHub stores it.
   color?: string;
 }
 
@@ -32,10 +31,6 @@ function Mark({ color }: { color: string | undefined }) {
   );
 }
 
-// Several of a list picked, the way GitHub's sidebar picks reviewers,
-// assignees and labels: the picked ones as chips, and a search over the
-// rest behind the button that adds one. The search ranks by the value
-// and the detail alike.
 export function MultiPickerView({
   label,
   options,
@@ -50,7 +45,6 @@ export function MultiPickerView({
   value: readonly string[];
   onChange: (next: string[]) => void;
   loading: boolean;
-  // What the list says when there's nothing to pick.
   empty: string;
   disabled: boolean;
 }) {

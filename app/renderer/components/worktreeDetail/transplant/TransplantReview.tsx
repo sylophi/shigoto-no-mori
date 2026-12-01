@@ -1,11 +1,6 @@
-// Step 1 of the transplant: what travels, what stays, and where it
-// lands. The source half reads the device the page is scoped to (its
-// diff, its PR, its ignored files). The destination half re-pins to
-// the landing device (DestinationScope: this machine, or the peer a
-// local worktree is being transplanted to), because carry-over and the
-// folder come from the DESTINATION project's config, not the source's,
-// and so does the pre-flight: a branch that device already holds fails
-// the pull at step 2, so the review says so here and keeps Start off.
+// The destination half re-pins to the landing device, because carry-over and
+// the folder come from the DESTINATION project's config, and the pre-flight
+// checks the branches that device holds.
 import type { SyncSourceFate } from "@shigomori/contracts/modules/sync";
 import type { Project, Worktree } from "@shigomori/contracts/schemas";
 import { changeEntries } from "@shigomori/ui/lib/patchFiles.ts";
@@ -25,7 +20,6 @@ export function TransplantReview({
   onFate,
   ...props
 }: PullReviewProps & {
-  // What a queued transplant does with its source once it lands.
   fate: SyncSourceFate;
   onFate: (fate: SyncSourceFate) => void;
 }) {
@@ -95,7 +89,6 @@ function ChangedFiles({
   );
 }
 
-// Under DestinationScope by the caller.
 function CarryOverList({
   localProject,
   thisDeviceLabel,

@@ -7,19 +7,8 @@ import type {
 } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 
-// Git-derived staleness and merge facts, asked one project at a time and
-// merged into a single lookup for the app-wide tidy page.
-//
-// The IPC call stays project-scoped even though the page is not: the
-// per-project key is the one the rest of the app already invalidates,
-// each project's facts land as soon as that repo answers, and a project
-// whose directory has gone missing fails on its own instead of taking
-// every other project's results down with it.
 export interface ProjectHygiene {
-  // Facts by worktree id. Ids are path hashes, so they stay unique
-  // across projects and one flat map is enough.
   byId: Map<string, WorktreeHygiene>;
-  // True while at least one project is still being read.
   loading: boolean;
 }
 
@@ -45,39 +34,22 @@ export function useAllProjectHygiene(
       queryKey: keys.worktreeHygiene(project.id),
       queryFn: ({ signal }) =>
         api.run(api.hygiene.list({ projectId: project.id }), { signal }),
-      // The sweep costs several git calls per worktree per project, and
-      // the app's defaults refetch on every mount and window focus. A
-      // window matching the disk cache keeps an alt-tab from re-probing
-      // every repo. The removal flow invalidates explicitly, which
-      // ignores staleTime.
+      // Matches the disk cache's TTL, so an alt-tab doesn't re-probe every
+      // repo. Removals invalidate explicitly.
       staleTime: 60_000,
-      // Same reason the sidebar's worktree lists stay quiet: a project
-      // folder that moved would otherwise raise one toast per project.
+      // Avoids one toast per project if a directory moved.
       meta: { silentError: true },
     })),
-    // Module scope, not inline: query-core compares combine by identity, so
-    // a fresh one each render rebuilds the Map and the result never keeps
-    // its identity.
+    // Module-scoped because TanStack Query compares combine by identity.
     combine: combineHygiene,
   });
 }
 
-// What a disk query needs to identify its worktree. Taking the pair
-// rather than a project id plus a list of worktree ids is what lets the
-// page mix worktrees from different projects in one call.
 export interface DiskUsageTarget {
   projectId: string;
   id: string;
 }
 
-// One query per worktree, in parallel. Each disk walk is independent, so
-// sizes fill in as they land instead of the page blocking on the largest
-// checkout, which on a repo with node_modules is the whole point.
-// Main caps how many walks actually run at once, so asking for every
-// worktree in every project here is safe.
-//
-// Errors are silent: a worktree that vanished mid-measure should leave
-// one dash in the table, not a toast.
 export function useWorktreeDiskUsage(
   worktrees: DiskUsageTarget[],
 ): DiskUsageTotals {
@@ -89,8 +61,7 @@ export function useWorktreeDiskUsage(
         api.run(api.hygiene.diskUsage({ projectId, worktreeId: id }), {
           signal,
         }),
-      // Matches the host-side cache TTL, so a remount inside the window
-      // reuses the walk instead of paying for it twice.
+      // Matches host cache TTL.
       staleTime: 60_000,
       meta: { silentError: true },
     })),

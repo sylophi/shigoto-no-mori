@@ -1,7 +1,3 @@
-// Maps a launcher entry to its brand asset: an icon extracted from the
-// app's bundle (scripts/extract-app-icon.sh), a Windows app's from its
-// own package or program, or, for a terminal tool, one made from its
-// project's own logo, else an SVG (mostly svgl's).
 import type { ComponentType } from "react";
 import { Sparkles } from "lucide-react";
 import { Copilot } from "../../primitives/svgs/copilot.tsx";
@@ -28,9 +24,8 @@ interface LauncherIconProps {
   className?: string;
 }
 
-// Every PNG in app-icons, keyed by file name, which is the app's id in
-// packages/engine/src/data/launcher-catalog.json. A Map, not an object
-// literal, so an id like "constructor" can't reach the prototype.
+// Keyed by the app's id in launcher-catalog.json. A Map, so an id like
+// "constructor" can't reach the prototype.
 const APP_ICON_URL = new Map(
   Object.entries(
     import.meta.glob<string>("../../app-icons/*.png", {
@@ -41,7 +36,6 @@ const APP_ICON_URL = new Map(
   ).map(([path, url]) => [path.slice(path.lastIndexOf("/") + 1, -4), url]),
 );
 
-// Launchers wearing a sibling app's icon.
 const ICON_ALIAS = new Map([
   ["claude-code", "claude"],
   ["codex-cli", "codex"],
@@ -90,7 +84,6 @@ export function LauncherIconView({
   );
 }
 
-// An app's icon by its catalog id (a harness's id names its app too).
 export function AppIconView({
   id,
   className = "size-4",

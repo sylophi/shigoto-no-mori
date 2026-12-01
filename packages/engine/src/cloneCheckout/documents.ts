@@ -1,17 +1,13 @@
-// CloneCheckout's documents, errors and the pure helpers its areas
-// share. `CloneCheckout.ts` re-exports what consumers use.
 import * as Schema from "effect/Schema";
 import type { CheckoutConfig } from "../gitIndex.ts";
 
-// How a clone checkout went: tracked files cloned, paths git wrote
-// (submodules included), and clones read back and hashed.
 export type CloneReport = {
   readonly cloned: number;
   readonly written: number;
   readonly hashed: number;
 };
 
-// Why a clone checkout gave up, the worktree then checked out by git.
+// The worktree is then checked out by git.
 export class CloneFailed extends Schema.TaggedError<CloneFailed>()(
   "CloneFailed",
   {
@@ -47,9 +43,7 @@ export class CloneFailed extends Schema.TaggedError<CloneFailed>()(
   }
 }
 
-// A worktree added --no-checkout that neither the clone nor git's own
-// checkout filled. The caller undoes the add, as git does when its own
-// checkout fails.
+// The caller undoes the add, as git does when its own checkout fails.
 export class CheckoutUnfinished extends Schema.TaggedError<CheckoutUnfinished>()(
   "CheckoutUnfinished",
   { path: Schema.String, cause: Schema.Defect() },
@@ -59,8 +53,7 @@ export class CheckoutUnfinished extends Schema.TaggedError<CheckoutUnfinished>()
   }
 }
 
-// A post-checkout hook that failed, as `git worktree add` reports one:
-// the worktree stays. What the hook printed is the cause.
+// As `git worktree add` reports one: the worktree stays.
 export class HookFailed extends Schema.TaggedError<HookFailed>()("HookFailed", {
   cause: Schema.Defect(),
 }) {
@@ -69,11 +62,8 @@ export class HookFailed extends Schema.TaggedError<HookFailed>()("HookFailed", {
   }
 }
 
-// A clone the source no longer has, or isn't ours to read: git writes it
-// instead.
 export const LEFT_TO_GIT = new Set(["ENOENT", "ENOTDIR", "EACCES", "EPERM"]);
 
-// What decided the conversions, read once and read again.
 type Conversions = {
   readonly attr: string;
   readonly sourceAttr: string;

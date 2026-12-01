@@ -1,33 +1,3 @@
-// Keeps this device's copy of the shared settings
-// (packages/contracts/src/schemas/sharedSettings.ts) level with its
-// peers', as the device sync's sessions land (remoteDeviceSync.ts). No
-// server holds the settings: every device keeps a full copy, and the
-// copies converge by merging (contracts' sharedSettings.ts), which is
-// order-free and idempotent, so the exchange needs no sessions, acks or
-// retries. A device that was away catches up the next time any session
-// with it lands.
-//
-// Three moves, all through the local copy:
-//
-//   - A peer's copy moved (its sharedSettings:changed push, carrying
-//     the copy whole, followed from its first session landing): merge
-//     it into the local copy. A merge that learns something makes the
-//     local host announce in turn, one that learns nothing announces
-//     nothing, and that is what ends the round.
-//   - A session landed: read the peer's copy and merge it, covering
-//     every push missed while the session was down, then offer back
-//     whatever the local copy holds that the peer's lacks.
-//   - A pick made here (writeSharedSetting): written to the local copy,
-//     then offered to every peer in reach.
-//
-// Pulling is what convergence rests on, because a read is served to
-// any account peer. Offering is a push, which a peer refuses unless it
-// accepts commands, so it is best-effort and silent. It exists for the
-// one copy nobody can pull from: a browser serves no calls, so its
-// picks travel only by being offered. (A desktop always has a window
-// to do its pulling: the app quits with its last one.) The window
-// reads the local copy as its view streams it
-// (hooks/sharedSettings/useSharedSettings.ts).
 import type {
   SharedSettingsDoc,
   SharedSettingValue,
@@ -40,9 +10,8 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { remoteDevicesAtom } from "./devices";
 import type { PeerFollower } from "./remoteDeviceSync";
 
-// Offers entries to every peer in reach. Best-effort by design (see the
-// header): a peer with no grant and a session that just dropped both
-// refuse, and each is caught up by a pull instead.
+// Best-effort push for browser clients nobody can pull from. Peers without
+// command access reject and catch up via pull.
 function offerToPeers(
   api: Pick<RendererApi, "peerApi">,
   registry: AtomRegistry.AtomRegistry,
@@ -56,9 +25,6 @@ function offerToPeers(
   }
 }
 
-// The write path for every shared setting: the local copy first, so
-// the pick holds here whatever the network is doing, then an offer to
-// each peer with a session.
 export async function writeSharedSetting(
   api: Pick<RendererApi, "sharedSettings" | "run" | "peerApi">,
   registry: AtomRegistry.AtomRegistry,
@@ -73,10 +39,7 @@ export async function writeSharedSetting(
   return doc;
 }
 
-// A peer's copy moved: fold it into the local copy. Unconditional on
-// purpose. The host settles an echo cheaply, and asking it every time
-// is what lets a local copy that was reset behind the window fill back
-// in. The peer's client decoded the copy (shared/ipc/effectClient.ts).
+// Always merge rather than filtering echoes so a reset local copy can refill.
 function mergePeerSharedSettings(
   api: Pick<RendererApi, "sharedSettings" | "run">,
   doc: SharedSettingsDoc,
@@ -85,9 +48,6 @@ function mergePeerSharedSettings(
 }
 
 export function startSharedSettingsSync(api: RendererApi): PeerFollower {
-  // Each peer's pushes are followed from its first landing on, which
-  // is also the first moment it can push at all, and the exchange that
-  // runs on every landing covers whatever it sent while unfollowed.
   const followed = new Map<string, () => void>();
   return {
     accountLeft: () => {

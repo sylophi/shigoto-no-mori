@@ -9,13 +9,10 @@ export const navContract = defineContract(
   push("openSettings", VoidSchema),
   push("addProject", VoidSchema),
   push("launchById", Schema.String),
-  // A Help menu item: the guide to open.
   push("showAround", GuideStartSchema),
-  // A deep link arrived. Only a nudge: main holds the link until the
-  // renderer takes it below, so a link that lands before the renderer
-  // listens (one that launched the app) is not lost.
+  // Only a nudge: main holds the link until the renderer takes it, so a link
+  // that launched the app is not lost.
   push("deepLink", VoidSchema),
-  // The pending deep link's path (`/devices/<id>/projects/<id>/...`,
-  // the part after `<scheme>://open`), or null. Taking clears it.
+  // The part after `<scheme>://open`. Taking clears it.
   invoke("takeDeepLink", VoidSchema, Schema.NullOr(Schema.String)),
 );

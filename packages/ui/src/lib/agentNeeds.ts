@@ -13,12 +13,7 @@ import { capitalized, pluralize } from "@shigomori/contracts/words";
 import { harnessLabel } from "@shigomori/contracts/harnesses";
 import { AGENT_STATE_VIEW } from "./agentSessions.ts";
 
-// What kind of prompt a waiting session is on, read off its tool
-// (engine agentSessions.ts waitNeed): an icon for it, what the agent wants in a
-// verb phrase ("wants to run") and as a sentence about its harness
-// ("Codex wants to run"), and the question, command, file or URL it is
-// about, when there is one. A prompt with no tool reads as plainly
-// needing you.
+// A prompt with no tool reads as plainly needing you.
 interface NeedView {
   Icon: LucideIcon;
   verb: string;
@@ -53,7 +48,6 @@ function needKind(tool: string | undefined): [LucideIcon, string] {
   return [ShieldQuestion, `wants to use ${toolName(tool)}`];
 }
 
-// An MCP tool (mcp__<server>__<tool>) by its own name and its server's.
 function toolName(tool: string): string {
   const [prefix, server, ...name] = tool.split("__");
   if (prefix !== "mcp" || server === undefined || name.length === 0) {
@@ -62,16 +56,12 @@ function toolName(tool: string): string {
   return `${name.join("__")} from ${server}`;
 }
 
-// The sentence and what it is about, in a line, for a tooltip:
 // "Codex wants to run: pnpm test".
 export function needLine(session: AgentSession): string {
   const { sentence, text } = needView(session);
   return text ? `${sentence}: ${text}` : sentence;
 }
 
-// A session's state: as a sentence about its harness ("Codex wants to
-// run", "Claude Code is working"), or without it where the harness's
-// name already leads ("Wants to run", "Working").
 export function stateLabel(
   session: AgentSession,
   withHarness: boolean,
@@ -84,7 +74,6 @@ export function stateLabel(
   return `${harnessLabel(session.harness)} is ${session.state}`;
 }
 
-// "2 agents need you".
 export function agentsNeedYou(count: number): string {
   return pluralize(count, "agent needs you", "agents need you");
 }

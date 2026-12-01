@@ -1,7 +1,5 @@
-// What a device's Settings show about its machine: the launch tools it
-// detects, the agent hooks it holds, its CLI install and a health
-// check's report. The fake host serves the first two. The rest it has
-// no channel for, and a picture of the page uses them (../scenes).
+// The fake host serves the launchers and harnesses. The rest only pictures of
+// the page use (../scenes).
 import type {
   CliStatus,
   DoctorReport,
@@ -58,15 +56,11 @@ export const FAKE_DETECTED = [
   },
 ] as const;
 
-// A project's launch row: the tools found on the machine, a command of
-// its own.
 export const FAKE_LAUNCHERS = [
   ...FAKE_DETECTED.filter((d) => d.available),
   { kind: "custom", id: "custom:deploy", label: "Deploy preview" },
 ] as const;
 
-// A Windows PC's, with Windows' own terminal, shell and file manager in
-// place of the Mac's.
 const ON_WINDOWS: Readonly<Record<string, { id: string; label: string }>> = {
   "app:terminal": { id: "app:windows-terminal", label: "Windows Terminal" },
   "app:ghostty": { id: "app:powershell", label: "PowerShell" },
@@ -79,7 +73,6 @@ const onWindows = <T extends { id: string }>(tool: T): T => ({
 export const FAKE_WINDOWS_DETECTED = FAKE_DETECTED.map(onWindows);
 export const FAKE_WINDOWS_LAUNCHERS = FAKE_LAUNCHERS.map(onWindows);
 
-// Claude Code's hooks in, Codex's waiting on a fresh install.
 export function fakeAgentHarnesses(home: string): AgentHarnessStatus[] {
   return [
     {
@@ -99,7 +92,6 @@ export function fakeAgentHarnesses(home: string): AgentHarnessStatus[] {
   ];
 }
 
-// The CLI linked into ~/.local/bin, on PATH.
 export function fakeCliStatus(
   home: string,
   placement: CliStatus["placement"] = "link",
@@ -126,7 +118,6 @@ export function fakeShellStatus(home: string): ShellIntegrationStatus {
   };
 }
 
-// A Windows PC's: PowerShell, its profile under Documents.
 export function fakeWindowsShellStatus(home: string): ShellIntegrationStatus {
   return {
     interactiveShell: "powershell",
@@ -141,8 +132,6 @@ export function fakeWindowsShellStatus(home: string): ShellIntegrationStatus {
   };
 }
 
-// A health check that found a stale lock to repair and a project gone
-// from disk, beside the checks that passed.
 export const FAKE_DOCTOR_REPORT: DoctorReport = {
   summary: { ok: 6, warn: 1, fail: 1 },
   repaired: [],

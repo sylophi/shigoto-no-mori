@@ -1,8 +1,6 @@
 import { cn } from "../../lib/utils.ts";
 
-// How much of the album (or a section of it) is filled: an emerald fill
-// on a muted track, growing in from empty. Size the track with
-// `className`. A first sticker always shows a sliver.
+// A first sticker always shows a sliver.
 export function AlbumProgressView({
   met,
   total,

@@ -1,4 +1,3 @@
-// The updater's view of the running app: whether it is up, and asking it to quit or restart.
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -27,16 +26,9 @@ export const makeRestart = ({ files }: { readonly files: FilesArea }) =>
       request: requestPath,
     } = files.at;
     const { appAlive, readStatus, writeShared } = files;
-    // The handed-off install restarts the app. Success is updater.json
-    // naming a new pid and a new version: a failed swap relaunching the old
-    // bundle mustn't read as "updated X -> X". The app says what became of
-    // this request (`handoff`, by its id): a decline, nothing it could
-    // install or an installer that didn't start fails at once. One no app
-    // takes is withdrawn, and so is one this run leaves on its way out, so
-    // no app picks it up after the asker gave up. A withdraw that finds
-    // it gone was taken meanwhile, and the wait goes on. An install that
-    // starts the app itself once swapped stops this run too, so there the
-    // wait ends as the app hands the install off.
+    // Success needs a new pid and a new version: a failed swap relaunching
+    // the old bundle mustn't read as "updated X -> X". A request this run
+    // leaves is withdrawn, so no app picks it up after the asker gave up.
     const waitForRestart = Effect.fn("Updater.waitForRestart")(function* (
       app: AppStatus,
       id: string,
@@ -47,8 +39,7 @@ export const makeRestart = ({ files }: { readonly files: FilesArea }) =>
       let sameVersion = false;
       let hinted = false;
       let claimed = false;
-      // Whether this took the request back, false when the app had taken
-      // it. One that can't be renamed fails, since it may still be taken.
+      // One that can't be renamed fails, since it may still be taken.
       const withdraw = fs.rename(requestPath, `${requestPath}.withdrawn`).pipe(
         Effect.andThen(
           Effect.ignore(fs.remove(`${requestPath}.withdrawn`, { force: true })),
@@ -111,8 +102,7 @@ export const makeRestart = ({ files }: { readonly files: FilesArea }) =>
         ),
       );
       if (Option.isSome(restarted)) return restarted.value;
-      // Tentative, since a late confirmation still installs after this has
-      // given up: the staged update survives until it is used.
+      // Tentative: a late confirmation still installs after this has given up.
       return yield* sameVersion
         ? new HandoffFailed({
             reason: "same-version",
@@ -133,9 +123,8 @@ export const makeRestart = ({ files }: { readonly files: FilesArea }) =>
         );
       }).pipe(Effect.ignore);
 
-    // A finish-install that failed, for the log and for the next app
-    // start, which shows it: before the relaunch of the current app that
-    // may follow, so that start finds it.
+    // Written before any relaunch of the current app, so the next start finds
+    // and shows it.
     const noteInstallFailure = (
       pid: number,
       line: string,

@@ -25,12 +25,7 @@ export function useBranches(projectId: string | null) {
   });
 }
 
-// The requests derived from refs/heads or refs/remotes for a project:
-// branches and the resolved default branch (which depends on which refs
-// exist). The worktree list is the host's view, which re-reads when the
-// refs move. Branch and worktree mutations call this, and so does a
-// host's refsRefreshed broadcast (lib/hostWatch.ts) after a background
-// fetch.
+// The default branch depends on which refs exist, so it goes with them.
 export function invalidateBranchState(
   queryClient: ReturnType<typeof useQueryClient>,
   keys: QueryKeyRegistry,
@@ -40,9 +35,6 @@ export function invalidateBranchState(
   refreshQueries(queryClient, { queryKey: keys.defaultBranch(projectId) });
 }
 
-// The Manage Branches mutations (and the worktree branch ops in
-// useWorktreeBranchOps) all share one shape: call the API, then
-// refresh everything derived from refs via invalidateBranchState.
 export function useBranchMutation<
   Input extends { projectId: string },
   Result = void,
@@ -100,8 +92,7 @@ interface DeleteBranchInput {
 }
 
 export function useDeleteBranch() {
-  // BranchRow's confirm modal swaps into a force-delete prompt on
-  // failure, so a toast on top would be noise.
+  // BranchRow's confirm modal swaps into a force-delete prompt on failure.
   return useBranchMutation<DeleteBranchInput>(
     (api, input) => api.branches.delete(input),
     { silentError: true },

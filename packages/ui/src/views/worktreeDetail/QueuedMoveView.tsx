@@ -1,8 +1,3 @@
-// A transplant or a mirror queued for a device that was offline, on the
-// worktree it moves (the source): a footer verb in the transfers' place
-// while it waits, runs or has failed, and the dialog it opens, which
-// says what will happen and lets it go. The container
-// (worktreeDetail/QueuedMoveAction.tsx) reads the queue.
 import { AlertTriangle, Clock, LoaderCircle } from "lucide-react";
 import type {
   SyncQueuedMove,
@@ -25,7 +20,6 @@ import { cn } from "../../lib/utils.ts";
 import { FooterActionButtonView } from "./FooterActionButtonView.tsx";
 import { LABEL_RANK } from "./FooterVerbView.tsx";
 
-// A queued move until it went through: what went through is the toast's.
 export type PendingQueuedMove = SyncQueuedMove & {
   readonly state: Exclude<SyncQueuedMove["state"], { status: "done" }>;
 };
@@ -55,7 +49,6 @@ function labelOf(
   }
 }
 
-// What it does once it runs, in a sentence.
 function plan(move: PendingQueuedMove, device: string): string {
   const send = move.direction === "send";
   if (move.kind === "mirror") {
@@ -84,7 +77,6 @@ export function QueuedMoveButtonView({
   onOpen,
 }: {
   move: PendingQueuedMove;
-  // The other device's name.
   device: string;
   onOpen: () => void;
 }) {
@@ -122,7 +114,6 @@ export function QueuedMoveDialogView({
 }: {
   move: PendingQueuedMove;
   device: string;
-  // A cancel or a retry under way.
   pending: boolean;
   onCancel: () => void;
   onRetry: () => void;

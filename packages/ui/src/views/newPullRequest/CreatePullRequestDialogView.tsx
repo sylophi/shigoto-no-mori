@@ -1,5 +1,3 @@
-// The create pull request dialog's content (CreatePullRequestDialog puts
-// it in a ModalShell).
 import type { ReactNode } from "react";
 import { ArrowLeft, GitPullRequest, Loader2 } from "lucide-react";
 import type {
@@ -27,7 +25,6 @@ import {
 import { DescriptionEditorView } from "./DescriptionEditorView.tsx";
 import { MultiPickerView } from "./MultiPickerView.tsx";
 
-// What the form holds, as the dialog has it now.
 interface PullRequestForm {
   base: string;
   title: string;
@@ -38,10 +35,6 @@ interface PullRequestForm {
   attachments: readonly Attachment[];
 }
 
-// A pull request from the worktree's branch, written the way GitHub's
-// compare page writes one: the branch it merges into, what it brings, a
-// title and a markdown description with images and videos, and who
-// reviews it. Created ready or as a draft.
 export function CreatePullRequestDialogView({
   branch,
   basePicker,
@@ -68,12 +61,9 @@ export function CreatePullRequestDialogView({
   onCancel,
   onClose,
 }: {
-  // The worktree's branch, the PR's head.
   branch: string;
-  // The pick of the base (BranchCombobox).
   basePicker: ReactNode;
   form: PullRequestForm;
-  // What the PR would hold against the base, once read.
   compare: PullRequestCompare | undefined;
   seedError: string | undefined;
   compareError: string | undefined;
@@ -82,7 +72,6 @@ export function CreatePullRequestDialogView({
   optionsPending: boolean;
   // The commits the create pushes first.
   unpushed: number;
-  // Why it can't be created yet, said on the button.
   blocked: string | null;
   ready: boolean;
   busy: boolean;
@@ -100,7 +89,7 @@ export function CreatePullRequestDialogView({
   onCreate: (draft: boolean) => void;
   // Closes the dialog, or stops the create while one runs.
   onCancel: () => void;
-  // The header's close, which waits while a create runs.
+  // Waits while a create runs.
   onClose: () => void;
 }) {
   const people = (options?.people ?? []).map((person) => ({

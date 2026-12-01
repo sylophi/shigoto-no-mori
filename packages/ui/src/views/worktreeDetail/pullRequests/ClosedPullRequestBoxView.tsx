@@ -9,15 +9,12 @@ import {
   SplitButton,
 } from "../../../primitives/split-button.tsx";
 
-// A worktree a stack's cleanup could not remove, as the app's
-// useWorktreeMutations reports it.
 export interface StackCleanupFailure {
   label: string;
   message: string;
-  // cleanup: a cleanup script failed there and kept a worktree, which
-  // a retry or --skip-cleanup answers. refused: the device would not
-  // run the command from here. error: anything else, a dirty worktree
-  // above all, which force answers.
+  // cleanup: a script kept a worktree (a retry or --skip-cleanup answers it).
+  // refused: the device won't run commands from here. error: mostly a dirty
+  // worktree (force).
   kind: "cleanup" | "refused" | "error";
 }
 
@@ -25,10 +22,6 @@ export const STACK_ERROR_TITLE = "Couldn't delete the stack's worktrees";
 
 export type DeleteReach = "one" | "stack";
 
-// What a failed stack removal is offered: force for a refusal (a
-// dirty worktree), a retry or skipping the scripts for a cleanup
-// script that failed, nothing but the message for a peer that will
-// not run commands from here.
 export interface StackError {
   message: string;
   kind: StackCleanupFailure["kind"];
@@ -55,8 +48,7 @@ export function ClosedPullRequestBoxView({
   onPickReach,
   onDismissStackError,
 }: {
-  // The stack worktrees the menu can reach, 0 or 1 when there is no
-  // stack to take along.
+  // 0 or 1 when there is no stack to take along.
   count: number;
   reach: DeleteReach;
   armed: boolean;
@@ -151,10 +143,8 @@ export function ClosedPullRequestBoxView({
             )}
           </>
         ) : count > 1 ? (
-          // One button, and with landed layers to take along, a menu
-          // beside it that sets how far it reaches, the way the merge
-          // button's sets its method. This worktree by default: taking
-          // more than the page you are on is the surprise to avoid.
+          // This worktree by default: taking more than the page you are on
+          // is the surprise to avoid.
           <SplitButton
             main={deleteButton}
             variant="outline-destructive"

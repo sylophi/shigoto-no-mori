@@ -1,5 +1,3 @@
-// Git's diffs: a file's, a commit's, a branch's, as patches, and a
-// binary file's two sides by the blob ids its patch names.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -26,8 +24,7 @@ export const makeDiffs = ({ running }: { readonly running: RunningArea }) =>
       const pathspec = ["-c", "core.quotePath=false", "--literal-pathspecs"];
       // `--no-index` reads straight off the disk, so it would answer for a
       // path git doesn't count as a change (an ignored .env). Read-only
-      // peers reach this, so git says first whether it is an untracked
-      // change. A symlink prints where it points, never what is there.
+      // peers reach this, so git says first whether it is an untracked change.
       let unindexed = false;
       if (untracked) {
         // Output past the cap still fails: an answer cut short says
@@ -68,10 +65,8 @@ export const makeDiffs = ({ running }: { readonly running: RunningArea }) =>
       });
       if (unindexed)
         return yield* patch(["diff", "--no-index"], ["--", "/dev/null", file]);
-      // diff-index, which never writes the index back (see the runner),
-      // `-M` for the renames porcelain diff finds. A file added with
-      // `git add -N`, which the status reads as untracked, comes out as
-      // new.
+      // diff-index never writes the index back. A file added with
+      // `git add -N`, which the status reads as untracked, comes out as new.
       const tracked = yield* patch(
         ["diff-index", "-p", "-M"],
         ["HEAD", "--", ...paths],
@@ -79,13 +74,10 @@ export const makeDiffs = ({ running }: { readonly running: RunningArea }) =>
       const prev = paths.length > 1 ? paths[0] : undefined;
       if (prev === undefined || /^rename to /m.test(tracked)) return tracked;
       // The status pairs a rename by the index, and this diff by
-      // similarity, so a file moved and then rewritten comes out here as
-      // a deletion and an addition. Its row is the one file: the old
-      // path's committed side against the new path's working side
-      // (git's blob-against-file form, whose header names both). Its
-      // similarity is under `-M`'s cut, and 0% says so to a parser that
-      // reads a rename off that line. A file that also changed type (to
-      // a symlink) is a deletion and an addition here too, and stays so.
+      // similarity, so a file moved and then rewritten comes out above as
+      // a deletion and an addition. Its row is the old path's committed
+      // side against the new path's working side. 0% similarity marks it a
+      // rename to a parser that reads one off that line.
       const rewritten = yield* patch(["diff"], [`HEAD:${prev}`, "--", file]);
       if (rewritten === "" || rewritten.includes("\ndiff --git ")) {
         return tracked;
@@ -122,11 +114,8 @@ export const makeDiffs = ({ running }: { readonly running: RunningArea }) =>
       return Option.some({ size: bytes.length, bytes });
     });
 
-    // Only by a full id, which the changes page's patch prints
-    // (fileDiff's --full-index), and only for what git counts as the
-    // worktree's (no ignored .env) as fileDiff is, so no guess reaches a
-    // file. A symlink stays out too: a diff shows where it points, never
-    // what is there.
+    // Only by a full id, and only for what git counts as the worktree's (no
+    // ignored .env), so no guess reaches a file. A symlink stays out too.
     const isWorkingTreeBlob = Effect.fn("Git.isWorkingTreeBlob")(
       function* (input: {
         readonly worktree: string;
@@ -165,14 +154,10 @@ export const makeDiffs = ({ running }: { readonly running: RunningArea }) =>
       Effect.orElseSucceed(() => false),
     );
 
-    // --format= drops the commit header, so the patch parses as is. A
-    // merge's is against its first parent, what it brought in, as a
-    // plain patch rather than git's combined one. Empty for a commit git
-    // can't show one for. Paths come out as they are (core.quotePath),
-    // not octal-escaped, here and in mergeBaseDiff, branchDiff and
-    // readStashDiff, since the file list shows them and opens them, and
-    // blob ids in full (--full-index), since a binary file's sides are
-    // read back by them (readBlob).
+    // A merge's patch is against its first parent, as a plain patch rather
+    // than a combined one. Paths come out unescaped (core.quotePath) here
+    // and in the other diffs, since the file list opens them, and blob ids
+    // in full, since a binary file's sides are read back by them.
     const commitDiff = Effect.fn("Git.commitDiff")(function* (
       worktree: string,
       hash: string,
@@ -220,10 +205,9 @@ export const makeDiffs = ({ running }: { readonly running: RunningArea }) =>
       );
     });
 
-    // The working tree, committed or not, against its merge base with
-    // `base`. Untracked files come in as intent-to-add entries of a
-    // scratch copy of the index, so the real one is untouched and a move
-    // not yet staged still reads as a rename.
+    // Untracked files come in as intent-to-add entries of a scratch copy of
+    // the index, so the real one is untouched and an unstaged move still
+    // reads as a rename.
     const branchDiff = Effect.fn("Git.branchDiff")(function* ({
       worktree,
       base,

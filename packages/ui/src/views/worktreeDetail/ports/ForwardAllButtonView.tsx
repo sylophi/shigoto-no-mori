@@ -1,6 +1,3 @@
-// A peer's port list's bulk actions: forward every listed port in one
-// go, and stop every forward the list shows (ForwardAllButton runs
-// them).
 import type { ReactNode } from "react";
 import { Loader2, Power, PowerOff } from "lucide-react";
 import { Button } from "../../../primitives/button.tsx";
@@ -13,8 +10,6 @@ const MODE_FACE: Record<ForwardAllMode, { icon: ReactNode; label: string }> = {
   stop: { icon: <PowerOff />, label: "Stop all" },
 };
 
-// The buttons (ForwardAllButton runs them): Forward all while a listed
-// port isn't forwarded, Stop all while one is.
 export function ForwardAllButtonView({
   modes,
   runningMode,
@@ -23,11 +18,8 @@ export function ForwardAllButtonView({
   onRun,
 }: {
   modes: readonly ForwardAllMode[];
-  // The bulk action under way.
   runningMode: ForwardAllMode | null;
-  // Why nothing can start, when nothing can.
   startBlocker: string | undefined;
-  // The local ports each start lands on are still being read.
   waiting: boolean;
   onRun: (mode: ForwardAllMode) => void;
 }) {

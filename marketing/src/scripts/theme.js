@@ -1,16 +1,7 @@
-// Light or dark. Loaded blocking in <head> so the theme is set before
-// first paint. The page follows the system until the visitor picks the
-// other theme with the toggle, which is remembered. Toggling back to the
-// system's theme forgets the choice, so the page follows the system
-// again.
 const KEY = "theme";
 const root = document.documentElement;
 const system = matchMedia("(prefers-color-scheme: dark)");
-// The nav's mint in each theme, for the browser bar on phones.
 const BAR = { light: "#cff2de", dark: "#1c2b23" };
-// The app's frames that wear the page's theme (Frame.astro) carry it on
-// their root as the app's window does: the dark class, and the app's
-// default palette for each appearance (@shigomori/ui's themes.ts).
 const FRAMES = "[data-page-theme]";
 const PALETTE = { light: "cream", dark: "charcoal" };
 
@@ -38,8 +29,7 @@ function stored() {
 
 apply(stored() ?? (system.matches ? "dark" : "light"));
 
-// The frames are parsed after this runs: each is dressed as it arrives,
-// before it paints. The live app mounts into the same root later on.
+// Dress app frames as they parse, before first paint.
 const arriving = new MutationObserver((records) => {
   for (const record of records) {
     for (const node of record.addedNodes) {

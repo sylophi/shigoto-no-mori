@@ -14,15 +14,11 @@ const ThreadJson = Schema.fromJsonString(Schema.Array(MirrorEventSchema));
 const decodeThread = Schema.decodeUnknownOption(ThreadJson);
 const encodeThread = Schema.encodeSync(ThreadJson);
 
-// What happened to each mirror, the thread the mirror page shows, by
-// the local worktree it is keyed by, which the host reads at start and
-// writes as it changes.
 export class MirrorHistory extends Context.Service<
   MirrorHistory,
   {
     // A thread this build can't read is left out.
     readonly load: Effect.Effect<Record<string, ReadonlyArray<MirrorEvent>>>;
-    // Replaces every thread with `threads`.
     readonly save: (
       threads: Record<string, ReadonlyArray<MirrorEvent>>,
     ) => Effect.Effect<void>;

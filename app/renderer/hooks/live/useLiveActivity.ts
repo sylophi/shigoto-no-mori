@@ -1,11 +1,3 @@
-// What is running across the account right now, for the Live page
-// (components/live/LivePage.tsx) and the sidebar's Live mark: the
-// scripts and the terminals each host runs, the forwards this machine
-// holds, the mirrors every host runs. (The agents waiting on you come
-// off the worktree lists, lib/agentWatch.ts.) Each part is read the way
-// its own surfaces read it: the scripts, the terminals and the mirrors
-// as their hosts' views (scripts:watch, terminals:list, mirror:watch),
-// the forwards off portForward:changed, so nothing here polls.
 import { scriptsContract } from "@shigomori/contracts/modules/scripts";
 import * as Atom from "effect/reactivity/Atom";
 import type {
@@ -26,17 +18,12 @@ import { hostViewAtom } from "@/lib/runtime/atoms";
 import { useApi } from "@/lib/runtime/pageApi";
 import { useView, useViews, viewsOf } from "@/lib/runtime/viewHooks";
 
-// A host's running scripts.
 export type HostScripts = {
   deviceId: string;
   runs: readonly RunningScript[];
-  // The first read is still on its way.
   loading: boolean;
 };
 
-// One device's running scripts, the view every surface that lists or
-// adopts them shares (the Live page, a worktree's script buttons and
-// console).
 const runningScriptsAtom = Atom.family((deviceId: string) =>
   hostViewAtom({
     deviceId,
@@ -44,9 +31,7 @@ const runningScriptsAtom = Atom.family((deviceId: string) =>
   }),
 );
 
-// One device's runs, nothing while it has no api or refuses commands
-// from here. Whether this device may read a device's runs is its
-// command access: a peer that refuses lists none, settled, rather than
+// A peer that refuses commands from here lists none, settled, rather than
 // a view the refusal keeps asking.
 export function useDeviceRunningScripts(
   deviceId: string,
@@ -60,11 +45,8 @@ export function useDeviceRunningScripts(
 const hostsScriptsAtom = viewsOf((deviceId) => runningScriptsAtom(deviceId));
 const hostsTerminalsAtom = viewsOf((deviceId) => terminalsAtom(deviceId));
 
-// Every host, and whether this device reads its runs and terminals: a
-// peer out of reach lists none, as its last list could name a dev
-// server that has since stopped, and nothing here could stop it anyway.
-// Nor does one that runs no commands from here (the views are gated),
-// settled.
+// A peer out of reach lists none: its last list could name a dev server that
+// has since stopped.
 function useCommandedHosts() {
   const page = useApi();
   return useHostDevices().map((device) => ({
@@ -74,8 +56,6 @@ function useCommandedHosts() {
   }));
 }
 
-// Every host's running scripts. A peer whose app predates the view ends
-// it, and lists none.
 export function useRunningScripts(): HostScripts[] {
   const hosts = useCommandedHosts();
   const views = useViews(
@@ -91,15 +71,12 @@ export function useRunningScripts(): HostScripts[] {
 
 const NO_RUNS: RunningScript[] = [];
 
-// A host's open terminals.
 export type HostTerminals = {
   deviceId: string;
   terminals: readonly Terminal[];
-  // The first read is still on its way.
   loading: boolean;
 };
 
-// Every host's open terminals, read as its runs are.
 export function useOpenTerminals(): HostTerminals[] {
   const hosts = useCommandedHosts();
   const views = useViews(
@@ -117,10 +94,8 @@ export function useOpenTerminals(): HostTerminals[] {
 
 const NO_TERMINALS: Terminal[] = [];
 
-// One mirror as the Live page lists it. A session comes off the list
-// of the device running it (the one holding the original). A stream
-// another device serves stands in for a session whose runner's list is
-// not in hand (that device asleep, or an app that predates it).
+// A stream another device serves stands in for a session whose runner's list
+// is not in hand (that device asleep, or an older app).
 export type LiveMirror =
   | {
       kind: "session";
@@ -173,7 +148,6 @@ export function useLiveMirrors(): LiveMirror[] {
   return liveMirrorsOf(useEveryHostMirrors());
 }
 
-// How many of each kind are live, for the sidebar's mark.
 export function useLiveCounts() {
   const scripts = useRunningScripts().reduce(
     (sum, host) => sum + host.runs.length,

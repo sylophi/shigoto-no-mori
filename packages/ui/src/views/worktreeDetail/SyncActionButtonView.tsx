@@ -4,12 +4,9 @@ import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { cn } from "../../lib/utils.ts";
 import { TONE_MARK } from "../../primitives/status-dot.tsx";
 
-// The tones a worktree's sync state is drawn in (the app's lib/syncState).
 export type SyncTone = "violet" | "emerald" | "sky" | "indigo" | "rose";
 
-// The pill's shape without its tone or its button behaviour, for a
-// status that stands where an action would (a pull held back, "Up to
-// date"), so the two line up when one takes the other's place.
+// For a status standing where an action would, so the two line up.
 export const SYNC_PILL_SHAPE =
   "tabular inline-flex shrink-0 items-center gap-1 self-center rounded-md px-1.5 py-1 text-xs";
 
@@ -23,7 +20,6 @@ interface SyncActionButtonProps {
   pending: boolean;
   disabled?: boolean;
   onClick: () => void;
-  // While it runs, a click stops it.
   onCancel?: () => void;
 }
 
@@ -43,8 +39,8 @@ export function SyncActionButtonView({
     <SimpleTooltip tip={cancels ? "Cancel" : tip}>
       <button
         type="button"
-        // The second click of a double-click doesn't stop what the
-        // first started.
+        // The second click of a double-click doesn't stop what the first
+        // started.
         onClick={(event) => {
           if (!cancels) onClick();
           else if (event.detail < 2) onCancel();

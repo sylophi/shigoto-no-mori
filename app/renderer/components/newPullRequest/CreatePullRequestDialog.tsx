@@ -38,12 +38,8 @@ import {
   usePullRequestDraftForm,
 } from "@/store/pullRequestDrafts";
 
-// The create pull request dialog (CreatePullRequestDialogView): where it
-// starts (a stacked branch on the one below it, the branch's commits or
-// the repo's template), the uploads, and the create, which pushes the
-// branch first. Dismissed, the form stays as it was left
-// (store/pullRequestDrafts), uploads and all, for the next time it's
-// opened. Only making the PR clears it.
+// Dismissed, the form stays as left (store/pullRequestDrafts) for next time.
+// Only making the PR clears it.
 export function CreatePullRequestDialog({
   worktree,
   onClose,
@@ -66,8 +62,8 @@ export function CreatePullRequestDialog({
     worktree.projectId,
   );
   const primary = worktree.base?.branch ?? worktree.primaryBranch ?? "";
-  // Waits for the seed, so a stacked branch doesn't first compare
-  // against the primary branch.
+  // Waits for the seed, so a stacked branch doesn't first compare against
+  // the primary branch.
   const base =
     form.base ??
     (seed ? (seed.suggestedBase ?? primary) : seedError ? primary : "");
@@ -89,8 +85,7 @@ export function CreatePullRequestDialog({
     ? worktree.ahead
     : worktree.unpushedCount;
   const busy = create.isPending;
-  // The description waits for its seed (the template, or the commits'
-  // text): one written before it lands would keep the seed out.
+  // A description written before the seed lands would keep the seed out.
   const seeded = seed !== undefined || seedError !== null;
   const blocked =
     title.trim() === ""
@@ -102,14 +97,12 @@ export function CreatePullRequestDialog({
           : failed
             ? "Remove the attachments that didn't upload"
             : null;
-  // The compare shown can still be the last base's while the picked
-  // one is read, and what the button says has to be about this one.
+  // The compare shown can still be the last base's while the picked one is
+  // read.
   const compared = compare.isSuccess && !compare.isPlaceholderData;
   const ready = blocked === null && compared && !busy;
 
-  // Files go up from here, a chunk at a time. A link is fetched by the
-  // host, its place held by a placeholder until its type names it. An
-  // image inside pasted HTML (a data: URL) is a file already.
+  // An image inside pasted HTML (a data: URL) is a file already.
   const attach = (
     incoming: { files: File[]; links: { url: string; alt: string }[] },
     at: { start: number; end: number },
@@ -170,8 +163,8 @@ export function CreatePullRequestDialog({
         uploadingMarkdown(attachment.id, stem),
       ),
     ].join("\n\n");
-    // Into the text as it is now (the seed while it's untouched), so a
-    // second paste before a render doesn't write over the first.
+    // Into the current text, so a second paste before a render doesn't write
+    // over the first.
     patch((current) => ({
       body: insertBlock(current.body ?? body, at.start, at.end, markdown),
       attachments: [
@@ -206,7 +199,6 @@ export function CreatePullRequestDialog({
       const { id } = attachment;
       api.run(api.githubCli.stageAttachmentFromUrl({ id, stem, url })).then(
         ({ name, type }) => {
-          // Taken out while it was fetched: what came goes too.
           if (
             !pullRequestDraftForm(ref, worktree.branch).attachments.some(
               (a) => a.id === id,

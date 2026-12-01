@@ -4,9 +4,6 @@ import { ToggleRowView } from "../shared/ToggleRowView.tsx";
 import type { ClientFormState } from "../../lib/settingsForm.ts";
 import { fieldSetter } from "../../hooks/useDirtyForm.ts";
 
-// The desktop's notices about agent sessions (lib/agentWatch.ts), in
-// Appearance: settings of this window, saved with its other settings.
-// Only the desktop has a system to notify through.
 export function NotificationsSectionView({
   form,
   setForm,

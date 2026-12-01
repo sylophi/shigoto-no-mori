@@ -1,7 +1,3 @@
-// The two ways something new lands on a device: the New worktree page
-// (from a pull request, and branched off a source) over shigoto-no-mori's
-// fixtures, and the Add project dialog's three tabs with the stages
-// between them.
 import { devicePaths } from "../lib/devicePaths.ts";
 import { defaultBinding } from "../lib/keymap.ts";
 import { createRef, type ReactNode } from "react";
@@ -60,7 +56,6 @@ const newWorktreePage = (form: ReactNode) =>
     body: <NewWorktreeBodyView>{form}</NewWorktreeBodyView>,
   });
 
-// What every form here shares but its source and its folder.
 const NEW_WORKTREE_FORM = {
   onMode: noop,
   prOptionOff: undefined,
@@ -96,7 +91,6 @@ const branchPicker = (
   />
 );
 
-// The page on a pull request, its list from the fixtures and one picked.
 export function NewWorktreeScene() {
   const selected = CANDIDATES[0] ?? null;
   const folder = selected?.headRefName ?? "";
@@ -129,7 +123,6 @@ export function NewWorktreeScene() {
   );
 }
 
-// The page branching off main, into a folder a villager moves into.
 export function NewWorktreeBranchScene() {
   return newWorktreePage(
     <NewWorktreeFormView
@@ -197,7 +190,6 @@ const FOLDERS = [
   { name: "sketches", isGitRepo: false },
 ];
 
-// The dialog on its first tab, browsing ~/dev.
 export function AddProjectScene() {
   return (
     <SceneWindowFrame
@@ -244,7 +236,6 @@ export function AddProjectScene() {
   );
 }
 
-// Its other tabs and stages, each in its own box.
 export function AddProjectPartsScene() {
   const inputRef = createRef<HTMLInputElement>();
   return (

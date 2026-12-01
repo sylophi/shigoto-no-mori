@@ -9,7 +9,6 @@ interface DisableAutoMergeVariables {
   number: number;
 }
 
-// Turns an armed auto-merge off, so the PR waits for a person again.
 export function useDisablePullRequestAutoMerge() {
   const qc = useQueryClient();
   const { api, keys } = useHostScope();
@@ -22,8 +21,8 @@ export function useDisablePullRequestAutoMerge() {
       keys,
       (prev) => ({ ...prev, autoMerge: null }),
     ),
-    // Only this PR's flag changed, and the sidebar's slim map doesn't
-    // carry it, so the other pages' lookups aren't repeated.
+    // The sidebar's slim map doesn't carry the flag, so only this PR's page
+    // re-reads.
     onSettled: (_data, _err, { projectId, branch }) => {
       void qc.invalidateQueries({
         queryKey: keys.worktreePullRequest(projectId, branch),

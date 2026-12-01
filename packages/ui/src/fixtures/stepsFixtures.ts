@@ -1,7 +1,3 @@
-// The v3 migration's states, as the host's view gives them with the
-// window's sign-in beside them, for the scenes and the fake host's
-// `?migration=` pose: six worktrees on the move, one of them locked and
-// one a shell and a dev server work in.
 import type {
   MigrationProgress,
   WorktreeMoveStep,

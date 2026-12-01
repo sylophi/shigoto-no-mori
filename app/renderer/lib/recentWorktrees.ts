@@ -1,16 +1,12 @@
 import { readStoredJson, writeStored } from "@/lib/localStorage";
-// The order in which worktrees were last opened in this app's windows (a
-// revision, higher is later, so a clock step can't reorder it), across
-// every project and device, for the worktree palette's order: where you were
-// last floats to the top. Keyed by the sidebar's row key (worktreeRowKey,
-// device-qualified for a peer's, since the same repo on two machines
-// can carry the same worktree id), and trimmed to the newest few so the
-// record can't grow without bound.
+// A revision, not a time, so a clock step can't reorder it. Keyed by the
+// sidebar's row key, device-qualified since the same repo on two machines
+// can carry the same worktree id.
 const VISITS_KEY = "recentWorktree.visits";
 const MAX_VISITS = 100;
 
-// Anything but a finite number (a hand-edited or corrupt record) is
-// dropped, so the palette's sort always compares numbers.
+// A corrupt record's non-numbers are dropped, so the sort always compares
+// numbers.
 export function readWorktreeVisits(): Record<string, number> {
   const stored = readStoredJson<Record<string, unknown>>(VISITS_KEY, {});
   return Object.fromEntries(

@@ -11,8 +11,6 @@ import {
 } from "@shigomori/ui/views/terminal/TerminalView.tsx";
 import { useOutside } from "@shigomori/ui/outside.tsx";
 
-// One of the scoped device's terminals, attached for as long as it is
-// on screen.
 export function Terminal({
   terminalId,
   syntax,
@@ -25,8 +23,8 @@ export function Terminal({
   const { openUrl } = useOutside();
   const [ended, setEnded] = useState(false);
   const { data: clientConfig } = useClientConfig();
-  // Kept the same while the device and the terminal are (React
-  // Compiler), so the view attaches once.
+  // Kept stable while the device and terminal are (React Compiler), so the view
+  // attaches once.
   const feed: TerminalFeed = (screen) =>
     attachTerminal(api, terminalId, screen, () => setEnded(true));
   return (
@@ -35,8 +33,7 @@ export function Terminal({
       syntax={syntax}
       live={!ended}
       fontSize={clientConfig?.terminalFontSize}
-      // A keystroke or a size for a shell on its way out is not worth
-      // telling: its end shows.
+      // Input for a shell on its way out isn't worth sending: its end shows.
       onInput={(data) => {
         for (const piece of inputPieces(data)) {
           void api
@@ -50,8 +47,8 @@ export function Terminal({
           .catch(() => {})
       }
       onLink={openUrl}
-      // A file dropped here is on this machine, so another's shell
-      // could not open its path.
+      // A dropped file is on this machine, so a peer's shell couldn't open its
+      // path.
       pathOfFile={remote ? undefined : page.pathOfFile}
     />
   );

@@ -1,5 +1,3 @@
-// One port of a worktree (PortRowView), with the forward's band under a
-// remote scope where this client can forward.
 import type { ComponentProps } from "react";
 import type { PortForwardWorktree } from "@shigomori/contracts/modules/portForward";
 import { useCanForwardPorts } from "@/hooks/remote/usePortForwards";

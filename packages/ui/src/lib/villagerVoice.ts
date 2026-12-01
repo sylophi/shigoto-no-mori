@@ -1,20 +1,3 @@
-// Villagers speak in toasts. With Village life on, a worktree named
-// after an Animal Crossing character is that character's home, and its
-// news comes out in their voice. The rules, all decided here so call
-// sites only say which worktree a toast is about:
-//
-// - Only success. A warning or an error is never cute, and a neutral
-//   notice (a discard, an undo) usually reports a loss.
-// - Only a name that is a character's slug (`sheldon`, `sheldon-2`),
-//   and only a catchphrase in Latin script: kana would read as a glitch
-//   in an English sentence. The catchphrase keeps its own casing (WHONK)
-//   and takes the sentence's end.
-// - A worktree appearing is its villager moving in, and one going is
-//   them moving out, whoever did it: this app, the CLI or another
-//   device (lib/villagers/moves.ts watches for both).
-// - The moment scales with rarity (DESIGN.md, "Village life: rarity").
-//   Special characters have no catchphrase, so a rare or legendary one
-//   speaks through their quote instead, and stays on screen longer.
 import type {
   VillagerProfile,
   VillagerProfiles,
@@ -22,35 +5,22 @@ import type {
 } from "@shigomori/contracts/schemas";
 import { type VillagerRarity, villagerRarity } from "./villagers/rarity.ts";
 
-// A character speaking for one of their worktrees.
 export interface Speaker {
-  // "sheldon", for `sheldon-2` too.
   slug: string;
   profile: VillagerProfile;
   rarity: VillagerRarity;
-  // Their face as a data URL, or null without one.
   face: string | null;
-  // Their own color, read off the face (lib/villagers/faceColor.ts),
-  // for a rare one's name plate. Null without a clear one.
   color: string | null;
 }
 
-// The character whose home a worktree is (residentOf), with their face,
-// and whether today (local date) is their birthday.
 export type Resident = Omit<Speaker, "color"> & { birthday: boolean };
 
 export interface VillagerLine {
-  // The message without its closing punctuation.
   lead: string;
-  // What the villager adds: ", cardio!".
   tail: string;
-  // "Sheldon", for the tail's tooltip.
   speaker: string;
 }
 
-// The character a worktree is named after: its name, or its name
-// before a numeric suffix (`sheldon-2`, a second Sheldon worktree).
-// Null for any other name.
 function speakerSlug(
   worktreeName: string,
   profiles: VillagerProfiles,
@@ -60,8 +30,6 @@ function speakerSlug(
   return base !== undefined && Object.hasOwn(profiles, base) ? base : null;
 }
 
-// The speaker for a worktree, without their face and color (the caller
-// reads those), or null when the name isn't a character's.
 export function speakerFor(
   worktreeName: string,
   profiles: VillagerProfiles,
@@ -73,9 +41,6 @@ export function speakerFor(
   return { slug, profile, rarity: villagerRarity(slug, profile) };
 }
 
-// The character whose home a worktree is, as speakerFor gives them, or
-// null. Never the primary checkout: it is the project, not a villager's
-// home (worktreeMoves).
 export function residentOf(
   worktree: Pick<Worktree, "name" | "isPrimary">,
   profiles: VillagerProfiles,
@@ -83,36 +48,28 @@ export function residentOf(
   return worktree.isPrimary ? null : speakerFor(worktree.name, profiles);
 }
 
-// Letters from any script but Latin rule a phrase out. Punctuation and
-// spaces are fine (li'l one, bully, eh).
+// Non-Latin scripts read as glitches inside English sentences.
 const NON_LATIN_LETTER = /(?!\p{Script=Latin})\p{L}/u;
 const TRAILING_PUNCTUATION = /[\s.!?…,;:]+$/u;
-// A catchphrase that trails off or exclaims on its own takes no second
-// mark. An apostrophe is part of the word (rockin').
+// Apostrophe is excluded because trailing apostrophes (rockin') still take
+// punctuation.
 const CLOSES_ITSELF = /[.!?…—–~]$/u;
 
-// Something a villager says (a catchphrase, a quote) tidied for a
-// sentence, or null when there is nothing this voice can use: no
-// letters, or letters in another script.
 function sayable(text: string | undefined): string | null {
   const said = text?.trim().replace(/\s+/g, " ") ?? "";
   if (!/\p{L}/u.test(said) || NON_LATIN_LETTER.test(said)) return null;
   return said;
 }
 
-// A character's catchphrase as this voice would say it, or null.
 export function villagerCatchphrase(profile: VillagerProfile): string | null {
   return sayable(profile.catchphrase);
 }
 
-// What kind of animal a character is, less a wiki disambiguation the
-// downloaded profile kept: Lloid's "Gyroid (species)" is a Gyroid.
+// Strip wiki disambiguation suffixes like "Gyroid (species)".
 export function villagerSpecies(profile: VillagerProfile): string | undefined {
   return profile.species?.replace(/\s*\([^)]*\)$/, "");
 }
 
-// `message` in the speaker's voice, or null when they have no
-// catchphrase to end it with.
 export function villagerLine(
   speaker: Pick<Speaker, "profile">,
   message: string,
@@ -129,11 +86,6 @@ export function villagerLine(
   return { lead, tail: `, ${phrase}${close}`, speaker: speaker.profile.name };
 }
 
-// ---- moving in and out ----
-
-// Which worktrees appeared and which went between two readings of one
-// project's list, by id. The primary checkout is the project itself,
-// not a villager's home, so it never counts.
 export function worktreeMoves(
   before: readonly Worktree[],
   after: readonly Worktree[],
@@ -146,21 +98,16 @@ export function worktreeMoves(
   };
 }
 
-// The worktrees in a list that are someone's home, by id.
 function homes(list: readonly Worktree[]): Map<string, Worktree> {
   return new Map(list.filter((w) => !w.isPrimary).map((w) => [w.id, w]));
 }
 
-// A worktree's place in its project, which a relocate keeps.
 export function keyOf(worktree: Worktree): string {
   return `${worktree.projectId}\u0000${worktree.name}`;
 }
 
-// What a gathering of moves on one device comes to. A worktree that went
-// and came back didn't move, and nor did one that only changed folders
-// (a relocate, a conversion): its id is its path, so it reads as its
-// name going and coming in the same project. Each coming cancels one
-// going.
+// Relocates change path-derived ids, so pair by (projectId, name) to cancel
+// out/in noise.
 export function netMoves(
   movedIn: readonly Worktree[],
   movedOut: readonly Worktree[],
@@ -173,7 +120,6 @@ export function netMoves(
     if (left > 0) went.set(keyOf(w), left - 1);
     else came.push(w);
   }
-  // What `went` still counts are the goings nothing came back for.
   const gone = movedOut.filter((w) => {
     const left = went.get(keyOf(w)) ?? 0;
     if (left === 0) return false;
@@ -192,33 +138,17 @@ export type MoveSubject = Pick<
 
 export interface MoveNews {
   kind: MoveKind;
-  // The worktrees it tells of.
   worktreeIds: string[];
-  // The project they all moved into or out of, by name, or null when
-  // they span several or its name isn't known.
   project: string | null;
-  // Another device the move happened on, by name.
   device: string | null;
-  // "Lucha moved out of shigoto-no-mori", "Lucha and Raymond moved
-  // in". With a device named, "on MacBook" follows.
   title: string;
-  // The title in the villager's voice, for one common villager with a
-  // catchphrase this voice can use.
   line: VillagerLine | null;
-  // What a rare or legendary one moving on their own says, in their
-  // dialogue box or their letter: their quote, or with none this voice
-  // can use, the move in their own words ("I'm moving in!").
   words: string | null;
-  // "Living on v2-exp/flows", "Left v2-exp/flows behind", "Landed 2 of
-  // 3 branches", or null.
   detail: MoveDetail | null;
   speakers: [Speaker, ...Speaker[]];
-  // The rarest among them, which sets how long the news stays.
   rarity: VillagerRarity;
 }
 
-// A move's note under its title. For one villager it names their
-// branch, between `lead` and `tail`, set in mono.
 export interface MoveDetail {
   lead: string;
   branch?: string;
@@ -238,9 +168,7 @@ function rarest(speakers: readonly Speaker[]): VillagerRarity {
   );
 }
 
-// How long the news stays, by the rarest in it: long enough for a
-// dialogue box to finish its line, and for a letter to arrive, write
-// itself and be read.
+// Sized so dialogue boxes and letters finish animating before dismissing.
 export const MOVE_TOAST_MS: Record<VillagerRarity, number> = {
   common: 6_000,
   rare: 9_000,
@@ -268,7 +196,6 @@ function landedSummary(worktrees: readonly MoveSubject[]): string | null {
   return `Landed all ${branches.length} branches`;
 }
 
-// "moved into shigoto-no-mori on MacBook", how the news says where.
 export function movedWhere({
   kind,
   project,
@@ -280,11 +207,6 @@ export function movedWhere({
   return device === null ? verb : `${verb} on ${device}`;
 }
 
-// The news for villagers moving in or out of one device at once, or
-// null when none of the worktrees is a character's. `speakers` holds
-// the speaker for each worktree that has one, by worktree id, and
-// `projects` each project's name, by id. `device` names another device
-// the move happened on.
 export function moveNews(
   kind: MoveKind,
   worktrees: readonly MoveSubject[],
@@ -298,7 +220,6 @@ export function moveNews(
   });
   const [first] = moving;
   if (first === undefined) return null;
-  // sheldon and sheldon-2 are one villager moving twice.
   const others = new Map(moving.map(({ speaker }) => [speaker.slug, speaker]));
   others.delete(first.speaker.slug);
   const who: [Speaker, ...Speaker[]] = [first.speaker, ...others.values()];
@@ -318,8 +239,6 @@ export function moveNews(
     rarity: rarest(who),
   };
 
-  // Several villagers: one line for all of them. Several worktrees of
-  // one villager (sheldon, sheldon-2) are still them talking.
   if (who.length > 1) {
     const landed = kind === "out" ? landedSummary(moving) : null;
     return {
@@ -330,7 +249,6 @@ export function moveNews(
     };
   }
 
-  // With twins, the branch named is the first one's.
   const worktree = first;
   const { speaker } = first;
   return {
@@ -351,19 +269,11 @@ export function moveNews(
   };
 }
 
-// Whose news a villager's move is part of, within one device's moves of
-// one kind: every regular villager shares one, and a rare or legendary
-// character has their own. moveNewsFor splits by it, and a later move
-// joins the news of its group while that still shows
-// (lib/villagers/moves.ts).
 export function moveGroup(speaker: Speaker): string {
   return speaker.rarity === "common" ? "" : speaker.slug;
 }
 
-// All the news for one device's moves of one kind. A rare or legendary
-// character's is theirs alone, even in a crowd (their dialogue box, or
-// their letter), and every regular villager shares one. In the order to
-// show them: rarest last, so it lands on top of the stack.
+// Rarest last so it lands on top of the toast stack.
 export function moveNewsFor(
   kind: MoveKind,
   worktrees: readonly MoveSubject[],

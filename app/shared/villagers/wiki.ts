@@ -1,10 +1,3 @@
-// Reading Nookipedia, the community wiki the doubutsu names and the
-// villager data come from. One module for both of its readers: the
-// maintainer script that refreshes the name pool and the manifest
-// (scripts/fetch-doubutsu-names.mts) and the app's on-request download
-// of the villager data (host/lib/VillagerData.ts). Pure: the readers do
-// the fetching.
-//
 // Type-only imports, so plain node can load this file from the script.
 import type {
   VillagerKind,
@@ -13,12 +6,11 @@ import type {
 
 export const WIKI_API = "https://nookipedia.com/w/api.php";
 const WIKI_PAGE = "https://nookipedia.com/wiki/";
-// How both readers introduce themselves to the wiki.
 export const WIKI_USER_AGENT =
   "shigoto-no-mori/doubutsu-names (github.com/sylophi)";
 
-// The two categories the characters come from. A page in the first is
-// a villager, one only in the second a special character.
+// A page in the first is a villager, one only in the second a special
+// character.
 export const CHARACTER_CATEGORIES = [
   "Category:Villagers",
   "Category:Special characters",
@@ -28,15 +20,12 @@ function wikiPageUrl(title: string): string {
   return WIKI_PAGE + encodeURIComponent(title.replaceAll(" ", "_"));
 }
 
-// ---- names ----
-
-// One page covering two characters, split into one name each.
 const SPLIT: Readonly<Record<string, readonly string[]>> = {
   "Timmy and Tommy": ["Timmy", "Tommy"],
 };
 
-// The characters a page covers, by the names the games use: "Carmen
-// (mouse)" is Carmen, since the wiki disambiguates and the game doesn't.
+// "Carmen (mouse)" is Carmen, since the wiki disambiguates and the game
+// doesn't.
 export function namesOnPage(title: string): readonly string[] {
   return SPLIT[title] ?? [title.replace(/\s*\([^)]*\)$/, "")];
 }
@@ -51,9 +40,7 @@ export function slugify(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
-// One character per slug. Two can share one (Carmen the rabbit and
-// Carmen the mouse): the one whose page is the bare name, the one the
-// wiki considers the main one, keeps it.
+// Two can share a slug: the one whose page is the bare name keeps it.
 export function oneBySlug<
   T extends { slug: string; name: string; page: string },
 >(characters: readonly T[]): Map<string, T> {
@@ -67,8 +54,6 @@ export function oneBySlug<
   return bySlug;
 }
 
-// ---- the infobox ----
-
 // Infobox fields that only style the wiki page.
 const PRESENTATION_FIELDS = new Set([
   "titlecolor",
@@ -78,7 +63,6 @@ const PRESENTATION_FIELDS = new Set([
   "caption",
 ]);
 
-// Splits `text` on `separator` wherever it sits outside {{ }} and [[ ]].
 function splitTopLevel(text: string, separator: string): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -100,8 +84,6 @@ function splitTopLevel(text: string, separator: string): string[] {
   return parts;
 }
 
-// The body of the page's first `{{Infobox ...}}`, as field → plain
-// text. Empty fields, "N/A" and the page styling are left out.
 function infobox(wikitext: string): Record<string, string> {
   const start = wikitext.search(/\{\{\s*Infobox/i);
   if (start < 0) return {};
@@ -129,8 +111,6 @@ function infobox(wikitext: string): Record<string, string> {
   return fields;
 }
 
-// Wikitext to plain text: drops refs, notes and comments, keeps link
-// labels, and turns line breaks into "; ".
 function clean(value: string): string {
   let text = value
     .replace(/<!--[\s\S]*?-->/g, "")
@@ -157,8 +137,6 @@ function clean(value: string): string {
     .trim();
 }
 
-// ---- the villager profile ----
-
 const MONTHS = [
   "january",
   "february",
@@ -174,8 +152,6 @@ const MONTHS = [
   "december",
 ];
 
-// "August" and "11" as "08-11", or undefined when either is missing or
-// not a date.
 function birthday(month?: string, day?: string): string | undefined {
   const m = MONTHS.indexOf(month?.toLowerCase() ?? "") + 1;
   const d = Number(day);
@@ -186,15 +162,10 @@ function birthday(month?: string, day?: string): string | undefined {
 export interface WikiPage {
   title: string;
   wikitext: string;
-  // The page's categories, as "Category:..." titles.
   categories: readonly string[];
 }
 
-// What a character's page says about the character with this slug:
-// whatever its infobox has of the profile's fields. A field the page
-// lacks is left out. A page two characters share (Timmy and Tommy)
-// splits a field written "A & B" between them, and gives each the
-// quote the page credits to them.
+// A page two characters share splits a field written "A & B" between them.
 export function villagerProfile(slug: string, page: WikiPage): VillagerProfile {
   const names = namesOnPage(page.title);
   const index = Math.max(
@@ -229,7 +200,6 @@ export function villagerProfile(slug: string, page: WikiPage): VillagerProfile {
     japaneseNameRomaji: own(box["ja-name-r"]),
     url: wikiPageUrl(page.title),
   };
-  // Leave out what the page doesn't say, rather than store undefined.
   return Object.fromEntries(
     Object.entries(profile).filter(([, value]) => value !== undefined),
   ) as VillagerProfile;

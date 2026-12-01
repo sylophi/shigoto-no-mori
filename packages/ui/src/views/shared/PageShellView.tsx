@@ -1,13 +1,6 @@
-// The full-page column shared by the top-level pages: a PageHeaderView over
-// a scrollable body. One component so the scroll-region and
-// body-column class strings live in exactly one place. The body runs
-// the page's full width. A prose-shaped page caps its own content.
 import type React from "react";
 import { PageHeaderView } from "./PageHeaderView.tsx";
 
-// The scroll region under a page's header, exported for the pages that
-// build their own column (tabs between header and body, a footer under
-// it) and still want the same inset, the phone's narrower one included.
 export const PAGE_BODY = "min-h-0 flex-1 overflow-y-auto p-6 phone:p-4";
 
 export function PageShellView({
@@ -17,8 +10,6 @@ export function PageShellView({
   watermark,
   children,
 }: {
-  // The data-doubutsu-page marker picking the canvas wallpaper, absent
-  // for pages without one.
   page?: string;
   eyebrow: React.ReactNode;
   title: React.ReactNode;

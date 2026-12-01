@@ -8,8 +8,6 @@ import { ConvertRowView } from "./ConvertRowView.tsx";
 import { EmptyPanel } from "../../primitives/empty-panel.tsx";
 import { startTickDrag } from "../../lib/tickDrag.ts";
 
-// A device's external worktrees, picked to move under the project's
-// managed location (ConvertExternalWorktrees.tsx runs the moves).
 export function ConvertExternalView({
   externals,
   isLoading,
@@ -26,10 +24,8 @@ export function ConvertExternalView({
   externals: readonly Worktree[];
   isLoading: boolean;
   selected: ReadonlySet<string>;
-  // Each row's state in the run, by worktree id.
   status: ReadonlyMap<string, RowStatus>;
   batchRunning: boolean;
-  // Where each one lands, tildified, by worktree id.
   proposedPaths: ReadonlyMap<string, string>;
   home: string | null;
   onToggle: (worktreeId: string) => void;

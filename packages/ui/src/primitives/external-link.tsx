@@ -1,8 +1,6 @@
 import { cn } from "../lib/utils.ts";
 import { useOutside } from "../outside.tsx";
 
-// Inline text button that opens a web URL in the system browser via the
-// scheme-validated shell IPC (renderer windows never navigate).
 export function ExternalLink({
   href,
   errorTitle = "Couldn't open link",
@@ -18,8 +16,7 @@ export function ExternalLink({
   return (
     <button
       type="button"
-      // Sits in running text: the phone's 44px hit area (phone.css)
-      // would cover the lines above and below it.
+      // In running text the phone's 44px hit area would cover nearby lines.
       data-no-hit-area
       onClick={(e) => {
         e.preventDefault();

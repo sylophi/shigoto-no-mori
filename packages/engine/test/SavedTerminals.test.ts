@@ -31,9 +31,7 @@ const worktreeTerminal: SavedTerminals.SavedTerminal = {
 };
 
 it("opens a store holding a saved device terminal, keeping its worktrees' and dropping the device's", async () => {
-  // The store as a build before migration 15 left it: the terminals'
-  // tables of migration 6, a device terminal saved beside a worktree's,
-  // and the device's last folder.
+  // The store as a build before migration 15 left it.
   await run(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

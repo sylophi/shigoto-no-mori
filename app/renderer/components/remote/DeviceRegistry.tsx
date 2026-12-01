@@ -1,13 +1,3 @@
-// The account's device registry (DeviceRegistryView). This component
-// owns every query the rows read (the account list, the host chips
-// and the per-peer command-access verdicts), so a row is a pure
-// function of what it is handed and the page makes one fan-out instead
-// of one per row.
-//
-// The marks and the host chips' last-known marker derive from the LIVE
-// hub store rather than the account:listDevices HTTP snapshot (which
-// only invalidates on account:changed), so a device coming online or
-// going away updates without a refetch.
 import { credentialRevoked } from "@shigomori/contracts/modules/hub";
 import { useIsMutating } from "@tanstack/react-query";
 import {
@@ -60,20 +50,9 @@ export function DeviceRegistry({ accountId }: { accountId: string }) {
   const hubById = new Map(
     hubDevices.map((device) => [device.deviceId, device] as const),
   );
-  // THIS device's tunnel endpoint state, as the derived primitive off
-  // the shared hub status store: the registry re-renders when the
-  // tunnel flips, not on every roster transition.
   const tunnel = useTunnelState();
-  // This device's own row reads its whole socket. The banner reads the
-  // narrower block selector so it does not re-render on roster news.
   const socket = useHubStatus()?.socket ?? null;
   const block = useHubBlock();
-  // A blocked socket is the one failure the hub explains itself, and
-  // every list this page asks for comes back refused meanwhile, so the
-  // registry tells that story here instead of leaving the generic
-  // refusal line to imply a hub problem. A revoked device is already
-  // being signed out by ClerkAccountSync, so that case says so. Any
-  // other block keeps the hub's words.
   const blockedMessage =
     block === null
       ? null
@@ -83,9 +62,6 @@ export function DeviceRegistry({ accountId }: { accountId: string }) {
   const hosts = useHostChipIndex(localDeviceId);
   const now = useNow();
 
-  // This device's row is drawn from what the window knows, so its
-  // switches are there whatever the hub's list is doing. The peers list
-  // machines before browsers, each in the order the device hub gave.
   const self = {
     device: { deviceId: localDeviceId, platform: api.platform },
     isThisDevice: true,
@@ -93,11 +69,9 @@ export function DeviceRegistry({ accountId }: { accountId: string }) {
     icon: local.icon,
     status: thisDeviceRowStatus(socket),
     access: commandAccessOf({ isThisDevice: true }),
-    // This machine knows its own version synchronously.
     appVersion: api.appVersion,
   };
-  // Only a list that is ready draws its peers: a failed refetch keeps
-  // the old data, which must not count toward the names below either.
+  // Clear peers on error so stale data is excluded from duplicate-name counts.
   const listed = devicesQuery.isError ? [] : (devicesQuery.data ?? []);
   const peers = listed
     .filter((device) => device.deviceId !== localDeviceId)
@@ -113,19 +87,10 @@ export function DeviceRegistry({ accountId }: { accountId: string }) {
         name: device.name,
         icon: device.icon,
         status: peerRowStatus(device, hubDevice?.status, now),
-        // Whether THIS device may drive verbs on the peer: the peer's
-        // own "allow control from other devices" switch, as it reports
-        // it.
         access: commandAccessOf(hubDevice),
-        // A peer confirms its version only once its direct session's
-        // welcome lands.
         appVersion: hubDevice?.appVersion ?? "",
       };
     });
-  // Two machines wearing the same name are told apart by their ids,
-  // which the rows otherwise keep out of sight: an id is nothing a
-  // person recognises, so it only earns its place when the name alone
-  // cannot say which machine the Remove confirm is about.
   const nameCount = new Map<string, number>();
   for (const row of [self, ...peers]) {
     nameCount.set(row.name, (nameCount.get(row.name) ?? 0) + 1);
@@ -136,9 +101,8 @@ export function DeviceRegistry({ accountId }: { accountId: string }) {
       {...row}
       showId={(nameCount.get(row.name) ?? 0) > 1}
       chips={hosts.byDevice.get(row.device.deviceId) ?? []}
-      // An unreachable peer's queries are disabled, so it is never the
-      // one still fetching: without this gate one slow peer would
-      // suppress every other row's empty state.
+      // Gate on reachable so an unreachable peer does not suppress other rows'
+      // empty states.
       chipsLoading={
         row.isThisDevice
           ? hosts.localLoading
@@ -156,18 +120,10 @@ export function DeviceRegistry({ accountId }: { accountId: string }) {
     <DeviceRegistryView
       account={<AccountIdentity accountId={accountId} />}
       signOut={<ClerkSignOutButton className="-my-1 text-muted-foreground" />}
-      // One slot for what is wrong with this device's sign-in, and the
-      // way back sits in it because that is where the bad news is.
-      // Blocked outranks a missing session: a device removed from the
-      // account has nothing left to keep.
       banner={
         block?.reason === "update-required" ? (
-          // Signing in again changes nothing here: only an update does.
           <ErrorBanner>{block.message}</ErrorBanner>
         ) : blockedMessage !== null ? (
-          // The button re-enrolls this machine (the Clerk session
-          // outlives a revoked device credential), which is the way
-          // back if the automatic sign-out did not land.
           <SignInBannerView signIn={<ClerkSignInButton />}>
             {blockedMessage}
           </SignInBannerView>
@@ -182,9 +138,6 @@ export function DeviceRegistry({ accountId }: { accountId: string }) {
           : devicesQuery.isError
             ? {
                 state: "failed",
-                // Nothing when the banner above already named the
-                // cause: the refusal line would restate it in vaguer
-                // words and read as a second, separate problem.
                 message:
                   blockedMessage === null
                     ? describeListError(devicesQuery.error)
@@ -196,11 +149,6 @@ export function DeviceRegistry({ accountId }: { accountId: string }) {
   );
 }
 
-// One honest sentence per failure shape for a device list that would
-// not load. A client cannot always tell a refusing device hub from an
-// unreachable one (a browser sees no CORS headers on a failed
-// response), so the fetch-failure branch names both possibilities
-// instead of guessing.
 function describeListError(error: unknown): string {
   if (isHubRefusal(error)) {
     return "The device hub refused this request, so the device list is unavailable.";
@@ -220,16 +168,8 @@ function AccountIdentity({ accountId }: { accountId: string }) {
   );
 }
 
-// The Clerk session is gone while the device credential, independent
-// of it, still holds the device on the account: the sign-in expired
-// while the app was closed, or its token store went, which
-// ClerkAccountSync leaves alone on purpose. The copy claims only what
-// is known, not which. The way back is a sign-in (as the same person:
-// another account would re-enroll the device under it), and the
-// sign-out in the caption still works without a session. A leaf, so
-// Clerk's churn stays out of the registry. Quiet while a sign-out
-// runs: Clerk drops its session before the hub revoke lands, and that
-// gap is not this state.
+// Suppress during sign-out because Clerk drops its session before the hub
+// revoke completes.
 function SessionMissingBanner() {
   const sessionMissing = useClerkSessionMissing();
   const signingOut = useIsMutating({ mutationKey: CLERK_SIGN_OUT_KEY }) > 0;

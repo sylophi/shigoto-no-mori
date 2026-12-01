@@ -1,7 +1,3 @@
-// The agent hooks' install and the uninstall nuke runs: a hooks file
-// keeps everything the user wrote in it, a symlinked one stays a link,
-// and the uninstall leaves the file as it was before the install, or
-// gone when the install made it.
 import assert from "node:assert/strict";
 import {
   existsSync,
@@ -26,8 +22,6 @@ beforeEach(() => {
 });
 afterEach(() => box.remove());
 
-// A harness's config dir where the engine looks for it, under the
-// sandbox's home.
 const configDir = (name: string) => {
   const dir = join(box.home, name);
   mkdirSync(dir);
@@ -79,13 +73,11 @@ it("installs without disturbing the rest of the file", async () => {
   assert.ok(text.indexOf(`"B"`) < text.indexOf(`"A"`));
   assert.equal(statSync(path).mode & 0o777, mode);
 
-  // Installing again changes nothing, not even the file's formatting.
   const written = readFileSync(path, "utf8");
   writeFileSync(path, `${written}\n`, { mode: 0o600 });
   await setHooks(["claude"], true);
   assert.equal(readFileSync(path, "utf8"), `${written}\n`);
 
-  // An entry from another build of ours goes with the uninstall too.
   const doc = JSON.parse(written) as {
     hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>>;
   };
@@ -121,7 +113,6 @@ it("removes a hooks file it emptied", async () => {
 
   await setHooks(["codex"], false);
   assert.equal(existsSync(file), false);
-  // Removing what isn't there writes nothing.
   await setHooks(["codex"], false);
   assert.equal(existsSync(file), false);
 });

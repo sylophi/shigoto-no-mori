@@ -1,23 +1,12 @@
-// The fd number stdin's reader gets in Bun. Bun's process.stdin dups
-// fd 0 when a reader first attaches, as the menu shows, and keeps that
-// fd for every later reader. The dup takes the lowest free number.
-// Under load the menu's dup can take a number the git children the
-// command just ran are giving back, and that fd is then closed under
-// the reader: Bun's "EBADF: bad file descriptor, fstat" as the reader
-// starts, or a reader that never wakes while the key sits in the
-// terminal's queue. A late second close of the reused number is the
-// likely cause, though which close it is isn't known.
-// So the binary holds a number from its start, before any child runs,
-// and gives it back just as the menu attaches: the lowest free number
-// is then one no child's pipe can have had, and the dup takes it.
-// Nothing reads stdin before a menu shows, so typeahead stays the
-// shell's. A workaround for Bun.
+// Workaround for Bun: process.stdin dups fd 0 onto the lowest free fd when
+// first read, which can collide with recently closed child pipe fds and cause
+// EBADF or hung reads. Reserve a low fd at startup and free it right before
+// attaching stdin so the dup claims it.
 import { closeSync, openSync } from "node:fs";
 
 let held: number | null = null;
 let attached = false;
 
-// As the binary starts, at a terminal.
 export const holdStdinFd = () => {
   if (process.stdin.isTTY !== true) return;
   held = openSync("/dev/null", "r");
@@ -25,10 +14,7 @@ export const holdStdinFd = () => {
 
 const nothing = () => {};
 
-// Gives the held number back and has Bun make its dup at once, in one
-// synchronous step: anything opened between the two would take the
-// number instead. A 'readable' listener added and removed makes the
-// dup, and ink's own listener, as the menu shows, then reads through it.
+// Free the reserved fd and trigger Bun's dup in one synchronous step.
 export const attachStdin = () => {
   if (held === null) return;
   closeSync(held);
@@ -39,11 +25,8 @@ export const attachStdin = () => {
   process.stdin.pause();
 };
 
-// Before the terminal goes to another program (handOver): a reader a
-// menu attached keeps a read pending on its dup, and once an
-// interactive shell takes the terminal's foreground group that read
-// fails with EIO, which Bun throws. Destroying the reader ends that
-// read (fd 0 stays open), and the program reads the terminal alone.
+// Destroy Bun's dup reader before handing over the TTY so an interactive child
+// taking the foreground does not trigger EIO.
 export const releaseStdin = () => {
   if (!attached) return;
   attached = false;

@@ -1,13 +1,3 @@
-// The transplant flow: three steps on one rail. Review lists what
-// travels and where it lands. Transplant is the pull with its progress
-// frames read into four named steps. Finish up source shows the landed
-// worktree and asks what happens to the copy on the source device
-// (keep, shelve, or tear down). The move is the pull mutation: the
-// last step is the report, and the mutation's own status is the
-// stage. The flow runs both ways: TransplantDialog brings a peer's
-// worktree here (the pull), TransplantToDialog sends one of this
-// device's to a peer (the send, under that peer's DestinationProvider),
-// both through the one move mutation (hooks/remote/useMoveWorktree.ts).
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
@@ -67,13 +57,9 @@ export function TransplantDialog({
   sourceDeviceLabel,
   onClose,
 }: {
-  // The source pair, on the remote device this page is scoped to.
   worktree: Worktree;
   project: Project;
   sourceIdentity: string;
-  // The identity-matched project on this machine the worktree lands in.
-  // Absent when this machine has none: the pull clones the repo here
-  // first, where the review says (flow/cloneDestination.tsx).
   localProject: Project | undefined;
   sourceDeviceLabel: string;
   onClose: () => void;
@@ -101,10 +87,6 @@ export function TransplantDialog({
   );
 }
 
-// The same flow the other way: one of THIS device's worktrees, moved
-// to a peer (which clones the repo first when it has no checkout). The
-// page's scope is the source (this machine), and the destination's
-// reads go to the picked peer.
 export function TransplantToDialog({
   worktree,
   project,
@@ -112,11 +94,9 @@ export function TransplantToDialog({
   targets,
   onClose,
 }: {
-  // The source pair, on this machine.
   worktree: Worktree;
   project: Project;
   sourceIdentity: string;
-  // The peers it could go to (flow/peerTargets.ts).
   targets: PeerTarget[];
   onClose: () => void;
 }) {
@@ -160,27 +140,20 @@ function TransplantFlow({
   worktree: Worktree;
   project: Project;
   sourceIdentity: string;
-  // The landing side, named as the flow's pieces name it
-  // (flow/PullReview.tsx says why): this machine, or the picked peer.
-  // Absent on the review of a flow to a peer with none picked yet,
-  // which Start waits on, and on a flow here with no checkout of the
-  // repo, which the pull clones first (flow/cloneDestination.tsx).
+  // Absent before a peer is picked, or when the pull clones the repo first.
   localProject: Project | undefined;
   sourceDeviceLabel: string;
   thisDeviceLabel: string;
-  // A flow to a peer: the words for landing there, and the pick of
-  // which peer (flow/peerTargets.ts makes both).
   landing?: Landing;
   toPeer?: DestinationPick;
-  // The other device while it is offline, which queues the transplant.
+  // Set while the other device is offline, which queues the transplant.
   waitsFor: string | null;
   pull: MoveMutation<SyncPullWorktreeResult>;
   teardown: UseMutationResult<SyncTeardownSourceResult, Error, void>;
   onClose: () => void;
 }) {
-  // What a queued transplant does with its source once it lands, the
-  // last step's question asked ahead. It runs with nobody there, so
-  // nothing goes unless asked.
+  // A queued transplant runs with nobody there, so the source stays unless
+  // asked.
   const [fate, setFate] = useState<SyncSourceFate>("keep");
   const flow = usePullFlow({
     mutation: pull,
@@ -193,7 +166,6 @@ function TransplantFlow({
     queueAs: { kind: "transplant", source: fate },
     onClose,
   });
-  // The leave-out rule and the setup switch, the mirror's pair.
   const { stage, progress, start, open, pull: choice, target } = flow;
   const mode = modeOf(choice.selection);
   const bringsFiles = pullBringsIgnoredFiles(mode);

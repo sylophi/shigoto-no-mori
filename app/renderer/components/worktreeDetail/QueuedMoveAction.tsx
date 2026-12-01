@@ -1,7 +1,3 @@
-// The footer's verb for a worktree with a move queued on another device
-// (hooks/remote/useMoveQueue.ts), in the transfers' place, and the
-// dialog it opens (QueuedMoveView.tsx). A move that went through leaves
-// the footer at once: its toast says so (QueuedMoveToasts.tsx).
 import { useState } from "react";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { ModalShell } from "@shigomori/ui/primitives/modal-shell.tsx";

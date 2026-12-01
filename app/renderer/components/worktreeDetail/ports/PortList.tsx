@@ -1,18 +1,3 @@
-// A worktree's ports, shared by the worktree page's Ports section and
-// the Ports dialog the Live page opens. The rows are what port-pool
-// allocated plus whatever the user added, each with a live dot for
-// "something is listening there right now". Locally each row opens in
-// the browser. Under a remote scope each row is also a forward switch:
-// bring that port to this machine's localhost over the device
-// connection, at a local port of the user's choosing (app-only, since a
-// browser cannot bind a listener, and the web client sees the rows
-// read-only).
-//
-// Adding is for a worktree with a data file and a viewer with command
-// access. External worktrees have no data file, so they only show
-// port-pool rows. The list and its actions (PortActions) are separate
-// so each frame places the actions its own way, and share one read and
-// one add form (usePortList).
 import { useState } from "react";
 import {
   hasWorktreeData,
@@ -37,18 +22,16 @@ export type PortListState = ReturnType<typeof usePortList>;
 
 export function usePortList(worktree: Worktree) {
   const { deviceId, remote } = useHostScope();
-  // canCommand: granted, or the verdict still in flight, so the list
-  // does not show read-only and turn editable a moment later (the
-  // page's own rule).
+  // Granted while the verdict is in flight, so the list doesn't flash
+  // read-only.
   const { canCommand: granted } = useCommandAccess();
   const deviceLabel = useRemoteDeviceLabel(deviceId);
   const canEdit = granted && hasWorktreeData(worktree);
   const portsQuery = useWorktreePorts(worktree);
   const customPorts = useCustomPortsWrite(worktree);
   const [adding, setAdding] = useState(false);
-  // The cap is on the stored list, which the merged one under-counts:
-  // a custom entry on a number port-pool later allocated is shadowed
-  // by the pool row and shows nowhere, but still occupies a slot.
+  // The cap is on the stored list: a custom entry on a number port-pool later
+  // allocated is shadowed by the pool row but still occupies a slot.
   const storedQuery = useWorktreeData(
     canEdit ? worktree.projectId : null,
     canEdit ? worktree.id : null,
@@ -68,8 +51,6 @@ export function usePortList(worktree: Worktree) {
     adding,
     setAdding,
     atCap,
-    // The form checks duplicates against the list and the cap against
-    // the stored one, so it waits for both reads.
     canAdd:
       canEdit && !atCap && !portsQuery.isPending && !storedQuery.isPending,
   };

@@ -3,9 +3,7 @@ import { cn } from "../lib/utils.ts";
 import { type StatusTone, TONE_PILL } from "./status-dot.tsx";
 import type { WithoutTitle } from "./tooltip.tsx";
 
-// Neutral marker for a property of the thing a row names ("External",
-// "Shelved", "This device"): small caps in the muted family, so it
-// reads as a label on the row rather than as a status the row is in.
+// A property of the thing a row names ("External"), not a status it is in.
 export function RowTag({
   children,
   className,
@@ -25,9 +23,7 @@ export function RowTag({
   );
 }
 
-// A status a row is in ("missing", "3 uncommitted", "Read-only"): an
-// optional icon and a word on its tone's wash. The rest of the props
-// land on the span, so a SimpleTooltip can wrap it.
+// The rest of the props land on the span, so a SimpleTooltip can wrap it.
 export function ToneTag({
   tone,
   className,

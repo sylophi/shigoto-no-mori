@@ -1,5 +1,3 @@
-// The worktree page's Ports section (PortsSection binds it): the
-// worktree's ports, with their actions beside the heading.
 import type { ReactNode } from "react";
 import { SectionHeading } from "../../../primitives/section-heading.tsx";
 
@@ -7,7 +5,6 @@ export function PortsSectionView({
   actions,
   list,
 }: {
-  // The list's actions (PortActions) and the list (PortList).
   actions: ReactNode;
   list: ReactNode;
 }) {

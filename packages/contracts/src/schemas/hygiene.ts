@@ -55,7 +55,6 @@ export type HygieneVerdictKind =
 
 export interface HygieneVerdict {
   kind: HygieneVerdictKind;
-  // Removing it loses nothing.
   safe: boolean;
   needsForce: boolean;
   reason: string;

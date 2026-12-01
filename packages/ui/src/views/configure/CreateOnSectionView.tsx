@@ -1,11 +1,5 @@
-// The Configure page's "Create on" pick: which device the project
-// header's `+` creates a worktree on, out of every device holding this
-// repo -- the same list the new-worktree form's device picker draws
-// (useDeviceTargets), minus the ones with no checkout. It is a shared
-// setting rather than a key in project.json: the repo has a project
-// file on every device, and one pick has to hold across all of them,
-// whichever device it is made from. A project held on one device alone
-// has nothing to pick, so the section stays out.
+// A shared setting rather than a key in project.json: one pick has to hold
+// across every device holding the repo, whichever device it is made from.
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { DeviceGlyphView } from "../shared/DeviceGlyphView.tsx";
 import type { DeviceBlock, DeviceTarget } from "../../lib/deviceRoster.ts";
@@ -15,7 +9,6 @@ import { SectionIntro } from "../../primitives/section-heading.tsx";
 import { THIS_DEVICE_VIEW } from "../../lib/deviceStatus.ts";
 import { cn } from "../../lib/utils.ts";
 
-// A device holding the repo.
 export type CreateOnHolder = Pick<
   DeviceTarget,
   "deviceId" | "label" | "icon" | "isThisDevice" | "block"
@@ -29,11 +22,8 @@ export function CreateOnSectionView({
   onPick,
 }: {
   holders: readonly CreateOnHolder[];
-  // Why a blocked device can't take a create now.
   blockReasons: Readonly<Record<DeviceBlock, string>>;
-  // The device the + creates on: the pick, or the fallback.
   current: string | undefined;
-  // The pick is blocked, and the + falls back meanwhile.
   waiting: { picked: string; fallback: string } | null;
   onPick: (deviceId: string) => void;
 }) {

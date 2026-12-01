@@ -14,28 +14,16 @@ import {
 import { IconButton } from "../../primitives/icon-button.tsx";
 import { FooterRow } from "../../primitives/footer-row.tsx";
 
-// What a picker row needs of an entry. The carry-over candidate, the
-// worktree folder entry and the repo listing entry all carry these
-// three.
 export interface PickerEntry {
   name: string;
   isDirectory: boolean;
   ignored: boolean;
 }
 
-// The folder browser behind the carry-over picker and the "leave out"
-// pickers: a filter that owns the keyboard, folders to step into, and
-// a trailing control per row the caller decides. The listing is a hook
-// the caller hands in (carry-over unions every checkout, a pull reads
-// its source worktree, the leave-out preset unions every device),
-// called for the browsed folder.
 export interface PathPickerProps<E extends PickerEntry> {
-  // The root the relative paths hang off, for the header.
   rootPath: string;
-  // The row's trailing control: added, an action, a note.
   // `insideIgnored`: a folder stepped into to reach the row is ignored.
   renderTrailing: (entry: E, path: string, insideIgnored: boolean) => ReactNode;
-  // Extra per-row attribution, between the name and the control.
   renderProvenance?: (entry: E) => ReactNode;
   emptyRootLabel?: string;
   onClose: () => void;
@@ -47,8 +35,6 @@ export type PathListing<E> = {
   error: unknown;
 };
 
-// The dialog's content: PathPickerModal holds the folders stepped into
-// and lists the browsed one, and puts it in a ModalShell.
 export function PathPickerView<E extends PickerEntry>({
   rootPath,
   home,
@@ -60,12 +46,9 @@ export function PathPickerView<E extends PickerEntry>({
   emptyRootLabel = "Project root is empty.",
   onClose,
 }: PathPickerProps<E> & {
-  // This device's home, which the header shortens to ~.
   home: string | null;
-  // The folders stepped into, outermost first.
   parents: readonly E[];
   onParentsChange: (parents: readonly E[]) => void;
-  // The browsed folder's listing.
   listing: PathListing<E>;
 }) {
   const relative = parents.map((parent) => parent.name).join("/");

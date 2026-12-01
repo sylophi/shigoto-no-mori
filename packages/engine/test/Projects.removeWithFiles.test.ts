@@ -16,8 +16,6 @@ afterEach(() => box.remove());
 
 const silent = { report: () => Effect.void, color: false };
 
-// A project with one worktree, and the delete of it, after `before` has
-// had the two checkouts.
 const deleteProject = async (
   before: (paths: { repo: string; worktree: string }) => void,
 ) => {

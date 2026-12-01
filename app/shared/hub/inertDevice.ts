@@ -1,6 +1,3 @@
-// A Colibrii device stand-in for a build with no account service, or a
-// device that could not be made: signed out, and every call a defect
-// that says why.
 import type { AccountState, Device } from "@colibrii/sdk";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
@@ -35,9 +32,6 @@ export const unconfiguredDevice = inertDevice(
   true,
 );
 
-// What a device that could not be made reads as: signed out to a call
-// that asks, but no news of the account, which may still hold it. Its
-// sign-out tells the service nothing.
 export const notStarted: AccountState = { _tag: "SignedOut", removed: false };
 
 export const orInertDevice = <E, R>(make: Effect.Effect<Device, E, R>) =>

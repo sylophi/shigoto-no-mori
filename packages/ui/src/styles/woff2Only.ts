@@ -1,7 +1,5 @@
-// A PostCSS plugin for every build that loads fonts.css. Fontsource
-// lists a .woff fallback after every .woff2, and every browser the
-// stylesheet targets takes the woff2, so the fallbacks (about 10 MB
-// across Zen Maru Gothic's subsets) would ship unused.
+// Fontsource lists a .woff fallback after every .woff2, which every target
+// browser skips, so the fallbacks (about 10 MB) would ship unused.
 export function woff2Only() {
   return {
     postcssPlugin: "shigomori-woff2-only",

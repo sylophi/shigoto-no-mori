@@ -1,7 +1,5 @@
-// Git's stashes for the Git section. The stash list belongs to the
-// whole repository, shared by every worktree, so a worktree lists the
-// ones made on its own branch. Each is addressed by its commit hash,
-// since the stash@{n} positions shift whenever any worktree stashes or
+// The stash list is shared by every worktree, so a stash is addressed by its
+// commit hash: stash@{n} positions shift whenever any worktree stashes or
 // drops.
 import type { StashEntry } from "@shigomori/contracts/schemas";
 import * as Effect from "effect/Effect";
@@ -94,16 +92,10 @@ export const makeStash = ({
       );
     });
 
-    // Untracked files go too, so the worktree comes back clean, which is
-    // what a stash is for here. Git saves the stash, cleans the untracked
-    // files out and then resets, so another program's git holding
-    // index.lock for a moment (an editor's or a prompt's `git status`)
-    // can refuse the reset with the stash saved. Refused with refs/stash
-    // where it was, nothing was saved and it is asked again. Refused with
-    // a new stash that is this worktree's as it stands (made on its HEAD,
-    // its tracked files as the stash holds them), its reset is finished
-    // here, that check made again before each ask, so the reset discards
-    // only what the stash has. Never asked again after that, which would
+    // Another program's git holding index.lock for a moment can refuse the
+    // reset with the stash saved. With refs/stash unmoved, nothing was saved
+    // and it is asked again. With a new stash of this worktree as it stands,
+    // the reset is finished here. Never asked again after that, which would
     // save it twice.
     const stashChanges = Effect.fn("Git.stashChanges")(function* (
       worktree: string,
@@ -167,9 +159,7 @@ export const makeStash = ({
       yield* withIndexLock(worktree, waitingForIndex(attempt));
     });
 
-    // With `drop`, a pop: the stash goes only once it applied cleanly.
-    // One that applied with conflicts stays, so nothing is lost while the
-    // conflicts are sorted out.
+    // One that applied with conflicts stays, so nothing is lost.
     const applyStash = Effect.fn("Git.applyStash")(function* (input: {
       readonly worktree: string;
       readonly hash: string;
@@ -179,11 +169,9 @@ export const makeStash = ({
       yield* withIndexLock(
         worktree,
         Effect.gen(function* () {
-          // Every worktree shares the one stash list, and a push or a
-          // drop in another moves a stash's place: it is applied by its
-          // commit once it is known to be listed still, and the drop
-          // finds its place again. `^0` names the same commit, since git
-          // reads a hash of only digits as a place, stash@{n}.
+          // A push or a drop in another worktree moves a stash's place, so it
+          // is applied by its commit and the drop finds its place again.
+          // `^0` since git reads a hash of only digits as stash@{n}.
           yield* refOf(worktree, hash);
           yield* run(worktree, [
             "stash",
@@ -216,12 +204,9 @@ export const makeStash = ({
       yield* run(worktree, ["stash", "drop", "--quiet", ref]);
     });
 
-    // The way back from a drop: the stash's commit is still in the
-    // object store, and `stash store` lists it again, on top, under its
-    // subject as git words it. An unnamed one's names the stash itself
-    // where git's names the commit under it, which nothing here reads.
-    // store takes no --end-of-options, and needs none: the hash is
-    // schema-pinned hex.
+    // An unnamed stash's restored subject names the stash itself where git's
+    // names the commit under it, which nothing here reads. store takes no
+    // --end-of-options, and needs none: the hash is schema-pinned hex.
     const restoreStash = Effect.fn("Git.restoreStash")(function* (input: {
       readonly worktree: string;
       readonly branch: string;
@@ -241,8 +226,6 @@ export const makeStash = ({
       ]);
     });
 
-    // What a stash holds, as one patch: its tracked changes and the
-    // untracked files it took, as additions.
     const readStashDiff = Effect.fn("Git.readStashDiff")(function* (
       worktree: string,
       hash: string,

@@ -1,6 +1,3 @@
-// A peer link's greeting (contracts' modules/link.ts) as the bytes
-// Colibrii carries: the dialer's hello, the host's welcome, and its
-// refusal of a dialer on another core.
 import {
   type PeerHello,
   PeerHelloSchema,
@@ -43,7 +40,6 @@ export const decodeWelcome = (bytes: Uint8Array): PeerWelcome | null =>
 export const encodeRefusal = (clientVersion: number): Uint8Array =>
   refusal.encode({ hostVersion: CORE_VERSION, clientVersion });
 
-// The end on the older core, from a host's refusal.
 export const coreOutdatedOf = (bytes: Uint8Array): OutdatedSide | null => {
   const decoded = refusal.decode(bytes);
   if (decoded === null) return null;

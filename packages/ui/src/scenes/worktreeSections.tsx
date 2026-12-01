@@ -1,6 +1,3 @@
-// The worktree page's sections over the fixtures (git, ports, scripts),
-// for the page's scene, and the Git page's parts and the sections'
-// other states in a scene of their own.
 import { noMatch } from "@shigomori/contracts/words";
 import { defaultBinding } from "../lib/keymap.ts";
 import { GitBranch } from "lucide-react";
@@ -124,7 +121,6 @@ const PORTS: WorktreePort[] = [
   { port: 6006, source: "custom", listening: false },
 ];
 
-// The list's moves, as the History tab hands them to each row.
 const ACTIONS: CommitActions = {
   canCommand: true,
   undoTo: noop,
@@ -148,7 +144,6 @@ const NAV = {
   toBranchDiff: noop,
 };
 
-// The Git section of a worktree's page.
 export function gitSection(worktree: Worktree, stashes = STASHES) {
   return (
     <GitSectionView
@@ -187,7 +182,6 @@ function scriptRow(name: string, state = IDLE_RUN, command = `pnpm ${name}`) {
   );
 }
 
-// The Scripts section of a worktree's page.
 export function scriptsSection() {
   return (
     <ScriptsSectionView
@@ -281,7 +275,6 @@ function portRows(remote: boolean) {
   ));
 }
 
-// The Ports section of a worktree's page.
 export function portsSection() {
   return (
     <PortsSectionView
@@ -310,7 +303,6 @@ export function portsSection() {
   );
 }
 
-// The Git page's sidebar and dialogs, and the sections' other states.
 export function WorktreeSectionsScene() {
   const worktree = worktreeNamed(
     projectNamed(LOCAL_DEVICE_ID, "shigoto-no-mori"),

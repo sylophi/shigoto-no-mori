@@ -4,8 +4,6 @@ import {
   DeviceHostsView,
 } from "@shigomori/ui/views/remote/DeviceHostsView.tsx";
 
-// A device's project strip (DeviceHostsView), each chip's icon read
-// through that machine's api.
 export function DeviceHosts({
   deviceId,
   chips,

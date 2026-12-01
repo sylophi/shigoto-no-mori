@@ -1,32 +1,3 @@
-// nativefs: the filesystem calls Node has no binding for, for the
-// engine's NativeFs service, on macOS (sys_darwin.go), Linux
-// (sys_linux.go) and Windows (sys_windows.go), and on Windows the
-// process calls (processes_windows.go) and the user's PATH
-// (userpath_windows.go) too. Six filesystem verbs:
-//
-//	nativefs clone [-stdin] <src> <dst>   copy-on-write clone of a tree, mode and mtime kept
-//	nativefs exchange <a> <b>             the two swapped in one step
-//	nativefs clear-flags [-stdin] <root>  the file flags a checkout's files don't carry, cleared
-//	nativefs xattrs [-stdin] [-strip] <root>  the xattr names the OS doesn't stamp, stripped
-//	nativefs cloneable [-stdin] <root>    whether the volume can clone
-//	nativefs lstat [-stdin] [-private] [-skip <dir>...] <root>  lstat(2): what git's index records, the flags, blocks and links
-//
-// Without -stdin, clone, exchange and cloneable answer for the root itself and the
-// other three walk the whole tree under it (but any -skip folder) (the root included, no
-// symlink followed). With -stdin they answer for the NUL-separated
-// paths on stdin, each relative to the root (clone: under both roots).
-// A clone's destination must not exist, and its parent must.
-//
-// Every entry is one NDJSON line on stdout, in no particular order,
-// keyed by its path relative to the root ("." for the root):
-//
-//	{"path":"a/b"}
-//	{"path":"a/c","error":{"code":"ENOENT","message":"no such file or directory"}}
-//
-// With -strip a line reports the names as found, before they went.
-// A directory a walk can't list adds an error line under its own path.
-// Exit status 0 means every entry was answered, 2 a usage error, 1 a
-// failure reading stdin or writing stdout.
 package main
 
 import (
@@ -57,29 +28,21 @@ type attributed struct {
 	Names []string `json:"names"`
 }
 
-// An entry's lstat(2), each time to the nanosecond: the fields git's
-// index records and compares, and the file flags a checkout's files
-// don't carry.
 type statted struct {
-	Path string `json:"path"`
-	// As git's index stores it: 32 bits.
-	Dev       uint32 `json:"dev"`
-	Ino       uint64 `json:"ino"`
-	Mode      uint32 `json:"mode"`
-	UID       uint32 `json:"uid"`
-	GID       uint32 `json:"gid"`
-	Size      int64  `json:"size"`
-	CtimeSec  int64  `json:"ctimeSec"`
-	CtimeNsec int64  `json:"ctimeNsec"`
-	MtimeSec  int64  `json:"mtimeSec"`
-	MtimeNsec int64  `json:"mtimeNsec"`
-	Flags     uint32 `json:"flags"`
-	// What a disk usage count needs: 512-byte blocks allocated, and how
-	// many names the inode has.
-	Blocks int64  `json:"blocks"`
-	Nlink  uint32 `json:"nlink"`
-	// With -private, a regular file's private size: the bytes no clone
-	// shares. Absent where the volume can't say.
+	Path         string `json:"path"`
+	Dev          uint32 `json:"dev"`
+	Ino          uint64 `json:"ino"`
+	Mode         uint32 `json:"mode"`
+	UID          uint32 `json:"uid"`
+	GID          uint32 `json:"gid"`
+	Size         int64  `json:"size"`
+	CtimeSec     int64  `json:"ctimeSec"`
+	CtimeNsec    int64  `json:"ctimeNsec"`
+	MtimeSec     int64  `json:"mtimeSec"`
+	MtimeNsec    int64  `json:"mtimeNsec"`
+	Flags        uint32 `json:"flags"`
+	Blocks       int64  `json:"blocks"`
+	Nlink        uint32 `json:"nlink"`
 	PrivateBytes *int64 `json:"privateBytes,omitempty"`
 }
 
@@ -105,7 +68,6 @@ func failure(rel string, err error) failed {
 	return failed{rel, entryError{"", err.Error()}}
 }
 
-// A mode's file kind, as lstat(2) has it.
 const (
 	sIFMT  = 0o170000
 	sIFDIR = 0o040000
@@ -113,8 +75,6 @@ const (
 	sIFLNK = 0o120000
 )
 
-// What a verb does for one entry, given the roots and the entry's path
-// relative to them.
 type op func(roots []string, rel string) (any, error)
 
 type verb struct {
@@ -147,8 +107,7 @@ var verbs = map[string]verb{
 	}},
 	"lstat": {roots: 1, walks: true, op: func(set *flag.FlagSet) op {
 		withPrivate := set.Bool("private", false, "add each regular file's private size")
-		// Only a filesystem that clones shares blocks, so elsewhere every
-		// byte is private and the allocated size says so already.
+		// Only cloneable filesystems share blocks, so skip privateSize elsewhere.
 		var shares bool
 		var asked sync.Once
 		return func(roots []string, rel string) (any, error) {
@@ -201,7 +160,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	set := flag.NewFlagSet("nativefs "+args[0], flag.ContinueOnError)
 	set.SetOutput(stderr)
 	fromStdin := set.Bool("stdin", false, "answer for the NUL-separated relative paths on stdin")
-	// A walk steps over these folders (relative to the root) whole.
 	skip := map[string]bool{}
 	if v.walks {
 		set.Func("skip", "a folder under the root the walk steps over, repeatable", func(rel string) error {
@@ -219,7 +177,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	// Paths go to a pool of workers, whose lines one writer encodes.
 	paths := make(chan string, 256)
 	lines := make(chan any, 64)
 	var workers sync.WaitGroup
@@ -258,15 +215,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// Sends every entry under root, root included, without following a
-// symlink, and without entering a folder in skip.
 func walk(root string, skip map[string]bool, paths chan<- string, lines chan<- any) {
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		rel, _ := filepath.Rel(root, p)
 		if d != nil && d.IsDir() && skip[rel] {
 			return filepath.SkipDir
 		}
-		// Keyed with slashes on every OS.
 		rel = filepath.ToSlash(rel)
 		if err != nil {
 			lines <- failure(rel, err)
@@ -297,8 +251,6 @@ func readPaths(stdin io.Reader, paths chan<- string) error {
 	return scanner.Err()
 }
 
-// Encodes each line as it comes, flushing whenever none is waiting so
-// the reader sees results while the rest are still being worked out.
 func write(stdout io.Writer, lines <-chan any) error {
 	buf := bufio.NewWriter(stdout)
 	enc := json.NewEncoder(buf)

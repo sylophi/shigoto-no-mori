@@ -1,7 +1,3 @@
-// The files page's read: one file of one worktree, whole, for a
-// read-only viewer. The folder side is listWorktreeFolder (carryOver.ts),
-// which the page shares with the mirror dialog's picker. The diffs read
-// a binary file's two sides the same way, by their blob ids.
 import { constants } from "node:fs";
 import { open, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,21 +14,18 @@ import {
   type WorktreeFile,
 } from "@shigomori/contracts/schemas";
 
-// How far in a NUL byte marks a file as binary. The same window git
-// uses for its own text/binary guess.
+// The same window git uses for its own text/binary guess.
 const BINARY_SNIFF_BYTES = 8000;
 
-// Follows symlinks, and reads inside .git when asked: this rides the
-// command grant (the contract's note), and a peer holding it can
-// already run anything on this machine, so fencing either off would
-// guard nothing. The path itself is held to the worktree by the schema.
+// Follows symlinks and reads inside .git: this rides the command grant, and
+// a peer holding it can already run anything here. The schema holds the
+// path to the worktree.
 export const readWorktreeFile = (worktreePath: string, relative: string) =>
   Effect.tryPromise({
     try: () => readFileAt(worktreePath, relative),
     catch: (error) => new WorktreeFileError({ reason: messageOf(error) }),
   });
 
-// A file that could not be read for a reason other than its being gone.
 class WorktreeFileError extends Schema.TaggedError<WorktreeFileError>()(
   "WorktreeFileError",
   { reason: Schema.String },
@@ -47,10 +40,8 @@ async function readFileAt(
   relative: string,
 ): Promise<WorktreeFile> {
   const path = join(worktreePath, relative);
-  // Checked by path before anything opens it: opening a named pipe
-  // waits for a writer that may never come, and a socket can't be
-  // opened at all. A folder, pipe, socket or device reads as gone, since
-  // the page only ever asks for what the listing showed as a file.
+  // Checked by path before opening: a named pipe waits for a writer that may
+  // never come, and a socket can't be opened at all.
   let info;
   try {
     info = await stat(path);
@@ -73,8 +64,8 @@ async function readFileAt(
     throw err;
   }
   try {
-    // One past the cap, so a file that grew since the stat shows up as
-    // too large without being read (and held) whole.
+    // One past the cap, so a file that grew since the stat shows as too large
+    // without being read whole.
     const buffer = Buffer.allocUnsafe(maxBytes + 1);
     let length = 0;
     while (length < buffer.length) {
@@ -97,11 +88,8 @@ async function readFileAt(
   }
 }
 
-// One side of a binary file in a diff, by the blob id the patch names.
-// `path` picks the media type, and stands in for a blob git never
-// stored: a patch against the working tree names the file on disk by
-// the id it would have. Missing when neither holds it (a pull request's
-// head nobody fetched, a file saved again since).
+// `path` stands in for a blob git never stored: a patch against the working
+// tree names the file on disk by the id it would have.
 export const readGitBlob = Effect.fn("readGitBlob")(function* (
   worktreePath: string,
   oid: string,
@@ -130,10 +118,8 @@ export const readGitBlob = Effect.fn("readGitBlob")(function* (
   return yield* readWorktreeFile(worktreePath, path);
 });
 
-// What a file's bytes, already held to the media cap, can show as.
 function classify(bytes: Buffer, mime: string | undefined): WorktreeFile {
-  // A media extension on text (a Git LFS pointer whose object was
-  // never pulled) shows the text, held to the text cap.
+  // A media extension on text (a Git LFS pointer never pulled) shows the text.
   if (
     bytes.length <= WORKTREE_FILE_MAX_BYTES &&
     !bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)

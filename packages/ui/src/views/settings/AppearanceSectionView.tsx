@@ -36,14 +36,10 @@ export interface AppearanceSectionViewProps {
   onDarkTerminalsChange: (next: boolean) => void;
   terminalFontSize: number | undefined;
   onTerminalFontSizeChange: (next: number | undefined) => void;
-  // What terminals take with no size of their own.
   defaultTerminalFontSize: number;
-  // A browser without the Battery Status API has nothing to pause on.
   battery: boolean;
-  // The two palette picks (ThemePicker).
   lightPalette: ReactNode;
   darkPalette: ReactNode;
-  // Village life, where this window has it.
   villageLife: ReactNode;
 }
 
@@ -68,9 +64,6 @@ export function AppearanceSectionView({
   darkPalette,
   villageLife,
 }: AppearanceSectionViewProps) {
-  // A three-way pick, so it wears the house segmented control: the
-  // chosen option carries the accent fill, the other two stay quiet.
-  // Three same-looking chips left the active theme unreadable.
   const options = THEMES.map(({ value, label, Icon }) => ({
     value,
     label: (
@@ -90,9 +83,6 @@ export function AppearanceSectionView({
         options={options}
         optionClassName="px-3 py-1.5 text-xs"
       />
-      {/* Doubutsu's palettes, one per appearance the way most apps offer it,
-          so a cream day and a navy night can go together. They wait,
-          greyed, while Boring mode is on. */}
       <div className={cn("space-y-3", !doubutsu && "pointer-events-none")}>
         <PaletteRow label="Light palette" disabled={!doubutsu}>
           {lightPalette}
@@ -147,8 +137,6 @@ export function AppearanceSectionView({
           optionClassName="px-2.5 py-1.5 text-xs whitespace-nowrap tabular-nums"
         />
       </div>
-      {/* A browser without the Battery Status API has nothing to pause
-          on, and neither does plain mode: the wallpaper is doubutsu's. */}
       {battery && (
         <ToggleRowView
           checked={pauseAnimationsOnBattery}
@@ -163,7 +151,6 @@ export function AppearanceSectionView({
   );
 }
 
-// A labelled palette row, greyed while Boring mode is on.
 function PaletteRow({
   label,
   disabled,

@@ -17,8 +17,7 @@ export const hygieneContract = defineContract(
     Schema.Array(WorktreeHygieneSchema),
     ungated,
   ),
-  // Slow, per-worktree: the renderer fires one of these per row so each
-  // size lands independently instead of the page waiting on the total.
+  // Slow, per-worktree: one per row, so each size lands independently.
   invoke(
     "diskUsage",
     WorktreeScopedPayloadSchema,

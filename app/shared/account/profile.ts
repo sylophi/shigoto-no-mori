@@ -1,16 +1,9 @@
-// What sm keeps of this device beside its enrollment, which Colibrii
-// keeps (the host's PeerDevice.ts, the web client's tab): the name it
-// enrolls under, the icon its owner picked, and the account its command
-// switch is on for. A sign-out keeps the name and the icon. The shells
-// keep it where they kept the account before, so a name and an icon
-// picked on an older build read here as they were.
 import { type DeviceIcon, isDeviceIcon } from "@shigomori/contracts/deviceIcon";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 export type Profile = {
   readonly deviceName?: string;
-  // Absent, the device wears the icon it detects.
   readonly deviceIcon?: DeviceIcon;
   readonly acceptsCommandsFor?: string;
 };
@@ -18,9 +11,8 @@ export type Profile = {
 export type ProfileStore = {
   readonly read: () => Profile;
   readonly write: (profile: Profile) => void;
-  // Whether the document still holds the enrollment a build before
-  // Colibrii kept in it: the device has yet to sign in again since. The
-  // next write drops it.
+  // True if account.json still has pre-Colibrii enrollment fields. Cleared on
+  // next write.
   readonly enrolledBefore: () => boolean;
 };
 

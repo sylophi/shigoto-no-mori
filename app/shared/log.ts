@@ -1,10 +1,5 @@
-// The app's logger, and the Promise-facing adapter for code that is not
-// Effect (EFFECT.md, section 3), which writes the same lines without
-// running an effect. A line goes to the console at its level, with a
-// failure's cause after the message. In the desktop main process
-// electron-log owns the console and writes it to the app's logs folder
-// (main/electron/logFile.ts). In a renderer the console is the
-// devtools'.
+// In the desktop main process electron-log owns the console and writes it
+// to the app's logs folder.
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Logger from "effect/Logger";
@@ -41,10 +36,7 @@ export const log = {
   error: (...message: ReadonlyArray<unknown>) => write("Error", message),
 };
 
-// A step that must not take its caller with it, run as an effect: its
-// failure is a warning through the app's logger, and the caller carries
-// on. For a step that needs no layer graph, so it runs whatever state
-// the graph is in.
+// Needs no layer graph, so it runs whatever state the graph is in.
 export const warnOnFailure = (
   label: string,
   step: () => unknown,

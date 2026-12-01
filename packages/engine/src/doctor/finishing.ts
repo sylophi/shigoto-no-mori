@@ -1,4 +1,3 @@
-// The doctor's run: the checks, the repairs they offer, and the checks again.
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Paths from "../Paths.ts";
@@ -14,11 +13,8 @@ import {
 export const makeFinishing = Effect.gen(function* () {
   const paths = yield* Paths.Paths;
   const { dataDir, binaryName, flavor } = paths;
-  // --- the run ---
-
-  // The checks, then with `fix` the repairs they offer in checklist order
-  // and the checks again, so the document describes the world after
-  // them.
+  // The checks run again after the repairs, so the document describes the
+  // world after them.
   const finish = <R>(
     input: RunInput,
     checks: Effect.Effect<ReadonlyArray<Entry<R>>, never, R>,

@@ -1,17 +1,9 @@
-// The desktop window's calls to its shell: the client modules whose
-// state is the window's own machine as Electron sees it (dialogs, the
-// window, the menu, the account, the client config). The rest, the
-// host's, ride the loopback (@shigomori/contracts/link, LoopbackGroup).
-// Effect RPC over a MessagePort the preload hands the window
-// (main/preload.ts), served by main/ipc/ShellLink.ts.
 import { allContractModules } from "@shigomori/contracts/allModules";
 import { callsOf } from "@shigomori/contracts/contract";
 import { isHostSide } from "@shigomori/contracts/link";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import { portLink } from "@shared/remote/portLink";
 
-// The message that asks main for the page's port, and that hands it
-// to the page.
 export const SHELL_PORT_CHANNEL = "shell:port";
 
 export const ShellGroup = RpcGroup.make(
@@ -20,13 +12,11 @@ export const ShellGroup = RpcGroup.make(
     .flatMap((module) => callsOf(module)),
 );
 
-// The window's end: the link over the port the preload handed over, for
-// as long as its scope (the page's runtime) lives.
 export function shellLink(port: MessagePort) {
   return portLink(
     {
-      // A frame is a view into a buffer the encoder goes on writing,
-      // which a port would clone whole: only its own bytes go.
+      // Slice so MessagePort clones only this frame instead of the encoder's
+      // shared backing buffer.
       postMessage: (data) => port.postMessage(data.slice()),
       close: () => port.close(),
       listen: (onMessage, onClose) => {

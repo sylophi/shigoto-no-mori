@@ -5,10 +5,6 @@ import * as Schema from "effect/Schema";
 import * as Paths from "../Paths.ts";
 import { dropsKeys, hintDocument, skip, unknownKeys } from "./importJson.ts";
 
-// One of the JSON files a 2.x data dir keeps for the mirrors, in
-// file-sync/, as an object, for the migration whose table takes it
-// over. Absent is none, and so is one that can't be read or parsed,
-// which is skipped with a warning: the file stays where it is.
 export const fileSyncDocument = (name: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -16,10 +12,7 @@ export const fileSyncDocument = (name: string) =>
     return yield* hintDocument(path.join(dataDir, "file-sync", name));
   });
 
-// What a mirror file's migration leaves out, counted as a doubt for the
-// import's verification: a key of the document but its version and
-// `container`, a `container` of the wrong shape, and an entry `schema`
-// refuses or decodes only by dropping a key.
+// Counted as a doubt for the import's verification.
 export const countDropped = (
   name: string,
   doc: Option.Option<{ readonly [key: string]: unknown }>,

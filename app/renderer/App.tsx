@@ -6,17 +6,12 @@ import { OverlaysProvider } from "@/hooks/ui/useOverlays";
 import { LookProvider } from "@/hooks/ui/useLook";
 import type { AppRouter } from "./router";
 
-// The provider tree around the router, one for both shells. Host
-// broadcasts reach the query cache from boot, not from here: one
-// watchHost per device (lib/hostWatch.ts), called by renderer/boot.tsx
-// for this machine and by the remote device sync for each peer.
 export function App({
   router,
   themeFromRoot,
 }: {
   router: AppRouter;
-  // The window wears its root's theme, set by the page around it, in
-  // place of the settings' (LookProvider).
+  // Use the root's theme in place of the settings'.
   themeFromRoot: boolean;
 }) {
   return (

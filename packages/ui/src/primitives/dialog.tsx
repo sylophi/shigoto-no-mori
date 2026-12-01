@@ -1,7 +1,3 @@
-// What a dialog draws inside its ModalShell. A short confirm or form is
-// a DialogFrame. A bigger dialog stacks the banded DialogHeader,
-// DialogBody and DialogFooter, and the multi-step flows put their step
-// rail between the header and the body (views/worktreeDetail/flow).
 import { X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils.ts";
@@ -19,16 +15,12 @@ export function DialogFrame({
 }: {
   title: ReactNode;
   children: ReactNode;
-  // A line at the start of the footer, across from the buttons.
   note?: ReactNode;
-  // The buttons after Cancel.
   actions?: ReactNode;
-  // Opens on Cancel, so a stray Enter backs out.
+  // Focuses Cancel, so a stray Enter backs out.
   destructive?: boolean;
-  // Holds Cancel while the action runs.
   busy?: boolean;
   onCancel: () => void;
-  // Makes the frame a form, which Enter submits.
   onSubmit?: () => void;
 }) {
   const content = (
@@ -71,9 +63,6 @@ export function DialogFrame({
   );
 }
 
-// A tinted icon square, the title, one line under it, any actions of
-// the dialog's own, and either the close button or (once a flow's
-// attempt runs) its clock in the same corner.
 export function DialogHeader({
   tint,
   icon: Icon,
@@ -144,7 +133,6 @@ export function DialogBody({ children }: { children: ReactNode }) {
   );
 }
 
-// A footer without a note is the buttons alone.
 export function DialogFooter({
   note,
   children,

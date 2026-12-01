@@ -22,8 +22,6 @@ import { useNewCheckout } from "./useNewCheckout";
 
 const isFolderName = Schema.is(CreateProjectPayloadSchema.fields.name);
 
-// Starts a new repository on the scoped device, publishes it to GitHub
-// if asked, and opens it as a project.
 // react-doctor-disable-next-line react-doctor/no-giant-component -- one form and its two stages, with the parts that stand alone in DialogParts and useNewCheckout
 export function CreateForm({
   name,
@@ -32,7 +30,6 @@ export function CreateForm({
   setWorking,
   onClose,
 }: {
-  // Owned by the dialog, so it outlives a change of mode or device.
   name: string;
   setName: (value: string) => void;
   addToTerrier: boolean;
@@ -45,7 +42,6 @@ export function CreateForm({
     "form",
   );
   const [cancelling, setCancelling] = useState(false);
-  // Held open while it works, as CloneForm is.
   const busy = stage !== "form";
   useEffect(() => {
     if (!busy) return;
@@ -61,21 +57,19 @@ export function CreateForm({
     onClose,
   });
 
-  // Publishing is on by default wherever the device's gh can do it, so
-  // a repository that will live on GitHub is one keypress away.
   const ghUnavailable = useGhUnavailable();
   const [publishOff, setPublishOff] = useState(false);
   const publish = ghUnavailable === null && !publishOff;
   const [visibility, setVisibility] = useState<Visibility>("private");
   const { data: owners } = useGithubOwners(publish);
-  // Undefined is gh's signed-in user, for an owner list that never came.
+  // An undefined owner is gh's signed-in user, for an owner list that never
+  // came.
   const [pickedOwner, setPickedOwner] = useState<string | null>(null);
   const owner = pickedOwner ?? owners?.[0];
 
   const createAndOpen = async () => {
     if (!nameValid) return;
     setStage("creating");
-    // useCreateProject surfaces the error via toast.
     const project = await createProject
       .mutateAsync({
         parentDir: checkout.parent,
@@ -89,8 +83,7 @@ export function CreateForm({
     }
     if (publish) {
       setStage("publishing");
-      // The project is there either way, so a failed publish says so
-      // and the flow still ends on it.
+      // The project is there either way, so the flow still ends on it.
       await publishRepo
         .mutateAsync({ projectId: project.id, owner, visibility })
         .catch((error: unknown) => {
@@ -152,8 +145,6 @@ export function CreateForm({
   );
 }
 
-// Why the scoped device's gh can't publish, "loading" while that isn't
-// known yet, or null when it can.
 function useGhUnavailable(): GhUnavailableReason | "loading" | null {
   const { data: readiness } = useGithubCliReadiness();
   return readiness === undefined ? "loading" : readiness.unavailable;

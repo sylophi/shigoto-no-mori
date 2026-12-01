@@ -21,10 +21,8 @@ import { useChangesActions } from "./useChangesActions";
 export function WorktreeDiff() {
   const { projectId, worktreeId, nav, worktree, goBack, missing } =
     useRouteWorktree();
-  // Read non-strictly like the params, which the worktree pages share.
   const { amend } = useSearch({ strict: false }) as { amend?: true };
-  // Amend mode lives in the route's search param, so the page and the
-  // row menu that opens it agree on one source of truth.
+  // In the route's search, so the page and the row menu that opens it agree.
   const setAmending = (on: boolean) =>
     nav.toDiff(projectId, worktreeId, { amend: on, replace: true });
 
@@ -42,12 +40,8 @@ export function WorktreeDiff() {
   );
 }
 
-// The uncommitted-changes page: the diff, with the file list turned into a
-// GitHub-Desktop-style changes list (tick what goes in, discard what
-// doesn't) and the commit composer under it. Split from the route
-// component so the change hooks only mount once the worktree resolved.
-// On a peer that takes no commands from here, the list only reads and
-// the composer gives way to the read-only note.
+// Split from the route component so the change hooks mount only once the
+// worktree resolved.
 function WorktreeChanges({
   worktree,
   onBack,

@@ -29,8 +29,6 @@ type LicenseEntry = { name: string; version: string } & Required<LicenseInfo>;
 
 const require = createRequire(import.meta.url);
 
-// --out writes elsewhere: a Linux package's notices are its own, and CI
-// writes to a scratch folder.
 const outAt = process.argv.indexOf("--out");
 const OUT_DIR =
   outAt === -1
@@ -41,28 +39,22 @@ const TEXT_OUT = join(OUT_DIR, "THIRD-PARTY-LICENSES.txt");
 
 const execFileP = promisify(execFile);
 
-// The Bun CI compiles the terminal sm with (.github/actions/setup-toolchains).
+// The Bun CI compiles the terminal sm with.
 const BUN_VERSION = readFileSync(join(repoRoot, ".bun-version"), "utf8").trim();
 
-// Whose production dependencies ship: the app's, the ui package's, which
-// the renderer bundles, and the terminal sm's, which Bun compiles into
-// its binary.
+// The ui package is bundled into the renderer, and Bun compiles the
+// terminal sm's into its binary.
 const NPM_ROOTS = [
   appRoot,
   join(repoRoot, "packages", "ui"),
   join(repoRoot, "packages", "cli"),
 ];
 
-// The Go modules whose binaries ship inside the app (the file-sync
-// engine and the filesystem helper), each walked for the modules
-// ACTUALLY LINKED into its default build: `go list -deps` over the main
-// package, with the default build tags, so a dependency reachable only
-// through a build tag this project never sets (Mutagen's
-// source-available parts behind `mutagensspl`) is neither compiled in
-// nor listed.
+// `go list -deps` with the default build tags, so a dependency reachable
+// only through a tag this project never sets (Mutagen's `mutagensspl`)
+// is neither compiled in nor listed.
 const GO_MODULES = ["file-sync", "nativefs"];
 
-// License file names Go modules use, in lookup order.
 const LICENSE_FILE_NAMES = [
   "LICENSE",
   "LICENSE.md",
@@ -75,10 +67,9 @@ const LICENSE_FILE_NAMES = [
   "LICENSE.MIT",
 ];
 
-// The SPDX id a license text reads as. Go modules carry no license
-// metadata, only the text, so the id is recognized from it. An
-// unrecognized text is reported as missing so a new dependency with an
-// unexpected license gets looked at rather than shipped unlabeled.
+// Go modules carry only the license text. An unrecognized text is
+// reported as missing so a new license gets looked at, not shipped
+// unlabeled.
 function identifyLicense(text: string): string {
   const t = text.replace(/\s+/g, " ");
   if (/Apache License,? Version 2\.0/i.test(t)) return "Apache-2.0";
@@ -114,7 +105,6 @@ async function findLicenseFile(dir: string): Promise<string | null> {
     const hit = names.find((name) => name === candidate);
     if (hit !== undefined) return join(dir, hit);
   }
-  // Case-insensitive fallback for the odd module.
   const loose = names.find((name) => /^(license|licence|copying)/i.test(name));
   return loose === undefined ? null : join(dir, loose);
 }
@@ -136,7 +126,6 @@ function repositoryOf(modulePath: string): string {
   return `https://${modulePath}`;
 }
 
-// Notes that belong beside a module's license text.
 const GO_MODULE_NOTES: Record<string, string | undefined> = {
   "github.com/mutagen-io/mutagen":
     "MIT except for parts of the repository under the Server Side Public " +
@@ -180,7 +169,7 @@ async function goModuleEntries(moduleDir: string): Promise<LicenseEntry[]> {
       return normalizeEntry(`${path}@${version}`, {
         licenses: identifyLicense(licenseText) || "UNKNOWN",
         repository: repositoryOf(path),
-        // Relative to the module cache root, never a machine path.
+        // Never a machine path.
         licenseFile:
           licenseFile === null
             ? ""
@@ -198,9 +187,7 @@ type Listed = {
   optionalDependencies?: Record<string, Listed>;
 };
 
-// Each root's production dependencies, every level down, as name@version:
-// what pnpm resolved, the optional peers it installed among them
-// included.
+// Every level down, the optional peers pnpm installed included.
 async function shippedPackages(): Promise<Set<string>> {
   const listings = await Promise.all(
     NPM_ROOTS.map((root) => {
@@ -248,14 +235,11 @@ type Manifest = {
   repository?: string | { url?: string };
 };
 
-// Every installed copy by name@version, the first one found in a sorted
-// walk of the hoisted trees. pnpm's own paths assume its isolated layout,
-// which the hoisted linker (pnpm-workspace.yaml) does not use.
+// pnpm's own paths assume its isolated layout, which the hoisted linker
+// does not use.
 type Installed = { key: string; dir: string; manifest: Manifest };
 
 async function installedPackages(): Promise<Map<string, Installed>> {
-  // Every package under a node_modules folder, in the folder's sorted
-  // order, each followed by what its own node_modules holds.
   const visit = async (modulesDir: string): Promise<Installed[]> => {
     const names = await readdir(modulesDir).catch((): string[] => []);
     const found = await Promise.all(
@@ -294,7 +278,6 @@ async function installedPackages(): Promise<Map<string, Installed>> {
   return byKey;
 }
 
-// A repository field as a browsable URL.
 function repositoryUrl(repository: Manifest["repository"]): string {
   const raw = typeof repository === "string" ? repository : repository?.url;
   if (raw === undefined) return "";
@@ -310,8 +293,8 @@ function repositoryUrl(repository: Manifest["repository"]): string {
     .replace(/\/$/, "");
 }
 
-// The copyright lines of a license text, a template's placeholder
-// ("copyright owner that is granting the License") left out.
+// A template's placeholder ("copyright owner that is granting the
+// License") is left out.
 function copyrightOf(licenseText: string): string {
   return licenseText
     .split("\n")
@@ -338,8 +321,7 @@ async function npmPackageEntries(): Promise<LicenseEntry[]> {
   ]);
   const copies = [...shipped]
     .map((key) => installed.get(key))
-    // Listed by pnpm but not installed for this platform (another OS's
-    // optional binary): it does not ship from here.
+    // Another OS's optional binary: listed by pnpm, not installed here.
     .filter(
       (copy): copy is Installed =>
         copy !== undefined && copy.manifest.private !== true,
@@ -386,15 +368,13 @@ function normalizeEntry(key: string, value: LicenseInfo): LicenseEntry {
     repository: value.repository || "",
     publisher: value.publisher || "",
     url: value.url || "",
-    // Kept relative to the package itself, never a machine path.
+    // Never a machine path.
     licenseFile: value.licenseFile || "",
     licenseText: (value.licenseText || "").trim(),
     copyright: value.copyright || "",
   };
 }
 
-// The licenses several launcher icons share, each under the copyright
-// lines its project publishes.
 const mit = (copyright: string) =>
   `MIT License\n\n${copyright}\n\n` +
   "Permission is hereby granted, free of charge, to any person obtaining a copy " +
@@ -416,13 +396,8 @@ const apache = (notice: string) =>
   `${notice}\n\n` +
   readFileSync(join(appRoot, "scripts", "Apache-2.0.txt"), "utf8");
 
-// Binaries the packaged app ships beside its npm dependencies. Not npm
-// packages, so pnpm cannot see them. Listed by hand from
-// the same pinned metadata the fetch script reads, through the same
-// normalizer as every npm entry so the record shape has one owner.
+// Not npm packages, so pnpm cannot see them.
 const BUNDLED_BINARIES = [
-  // The runtime the terminal sm is compiled with (packages/cli), the
-  // version the release workflow installs.
   normalizeEntry(`bun@${BUN_VERSION}`, {
     licenses: "MIT",
     repository: "https://github.com/oven-sh/bun",
@@ -440,11 +415,8 @@ const BUNDLED_BINARIES = [
   }),
 ];
 
-// Data the engine and the app embed: the doubutsu worktree names, taken
-// from Nookipedia's character lists (scripts/fetch-doubutsu-names.mts).
 // The entry opens with the Animal Crossing notice the Settings page
-// shows beside Village life (packages/ui/src/lib/acNotice.json), so the
-// two never drift, then gives the CC BY-SA attribution.
+// shows, read from the same file so the two never drift.
 const doubutsuSource: { retrieved: string; url: string; name: string } =
   require("../../packages/engine/src/data/doubutsu-names.json").source;
 const acNotice: string =
@@ -461,11 +433,8 @@ const BUNDLED_DATA = [
       "International. Changed: turned into kebab-case worktree names. " +
       "Full text: https://creativecommons.org/licenses/by-sa/4.0/legalcode",
   }),
-  // The terminal's fallback face for Nerd Font icons
-  // (packages/ui/src/styles/fonts/SymbolsNerdFontMono-Regular.woff2), from the
-  // project's NerdFontsSymbolsOnly release, its TTF compressed to woff2.
-  // The glyphs come from icon sets under their own licenses, which the
-  // release's README lists.
+  // packages/ui/src/styles/fonts/SymbolsNerdFontMono-Regular.woff2, its
+  // glyphs from icon sets under their own licenses.
   normalizeEntry("symbols-nerd-font-mono@3.5.1", {
     licenses: "MIT AND CC-BY-4.0 AND Apache-2.0 AND OFL-1.1 AND Unlicense",
     repository: "https://github.com/ryanoasis/nerd-fonts",
@@ -491,8 +460,6 @@ const BUNDLED_DATA = [
       "(MIT). Changed: the TTF compressed to woff2. Details: " +
       "https://github.com/ryanoasis/nerd-fonts/releases/tag/v3.5.1",
   }),
-  // tmux's launcher icon (packages/ui/src/app-icons/tmux.png), its 128px logo
-  // icon as published, unchanged.
   normalizeEntry("tmux-logo@3b10392", {
     licenses: "ISC",
     repository: "https://github.com/tmux/tmux",
@@ -510,9 +477,7 @@ const BUNDLED_DATA = [
       "ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF " +
       "OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.",
   }),
-  // The other launcher icons whose artwork is under a license that asks
-  // for a notice: PNGs in packages/ui/src/app-icons, and the GitUI and
-  // Neovim marks drawn inline.
+  // Launcher icons whose artwork's license asks for a notice.
   normalizeEntry("aider-icon", {
     licenses: "Apache-2.0",
     repository: "https://github.com/Aider-AI/aider",
@@ -633,8 +598,7 @@ async function main() {
   const goEntries = (
     await Promise.all(GO_MODULES.map((dir) => goModuleEntries(dir)))
   ).flat();
-  // One entry per module version: the CLI and the engine share several
-  // dependencies.
+  // The CLI and the engine share several dependencies.
   const goByKey = new Map(
     goEntries.map((entry) => [`${entry.name}@${entry.version}`, entry]),
   );

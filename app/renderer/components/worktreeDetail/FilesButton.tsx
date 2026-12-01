@@ -1,8 +1,5 @@
-// The footer's Files button, first of the footer's verbs on the local
-// and the remote worktree page alike: the way into the files page.
-// Reading a peer's files rides its command grant (worktrees:readFile),
-// so a read-only peer's footer leaves it out rather than offer a page
-// that could only say no.
+// Reading a peer's files rides its command grant, so a read-only peer's footer
+// leaves it out.
 import { FolderSearch } from "lucide-react";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useWarmFilesPage } from "@/hooks/worktrees/useWarmFilesPage";

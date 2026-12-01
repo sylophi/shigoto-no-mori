@@ -1,8 +1,5 @@
-// A tree copied as a worktree move, a carry-over and a data-folder move
-// copy one: into a staging folder, then renamed in. A link to a folder
-// inside it still reads once the copy lands and the source is gone. On
-// Windows the link is a junction, which holds an absolute path (pnpm's
-// node_modules is full of them), elsewhere a relative link, as pnpm's.
+// On Windows the link is a junction, which holds an absolute path, elsewhere a
+// relative link, as pnpm's.
 import assert from "node:assert/strict";
 import {
   mkdirSync,

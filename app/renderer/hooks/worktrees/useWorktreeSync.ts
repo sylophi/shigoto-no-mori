@@ -12,8 +12,6 @@ interface SyncWorktreeInput {
   worktreeId: string;
 }
 
-// The moves that resolve to the refreshed Worktree, and the two that
-// merge keeping their conflicts, by their methods on `api.worktrees`.
 type WorktreeMove =
   | "push"
   | "pull"
@@ -25,17 +23,15 @@ type WorktreeMove =
 type MergeMove = "mergeUpstream" | "mergePrimary";
 export type RunningSync = WorktreeMove | MergeMove;
 
-// The syncs this window has under way on a device, each keyed by its
-// move, so every surface showing a worktree sees one running whichever
-// started it (the pill a push from ⌘↩ or the palette).
+// Keyed by move so every surface sees a running sync whichever one started
+// it.
 const syncKey = (deviceId: string, move?: RunningSync) =>
   move === undefined
     ? ["sync-worktree", deviceId]
     : ["sync-worktree", deviceId, move];
 
-// Only this window's: a sync from another window or the CLI shows once
-// the worktree's row changes. `cancel` stops them: the host ends their
-// git, past any merge or rebase already started.
+// Only this window's. `cancel` ends their git, past any merge or rebase
+// already started.
 export function useRunningSyncs(worktree: Worktree): {
   running: RunningSync[];
   cancel: () => void;
@@ -62,14 +58,10 @@ export function useRunningSyncs(worktree: Worktree): {
   };
 }
 
-// Shared shape for the remote-sync family (push, pull, force-push,
-// overwrite, publish, pull-and-push). Every one resolves to the
-// refreshed Worktree and only differs in the API method + error title.
 function useSyncMutation(
   move: WorktreeMove,
   errorTitle: string,
-  // Reports failures itself rather than by the shared toast. Here, on
-  // the hook, so a failure is said even once the caller has unmounted.
+  // Here on the hook so a failure is said even once the caller has unmounted.
   onError?: (err: Error) => void,
 ) {
   const { api, deviceId } = useHostScope();
@@ -78,10 +70,9 @@ function useSyncMutation(
     mutationKey: syncKey(deviceId, move),
     mutationFn: (input, signal) =>
       api.run(api.worktrees[move](input), { signal }),
-    // Pull, overwrite and sync rewrite the working tree, so an open
-    // changes page has to re-read its patch and its checkbox states. PR
-    // queries refresh via the refs-changed broadcast that the push
-    // itself triggers, so no PR invalidation is needed here.
+    // Pull, overwrite and sync rewrite the working tree, so an open changes
+    // page must re-read.
+    // PR queries refresh off the refs-changed broadcast a push triggers.
     onSuccess: (data, vars) => writeBack(vars, data),
     onError,
     meta: onError ? { silentError: true } : { errorTitle },
@@ -92,16 +83,13 @@ export const usePushForceWorktree = () =>
   useSyncMutation("pushForce", "Couldn't force-push");
 export const useOverwriteWorktree = () =>
   useSyncMutation("overwrite", "Couldn't overwrite from upstream");
-// A conflict is the pill's to say, with its way on. Anything else is
-// said here.
+// A conflict is the pill's to say.
 export const useSyncWithPrimaryWorktree = () =>
   useSyncMutation("syncWithPrimary", "Couldn't sync from primary", (err) => {
     if (!isSyncConflictsError(err) && !isCancelledError(err)) {
       notifyError("Couldn't sync from primary", err);
     }
   });
-// A sync that conflicts, from the upstream or the primary branch,
-// merged anyway and stopped on its conflicts.
 function useMergeKeepingConflicts(move: MergeMove, errorTitle: string) {
   const { api, deviceId } = useHostScope();
   const writeBack = useWorkingTreeWriteBack();
@@ -119,8 +107,6 @@ export const useMergeUpstreamWorktree = () =>
 export const useMergePrimaryWorktree = () =>
   useMergeKeepingConflicts("mergePrimary", "Couldn't merge from primary");
 
-// The safe moves by their key (lib/syncState), for the pill and the
-// palette, which run whichever one the view offers.
 export function useSyncMoveMutations(): Record<
   SyncMove["key"],
   ReturnType<typeof useSyncMutation>

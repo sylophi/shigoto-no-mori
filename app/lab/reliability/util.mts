@@ -1,5 +1,3 @@
-// What every part of the harness leans on: where things are, time, and
-// the trace's line.
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
@@ -22,8 +20,7 @@ export function freePort(): Promise<number> {
   });
 }
 
-// The promise, or a failure naming `what` after `ms`: a page that stops
-// answering must fail its check, not hang the run.
+// A page that stops answering must fail its check, not hang the run.
 export function within<T>(
   ms: number,
   what: string,
@@ -40,8 +37,6 @@ export function within<T>(
   ]);
 }
 
-// Polls until `check` answers something truthy, or throws `what` once
-// `ms` have gone by.
 export async function waitFor<T>(
   what: string,
   check: () => Promise<T | null | undefined | false>,
@@ -62,8 +57,6 @@ export async function waitFor<T>(
   }
 }
 
-// One line of what a client, a device or the harness said, for the
-// trace.
 export type TraceLine = {
   readonly at: number;
   readonly source: string;
@@ -71,8 +64,6 @@ export type TraceLine = {
   readonly text: string;
 };
 
-// git for a seed repository: isolated (../../../test/gitIsolation.ts), with
-// a fixture's identity.
 export function git(cwd: string, ...args: string[]): void {
   execFileSync("git", args, {
     cwd,
@@ -90,7 +81,6 @@ export async function answers(url: string): Promise<boolean> {
   }
 }
 
-// This worktree's .env.ports, and a .env.local value the app reads.
 export function envFile(
   name: ".env.ports" | ".env.local",
 ): NodeJS.Dict<string> {

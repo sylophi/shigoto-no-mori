@@ -1,5 +1,3 @@
-// Finding a program on PATH, as a shell would: the first regular file
-// under one of PATH's directories this process may execute.
 import { constants } from "node:fs";
 import { access } from "node:fs/promises";
 import { delimiter } from "node:path";
@@ -10,7 +8,6 @@ import * as Path from "effect/Path";
 import { envVar } from "./environment.ts";
 import { byFamily } from "./platform.ts";
 
-// The file a program of ours is built as.
 export const programFile = (name: string) =>
   name + byFamily({ posix: "", windows: ".exe" });
 
@@ -25,7 +22,6 @@ const windowsExtensions = Effect.map(envVar("PATHEXT"), (exts) =>
     .filter((ext) => ext !== ""),
 );
 
-// The extensions Windows runs a file by, lower-cased. None elsewhere.
 export const pathExtensions = () =>
   byFamily({
     posix: noExtensions,
@@ -35,9 +31,7 @@ export const pathExtensions = () =>
 const hasExtension = (exts: ReadonlyArray<string>, file: string) =>
   exts.some((ext) => file.toLowerCase().endsWith(ext));
 
-// Where a program could be under each of PATH's directories, in the
-// order they're tried. An empty entry is the working directory. Windows
-// tries the name as given, then with each of PATHEXT's extensions.
+// An empty entry is the working directory.
 export const candidatesOnPath = Effect.fnUntraced(function* (
   path: Path.Path,
   searched: string,
@@ -54,8 +48,6 @@ export const candidatesOnPath = Effect.fnUntraced(function* (
     );
 });
 
-// Whether the OS would run the file: by its execute bits, and on
-// Windows by its extension.
 export const isRunnable = (file: string, mode: number) => {
   const byMode = Effect.succeed((mode & 0o111) !== 0);
   const byExtension = Effect.map(windowsExtensions, (exts) =>
@@ -64,8 +56,6 @@ export const isRunnable = (file: string, mode: number) => {
   return byFamily({ posix: byMode, windows: byExtension });
 };
 
-// The program's full path on `searched`, none when it has no such
-// program.
 export const findOn = Effect.fn("findOn")(function* (
   searched: string,
   name: string,
@@ -95,6 +85,5 @@ export const findOn = Effect.fn("findOn")(function* (
   return Option.none<string>();
 });
 
-// The program's full path, none when PATH has no such program.
 export const findExecutable = (name: string) =>
   Effect.flatMap(envVar("PATH"), (searched) => findOn(searched, name));

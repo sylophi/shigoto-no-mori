@@ -1,5 +1,3 @@
-// The home with no project, a fresh install's first screen: an
-// orientation, the way to the first project, and what it leads to.
 import type { ReactNode } from "react";
 import { TreeDeciduous } from "lucide-react";
 import { Button } from "../primitives/button.tsx";
@@ -10,10 +8,8 @@ export function FirstRunView({
   addKeys,
   onAdd,
 }: {
-  // Where this device's worktrees live, tildified, null until the
-  // app's data folder is known.
+  // Null until the app's data folder is known.
   worktreesDir: string | null;
-  // Add a project's keys (lib/keymap.ts), none in a window without them.
   addKeys: string | null;
   onAdd: () => void;
 }) {

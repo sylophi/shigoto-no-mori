@@ -1,7 +1,6 @@
-// A stack is GitHub's: a PR based on another PR's head is only stacked
-// on it when GitHub holds both in the same stack. Within it, the bases
-// give the order. A stack is linear: where a PR has two PRs based on it,
-// walking up stops at the fork.
+// A PR based on another PR's head is only stacked on it when GitHub holds
+// both in the same stack. Where a PR has two PRs based on it, walking up
+// stops at the fork.
 import { only } from "./util/only.ts";
 import type { PullRequest } from "./schemas/pullRequest.ts";
 import type { Worktree } from "./schemas/worktree.ts";

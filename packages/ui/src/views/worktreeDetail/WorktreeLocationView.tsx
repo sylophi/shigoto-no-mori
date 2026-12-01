@@ -1,8 +1,3 @@
-// Where a worktree lives, at the end of its page's breadcrumb, and its
-// folder renamed in place there (WorktreeLocation binds it). The pencil
-// shows on hover, beside the path's copy button, and the editor takes
-// the path's place with the folder's name, the one thing a rename
-// changes. A phone has no room for the path, so neither shows there.
 import { Pencil } from "lucide-react";
 import { IconButton } from "../../primitives/icon-button.tsx";
 import { InlineEdit } from "../../primitives/inline-edit.tsx";
@@ -14,10 +9,7 @@ export function WorktreeLocationView({
   rename,
 }: {
   path: string;
-  // This device's home, which the path shortens to ~.
   home: string | null;
-  // Absent where the folder can't be renamed (the primary checkout, a
-  // peer that takes no commands).
   rename?: {
     editing: boolean;
     onEditingChange: (next: boolean) => void;

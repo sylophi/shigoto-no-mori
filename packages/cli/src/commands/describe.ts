@@ -1,10 +1,5 @@
-// sm [worktrees] describe [<worktree>] [-t <title>] [-d <text> |
-// --description-file <path|->]: a worktree's title and description,
-// set or shown. While the branch has an open pull request, its title
-// and body take their place and describe refuses to set them, since an
-// agent's status note would replace the PR's body. A merged or closed
-// one still names the worktree in the app, and describe writes the
-// worktree's own again.
+// While the branch has an open pull request, describe refuses to set the title
+// and description, since an agent's status note would replace the PR's body.
 import { errnoText } from "@shigomori/engine/platformErrors";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import { trimGoSpace } from "@shigomori/engine/Worktrees";
@@ -20,7 +15,6 @@ import { resolveWorktree, worktreeFlags } from "../here.ts";
 import { emit, note, out, Output, styles } from "../output.ts";
 import { readStdin } from "../stdin.ts";
 
-// The description file couldn't be read.
 class UnreadableDescription extends Schema.TaggedError<UnreadableDescription>()(
   "UnreadableDescription",
   { problem: Schema.String },
@@ -30,7 +24,6 @@ class UnreadableDescription extends Schema.TaggedError<UnreadableDescription>()(
   }
 }
 
-// The text a description file holds, stdin for "-".
 const readDescription = (file: string) =>
   Effect.gen(function* () {
     if (file === "-") return yield* readStdin;
@@ -83,7 +76,7 @@ export const describe = Command.make(
         ref: Option.fromNullishOr(input.names[0]),
       })).located;
       const worktrees = yield* Worktrees.Worktrees;
-      // Said on stderr, so the answer stands without it.
+      // On stderr, so the answer stands without it.
       const unavailable = (reason: string) =>
         note(
           styles(stderrColor).dim(

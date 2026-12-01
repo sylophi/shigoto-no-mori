@@ -1,9 +1,3 @@
-// This machine's account, which the headless host keeps itself, having
-// no shell around it: its Colibrii device is the host's, in this process
-// (host/process/device.ts), and its profile is userData's account.json.
-// Its calls are the desktop's (shared/account/handlers.ts), and signing
-// in is the terminal's (`sm login`, the login contract): Clerk's device
-// grant, whose access token enrolls this device once and is dropped.
 import { callFailureOf } from "@shigomori/contracts/errors";
 import type { AccountStatus } from "@shigomori/contracts/modules/account";
 import {
@@ -35,10 +29,7 @@ import type { HostFacts } from "@shared/hostFacts";
 const call = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: callFailureOf });
 
-// How often a host with no window reads the account's devices, which a
-// window does as it comes into focus: a device removed from the account
-// ends its mirrors and forwards here, and a peer's rename of this one
-// lands.
+// Poll periodically since a headless host has no window focus events.
 const LIST_DEVICES_EVERY_MS = 10 * 60_000;
 
 const loginStatus = ({
@@ -47,7 +38,6 @@ const loginStatus = ({
   deviceIcon,
 }: AccountStatus): LoginStatus => ({ signedIn, deviceName, deviceIcon });
 
-// What the device calls take, said for the terminal.
 const signedIn = async () => {
   if (accountIdOf(await deviceCalls.account()) === null) {
     throw new Error("This machine isn't signed in. `login` signs it in.");
@@ -56,9 +46,8 @@ const signedIn = async () => {
 
 export type HeadlessAccount = ReturnType<typeof headlessAccount>;
 
-// Made before the host starts, since the loopback takes its contracts
-// as it starts. The device id comes once the host is up (boot), and a
-// call before then waits for it.
+// Built before host boot so loopback can mount loginContract. Calls await
+// deviceIdOf until boot().
 export function headlessAccount(facts: HostFacts) {
   const config = serviceConfigOf(facts.packaged);
   let deviceIdIs!: (deviceId: string) => void;
@@ -67,7 +56,6 @@ export function headlessAccount(facts: HostFacts) {
   });
   const profile = profileFile(facts.userDataPath);
 
-  // The host holds the switch against the account it is on.
   void noteAcceptsCommands(profile.read().acceptsCommandsFor ?? null);
 
   const account = makeAccountHandlers({
@@ -84,7 +72,6 @@ export function headlessAccount(facts: HostFacts) {
     acceptsCommandsChanged: (accountId) => noteAcceptsCommands(accountId),
   });
 
-  // Signed out or offline, there is nothing to read until the next.
   const listDevices = () =>
     Promise.resolve()
       .then(() => account.listDevices(undefined, null))
@@ -103,8 +90,6 @@ export function headlessAccount(facts: HostFacts) {
         }
         return Effect.runPromise(startCodeSignIn(config));
       }),
-    // Enrolls under the access token once the person approved. A
-    // terminal that goes away while it waits stops the wait with it.
     finish: (code) =>
       accessTokenFor(config, code).pipe(
         Effect.mapError(callFailureOf),
@@ -114,9 +99,8 @@ export function headlessAccount(facts: HostFacts) {
           ),
         ),
       ),
-    // Signed out already, the device's state doesn't change, so the host
-    // is told it again to let go of a hold for the upgrade
-    // (noteDeviceAccount).
+    // Notify host even if already signed out so any pending upgrade hold is
+    // released.
     signOut: () =>
       call(async () => {
         await account.signOut(undefined, null);
@@ -170,7 +154,6 @@ export function headlessAccount(facts: HostFacts) {
   });
 
   return {
-    // The login contract, which the loopback serves.
     login,
     setAcceptsCommands: (enabled: boolean) =>
       account.setAcceptsCommands(enabled, null),

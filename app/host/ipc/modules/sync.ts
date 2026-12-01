@@ -1,8 +1,3 @@
-// The wire for moving a worktree between devices: the handlers decode,
-// call and answer. The landing is host/lib/sync/landing.ts, the pull
-// and the send host/lib/sync/move.ts, the teardown
-// host/lib/sync/receipts.ts, a source's answers
-// host/lib/sync/sourceLink.ts, and the queue host/lib/sync/MoveQueue.ts.
 import {
   SYNC_IGNORED_PATHS_LIMIT,
   syncContract,
@@ -37,7 +32,6 @@ export const syncHandlers = {
     Effect.gen(function* () {
       const project = yield* findProject(projectId);
       const git = yield* Git.Git;
-      // A handful of cheap probes, one at a time.
       const present = yield* Effect.filter(commits, (commit) =>
         git.hasCommit(project.path, commit),
       );
@@ -51,9 +45,6 @@ export const syncHandlers = {
         worktrees.worktreeFolder(path, relative, ruleIgnored),
     ),
 
-  // The ignored files a capture leaves behind (see the contract note):
-  // listed against the worktree, not the project, so a peer's
-  // transplant dialog can name what a teardown would take with it.
   ignoredPaths: (input) =>
     Effect.flatMap(
       Effect.all([findWorktreePath(input), Worktrees.Worktrees, Git.Git]),
@@ -71,8 +62,8 @@ export const syncHandlers = {
         ),
     ),
 
-  // Read fresh, not from the picker's kept answer: a file missing from
-  // it stays on a source the move may tear down.
+  // Read fresh instead of cached picker data so tear-down never drops a new
+  // ignored file.
   allIgnoredPaths: (input) =>
     Effect.flatMap(
       Effect.all([findWorktreePath(input), Git.Git]),
@@ -85,22 +76,13 @@ export const syncHandlers = {
       ([path, git]) => git.listIgnoredRepos(path),
     ),
 
-  // Where a move to this device would clone the repo, asked by its
-  // dialog before it starts.
   cloneDestination: ({ cloneInto, identity }) =>
     cloneDestination(cloneInto, identity),
 
-  // A pull's link (and the git follower's fetch): this host is the
-  // source. The open returns once the link is attached, and the
-  // serving runs on without it.
   openSource: (input, ctx) => serveOpened(ctx, input),
 
-  // A send's landing, run here for the sender (host/lib/sync/landing.ts).
   receiveWorktree: landForSender,
 
-  // The cancel, of a move this device runs (a pull, a send, a mirror
-  // start) or lands for the calling peer. Keyed like the progress the
-  // caller is watching. False once there is nothing left to cancel.
   cancelMove: ({ sourceWorktreeId }, ctx) =>
     Effect.flatMap(Moves.Moves, (moves) =>
       Effect.map(moves.cancel(ctx, sourceWorktreeId), (cancelled) => ({
@@ -108,8 +90,6 @@ export const syncHandlers = {
       })),
     ),
 
-  // The git follower's push: the peer opened the link, and this host
-  // asks it for the one bundle and unpacks it under refs/shigomori/.
   receiveBundle: ({ projectId, refs, haves, channelId }, ctx) =>
     Effect.gen(function* () {
       const link = attachLinkFarEnd(ctx, channelId);
@@ -128,12 +108,10 @@ export const syncHandlers = {
   sendWorktree: (input, ctx) =>
     Effect.map(sendWorktree(input, ctx), ({ result }) => result),
 
-  // The moves waiting on another device (host/lib/sync/MoveQueue.ts).
   queueMove: (move) =>
     Effect.flatMap(MoveQueue.MoveQueue, (queue) => queue.queue(move)),
   dropQueuedMove: (ref) =>
     Effect.flatMap(MoveQueue.MoveQueue, (queue) => queue.drop(ref)),
 
-  // The source teardown, after either move (host/lib/sync/receipts.ts).
   teardownSource: teardownMoveSource,
 } satisfies EffectHandlers<typeof syncContract, HandlerContext, HostServices>;

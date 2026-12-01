@@ -1,14 +1,10 @@
-// In-memory stand-in for @clerk/react and @clerk/electron/react,
-// aliased in by vite.base.ts only. Exposes exactly the names the
-// renderer and web trees import, shaped so the fake host boots signed-in: the
-// stub session's userId matches the fixture account id
-// (fixtures.ts), so ClerkAccountSync sees "enrolled under this
-// user" and never fires an enroll or sign-out.
+// In-memory stand-in for @clerk/react and @clerk/electron/react. The stub
+// session's userId matches the fixture account id, so ClerkAccountSync
+// never fires an enroll or sign-out.
 import type { ReactNode } from "react";
 import { FAKE_ACCOUNT_ID } from "@shigomori/ui/fixtures/fixtures.ts";
 
-// Referenced by type-only imports (ClerkProviderProps in ClerkGate and
-// clerkAppearance). Loose on purpose: nothing reads it at runtime.
+// Loose on purpose: only type-only imports reference it.
 export type ClerkProviderProps = {
   publishableKey?: string;
   appearance?: unknown;
@@ -28,8 +24,6 @@ export function useAuth() {
   };
 }
 
-// The profile the account page names the account by. Only the fields
-// useAccountIdentity reads.
 export function useUser() {
   return {
     user: {

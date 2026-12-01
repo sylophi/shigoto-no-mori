@@ -2,8 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { PullRequestDetail } from "@shigomori/contracts/schemas";
 import type { QueryKeyRegistry } from "@/lib/queryKeys";
 
-// The variables every PR action carries. The branch isn't on the wire
-// (gh identifies the PR by number). It names the cache entry to patch.
+// The branch isn't on the wire. It names the cache entry to patch.
 interface PullRequestActionVariables {
   projectId: string;
   branch: string;
@@ -14,10 +13,7 @@ interface Context {
   prev: PullRequestDetail | null | undefined;
 }
 
-// The optimistic write a PR action shares (draft toggle, auto-merge
-// off): cancel in-flight refetches so they can't clobber it, snapshot
-// the cached detail, write the patched one, and put the snapshot back
-// on error. Returned as the mutation options the caller spreads.
+// Cancels in-flight refetches so they can't clobber the write.
 export function optimisticPullRequestDetail<
   V extends PullRequestActionVariables,
 >(

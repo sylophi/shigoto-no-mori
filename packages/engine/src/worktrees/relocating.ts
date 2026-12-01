@@ -1,5 +1,3 @@
-// Worktrees' relocating: a project moved or renamed by hand, pointed at
-// where it is now, its worktrees re-linked.
 import { UnknownProjectError } from "@shigomori/contracts/errors";
 import { relativeInside } from "@shigomori/contracts/projectPaths";
 import * as Effect from "effect/Effect";
@@ -49,14 +47,8 @@ export const makeRelocating = ({
     const { identities } = listing;
     const { move, carryLease } = moving;
 
-    // The linked worktrees that moved along with the repo: git lists them
-    // at a path that is gone, and they sit at the same place relative to
-    // the repo's new path. Or, once a repair ran (a relocate a crash cut
-    // short, asked again), git lists them there already and the old place
-    // is gone. Inside the repo, or beside it when a parent folder moved
-    // whole, each ancestor pair that still shares a name tried, nearest
-    // first. Old path to new. A pair whose old id kept nothing re-keys
-    // nothing.
+    // Finds linked worktrees that moved with the repo or an enclosing parent
+    // directory.
     const movedAlong = (repo: string, oldPath: string) =>
       Effect.gen(function* () {
         const moved = new Map<string, string>();
@@ -101,10 +93,6 @@ export const makeRelocating = ({
         return moved;
       });
 
-    // `git worktree repair` for the moved ones (old path to new), and the
-    // ids what each kept moves between, from its old id to the one git
-    // lists it under now. git repairs each path on its own, so the ones
-    // it did re-link count whatever it answers, and `repaired` says it.
     const rekeysOf = (
       project: RegisteredProject,
       moved: ReadonlyMap<string, string>,
@@ -144,8 +132,6 @@ export const makeRelocating = ({
         return { rekeys, repaired };
       });
 
-    // Worktrees moved by hand re-linked, what each kept carried to its id
-    // there, and git's repair failure said after.
     const relink = Effect.fn("Worktrees.relink")(function* (
       project: RegisteredProject,
       moved: ReadonlyMap<string, string>,
@@ -158,10 +144,8 @@ export const makeRelocating = ({
       if (Result.isFailure(repaired)) return yield* repaired.failure;
     });
 
-    // The managed bases are named after the repo's folder, so a rename
-    // would leave the managed worktrees reading as external. Each moves to
-    // where new worktrees go. Answers the ones that couldn't, left where
-    // they were.
+    // Managed bases include the repo folder name, so move worktrees to avoid
+    // turning them external.
     const rehomeManaged = (project: RegisteredProject, oldPath: string) =>
       Effect.gen(function* () {
         const oldBases = yield* layout.managedBases({
@@ -202,23 +186,18 @@ export const makeRelocating = ({
     ) {
       const refuse = (reason: RelocateRefused["reason"], at: string) =>
         new RelocateRefused({ reason, path: at, name: project.name, binary });
-      // Folded to the primary checkout, so a folder inside the repo or one
-      // of its worktrees still lands on the repo.
       const repo = yield* git.locate(target);
       if (Option.isNone(repo)) return yield* refuse("not-a-repo", target);
       const to = repo.value.primaryPath;
       let stayed: Relocated["stayed"] = [];
       if (to !== project.path) {
-        // Only for a repo that went: pointing a project that is still there
-        // at another repo would hand that repo its settings and marks.
         const stillThere = yield* isDirectory(fs, project.path);
         if (stillThere) return yield* refuse("still-there", project.path);
-        // terrier's rows merge in by path, so a repo it lists at the new
-        // path would list twice.
+        // Terrier entries merge by path, so relocating onto one would duplicate
+        // the project.
         const { paths: listed } = yield* terrier.listing;
         if (listed.includes(to)) return yield* refuse("terrier-lists-new", to);
-        // Asked before terrier's writes too, which the registry's own
-        // refusal would come after.
+        // Check before mutating terrier so a path conflict aborts cleanly.
         const taken = (yield* registry.projects).find(
           (other) => other.path === to && other.id !== project.id,
         );
@@ -234,15 +213,12 @@ export const makeRelocating = ({
           { id: project.id, name: path.basename(to), path: to },
           moved,
         );
-        // terrier's entry moves first, the new one added before the old
-        // one goes: a refusal of the add leaves the project where it was.
+        // Add the new terrier path before removing the old so a failed add
+        // leaves the project intact.
         if (listed.includes(project.path)) {
           yield* terrier.add(to);
           yield* terrier.remove(project.path);
         }
-        // The new path and what is kept under the moved ids commit
-        // together, so a crash leaves the project where it was, or where it
-        // went with all it kept.
         const relocated = yield* sql
           .withTransaction(
             Effect.gen(function* () {
@@ -258,8 +234,6 @@ export const makeRelocating = ({
             }),
           )
           .pipe(Effect.catchTags({ SqlError: Effect.die }));
-        // Best effort from here: the entry already points at the new path.
-        // A capture that didn't follow is said, and stays under the old id.
         for (const { from, to: now, where, worktree } of rekeys) {
           const carried = yield* kept.rekeyCapture(relocated, from, now);
           if (carried !== "followed") {
@@ -278,10 +252,6 @@ export const makeRelocating = ({
       return { project: found, stayed } satisfies Relocated;
     });
 
-    // Where each of the project's managed worktrees would go under
-    // `proposed` layout settings, and whether it is there already: the
-    // same folder, however its path is spelled (a linked data dir or
-    // custom base), counts.
     const relocationPlan = Effect.fn("Worktrees.relocationPlan")(function* (
       project: RegisteredProject,
       proposed: {

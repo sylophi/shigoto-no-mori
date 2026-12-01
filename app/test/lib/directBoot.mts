@@ -1,11 +1,4 @@
-// The direct sandbox: two devices joined by a pair of in-memory links
-// where Colibrii would carry them. The listener is the REAL link server
-// (host/socket/DeviceLink.ts) with its command switch and sharing, which
-// admits the dialer's hello and serves its link as the host does. The
-// dialer drives the REAL shared composition (shared/hub/directPlane.ts)
-// over a stand-in device whose roster names the listener and whose dial
-// hands the listener the other end. What each proof adds is its own
-// handlers and what it asserts.
+// Two devices joined by in-memory links where Colibrii would carry them.
 import { randomUUID } from "node:crypto";
 import * as Colibrii from "@colibrii/sdk";
 import * as DeviceLink from "@host/socket/DeviceLink";
@@ -41,8 +34,6 @@ import type { HandlerContext } from "@shared/ipc/transport";
 import type * as PeerReach from "@host/ipc/PeerReach";
 import { type Track, waitFor } from "./checkKit.mts";
 
-// The two devices, named by their part in the link: the one that dials
-// and the one that listens.
 export const DIALER = "dialer";
 export const LISTENER = "listener";
 
@@ -54,17 +45,14 @@ type ServedContracts<C extends readonly ContractModule[]> = {
 };
 
 type DirectListener = {
-  // Its side of a link: the welcome to a hello, and the link served.
   link: DeviceLink.DeviceLink["Service"];
-  // Runs the link's serving where the listener's services are.
   fork: (effect: Effect.Effect<void>) => void;
   acceptsCommands(): boolean;
   setAccepts(next: boolean): void;
   sharesData(): boolean;
 };
 
-// Two ends of one link, as Colibrii hands them to each side: what one
-// sends the other reads, and either closing closes both.
+// Either closing closes both.
 const linkPair = (greeting: Uint8Array) =>
   Effect.gen(function* () {
     const connectionId = randomUUID();
@@ -107,17 +95,11 @@ const linkPair = (greeting: Uint8Array) =>
     };
   });
 
-// The REAL link server serving `contracts`, with the two answers a peer
-// reads: command access (the host-wide "accepts commands from its
-// account's devices" answer the real binding reads from the account's
-// facts) and sharing (on, as a device starts). Flipping command access
-// pushes it to every connected peer, as the host does, so a peer's
-// bridge follows it live.
+// Flipping command access pushes it to every connected peer, as the host
+// does, so a peer's bridge follows it live.
 async function startDirectListener<const C extends readonly ContractModule[]>(
   track: Track,
   contracts: ServedContracts<C>,
-  // What the listener's graph runs on beyond its own (a file-sync
-  // engine), over the proof file's host services.
   provide: Layer.Layer<never>,
 ): Promise<DirectListener> {
   let accepts = false;
@@ -131,7 +113,6 @@ async function startDirectListener<const C extends readonly ContractModule[]>(
   const host = await hostContext();
   const runtime = ManagedRuntime.make(
     Layer.provideMerge(
-      // Its calls run on the services beneath it, there from the start.
       Layer.unwrap(
         Effect.map(Effect.context<HostServices>(), (services) =>
           DeviceLink.layer({ isCommandGranted: () => accepts }).pipe(
@@ -143,7 +124,6 @@ async function startDirectListener<const C extends readonly ContractModule[]>(
         ),
       ),
       Layer.mergeAll(
-        // The host's services, beneath the stand-ins below.
         Layer.succeedContext(host),
         HostPushes.layer,
         Views.layer,
@@ -197,9 +177,6 @@ async function startDirectListener<const C extends readonly ContractModule[]>(
   };
 }
 
-// The dialer's device as the plane sees it: enrolled, the listener
-// online, and a dial that the listener admits and serves as Colibrii
-// would hand it the link.
 const dialerDevice = (listener: DirectListener): PeerDevice => ({
   account: Stream.make({
     _tag: "Enrolled",
@@ -241,9 +218,6 @@ const dialerDevice = (listener: DirectListener): PeerDevice => ({
   wakes: Stream.never,
 });
 
-// The dialer's REAL direct plane, exactly as the host assembles it,
-// over the stand-in device: its keeper dials the listener on its own.
-// The plane stops with the test, closing its sessions.
 function bridgeTo(
   track: Track,
   listener: DirectListener,
@@ -273,15 +247,8 @@ export type DirectWire = {
   toListener: PeerReachDeps;
 };
 
-// The whole direct wire the transfer checks share, as production
-// composes it on both sides of Colibrii: a REAL link server serving the
-// check's contracts, the dialer's REAL direct plane (bridgeTo), and a
-// peer reach aimed at the listener. The keeper establishes the session
-// eagerly, before any invoke, which is the supervised model the
-// transfer checks ride. Everything registers its teardown on the
-// caller's tracker. `opts.contracts` lists the [contract, handlers]
-// pairs the listener serves, each as the host serves it
-// (host/socket/hostRpc.ts).
+// The keeper establishes the session eagerly, before any invoke, which is
+// the supervised model the transfer checks ride.
 export async function bootDirectWire<const C extends readonly ContractModule[]>(
   track: Track,
   opts: { contracts: ServedContracts<C>; provide?: Layer.Layer<never> },
@@ -291,9 +258,6 @@ export async function bootDirectWire<const C extends readonly ContractModule[]>(
     opts.contracts,
     opts.provide ?? Layer.empty,
   );
-  // The listener's pushes on the session, as the host's hub:peerPush
-  // hands them on (host/process/wires.ts), for the peer transport's
-  // subscribe.
   const pushListeners = new Set<(push: HubPeerPush) => void>();
   const bridge = bridgeTo(track, listener, (push) => {
     for (const hear of pushListeners) hear(push);
@@ -305,12 +269,8 @@ export async function bootDirectWire<const C extends readonly ContractModule[]>(
   return { listener, toListener: bridgePeerReach(bridge, pushListeners) };
 }
 
-// The host's peer reach (host/process/handlers.ts) over the bridge's
-// cached direct session to the listener, whichever device a call names:
-// both devices' handlers run in this process, so the listener's reach
-// into its own peer lands here too. Its calls, the peer's pushes off
-// the bridge's fan-out, and the session's byte channels
-// (shared/remote/channels.ts), resolving like invokePeer does.
+// Both devices' handlers run in this process, so the listener's reach into
+// its own peer lands here too.
 function bridgePeerReach(
   bridge: HubHandlers,
   pushListeners: Set<(push: HubPeerPush) => void>,

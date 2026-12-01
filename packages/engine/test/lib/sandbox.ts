@@ -1,6 +1,3 @@
-// What the engine's and the terminal's tests run against: a home
-// directory holding a 2.x data dir, copied so each side (the engine, a
-// binary) gets its own, and the ways of asking it something.
 import { execFile, execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -57,7 +54,6 @@ import { nativefs } from "./nativefs.ts";
 import { SYNC_SPAWN } from "../../../../test/testProcesses.mts";
 import { homeEnv } from "./platform.ts";
 
-// The services a harness case calls.
 export type Engine =
   | Agents.Agents
   | CarryOver.CarryOver
@@ -85,15 +81,11 @@ export type Engine =
   | Paths.Paths
   | ProcessTable.ProcessTable;
 
-// What the agent hooks run, as the installed binary names itself.
 export const HOOK_BINARY =
   "/Applications/Shigoto no Mori.app/Contents/Resources/smd";
 
-// git's variables point a child at the repository a hook runs in, and
-// the user's git config would reach the sandbox's repos. The engine's
-// Git service runs git under this process's environment, so the
-// process's own goes the same way. With no config, a commit made under
-// the engine (a fake gh's or git's) has the fixture identity, since git
+// The user's git config would reach the sandbox's repos, and the engine runs
+// git under this process's env. Commits need the fixture identity, since git
 // can't guess one from a hostname without a domain.
 isolateGit();
 Object.assign(process.env, {
@@ -109,9 +101,7 @@ Object.assign(process.env, {
 
 const childEnv = (): NodeJS.ProcessEnv => ({ ...process.env, LC_ALL: "C" });
 
-// What Windows runs nothing without, beside PATH: its system folder,
-// its temp folder, and the extensions it runs a program by. Its names
-// come in any case.
+// Windows runs nothing without these beside PATH. Their names come in any case.
 const WINDOWS_ENV =
   process.platform === "win32" ? ["SYSTEMROOT", "TEMP", "TMP", "PATHEXT"] : [];
 const PASSED_ENV = new Set(["PATH", "TMPDIR", "LC_ALL", ...WINDOWS_ENV]);
@@ -120,7 +110,6 @@ const WINDOWS_ENGINE_ENV = Object.fromEntries(
   WINDOWS_ENV.map((name) => [name, process.env[name] ?? ""]),
 );
 
-// What a binary did: its exit code, its last JSON document, its output.
 type Run = {
   readonly code: number;
   readonly doc: unknown;
@@ -131,50 +120,29 @@ type Run = {
 
 export type Sandbox = {
   readonly home: string;
-  // The data dir of side `name`, copied from the seed when first asked for.
   readonly side: (name: string) => string;
-  // Writes a JSON file under the data dir.
   readonly write: (file: string, value: unknown) => void;
-  // Any binary, against its own copy of the data dir named `side`.
   readonly runAt: (
     binary: string,
     side: string,
     cwd: string,
     args: ReadonlyArray<string>,
   ) => Promise<Run>;
-  // The environment a binary runs in against its own copy of the data
-  // dir named `side`.
   readonly env: (side: string) => NodeJS.ProcessEnv;
-  // A git repository at `name` beside the data dirs, which every side
-  // shares, with `files` committed.
   readonly repo: (name: string, files?: Record<string, string>) => string;
-  // git in `cwd` with the sandbox's identity, answering its stdout.
   readonly git: (cwd: string, ...args: string[]) => string;
   readonly engine: <A, E>(run: Effect.Effect<A, E, Engine>) => Promise<unknown>;
-  // A start of the engine as a new process makes one, on a graph of its
-  // own, which closes once it is up: each value its migration takes,
-  // from before the store opens.
   readonly start: () => Promise<ReadonlyArray<MigrationProgress>>;
-  // The app's start on side `name`, which migrates a 2.x data dir there,
-  // as no terminal command but `doctor --fix` does.
   readonly migrate: (name: string) => Promise<void>;
-  // A run of the doctor as the terminal builds it, which opens the
-  // store inside the run.
   readonly doctor: (input: Doctor.RunInput) => Promise<Doctor.DoctorDocument>;
-  // A command on PATH for this sandbox's life, as a shell script.
   readonly fakeBin: (name: string, script: string) => void;
   readonly remove: () => Promise<void>;
 };
 
-// `env` is more of the environment the engine reads (a harness's
-// config dir, the session a shell runs in).
 export function sandbox(
   options: {
     readonly env?: Readonly<Record<string, string>>;
-    // The filesystem helper in nativefs/'s place, for a case where it fails.
     readonly nativefs?: string;
-    // The engine's file system made over the real one, for a case that
-    // stops it at one call.
     readonly fileSystem?: (
       real: FileSystem.FileSystem,
     ) => FileSystem.FileSystem;
@@ -206,8 +174,6 @@ export function sandbox(
             Effect.map(FileSystem.FileSystem, options.fileSystem),
           ).pipe(Layer.provide(NodeServices.layer)),
         );
-  // The platform under a side, the engine's by default, its data dir
-  // seeded first.
   const platform = (side = "engine") =>
     Layer.merge(
       node,
@@ -266,8 +232,6 @@ export function sandbox(
       Effect.runPromise,
     );
 
-  // What the app's start makes of side `name`'s data dir: a 2.x one
-  // imported into the store and its worktrees moved into `wt/`.
   const migrate = (name: string) =>
     Effect.runPromise(
       Effect.scoped(Layer.build(graph())).pipe(
@@ -279,9 +243,8 @@ export function sandbox(
   // Read when a command runs, so a test's PATH change reaches it.
   const gitEnv = () => ({ ...childEnv(), ...GIT_IDENTITY });
 
-  // What a binary sees of this process's environment, as the engine sees
-  // only what its runtime is given: PATH, the temp dir, and git's
-  // variables with the sandbox's identity.
+  // Only what the engine's runtime is given: PATH, the temp dir, and git's
+  // variables.
   const sideEnv = (): NodeJS.ProcessEnv =>
     Object.fromEntries(
       Object.entries(gitEnv()).filter(
@@ -295,8 +258,6 @@ export function sandbox(
     SHIGOMORI_DATA_DIR: sideDir(side),
   });
 
-  // A binary run from `cwd` against its own copy of the data dir
-  // (`side`): its exit code, its last JSON document and its stderr.
   const runAt = (
     binary: string,
     side: string,
@@ -366,8 +327,6 @@ export function sandbox(
       git("commit", "-q", "--allow-empty", "-m", "init");
       return dir;
     },
-    // The service call's answer, or its error as the terminal reports
-    // one: {ok: false, error: message}.
     engine: (run) =>
       engineRuntime().runPromise(
         run.pipe(

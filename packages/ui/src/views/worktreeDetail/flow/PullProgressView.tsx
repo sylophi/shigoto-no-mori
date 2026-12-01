@@ -1,13 +1,3 @@
-// Step 2 of the transplant: both devices on screen with the pull's
-// progress between them, and the run as named steps read off the
-// orchestrator's frames, so a stall is attributable to one step. The
-// create is spelled out as the phases this project actually has
-// (carry-over, the setup script by its command, ports), and a step
-// the run leaves out (setup switched off, a clean tree) is listed as
-// skipped rather than dropped. Also the failed view: the same list,
-// frozen where it stopped, with the error and a retry. And the
-// cancelled view, the same list frozen the same way, with what the
-// cancel left (nothing landed) in place of an error.
 import { AlertCircle, Ban, Check, type LucideIcon, Minus } from "lucide-react";
 import type { ReactNode } from "react";
 import {
@@ -42,11 +32,8 @@ import {
 } from "./pullSteps.ts";
 import { SimpleTooltip } from "../../../primitives/tooltip.tsx";
 
-// What a create into the landing will do there, as the app's
-// useCreatePlan reads it off the destination's project.
 export type CreatePlan = {
   carryOverCount: number;
-  // "" when the project has no setup script.
   setupCommand: string;
   provisionsPorts: boolean;
 };
@@ -56,54 +43,32 @@ const NO_EXTRA_ROWS: ExtraRow[] = [];
 
 type Row = ExtraRow & {
   position: number;
-  // A step this run leaves out (setup switched off, a clean tree with
-  // nothing to re-apply). Listed so its absence is on the record.
   skipped?: boolean;
 };
 
-// A row the run only sometimes has.
 const rowIf = (listed: boolean, row: Row): Row[] => (listed ? [row] : []);
 
 export type PullProgressProps = {
   frame: SyncPullProgress | null;
-  // The create phases the run has reported (usePullProgress).
   phasesSeen: ReadonlySet<CreatePhase>;
-  // The source worktree being brought here.
   worktree: Worktree;
-  // Where it lands: the project whose carry-over, setup script and
-  // ports the create's rows name, or the clone the run opens with.
   target: LandingTarget;
   sourceDeviceLabel: string;
   thisDeviceLabel: string;
-  // The review's setup switch.
   runSetup: boolean;
-  // Set on the failed view. Refusals toast centrally, so they get a
-  // one-line stand-in here instead of the raw marker.
   error?: unknown;
-  // The cancelled view: the run stopped where the list shows because
-  // the user asked, and the destination is as it was.
   cancelled?: boolean;
-  // The running view's cancel, and the wait for the run to settle once
-  // it was asked (the mutation ends the view, cancelled or done).
   cancelling?: boolean;
   onCancel: () => void;
   onClose: () => void;
   onRetry: () => void;
-  // Steps after the pull itself (the mirror's session open), running
-  // once the apply frame has landed. The mutation settling ends the
-  // view, so a row here never reads as done.
   extraRows?: ExtraRow[];
-  // The transplant's files step (the ignored files the leave-out rule
-  // admits), as its row's caption. Absent on a mirror: its own session
-  // carries the files.
   filesDetail?: string;
   sourcePart?: string;
   runningNote?: string;
   failedNote?: string;
   cancelledNote?: string;
   progressLabel?: string;
-  // Where it lands (pullSteps.ts). On a peer, `thisDeviceLabel` names
-  // that peer, and a refused command is its refusal, not the source's.
   landing?: Landing;
 };
 
@@ -135,7 +100,6 @@ export function PullProgressView({
 }: PullProgressProps & {
   sourceIcon: DeviceIcon;
   destinationIcon: DeviceIcon;
-  // What the destination's create runs (createPlan.ts).
   plan: CreatePlan;
 }) {
   const runningWords =
@@ -147,19 +111,14 @@ export function PullProgressView({
   const cancelledWords =
     cancelledNote ??
     `Nothing landed ${landing.on}, and the copy on ${sourceDeviceLabel} is untouched.`;
-  // The two ends as the devices they are: the dialog sits under the
-  // source's scope and the destination provider names where it lands
-  // (this machine unless a peer was picked).
   const projectName = target.project
     ? target.project.name
     : target.clone.projectName;
-  // Both stop the list where it stands. Only a failure has an error to
-  // show, and only a cancel is the user's own doing.
   const ended: Ended =
     error !== undefined ? "failed" : cancelled ? "cancelled" : null;
   const failed = ended === "failed";
   const count = worktree.changedCount;
-  // Changes that couldn't be read may be there.
+  // Treat unreadable changedCount (null) as potentially dirty.
   const dirty = count !== 0;
   const folder = pullWorktreeName(worktree);
   const landingBranch = pullLandingBranch(worktree);
@@ -176,11 +135,8 @@ export function PullProgressView({
   const at = pullDone
     ? AFTER_PULL_POSITION
     : framePosition(frame, target.clone !== undefined);
-  // The create's phases are listed from the plan, which is a reading
-  // of the project made before the create ran, and settled by what the
-  // run reports: a phase it reports gets its row even unplanned, and a
-  // planned one the run went past without reporting did not happen, so
-  // it reads skipped rather than done.
+  // Show planned phases and any reported ones. Mark planned phases skipped once
+  // progress passes them unreported.
   const phaseRow = (
     phase: CreatePhase,
     planned: boolean,
@@ -193,9 +149,6 @@ export function PullProgressView({
         row.skipped || (at > stepPosition(phase) && !phasesSeen.has(phase)),
     });
 
-  // Only what this run will do, or pointedly will not: carry-over and
-  // ports are listed when the project has them, setup whenever it has
-  // a script (skipped with the switch off), the re-apply always.
   const rows: Row[] = [
     ...rowIf(target.clone !== undefined, {
       title:
@@ -404,8 +357,6 @@ function DeviceEnd({
   );
 }
 
-// How a run ended, null while it runs, and how each ending looks: the
-// bar and the mark it stopped on, the row's wash, its word.
 type Ended = "failed" | "cancelled" | null;
 const ENDED_LOOK: Record<
   Exclude<Ended, null>,
@@ -436,7 +387,6 @@ function StepRow({
   title: string;
   detail: ReactNode;
 }) {
-  // The run ended on this row, or it is still going here.
   const endedHere = state === "running" ? ended : null;
   return (
     <li

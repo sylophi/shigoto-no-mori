@@ -49,10 +49,6 @@ interface CreateWorktreeInput {
   checkout?: boolean;
 }
 
-// A made or re-keyed worktree is shown in its list at once
-// (spliceWorktreeRow): the callers route onto its page as the mutation
-// resolves. The villager news hears it once the host's list has it
-// (lib/villagers/moves.ts).
 export function useCreateWorktree() {
   const registry = useRegistry();
   const { api, deviceId } = useHostScope();
@@ -72,12 +68,6 @@ interface CreateWorktreeFromPullRequestInput {
   cloneFiles?: boolean;
 }
 
-// Two calls behind one mutation: land the PR head on a local branch,
-// then create the worktree on it through the ordinary checkout path.
-// Splitting it this way keeps the create itself on the engine's.
-// Only the ref resolution is PR-aware. The branch survives a failed
-// create, which is fine: it's the same branch `gh pr checkout` would
-// have left, and a retry reuses it.
 export function useCreateWorktreeFromPullRequest() {
   const queryClient = useQueryClient();
   const registry = useRegistry();
@@ -103,8 +93,6 @@ export function useCreateWorktreeFromPullRequest() {
     },
     onSuccess: (result, vars) => {
       spliceWorktreeRow(registry, deviceId, result.worktree);
-      // The resolve step created a local branch, so the branch list and
-      // the "already checked out" bookkeeping behind it are both stale.
       void queryClient.invalidateQueries({
         queryKey: keys.branches(vars.projectId),
       });
@@ -119,9 +107,8 @@ interface ConvertExternalWorktreeInput {
   force: boolean;
 }
 
-// The renames this window has under way on a device, by their key: a
-// page whose worktree one is moving waits for its answer rather than
-// leave as the old row goes (WorktreeDetail).
+// Tracked so the detail page waits for an in-flight rename instead of
+// navigating away.
 const renameKey = (deviceId: string) => ["rename-worktree", deviceId] as const;
 
 export function useRenamingWorktree(
@@ -136,20 +123,14 @@ export function useRenamingWorktree(
   }).includes(worktreeId);
 }
 
-// Convert, relocate and rename all leave the worktree under a new id:
-// swap the row in the list and move what was held under the old id
-// (moveWorktreeState).
 function useReplaceWorktree<
   Input extends { projectId: string; worktreeId: string },
   Result,
 >(
   call: (api: HostApi, input: Input) => Effect.Effect<Result, unknown>,
   rowOf: (result: Result) => Worktree,
-  // The page surfaces per-row errors inline, so a toast on top would be
-  // noise.
+  // Default silent because callers render per-row errors inline.
   meta: Record<string, unknown> = { silentError: true },
-  // Whether the window follows the worktree to its new id. From the
-  // hook's callbacks, which outlive the page, not a caller's mutate.
   follow = false,
 ) {
   const queryClient = useQueryClient();
@@ -172,8 +153,6 @@ function useReplaceWorktree<
         vars.worktreeId,
         row.id,
       );
-      // Only a window still where the rename started: one that went
-      // elsewhere meanwhile stays there.
       if (follow && router.state.location.pathname === context?.from) {
         nav.toWorktree(row.projectId, row.id, true);
       }
@@ -182,7 +161,6 @@ function useReplaceWorktree<
   });
 }
 
-// The old external worktree's id no longer maps to anything on disk.
 export function useConvertExternalWorktree() {
   return useReplaceWorktree<ConvertExternalWorktreeInput, CreateWorktreeResult>(
     (api, input) => api.worktrees.convertExternal(input),
@@ -196,7 +174,6 @@ interface RelocateWorktreeInput {
   destinationPath: string;
 }
 
-// The relocated worktree's id changes (it's derived from path).
 export function useRelocateWorktree() {
   return useReplaceWorktree<RelocateWorktreeInput, Worktree>(
     (api, input) => api.worktrees.relocate(input),
@@ -210,8 +187,6 @@ interface RenameWorktreeInput {
   name: string;
 }
 
-// A rename is a move to a new folder name, so the id changes as a
-// relocate's does.
 export function useRenameWorktree() {
   return useReplaceWorktree<RenameWorktreeInput, Worktree>(
     (api, input) => api.worktrees.rename(input),
@@ -228,16 +203,11 @@ interface DeleteWorktreeInput {
   skipCleanup?: boolean;
 }
 
-// Scoped by device: worktree ids are content hashes of the absolute
-// path, so the same username and layout on two of the owner's machines
-// yields colliding ids. An unscoped key would let a remote delete flip
-// the local sidebar row of the same-named local worktree into its
-// deleting state.
+// Device-scoped because worktree ids are path hashes that can collide across
+// machines.
 const deleteWorktreeMutationKey = (deviceId: string) =>
   ["delete-worktree", deviceId] as const;
 
-// A single delete names its worktree. A stack removal names the
-// worktrees it takes on the device the key is for.
 type DeleteVariables = { worktreeId?: string; worktreeIds?: readonly string[] };
 
 const deleteFilters = (deviceId: string, worktreeId: string) => ({
@@ -251,11 +221,8 @@ const deleteFilters = (deviceId: string, worktreeId: string) => ({
   },
 });
 
-// Whether this window's own delete of the worktree is in flight. The
-// host announces that delete's removal too, and the announcement lands
-// before the invoke replies. The mutation's own success path forgets
-// the row and routes off it in one go, so the follower leaves the
-// row to it.
+// Host removal broadcasts arrive before the RPC replies. Lets the follower
+// leave row cleanup to this mutation.
 export function isOwnDeletePending(
   queryClient: QueryClient,
   deviceId: string,
@@ -264,13 +231,6 @@ export function isOwnDeletePending(
   return queryClient.isMutating(deleteFilters(deviceId, worktreeId)) > 0;
 }
 
-// What the renderer does once a worktree is gone from a device: drop
-// it from its list at once (consumers routing off the back of the
-// mutation must not read it until the host's list drops it too), and
-// forget what the window held under its id (forgetWorktreeState). Run
-// by this window's own delete on success, by a mirror stop, and for
-// every removal a host announces (boot's worktrees:removal follower),
-// whoever asked for it.
 export function forgetDeletedWorktree(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
@@ -283,7 +243,6 @@ export function forgetDeletedWorktree(
   ]);
 }
 
-// Several at once (a stack's layers): one list edit for all of them.
 function forgetDeletedWorktrees(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
@@ -298,13 +257,6 @@ function forgetDeletedWorktrees(
   }
 }
 
-// Once a worktree's id is gone (removed, or moved to another id). The
-// id is the path's, so it comes back with the next worktree made under
-// the same name, which must find none of this. A query a page still
-// reads is emptied rather than removed (a reader would fetch a removed
-// one again, for a worktree that is gone), and goes once its last
-// reader does: the worktree's page swaps its contents out in the render
-// the row's going makes.
 function forgetWorktreeState(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
@@ -317,6 +269,8 @@ function forgetWorktreeState(
   for (const query of cache.findAll({
     predicate: worktreeQueriesOn(deviceId, worktreeId),
   })) {
+    // Reset active queries instead of removing them so mounted readers do not
+    // refetch the deleted worktree.
     if (query.isActive()) query.reset();
     else cache.remove(query);
   }
@@ -324,9 +278,6 @@ function forgetWorktreeState(
   forgetWorktreeStores({ deviceId, projectId, worktreeId });
 }
 
-// Once a worktree moved to another id: the messages being written for
-// it and the file its Files page showed go along, and the rest is
-// forgotten with the old id.
 function moveWorktreeState(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
@@ -350,19 +301,13 @@ export function useDeleteWorktree() {
     mutationKey: deleteWorktreeMutationKey(deviceId),
     mutationFn: (input) => api.run(api.worktrees.delete(input)),
     onMutate: async (vars) => {
-      // Cancel this worktree's in-flight fetches (a focus-triggered
-      // diff/data refetch) before the host starts removing it: left to
-      // settle, they'd reject with "Unknown worktree" and toast, while
-      // cancellation is swallowed silently. Gated on the scoped device
-      // so another device's queries never match on a coincidentally
-      // equal worktree id.
+      // Cancel in-flight fetches so they do not reject with "Unknown worktree"
+      // and toast.
       await queryClient.cancelQueries({
         predicate: worktreeQueriesOn(deviceId, vars.worktreeId),
       });
     },
     onSuccess: (data, vars) => {
-      // Only when the worktree was actually removed. Cleanup failures
-      // keep the worktree around for retry.
       if (data.ok) {
         forgetDeletedWorktree(
           queryClient,
@@ -373,37 +318,25 @@ export function useDeleteWorktree() {
         );
       }
     },
-    // The detail page swaps into a force-delete prompt on failure, so a
-    // toast on top would be noise.
+    // Detail page shows a force-delete prompt on failure.
     meta: { silentError: true },
   });
 }
 
 export interface StackCleanupOutcome {
-  // By device id: the worktree ids that went.
   removed: Map<string, readonly string[]>;
   failures: StackCleanupFailure[];
 }
 
 export interface StackCleanupInput {
   devices: readonly ReadyStackCleanupDevice[];
-  // The page's device's worktrees among them, for the delete filters.
+  // Used by deleteFilters via mutation variables to match pending stack deletes
+  // on this device.
   worktreeIds: readonly string[];
   force?: boolean;
   skipCleanup?: boolean;
 }
 
-// The merged layers' worktrees of a stack, removed on every device
-// holding one at once: each device's host removes its own (it runs
-// `sm rm --stack`), and its rows here are forgotten the way a single
-// delete's are. The devices are asked together and the outcome is
-// per device, so a refusal on one (a dirty worktree there) never
-// hides what the others did. The caller decides what to show, since
-// the page may have moved on by the time everything answers. Keyed
-// and named like a single delete of the page's device's worktrees,
-// so the host's removal broadcast for them is left to this mutation
-// (isOwnDeletePending), which forgets the rows and routes off the
-// page in one go.
 export function useDeleteStackWorktrees() {
   const queryClient = useQueryClient();
   const registry = useRegistry();
@@ -453,16 +386,6 @@ export function useDeleteStackWorktrees() {
   });
 }
 
-// Whether the worktree is on its way out: this window's own delete of
-// it is in flight, or its device announced it is removing it (every
-// delete broadcasts its removal, whoever asked for it: a mirror stop,
-// a transplant's teardown, a CLI unmirror, another window). The list
-// drops the row only once the delete resolves, so without the
-// announcement a worktree being removed by anything but this window's
-// delete button reads as an ordinary one for the seconds its cleanup
-// takes. `deviceId` names the peer a remote sidebar row belongs to;
-// absent, it is the surrounding scope's device (this machine with no
-// provider).
 export function useIsDeletingWorktree(
   worktreeId: string,
   deviceId?: string,
@@ -473,11 +396,6 @@ export function useIsDeletingWorktree(
   return useIsMutating(deleteFilters(onDevice, worktreeId)) > 0 || removing;
 }
 
-// The per-worktree row changes (shelf, auto-pull, idle agents) share
-// one shape: the row shows the change while the call runs, then the row
-// the host answered with until its list next streams, and as it was if
-// the call failed (changeWorktreeRow). Such a change edits a row and
-// never adds or drops one.
 type WorktreeVars = { projectId: string; worktreeId: string };
 type AgentSessionVars = WorktreeVars & { harness: string; session: string };
 type RowMutationScope = {
@@ -532,7 +450,6 @@ export function useSetShelved() {
   );
 }
 
-// Not optimistic: the ref it resolves to is the host's to say.
 export function useSetBase() {
   return useWorktreeRowMutation(
     (api, input: WorktreeVars & { base: string | null }) =>
@@ -542,13 +459,6 @@ export function useSetBase() {
   );
 }
 
-// The worktree's title or description, as edited on its page: its own,
-// or its open PR's while one holds them. An empty one clears it. Not
-// optimistic: the editor stays open until the save lands, so one the
-// engine refuses keeps its text.
-// A PR's edit is written into the page's PR as it lands, so the page
-// doesn't show the old text until the refetch answers (the host moves
-// the project's map itself).
 export function useDescribeWorktree(errorTitle: string) {
   return useWorktreeRowMutation(
     (api, input: WorktreeVars & { title?: string; description?: string }) =>
@@ -571,8 +481,6 @@ export function useDescribeWorktree(errorTitle: string) {
   );
 }
 
-// Every agent session bound to a worktree goes idle, for a turn whose
-// end no hook reported.
 export function useIdleAgents() {
   return useWorktreeRowMutation(
     (api, input: WorktreeVars) => api.worktrees.idleAgents(input),
@@ -618,12 +526,8 @@ export function useResumeAgent() {
   });
 }
 
-// Marking a worktree is followed by a project refresh: its auto-pull
-// pass fast-forwards the newly marked worktree right away when it
-// qualifies (instead of on the minute sweep), and announces the change
-// to every row and viewer the way any pull does. Fire and forget: the
-// mark itself already landed, and the fetch path reports its own
-// failures.
+// Trigger an immediate refresh so newly marked worktrees fast-forward without
+// waiting for the sweep.
 export function useSetAutoPull() {
   return useWorktreeRowMutation(
     (api, input: WorktreeVars & { autoPull: boolean }) =>

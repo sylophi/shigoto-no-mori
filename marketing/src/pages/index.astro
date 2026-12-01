@@ -16,16 +16,11 @@ import {
   TransplantScene,
 } from "../frames/scenes";
 
-// The hero's window, and what the other frames take from it: the
-// page's worktree, its sidebar row for gentle-gecko, and its launch
-// section, in the window's pixels.
 const HERO_SIZE = [1104, 690] as const;
 const HERO_ROUTE = "/devices/dev_8f3ac2e1/projects/p_sm/worktrees/a10000000002";
 const ROW = [8, 327, 224, 70] as const;
 const LAUNCH = [257, 317, 831, 150] as const;
 
-// The numbered pins over the sidebar row, placed on it in percent, in
-// the order the legend lists them.
 const PINS = [
   { x: "27.7%", y: "13%", part: "The project" },
   { x: "50.4%", y: "15.7%", part: "The machine it lives on, when that's not this one" },

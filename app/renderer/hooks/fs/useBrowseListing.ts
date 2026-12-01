@@ -1,9 +1,5 @@
-// A typed path read as a folder browse, shared by the add-project modal
-// and the folder picker: the directory part is listed, the last segment
-// filters that listing by prefix, and the moves (into an entry, up to
-// the parent, to a volume) rewrite the query and clear the highlight.
-// The query is spelled as the engine spells it, and the moves as the
-// scoped device's paths go (devicePaths.ts).
+// The directory part is listed, and the last segment filters that listing
+// by prefix.
 import {
   ensureTrailingSep,
   getBrowseDirectoryPath,
@@ -29,7 +25,6 @@ export function useBrowseListing({
   setHighlighted,
   enabled = true,
 }: UseBrowseListingOptions): BrowseListing & {
-  // Whether there is a folder above the listed one.
   readonly canBrowseUp: boolean;
 } {
   const paths = devicePaths(useRuntimeInfo().data?.homedir, query);
@@ -61,7 +56,6 @@ export function useBrowseListing({
     paths,
     browseDir,
     leafFilter,
-    // Whether the query names a folder to list (it ends in a slash).
     listingEnabled,
     listing,
     isLoading,

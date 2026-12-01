@@ -1,7 +1,3 @@
-// The help: a catalog of usage lines, each with a one-line description
-// and a dim elaboration, laid out in one aligned column. Every worktree
-// command also takes -p <project>, said once in the prose instead of on
-// every usage line. Help is data, and layout and color are computed.
 import type { flavorNames } from "@shigomori/engine/flavor";
 import { byFamily, byHostKind, byPlatform } from "@shigomori/engine/platform";
 import { SHELL_KINDS } from "@shigomori/engine/shellHook";
@@ -9,7 +5,6 @@ import { commandName, projectVerb } from "./aliases.ts";
 import { splitAtDashes } from "./argv.ts";
 import { styles, type Styles } from "./output.ts";
 
-// A usage line, the description beside it, and the detail below it.
 type Item = readonly [usage: string, desc: string, detail: string];
 
 type Names = ReturnType<typeof flavorNames>;
@@ -81,7 +76,6 @@ const catalog = (names: Names) => {
             "Opens the app at login and again after a crash it can recover from.",
           ],
         ],
-        // The service keeps it reachable (`service`).
         headless: [
           [
             "devices rename <name>",
@@ -527,9 +521,6 @@ const catalog = (names: Names) => {
 
 type Catalog = ReturnType<typeof catalog>;
 
-// One row per namespace: the items its subcommands resolve against,
-// the pointer line the base page renders, the blurb its own page opens
-// with, and its own alias fold.
 const namespacesOf = (bin: string, items: Catalog) => [
   {
     name: "worktrees",
@@ -611,8 +602,6 @@ function wrapText(text: string, columns: number): string[] {
   return lines.length === 0 ? [""] : lines;
 }
 
-// Token by token: the command and its subcommands cyan, <placeholders>
-// yellow, flags green, brackets and separators dim.
 function colorUsage(usage: string, paint: Styles): string {
   let out = "";
   const chars = [...usage];
@@ -658,9 +647,6 @@ function inlineColumn(groups: ReadonlyArray<ReadonlyArray<Item>>): number {
   return column;
 }
 
-// One aligned description column shared by every section: the
-// description beside the usage (below it when the usage is wider), and
-// the detail as dim wrapped lines at the same column.
 function section(
   title: string,
   items: ReadonlyArray<Item>,
@@ -687,15 +673,11 @@ function section(
 
 export type HelpLook = {
   readonly names: Names;
-  // The build that isn't prod (dev, a test flavor), which the
-  // title names.
   readonly unshipped: string | null;
   readonly color: boolean;
-  // The terminal's width, clamped.
   readonly columns: number;
 };
 
-// The help pages, bound to this binary's names and terminal.
 export const helpPages = (look: HelpLook) => {
   const bin = look.names.binaryName;
   const paint = styles(look.color);
@@ -712,8 +694,6 @@ export const helpPages = (look: HelpLook) => {
     ["Flags", items.flags],
     ["Environment", items.environment],
   ];
-  // The catalog's entries for `command`, narrowed to `sub` when given. A
-  // bare worktree command matches its namespaced entry too.
   const entriesFor = (command: string, sub: string | undefined) =>
     groups.flatMap(([, list]) =>
       list.filter(([usage]) => {
@@ -728,9 +708,6 @@ export const helpPages = (look: HelpLook) => {
   const usageLine = (usage: string) =>
     `${paint.bold("Usage:")} ${bin} ${colorUsage(usage, paint)}`;
 
-  // The base page: General's one-liners (`help <command>` has the
-  // detail) plus one pointer line per namespace. `full` expands every
-  // group in place.
   const page = (full: boolean): string => {
     const shown: ReadonlyArray<readonly [string, ReadonlyArray<Item>]> = full
       ? groups
@@ -767,7 +744,6 @@ export const helpPages = (look: HelpLook) => {
     return out;
   };
 
-  // A namespace's own page, behind bare `sm worktrees` and the like.
   const namespacePage = (ns: (typeof namespaces)[number]): string => {
     let title = paint.bold(`${bin} ${ns.name}`);
     if (ns.shortAlias !== "")
@@ -784,17 +760,12 @@ export const helpPages = (look: HelpLook) => {
     return out.trimEnd();
   };
 
-  // One command's usage lines from the catalog, at full width: `sm
-  // projects add --help` narrows to the subcommand, and an unknown
-  // command gets the base page.
   const commandPage = (
     command: string,
     args: ReadonlyArray<string>,
   ): string => {
     let name = commandName(command);
-    // shelve and unshelve share one usage line, keyed on shelve.
     if (name === "unshelve") name = "shelve";
-    // `wt rm --help` documents rm itself.
     const [first, ...rest] = args;
     if (name === "worktrees" && first !== undefined && !first.startsWith("-")) {
       if (commandName(first) !== "worktrees") return commandPage(first, rest);
@@ -820,8 +791,6 @@ export const helpPages = (look: HelpLook) => {
     return `${found.join("\n")}\n${paint.dim(`Run \`${bin} --help\` for the full list.`)}`;
   };
 
-  // The usage line of the command at `path` (its names after the
-  // binary's), for a usage error.
   const usageOf = (path: ReadonlyArray<string>): string | undefined => {
     const [command, sub] = path;
     if (command === undefined) return undefined;
@@ -829,10 +798,6 @@ export const helpPages = (look: HelpLook) => {
     return entry === undefined ? undefined : `Usage: ${bin} ${entry[0]}`;
   };
 
-  // What a command line asks of the help: the help before the command,
-  // bare `sm` or `help [<command>]`, or a command with -h or --help
-  // before any `--`. Undefined when it asks none. Bare `sm` is a usage
-  // error, and exits 2.
   const asked = (
     args: ReadonlyArray<string>,
   ): { readonly text: string; readonly code: number } | undefined => {
@@ -855,7 +820,6 @@ export const helpPages = (look: HelpLook) => {
     if (own.includes("-h") || own.includes("--help")) {
       return { text: commandPage(command, after), code: 0 };
     }
-    // A bare namespace is its page.
     const ns = namespaces.find((each) => each.name === commandName(command));
     if (ns !== undefined && after.length === 0) {
       return { text: namespacePage(ns), code: 0 };

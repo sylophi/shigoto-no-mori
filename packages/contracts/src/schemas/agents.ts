@@ -1,11 +1,7 @@
 import * as Schema from "effect/Schema";
 
-// One agent harness's hooks on a host (`sm agents status`): whether the
-// harness is set up there at all (its config dir exists), the hooks
-// file, and whether the hooks that report its sessions are installed,
-// installed by another build (outdated: install again) or missing.
-// trusted is set for a harness that runs a hook only once the user has
-// trusted it (Codex), once installed.
+// outdated: installed by another build, install again. trusted is set for a
+// harness that runs a hook only once the user has trusted it (Codex).
 const AgentHarnessStatusSchema = Schema.Struct({
   id: Schema.String,
   label: Schema.String,

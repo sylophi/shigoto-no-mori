@@ -15,6 +15,5 @@ export const menuContract = defineContract(
     VoidSchema,
   ),
   invoke("setChords", SetMenuChordsPayloadSchema, VoidSchema),
-  // What the Help menu's guide items offer.
   invoke("setGuideChoices", GuideChoicesSchema, VoidSchema),
 );

@@ -7,8 +7,8 @@ interface PatchVariables {
   patch: ProjectSettingsPatch;
 }
 
-// Saves the project settings a form changed, each set or removed (null),
-// so what the terminal or another device changed meanwhile stays.
+// Only the changed keys, so what the terminal or another device changed
+// meanwhile stays.
 export function useShigomoriPatch() {
   const queryClient = useQueryClient();
   const { api, keys } = useHostScope();
@@ -17,7 +17,7 @@ export function useShigomoriPatch() {
       await api.run(api.shigomori.patch({ projectId, patch }));
       return { projectId };
     },
-    // The config's read is returned, so a save answers once it is in.
+    // Returning the config's read makes a save answer once it is in.
     onSuccess: ({ projectId }) => {
       void queryClient.invalidateQueries({
         queryKey: keys.projectLaunchers(projectId),

@@ -1,34 +1,3 @@
-// The git follower: for every mirror session this device runs, keeps
-// the git state of the local worktree and the peer's worktree the same
-// (host/mirror/gitState.ts defines that state), so a commit, a stage,
-// a checkout or a reset on either machine shows up on the other within
-// a moment. The file-sync engine owns the files. This owns HEAD, the
-// tip and the staged tree, and after each sync cycle the sizes both
-// indexes recorded (checkout.ts's resetStaleSizes).
-//
-// Which way git follows is followPlan.ts's to decide, and the
-// transfers are followTransfer.ts's.
-//
-// A side in the middle of a git operation (a rebase, a merge, a
-// cherry-pick, a revert, a bisect) refuses to be read or written
-// (GitOperationInProgressError, a refusal), and the session reads
-// blocked until it finishes, naming the side. Mirroring the half-way
-// state would carry a detached HEAD or a conflicted index to the other
-// side, and the finished operation would then collide with it there.
-//
-// Git follows the files, never leads them. A change that moves the tip
-// or the branch waits while the file-sync engine is mid-cycle: landing
-// a checkout's HEAD and index before its files would show the other
-// side a reverse diff, which a commit there would record as a revert.
-// The engine's next idle snapshot sets the follow going again.
-//
-// Signals: the local git-directory watcher (a project ping), a local
-// index watcher per session, the peer's git:projectChanged and
-// mirror:gitChanged pushes, the peer coming to take this device's
-// calls (its link up, its switches on), every daemon snapshot whose
-// session set changed (or that finds a waiting session's files caught
-// up), and a slow periodic sweep as the backstop. Reconciles are
-// coalesced per session: one in flight, one queued.
 import {
   isEntityGoneError,
   isGitOperationInProgressError,
@@ -86,9 +55,6 @@ import {
 } from "./gitState";
 import { log } from "@shared/log";
 
-// Where the agreed states live between runs: one entry per session id
-// (the engine's MirrorAgreements). Read once as the follower comes up,
-// and written whole as an entry changes.
 export type AgreedStore = {
   readonly load: Effect.Effect<Record<string, GitStateCore>>;
   readonly save: (entries: Record<string, GitStateCore>) => Effect.Effect<void>;
@@ -98,31 +64,20 @@ type FollowRecord = {
   session: FollowableSession;
   status: MirrorGitStatus;
   agreed: GitStateCore | null;
-  // The reconcile loop in flight (it runs the queued follow-up too
-  // before settling), or null when idle.
   running: Fiber.Fiber<void> | null;
   pending: boolean;
-  // A follow that moves the tip or the branch was held back for the
-  // files to settle. The next idle snapshot re-triggers it.
   waitingForFiles: boolean;
-  // The engine's cycle count as the last idle snapshot had it, and
-  // whether both sides' index sizes are due a check (resetSizes).
   cycles: number;
   sizesDue: boolean;
 };
 
-// The backstop only: every real change arrives as a signal, so the
-// sweep is slow, and each tick costs a local read plus one peer round
-// trip per session.
+// Backstop only. Real changes arrive via watchers and peer pushes.
 const DEFAULT_SWEEP_MS = 60_000;
 
-// How often a session whose copy reads as gone is reported to
-// onCopyGone: every signal fails the same way until the owner acts.
+// Rate-limits repeated copy-gone reports until the owner acts.
 const COPY_GONE_EVERY_MS = 60_000;
 
-// How long reconcileNow waits on a reconcile before it times out. A
-// stalled peer can hold a round for as long as its transport's timeout,
-// and the caller is a user waiting on a stop.
+// Bounds stop-check waits when a peer stalls inside its transport timeout.
 const RECONCILE_NOW_LIMIT_MS = 10_000;
 
 const namesOf = (session: FollowableSession) =>
@@ -130,39 +85,17 @@ const namesOf = (session: FollowableSession) =>
 
 export type GitFollower = ReturnType<typeof makeFollower>;
 
-// The follower, for the length of the scope: its signals are posted to
-// an inbox one fiber works through, so a watcher or a push can signal
-// it from anywhere, and every reconcile runs in the scope.
 export const makeGitFollower = (deps: {
   sessions: Effect.Effect<readonly FollowableSession[]>;
-  // Whether `sessions` is the running daemon's own snapshot
-  // (MirrorDaemon's fresh). Absent, always.
   fresh?: Effect.Effect<boolean>;
-  // Whether this device's switches pause its mirrors now, as they do
-  // the files (MirrorGateway). Absent, never.
   switchedOff?: Effect.Effect<boolean>;
-  // Persists the agreed state per session. Absent means memory only
-  // (the checks).
   agreedStore?: AgreedStore;
-  // Fires when any session's git status changes.
   onChange?: () => void;
   sweepMs?: number;
   log?: (message: string) => void;
-  // The peer answered that the session's copy is not a worktree it
-  // lists (deleted, moved, or re-created where its id points elsewhere,
-  // none of which announced itself here). A peer that is merely away
-  // answers nothing and is no such report. At most once a minute per
-  // session.
   onCopyGone?: (session: FollowableSession) => void;
-  // Carries the worktree's title and description between the two
-  // sides (host/lib/sync/worktreeDescription.ts) on every reconcile
-  // that reaches the peer, whatever the git state decides. Off in the
-  // checks that don't exercise it.
   followDescription?: boolean;
-  // A pull landed here: refs, HEAD and the index moved in the local
-  // project by the app's own git. The git-directory watcher pings for
-  // the refs after its debounce and never for the index, so this tells
-  // this device's pages (and its viewers) at once.
+  // The git-dir watcher debounces refs and misses index-only changes.
   onLocalApplied?: (localProjectId: string) => void;
 }) =>
   Effect.gen(function* () {
@@ -183,7 +116,6 @@ export const makeGitFollower = (deps: {
               }),
             ),
           );
-    // Each followed session's index watch, by session.
     const watches = yield* FiberMap.make<string>();
     const follower = makeFollower(
       deps,
@@ -193,12 +125,9 @@ export const makeGitFollower = (deps: {
       stored,
       watches,
     );
-    // The inbox's worker: each signal's work in turn, a reconcile it
-    // starts running on its own in the scope.
     yield* Effect.forkScoped(Effect.forever(Effect.flatten(Queue.take(inbox))));
     follower.attach(scope, context);
     yield* Effect.addFinalizer(() => Effect.sync(follower.detach));
-    // The backstop sweep.
     yield* Effect.forkScoped(
       Effect.forever(
         Effect.andThen(
@@ -210,12 +139,9 @@ export const makeGitFollower = (deps: {
     return follower;
   });
 
-// The failure an exit ended in, if any.
 const failureOf = (exit: Exit.Exit<unknown, unknown>) =>
   Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined;
 
-// What the reconciles reach: the engine, git, the scratch index its
-// reads take, and the moves a push's link runs on.
 type FollowServices =
   | Engine.Services
   | ChildProcessSpawner.ChildProcessSpawner
@@ -233,7 +159,6 @@ const reconcileOf = (
     copyGone: (session: FollowableSession) => Effect.Effect<void>;
     warn: (message: string) => void;
     descriptionFailed: Set<string>;
-    // Runs an effect in the follower's scope, ended with it.
     fork: <R>(
       effect: Effect.Effect<void, never, R>,
     ) => Effect.Effect<void, never, R>;
@@ -247,16 +172,12 @@ const reconcileOf = (
       setStatus(record, { status: "off", detail: "paused" });
       return;
     }
-    // A daemon restarting carries no files, and its last snapshot says
-    // nothing of where they stand: git waits with them, until the next
-    // run's snapshot has them idle (syncSessions).
+    // A restarting daemon has stale file status, so wait for its first fresh
+    // idle snapshot.
     if (!(yield* deps.fresh ?? Effect.succeed(true))) {
       record.waitingForFiles = true;
       return;
     }
-    // Still waiting on the files: the reads would only end at the same
-    // wait (filesSettled restates it, a halt included), and the idle
-    // snapshot triggers this again (syncSessions).
     if (record.waitingForFiles && !(yield* filesSettled(record))) return;
     record.waitingForFiles = false;
     const localProjectId = session.labels[MIRROR_LABEL_LOCAL_PROJECT] ?? "";
@@ -273,10 +194,6 @@ const reconcileOf = (
     const localWorktree = { id: localWorktreeId, path: session.localRoot };
     const names = namesOf(session);
     yield* Effect.gen(function* () {
-      // Independent reads, so the local git work hides under the peer
-      // round trip. The apply's compare-and-set covers either side
-      // moving in between. Settled apart, since which side failed is
-      // what decides the report.
       const [localRead, peerRead] = yield* Effect.all(
         [
           Effect.exit(
@@ -291,8 +208,7 @@ const reconcileOf = (
         ],
         { concurrency: 2 },
       );
-      // Only once the peer has answered, so an unreachable one is not
-      // a failure logged on every sweep.
+      // Gate on peerRead so an unreachable peer is not logged on every sweep.
       if (Exit.isSuccess(peerRead) && deps.followDescription === true) {
         yield* helpers.fork(
           followDescription(
@@ -345,10 +261,6 @@ const reconcileOf = (
       }
       const local = localRead.value;
       const peerAsIs = peerRead.value;
-      // Each side's head in the other's names: the peer's is what
-      // agreement, divergence and the apply are judged on, this side's
-      // is what a push carries. A copy that left the mirror/ rule has
-      // no name on the other side, and is reported, not followed.
       const peerHead = names.toLocal(peerAsIs.head);
       const headThere = names.toPeer(local.head);
       if (peerHead === null || headThere === null) {
@@ -375,10 +287,9 @@ const reconcileOf = (
         });
         return;
       }
-      // Moving the tip or the branch rewrites what `git status` compares
-      // the files against, so it waits for the files to land first. An
-      // index-only change does not: the engine already carried whatever
-      // was staged.
+      // Landing a new HEAD or tip before file sync finishes would show a
+      // reverse diff on the other side, which a commit there would record as a
+      // revert.
       const movesTip =
         local.tip !== peer.tip || !sameHead(local.head, peer.head);
       if (movesTip && !(yield* filesSettled(record))) return;
@@ -402,8 +313,6 @@ const reconcileOf = (
         return;
       }
       if (outcome.kind === "moved") {
-        // The side being written moved between our read and the
-        // apply. Look again right away.
         record.pending = true;
         return;
       }
@@ -412,10 +321,8 @@ const reconcileOf = (
       Effect.catchCause((cause) =>
         Effect.sync(() => {
           const failure = Cause.squash(cause);
-          // The peer turning this device away (a switch of its, which
-          // may flip back) or out of reach is no failure of git's: the
-          // follow is off until the peer takes calls again, which looks
-          // again (onPeerAdmitted).
+          // Peer refusals and disconnects are not git errors. onPeerAdmitted
+          // re-triggers.
           if (
             isPeerRefusal(failure) ||
             isModuleOutdatedError(failure) ||
@@ -435,19 +342,13 @@ const reconcileOf = (
 function makeFollower(
   deps: Parameters<typeof makeGitFollower>[0],
   post: (work: Effect.Effect<void>) => void,
-  // The agreed states by session id, as the store had them at start,
-  // written back only when an entry actually changes.
   stored: Record<string, GitStateCore>,
   watches: FiberMap.FiberMap<string>,
 ) {
   const records = new Map<string, FollowRecord>();
   const copyGoneAt = new Map<string, number>();
-  // Sessions whose title carry has failed, so a carry that keeps
-  // failing is reported once, not on every sweep.
   const descriptionFailed = new Set<string>();
   const warn = deps.log ?? ((message: string) => log.warn(message));
-  // The scope the reconciles run in, and what they reach, once the
-  // follower is up.
   let runIn: {
     scope: Scope.Scope;
     context: Context.Context<FollowServices>;
@@ -463,7 +364,7 @@ function makeFollower(
     deps.onChange?.();
   }
 
-  // Posted, so the writes land in the order the entries changed.
+  // Serialized through the inbox so saves land in mutation order.
   function persist(): void {
     const store = deps.agreedStore;
     if (store === undefined) return;
@@ -489,8 +390,6 @@ function makeFollower(
     persist();
   }
 
-  // Elapsed time: a step of the wall clock neither holds a report back
-  // nor lets one through early.
   const copyGone = (session: FollowableSession) =>
     Effect.gen(function* () {
       if (deps.onCopyGone === undefined) return;
@@ -508,12 +407,6 @@ function makeFollower(
         : Effect.asVoid(Effect.forkIn(effect, runIn.scope)),
     );
 
-  // Whether the files are idle enough for a follow that moves the tip
-  // or the branch. If not, the record waits for the snapshot that says
-  // they are (syncSessions). The engine's status is read fresh, since
-  // the record's copy is only as new as the last session-set change.
-  // A halted session will not catch up by itself, so it reads blocked
-  // rather than following forever. A paused one never gets here.
   const filesSettled = (record: FollowRecord) =>
     Effect.map(deps.sessions, (sessions) => {
       const id = record.session.session;
@@ -533,10 +426,8 @@ function makeFollower(
       return false;
     });
 
-  // A cycle may have written the other side's bytes over a side's
-  // files with the same content (checkout.ts's resetStaleSizes), so
-  // once git agrees both sides' indexes are checked. A peer on a build
-  // without the call answers that it has none, and only this side is.
+  // The same git content can differ in byte size across devices (CRLF and LF),
+  // leaving stale index sizes.
   const unchecked = (cause: Cause.Cause<unknown>) =>
     Effect.sync(() =>
       warn(
@@ -568,7 +459,6 @@ function makeFollower(
     fork,
   });
 
-  // Starts a reconcile, or queues one behind the reconcile in flight.
   const trigger = (record: FollowRecord): Effect.Effect<void> =>
     Effect.suspend(() => {
       if (record.running !== null) {
@@ -580,7 +470,8 @@ function makeFollower(
         do {
           record.pending = false;
           yield* reconcile(record);
-          // Apart from the loop, which a stop's check waits on.
+          // Forked outside the loop so stop checks do not block on index
+          // refreshes.
           if (record.sizesDue && record.status.status === "synced") {
             record.sizesDue = false;
             yield* fork(resetSizes(record.session));
@@ -609,16 +500,8 @@ function makeFollower(
       { discard: true },
     );
 
-  // Bring the followed set in line with the daemon's sessions: a new
-  // session gets a record (seeded from the stored agreement) and an
-  // index watcher, a gone one is dropped. Its stored agreement stays:
-  // a re-open's old session leaves the list before its rename() lands
-  // the agreement on the new one. Only forget() below, on an explicit
-  // terminate, drops it. True when a session came, went or flipped its
-  // pause. A session that replaced another (a
-  // re-open, MIRROR_LABEL_REPLACES) and has no agreement of its own
-  // starts from the replaced one's. A record waiting for its files is
-  // triggered here the moment the engine reports them idle.
+  // Dropped sessions keep stored[id] until forget(), so a re-open can transfer
+  // it via rename().
   const syncSessions = Effect.gen(function* () {
     const current = new Map((yield* deps.sessions).map((s) => [s.session, s]));
     let changed = false;
@@ -705,8 +588,6 @@ function makeFollower(
       records.clear();
     },
     reconcileAll,
-    // The daemon reported a snapshot: only a session coming, going or
-    // flipping its pause is worth a re-look.
     sessionsChanged(): void {
       post(
         Effect.flatMap(syncSessions, (changed) =>
@@ -716,18 +597,12 @@ function makeFollower(
         ),
       );
     },
-    // The session was terminated on purpose: its agreement goes too.
     forget(session: string): void {
       if (session in stored) {
         delete stored[session];
         persist();
       }
     },
-    // The session was re-opened under a new id on the same pair (an
-    // ignore change): the agreement follows it, on disk and on the
-    // live record if the daemon's snapshot already made one. An
-    // agreement the new id already holds (inherited through its
-    // replaces label, or reached since) is newer and stays.
     rename(from: string, to: string): void {
       const agreed = stored[from];
       if (agreed === undefined) return;
@@ -738,15 +613,6 @@ function makeFollower(
       if (record !== undefined && record.agreed === null)
         record.agreed = stored[to];
     },
-    // A reconcile of one session right away, for a caller about to act
-    // on its verdict (a stop's safety check): queued behind one in
-    // flight, and answered once both have run. Bounded, and one that
-    // does not finish in time (a stalled peer) answers "timed-out",
-    // which the stop reads as not confirmed: the status as it stood is
-    // the verdict before a commit made a moment ago, the one thing the
-    // check is for. A limit that came late (this process stopped) is
-    // waited again (answerWithin). Undefined when the session is not
-    // followed.
     reconcileNow: (session: string) =>
       Effect.gen(function* () {
         yield* syncSessions;
@@ -795,18 +661,12 @@ function makeFollower(
         ),
       );
     },
-    // The peer came to take this device's calls (its link up, both of
-    // its switches on): what was said while it refused or was away
-    // does not stand.
     onPeerAdmitted(deviceId: string): void {
       post(triggerWhere((s) => s.deviceId === deviceId));
     },
     statusOf(session: string): MirrorGitStatus | undefined {
       return records.get(session)?.status;
     },
-    // Where the copy was when the two last agreed, in its own names,
-    // which a stop's delete expects of it. None before any agreement,
-    // or for a detached HEAD.
     copyHead(session: string): ExpectedHead | undefined {
       const record = records.get(session);
       if (record === undefined || record.agreed === null) return undefined;

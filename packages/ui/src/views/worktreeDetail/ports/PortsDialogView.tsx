@@ -1,5 +1,3 @@
-// The Ports dialog's content (PortsDialog puts it in a ModalShell): a
-// worktree's ports, reached from the Live page.
 import type { ReactNode } from "react";
 import { Cable } from "lucide-react";
 import { Button } from "../../../primitives/button.tsx";
@@ -18,12 +16,10 @@ export function PortsDialogView({
   actions,
   onClose,
 }: {
-  // A peer's worktree, by its device's name.
   remote: boolean;
   deviceLabel: string;
-  // This client can forward a peer's ports (the app, not a browser).
+  // The app, not a browser.
   canForward: boolean;
-  // The list (PortList) and its actions (PortActions).
   list: ReactNode;
   actions: ReactNode;
   onClose: () => void;

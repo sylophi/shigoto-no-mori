@@ -1,6 +1,3 @@
-// The two pieces the boot (renderer/boot.tsx) mounts around the app:
-// the top-level error boundary's fallback and the toast hosts, written
-// once so their look cannot drift between shells.
 import type { FallbackProps } from "react-error-boundary";
 import { type ToastClassnames, Toaster } from "sonner";
 import { ErrorFallbackView } from "@shigomori/ui/views/ErrorFallbackView.tsx";
@@ -25,11 +22,8 @@ export function AppErrorFallback({ error }: FallbackProps) {
 }
 
 export function AppToaster() {
-  // The tab bar owns the bottom edge on a phone, so toasts drop in
-  // from the top there, below the status bar (the page draws under it:
-  // viewport-fit=cover).
+  // The tab bar owns a phone's bottom edge, so toasts drop in from the top.
   const phone = usePhoneLayout();
-  // Elsewhere they take the page's corners away from the sidebar.
   const corner = useSidebarSide() === "left" ? "right" : "left";
   return (
     <>
@@ -50,12 +44,9 @@ export function AppToaster() {
 }
 
 const TOAST_CLASSES: ToastClassnames = {
-  // Only the toasts sonner draws. A custom one (a villager's dialogue
-  // box or letter) draws its own card.
   toast:
     "data-[styled=true]:!bg-popover data-[styled=true]:!text-popover-foreground data-[styled=true]:!border data-[styled=true]:!border-border",
-  // Free to shrink, so a line too long truncates rather than pushing
-  // what follows it off the card.
+  // So a long line truncates rather than pushing what follows off the card.
   content: "min-w-0",
   title: "!select-text",
   description: "!text-muted-foreground !select-text !whitespace-pre-line",
