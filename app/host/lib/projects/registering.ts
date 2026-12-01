@@ -157,8 +157,8 @@ export const removeProject = Effect.fn("projects.remove")((id: string) =>
   removing(id, () =>
     changing(
       Effect.flatMap(findProject(id), (project) =>
-        Effect.flatMap(Projects.Projects, (projects) =>
-          projects.remove(project),
+        Effect.flatMap(Registry.Registry, (registry) =>
+          registry.unregister(project),
         ),
       ),
       { projectId: id },
