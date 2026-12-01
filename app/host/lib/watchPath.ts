@@ -10,6 +10,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Semaphore from "effect/Semaphore";
 import type { PlatformError } from "effect/PlatformError";
 import * as Stream from "effect/Stream";
 import { log } from "@shared/log";
@@ -18,31 +19,18 @@ const OPEN_WITHIN: Duration.Input = "5 seconds";
 const RETRY_EVERY: Duration.Input = "30 seconds";
 
 const opening = new Map<string, Promise<string | null>>();
-const OPENS_AT_ONCE = 2;
-let underWay = 0;
-const turns: Array<() => void> = [];
-
-const turn = (): Promise<void> => {
-  if (underWay < OPENS_AT_ONCE) {
-    underWay += 1;
-    return Promise.resolve();
-  }
-  return new Promise((resolve) => turns.push(resolve));
-};
-
-const done = (): void => {
-  const next = turns.shift();
-  if (next === undefined) underWay -= 1;
-  else next();
-};
+const opens = Semaphore.makeUnsafe(2);
 
 const opened = (path: string): Promise<string | null> => {
   const held = opening.get(path);
   if (held !== undefined) return held;
-  const attempt = turn()
-    .then(() =>
-      open(path, constants.O_RDONLY | constants.O_NONBLOCK).finally(done),
-    )
+  const attempt = Effect.runPromise(
+    opens.withPermits(1)(
+      Effect.promise(() =>
+        open(path, constants.O_RDONLY | constants.O_NONBLOCK),
+      ),
+    ),
+  )
     .then(async (handle) => {
       try {
         const stat = await handle.stat();
