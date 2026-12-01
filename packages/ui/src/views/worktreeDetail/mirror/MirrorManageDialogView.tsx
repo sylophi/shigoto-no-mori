@@ -1,16 +1,11 @@
 import type { ReactNode } from "react";
 import {
-  AlertCircle,
   ArrowLeftRight,
-  Check,
-  GitBranch,
   Loader2,
   Pause,
   Play,
   RefreshCw,
-  Settings2,
   Square,
-  type LucideIcon,
 } from "lucide-react";
 import type { DeviceIcon } from "@shigomori/contracts/deviceIcon";
 import type {
@@ -418,26 +413,24 @@ export function MirrorIgnoresApplyView({
   );
 }
 
-const EVENT_LOOK: Record<
-  MirrorEventKind,
-  { icon: LucideIcon; tone: StatusTone; label: string }
-> = {
-  started: { icon: Play, tone: "emerald", label: "Started" },
-  stopped: { icon: Square, tone: "slate", label: "Stopped" },
-  paused: { icon: Pause, tone: "slate", label: "Paused" },
-  resumed: { icon: Play, tone: "emerald", label: "Resumed" },
-  "ignores-changed": { icon: Settings2, tone: "sky", label: "Rule changed" },
-  connected: { icon: Check, tone: "emerald", label: "Connected" },
-  disconnected: { icon: AlertCircle, tone: "amber", label: "Disconnected" },
-  halted: { icon: AlertCircle, tone: "rose", label: "Halted" },
-  error: { icon: AlertCircle, tone: "rose", label: "Error" },
-  recovered: { icon: Check, tone: "emerald", label: "Recovered" },
-  conflict: { icon: AlertCircle, tone: "amber", label: "Conflict" },
-  "git-diverged": { icon: GitBranch, tone: "amber", label: "Git diverged" },
-  "git-blocked": { icon: GitBranch, tone: "amber", label: "Git waiting" },
-  "git-error": { icon: GitBranch, tone: "rose", label: "Git error" },
-  "git-synced": { icon: GitBranch, tone: "emerald", label: "Git in step" },
-};
+const EVENT_LOOK: Record<MirrorEventKind, { tone: StatusTone; label: string }> =
+  {
+    started: { tone: "emerald", label: "Started" },
+    stopped: { tone: "slate", label: "Stopped" },
+    paused: { tone: "slate", label: "Paused" },
+    resumed: { tone: "emerald", label: "Resumed" },
+    "ignores-changed": { tone: "sky", label: "Rule changed" },
+    connected: { tone: "emerald", label: "Connected" },
+    disconnected: { tone: "amber", label: "Disconnected" },
+    halted: { tone: "rose", label: "Halted" },
+    error: { tone: "rose", label: "Error" },
+    recovered: { tone: "emerald", label: "Recovered" },
+    conflict: { tone: "amber", label: "Conflict" },
+    "git-diverged": { tone: "amber", label: "Git diverged" },
+    "git-blocked": { tone: "amber", label: "Git waiting" },
+    "git-error": { tone: "rose", label: "Git error" },
+    "git-synced": { tone: "emerald", label: "Git in step" },
+  };
 
 export function MirrorHistoryListView({
   events,
