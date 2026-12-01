@@ -37,14 +37,13 @@ import { worktreeIdFromPath } from "@shigomori/engine/worktreeLayout";
 import {
   handlerCtx,
   makeTracker,
-  processAlive,
   scriptEnv,
   waitFor,
 } from "./lib/checkKit.mts";
 import { cliSandbox } from "./lib/cliSandbox.mts";
 import { bootDirectWire, DIALER, LISTENER } from "./lib/directBoot.mts";
 import type { ShigomoriConfig } from "@shigomori/contracts/schemas";
-import { pidIn, SCRIPT_PID } from "../../test/testProcesses.mts";
+import { isAlive, pidIn, SCRIPT_PID } from "../../test/testProcesses.mts";
 
 const readShigomoriConfig = (projectId: string) =>
   runHost(Fixtures.readProjectConfig(projectId));
@@ -714,7 +713,7 @@ describe("cancelMove", () => {
     );
     cancelledPull.catch(() => {});
     const pullSetupPid = await setupStarted();
-    assert.equal(processAlive(pullSetupPid), true);
+    assert.equal(isAlive(pullSetupPid), true);
     const cancelledAt = Date.now();
     assert.deepEqual(
       await runHost(
@@ -727,7 +726,7 @@ describe("cancelMove", () => {
       Date.now() - cancelledAt < 20_000,
       "the cancel took longer than the rollback should",
     );
-    await waitFor(() => !processAlive(pullSetupPid), "the setup script to die");
+    await waitFor(() => !isAlive(pullSetupPid), "the setup script to die");
     await landedNothing("cancel1", wtCancelPath);
     assert.deepEqual(
       await runHost(
@@ -779,7 +778,7 @@ describe("cancelMove", () => {
     );
     await assert.rejects(cancelledSend, /The move was cancelled/);
     await waitFor(
-      () => !processAlive(sendSetupPid),
+      () => !isAlive(sendSetupPid),
       "the peer's setup script to die",
     );
     await waitFor(

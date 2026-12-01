@@ -55,15 +55,6 @@ export function makeTracker(): Tracker {
   };
 }
 
-export function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // Loads vitest only once called, which keeps this module free of it for the
 // scripts.
 export async function waitFor(
