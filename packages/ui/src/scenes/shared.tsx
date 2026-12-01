@@ -23,7 +23,6 @@ import { ProjectDevicePageView } from "../views/shared/ProjectDevicePageView.tsx
 import { ProjectIconView } from "../views/shared/ProjectIconView.tsx";
 import { ScriptStatusBadgeView } from "../views/shared/ScriptStatusBadgeView.tsx";
 import { TerrierPawView } from "../views/shared/TerrierPawView.tsx";
-import { VillagerIconView } from "../views/shared/VillagerIconView.tsx";
 import {
   VillagerFaceView,
   VillagerSaysView,
@@ -198,7 +197,6 @@ export function MarksScene() {
         ))}
       </Strip>
       <Strip label="Villagers">
-        <VillagerIconView src={FACE} size={24} />
         <VillagerFaceView face={FACE} className="size-7" />
         <span>
           <VillagerSaysView

@@ -119,7 +119,7 @@ What villagers say scales the same way ([`lib/villagerVoice.ts`](../packages/ui/
 
 Rules that keep Village life consistent as features arrive:
 
-- **Show villagers through `VillagerFaceView`**, never a bare `VillagerIcon` on a product surface, and never re-inline a rarity tier's moment at a call site: import it from [`components/villagers`](renderer/components/villagers).
+- **Show villagers through `VillagerFaceView`**, and never re-inline a rarity tier's moment at a call site: import it from [`components/villagers`](renderer/components/villagers).
 - **Only success speaks.** Warnings, errors, and neutral notices stay plain.
 - **Village news keeps to its own lane.** Move-in and move-out news goes to its own toaster in the top-right corner (`VillageToaster`), never the bottom-right toaster, so it cannot cover an error or an undo. Clicking anywhere on it dismisses it. A success spoken by a villager (such as a commit) answers something you did, so it stays in the everyday bottom-right lane.
 - **Everything that shows follows `useVillageLife`**, which is this window's switch, regardless of which device the worktree lives on, including toasts fired outside render ([`lib/villagers/speakers.ts`](renderer/lib/villagers/speakers.ts)). Nothing on a device reads this switch.
