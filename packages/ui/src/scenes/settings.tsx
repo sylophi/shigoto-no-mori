@@ -284,20 +284,11 @@ export function SettingsAppearanceScene() {
         null,
         <>
           <AppearanceSectionView
-            theme={FORM.theme}
+            form={FORM}
+            setForm={setForm}
             onPick={noop}
-            doubutsu
             onDoubutsuChange={noop}
-            themeRotation={FORM.themeRotation}
             onThemeRotationChange={noop}
-            themeRotationEvery={FORM.themeRotationEvery}
-            onThemeRotationEveryChange={noop}
-            pauseAnimationsOnBattery
-            onPauseAnimationsOnBatteryChange={noop}
-            darkTerminals={false}
-            onDarkTerminalsChange={noop}
-            terminalFontSize={undefined}
-            onTerminalFontSizeChange={noop}
             defaultTerminalFontSize={12}
             battery
             lightPalette={

@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { Moon, Sun, SunMoon } from "lucide-react";
 import { SegmentedControl } from "../../primitives/segmented-control.tsx";
 import { SectionHeading } from "../../primitives/section-heading.tsx";
 import type { Theme, ThemeRotation } from "@shigomori/contracts/schemas";
 import { ToggleRowView } from "../shared/ToggleRowView.tsx";
 import { cn } from "../../lib/utils.ts";
+import type { ClientFormState } from "../../lib/settingsForm.ts";
+import { fieldSetter } from "../../hooks/useDirtyForm.ts";
 
 const THEMES: { value: Theme; label: string; Icon: typeof Sun }[] = [
   { value: "light", label: "Light", Icon: Sun },
@@ -21,49 +23,31 @@ const ROTATIONS: { value: ThemeRotation; label: string }[] = [
   { value: "weekly", label: "Weekly" },
 ];
 
-export interface AppearanceSectionViewProps {
-  theme: Theme;
-  onPick: (theme: Theme) => void;
-  doubutsu: boolean;
-  onDoubutsuChange: (next: boolean) => void;
-  themeRotation: boolean;
-  onThemeRotationChange: (next: boolean) => void;
-  themeRotationEvery: ThemeRotation;
-  onThemeRotationEveryChange: (next: ThemeRotation) => void;
-  pauseAnimationsOnBattery: boolean;
-  onPauseAnimationsOnBatteryChange: (next: boolean) => void;
-  darkTerminals: boolean;
-  onDarkTerminalsChange: (next: boolean) => void;
-  terminalFontSize: number | undefined;
-  onTerminalFontSizeChange: (next: number | undefined) => void;
-  defaultTerminalFontSize: number;
-  battery: boolean;
-  lightPalette: ReactNode;
-  darkPalette: ReactNode;
-  villageLife: ReactNode;
-}
-
 export function AppearanceSectionView({
-  theme,
+  form,
+  setForm,
   onPick,
-  doubutsu,
   onDoubutsuChange,
-  themeRotation,
   onThemeRotationChange,
-  themeRotationEvery,
-  onThemeRotationEveryChange,
-  pauseAnimationsOnBattery,
-  onPauseAnimationsOnBatteryChange,
-  darkTerminals,
-  onDarkTerminalsChange,
-  terminalFontSize,
-  onTerminalFontSizeChange,
   defaultTerminalFontSize,
   battery,
   lightPalette,
   darkPalette,
   villageLife,
-}: AppearanceSectionViewProps) {
+}: {
+  form: ClientFormState;
+  setForm: Dispatch<SetStateAction<ClientFormState>>;
+  onPick: (theme: Theme) => void;
+  onDoubutsuChange: (next: boolean) => void;
+  onThemeRotationChange: (next: boolean) => void;
+  defaultTerminalFontSize: number;
+  battery: boolean;
+  lightPalette: ReactNode;
+  darkPalette: ReactNode;
+  villageLife: ReactNode;
+}) {
+  const { doubutsu, themeRotation, terminalFontSize } = form;
+  const setField = fieldSetter(setForm);
   const options = THEMES.map(({ value, label, Icon }) => ({
     value,
     label: (
@@ -78,7 +62,7 @@ export function AppearanceSectionView({
       <SectionHeading className="mb-1">Theme</SectionHeading>
       <SegmentedControl
         aria-label="Theme"
-        value={theme}
+        value={form.theme}
         onChange={onPick}
         options={options}
         optionClassName="px-3 py-1.5 text-xs"
@@ -99,8 +83,8 @@ export function AppearanceSectionView({
         <div className="pl-11">
           <SegmentedControl
             aria-label="Rotate palettes"
-            value={themeRotationEvery}
-            onChange={onThemeRotationEveryChange}
+            value={form.themeRotationEvery}
+            onChange={setField("themeRotationEvery")}
             options={ROTATIONS}
             disabled={!doubutsu || !themeRotation}
             optionClassName="px-3 py-1.5 text-xs"
@@ -114,8 +98,8 @@ export function AppearanceSectionView({
         description="Plain, neutral look without the Doubutsu theme."
       />
       <ToggleRowView
-        checked={darkTerminals}
-        onCheckedChange={onDarkTerminalsChange}
+        checked={form.darkTerminals}
+        onCheckedChange={setField("darkTerminals")}
         label="Always dark terminals"
       />
       <div className="space-y-2">
@@ -124,7 +108,7 @@ export function AppearanceSectionView({
           aria-label="Terminal font size"
           value={String(terminalFontSize ?? defaultTerminalFontSize)}
           onChange={(next) =>
-            onTerminalFontSizeChange(
+            setField("terminalFontSize")(
               Number(next) === defaultTerminalFontSize
                 ? undefined
                 : Number(next),
@@ -139,8 +123,8 @@ export function AppearanceSectionView({
       </div>
       {battery && (
         <ToggleRowView
-          checked={pauseAnimationsOnBattery}
-          onCheckedChange={onPauseAnimationsOnBatteryChange}
+          checked={form.pauseAnimationsOnBattery}
+          onCheckedChange={setField("pauseAnimationsOnBattery")}
           disabled={!doubutsu}
           label="Pause always-on animations on battery"
           description="The drifting wallpaper redraws the window every frame. It picks up again when plugged in."

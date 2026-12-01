@@ -1,11 +1,4 @@
-import {
-  createContext,
-  type ReactNode,
-  use,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, use, useEffect, useRef, useState } from "react";
 
 // Every visited device form stays mounted, so the footer's Save and Discard act
 // on all of them at once.
@@ -33,7 +26,10 @@ interface EditorRegistry {
   unregister(id: string): void;
 }
 
-const EditorRegistryContext = createContext<EditorRegistry | null>(null);
+export const EditorRegistryContext = createContext<EditorRegistry>({
+  register: () => {},
+  unregister: () => {},
+});
 
 function summarize(editors: Iterable<SettingsEditor>): EditorSummary {
   const summary = {
@@ -95,30 +91,13 @@ export function useSettingsEditorRegistry() {
   return { registry, summary, saveAll, discardAll };
 }
 
-export function SettingsEditorRegistryProvider({
-  registry,
-  children,
-}: {
-  registry: EditorRegistry;
-  children: ReactNode;
-}) {
-  return (
-    <EditorRegistryContext value={registry}>{children}</EditorRegistryContext>
-  );
-}
-
-// No dependency array on purpose: the registry wants the latest closures, and
-// its summary comparison keeps that from re-rendering anything.
+// No dependency array on purpose: the registry wants the latest closures, and its
+// summary comparison keeps that from re-rendering anything.
 export function useRegisterSettingsEditor(
   id: string,
   editor: SettingsEditor,
 ): void {
   const registry = use(EditorRegistryContext);
-  if (registry === null) {
-    throw new Error(
-      "useRegisterSettingsEditor must run inside SettingsEditorRegistryProvider",
-    );
-  }
   useEffect(() => {
     registry.register(id, editor);
   });
