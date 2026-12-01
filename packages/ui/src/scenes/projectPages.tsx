@@ -438,11 +438,10 @@ function tidyForest() {
     ]),
   );
   const all = [...byProject.values()].flat();
-  const merged = new Set(["fix-stale-locks"]);
   const entries = buildTidyEntries(
     projects,
     byProject,
-    new Map(all.map((w) => [w.id, fakeHygiene(w, merged)])),
+    new Map(all.map((w) => [w.id, fakeHygiene(w)])),
     new Map(all.map((w, i) => [w.id, fakeDiskUsage(w, i)])),
     new Set(),
   );

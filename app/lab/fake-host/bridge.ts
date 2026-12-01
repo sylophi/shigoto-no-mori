@@ -106,6 +106,10 @@ import {
 import { createFakeChanges } from "@shigomori/ui/fixtures/changesFixtures.ts";
 import { COMMIT_PATCH } from "@shigomori/ui/fixtures/patches.ts";
 import {
+  fakeDiskUsage,
+  fakeHygiene,
+} from "@shigomori/ui/fixtures/tidyFixtures.ts";
+import {
   FAKE_TREE,
   fakeBlob,
   fakeFile,
@@ -123,6 +127,7 @@ import {
   WORK_IMAC_ID,
   accountDevices,
   forests,
+  fakeCarryOverCandidates,
   fakeCustomPorts,
   fakeDisks,
   fakeGlobalConfig,
@@ -678,7 +683,18 @@ function hostHandlersFor(
     }),
     "projects:pickWorktreeName": () => "tender-tanuki",
     "projects:icon": () => null,
+    "projects:carryOverListing": ({ relative }) =>
+      relative === "" ? fakeCarryOverCandidates : [],
     "worktrees:list": ({ projectId }) => forest.worktrees[projectId] ?? [],
+    "hygiene:list": ({ projectId }) =>
+      (forest.worktrees[projectId] ?? []).map(fakeHygiene),
+    "hygiene:diskUsage": ({ worktreeId }) => {
+      const linked = allWorktrees().filter((worktree) => !worktree.isPrimary);
+      const index = linked.findIndex((worktree) => worktree.id === worktreeId);
+      const worktree = linked[index];
+      if (worktree === undefined) throw new Error("Worktree not found.");
+      return fakeDiskUsage(worktree, index);
+    },
     "worktrees:relocationPlan": ({ projectId, layout, customPath }) => {
       const project = forest.projects.find(({ id }) => id === projectId);
       if (project === undefined) return [];
@@ -1835,6 +1851,8 @@ function initFresh(): void {
   if (local === undefined) return;
   local.projects.length = 0;
   for (const key of Object.keys(local.worktrees)) delete local.worktrees[key];
+  fakeRunningScripts[LOCAL_DEVICE_ID] = [];
+  fakeOpenTerminals[LOCAL_DEVICE_ID] = [];
 }
 
 function initCrowd(): void {
@@ -2094,6 +2112,7 @@ export function installFakeHostBridge(
       },
     ],
   ]);
+  if (pose.get("fresh") === "1") forwards.clear();
   if (pose.get("liveEdge") === "1") {
     addLiveEdgeRuns();
     forwards.set("b7e0aa9c1d2f4e6081b3c5d7e9f1a2b4", {

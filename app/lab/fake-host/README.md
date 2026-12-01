@@ -5,7 +5,7 @@ Runs the real UI in a browser backed by a fake page API. The fixture world inclu
 There are two flavors, each served by a Vite dev server on this worktree's port from `.env.ports` (falling back to 5191 and 5192 without port-pool):
 
 - **Desktop shell**: `pnpm fake-host` on `FAKE_HOST_PORT`. Mounts the desktop renderer ([`renderer/App.tsx`](../../renderer/App.tsx)), with the page posing as "Studio Mac" over a local forest.
-- **Web shell**: `pnpm fake-host:web` on `FAKE_HOST_WEB_PORT`. Mounts the real web boot ([`web/boot`](../../web/boot.tsx)). The page poses as an enrolled browser device, so every machine forest (including Studio Mac) appears as a peer. Below 768px wide, it renders the phone layout.
+- **Web shell**: `pnpm fake-host:web` on `FAKE_HOST_WEB_PORT`. Mounts the real web boot ([`web/boot`](../../web/boot.tsx)). The page poses as an enrolled browser device, so every machine forest (including Studio Mac) appears as a peer. Below 768px wide, it renders the phone layout. The desktop server opens this shell too for a URL with `?shell=web` (`/nowhere?shell=web`), which is how one server draws the posed windows of both shells.
 
 Some ways to use it:
 
@@ -59,8 +59,8 @@ Poses are set via URL query parameters:
 - `?peers=sm:connected,mb:connected,mini:online,imac:offline`: Sets presence per device key (`sm` for Studio Mac, `mb` for MacBook, `mini` for Mini, `imac` for Work iMac). The desktop shell defaults to `mb:connected`, and the web shell adds `sm`.
 - `?updates=sm,mb,mini`: Marks the listed devices (by the same keys, default none) as having a staged update. Every device runs 3.0.3 and the update is 3.1.0, so the other devices count as behind it (for the update toast and Update all).
 - `?downloading=sm,mb,mini`: Marks the listed devices as downloading the update.
-- `?migration=waiting|moving|stuck|done`: Sets the v3 migration page (`?to=/migration`) to that state (`MIGRATION_POSES` in [`stepsFixtures.ts`](../../../packages/ui/src/fixtures/stepsFixtures.ts)). Without it, there is nothing to migrate and `/migration` opens the app instead.
-- `?fresh=1`: Poses Studio Mac as a fresh install with no projects, for checking the home screen a fresh install opens on.
+- `?migration=waiting|importStuck|moving|stuck|done`: Sets the v3 migration page (`?to=/migration`) to that state (`MIGRATION_POSES` in [`stepsFixtures.ts`](../../../packages/ui/src/fixtures/stepsFixtures.ts)). Without it, there is nothing to migrate and `/migration` opens the app instead, as it does once every step is `done`.
+- `?fresh=1`: Poses Studio Mac as a fresh install with no projects and nothing running, for checking the home screen a fresh install opens on.
 - `?windows=sm,mb`: Marks the listed devices (by the same keys) as Windows machines, with paths on drive `C:` and Windows launchers, and lets the folder picker browse up from a drive to the drive list. Including `sm` also poses this window as a Windows viewer (Windows keys, file manager, and sidebar on the right).
 - `?notSharing=mb,mini`: Turns sharing off on the listed devices (by the same keys), so they serve no data to this page.
 - `?outdated=mb:terminals.scripts,mini:core`: Poses the listed devices as running another release of the app, specifying either the contract modules held at another version (whose calls are refused just as a real link refuses them) or `core` for a device this machine cannot link with at all. Pair with `?outdatedSide=this` to pose this device as the one on the older build.
@@ -85,6 +85,14 @@ Poses are set via URL query parameters:
 - `?today=MM-DD` (or `YYYY-MM-DD`): Overrides the calendar day to test a villager's birthday (the sidebar cake and the worktree page's party).
 - `?villagers=absent|downloading|ready|failed`: Sets the villager data status for the control beside Village life in Settings. Defaults to `ready` when the fake host has downloaded villager data (see below), and `absent` otherwise.
 - `?visits=none`: Poses an empty Visitors album in Settings (with Village life on). Without it, the album displays a spread of visits.
+
+## Posed windows
+
+[`windows.ts`](windows.ts) names the windows worth looking at as a whole: a path with its pose, a size, and the steps that bring the page to the state (open the palette and type, pick a tab, take a peer offline). The scene viewer (`/scenes.html` on the desktop server) links to each one, and scene compare ([`../scene-compare/README.md`](../scene-compare/README.md)) shoots them all, which is how a change to a container or a hook shows up there. Add a page's window here, not as a scene: a scene of a whole window is a second copy of what the containers compose, and nothing holds the two together.
+
+The steps are weblab steps (`click` by role and name or by text, `press`, `type`, `js`, and `expect` for text to wait for), so a session runs a window's steps as they are written. Scene compare runs the same five with Playwright. End a window's steps with an `expect` when the state arrives late, since a shot waits for nothing else.
+
+A state the fake host cannot hold stays a scene ([`packages/ui/README.md`](../../../packages/ui/README.md)): the Visitors album needs villager data, which a checkout may not have.
 
 ## Controls
 

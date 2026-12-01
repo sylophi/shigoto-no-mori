@@ -1,7 +1,7 @@
 name: Scenes
 
 # The scene comparison (app/lab/scene-compare/README.md), on demand
-# only: every scene in both themes, this branch against a base, with the
+# only: every scene and posed window in both themes, this branch against a base, with the
 # differing pairs as an artifact. Nothing runs it on a push.
 on:
   workflow_dispatch:

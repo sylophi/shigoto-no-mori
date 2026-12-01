@@ -1,5 +1,3 @@
-// The fake host has no hygiene channel, so these are for a picture of the page
-// (../scenes).
 import type {
   Worktree,
   WorktreeDiskUsage,
@@ -7,17 +5,15 @@ import type {
 } from "@shigomori/contracts/schemas";
 
 const MB = 1024 * 1024;
+const MERGED = new Set(["fix-stale-locks"]);
 
-export function fakeHygiene(
-  worktree: Worktree,
-  merged: ReadonlySet<string>,
-): WorktreeHygiene {
+export function fakeHygiene(worktree: Worktree): WorktreeHygiene {
   const [head] = worktree.recentCommits;
   return {
     worktreeId: worktree.id,
     lastCommitAt: head ? Date.parse(head.date) : null,
     headHash: head?.hash ?? null,
-    uniqueCommits: merged.has(worktree.branch) ? 0 : worktree.ahead + 1,
+    uniqueCommits: MERGED.has(worktree.branch) ? 0 : worktree.ahead + 1,
     contentAlreadyInPrimary: false,
     primaryRef: "origin/main",
     holdsPrimaryBranch: worktree.branch === "main",

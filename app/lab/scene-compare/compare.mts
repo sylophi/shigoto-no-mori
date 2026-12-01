@@ -1,6 +1,6 @@
-// pnpm scenes:compare [--base <ref>] [--threshold <pixels>]: every scene drawn
-// by the working tree and by a base ref, with the differing pairs written to a
-// report.
+// pnpm scenes:compare [--base <ref>] [--threshold <pixels>]: every scene and
+// posed window drawn by the working tree and by a base ref, with the differing
+// pairs written to a report.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import {
   existsSync,
@@ -18,6 +18,7 @@ import { ownTestTemp } from "../../../test/testTemp.mts";
 import { onRunEnd, signalIfAlive } from "../../../test/testProcesses.mts";
 import * as Predicate from "effect/Predicate";
 import { chromium, type Browser, type Page } from "playwright-core";
+import type { WindowStep } from "../fake-host/windows.ts";
 import { freePort, repoDir, sleep } from "../reliability/util.mts";
 
 const { values } = parseArgs({
@@ -89,34 +90,141 @@ async function serve(checkout: string): Promise<string> {
   throw new Error(`the fake host in ${checkout} did not start`);
 }
 
-// Loaded twice: on the first load Vite bundles the dependencies and reloads
-// the page. On a cold CI runner that takes minutes.
-async function sceneNames(page: Page, origin: string): Promise<string[]> {
-  const warm = { waitUntil: "networkidle", timeout: 300_000 } as const;
-  await page.goto(`${origin}/scenes.html`, warm);
-  await page.goto(`${origin}/scenes.html`, warm);
-  return page
+type Shot =
+  | { kind: "scene" }
+  | {
+      kind: "window";
+      path: string;
+      size: { width: number; height: number };
+      steps: WindowStep[];
+    };
+
+const SCENE_VIEWPORT = { width: 1440, height: 1000 };
+const WARM = { waitUntil: "networkidle", timeout: 300_000 } as const;
+
+// Each page is loaded twice: on the first load Vite bundles the dependencies
+// and reloads the page. On a cold CI runner that takes minutes.
+async function shotsOf(page: Page, origin: string): Promise<Map<string, Shot>> {
+  await page.goto(`${origin}/scenes.html`, WARM);
+  await page.goto(`${origin}/scenes.html`, WARM);
+  const shots = new Map<string, Shot>();
+  const scenes = await page
     .locator('a[href*="scene="]')
     .evaluateAll((links) =>
       links.map((link) =>
         new URL((link as HTMLAnchorElement).href).searchParams.get("scene"),
       ),
-    )
-    .then((names) => names.filter((name) => name !== null));
+    );
+  for (const name of scenes) {
+    if (name !== null) shots.set(name, { kind: "scene" });
+  }
+  const windows = await page.locator("a[data-window]").evaluateAll((links) =>
+    links.map((link) => {
+      const { window, size, steps } = (link as HTMLElement).dataset;
+      return { window, size, steps, path: link.getAttribute("href") ?? "/" };
+    }),
+  );
+  for (const { window, path, size = "", steps = "[]" } of windows) {
+    if (window === undefined) continue;
+    const [width = 0, height = 0] = size.split("x").map(Number);
+    shots.set(window, {
+      kind: "window",
+      path,
+      size: { width, height },
+      steps: JSON.parse(steps),
+    });
+  }
+  if (windows.length > 0) {
+    for (const shell of ["/", "/?shell=web"]) {
+      await page.goto(`${origin}${shell}`, WARM);
+      await page.goto(`${origin}${shell}`, WARM);
+    }
+  }
+  return shots;
 }
 
-// Headless Chrome draws the terminal's WebGL blank, so its canvas is masked.
-async function shoot(
-  page: Page,
-  origin: string,
-  scene: string,
-  theme: string,
-): Promise<Buffer> {
-  await page.goto(`${origin}/scenes.html?scene=${scene}&theme=${theme}`);
+async function settled(page: Page): Promise<void> {
   await page
     .waitForLoadState("networkidle", { timeout: 10_000 })
     .catch(() => {});
   await page.evaluate(() => document.fonts.ready);
+}
+
+async function run(page: Page, step: WindowStep): Promise<void> {
+  if ("click" in step) {
+    const target =
+      "role" in step.click
+        ? page.getByRole(step.click.role as "button", { name: step.click.name })
+        : page.getByText(step.click.text);
+    await target.first().click();
+  } else if ("press" in step) await page.keyboard.press(step.press);
+  else if ("type" in step) await page.keyboard.type(step.type);
+  else if ("js" in step) await page.evaluate(step.js);
+  else await page.getByText(step.expect).first().waitFor();
+}
+
+// From an empty profile: the app keeps its sidebar, recents and drafts in the
+// page's storage, where the window shot before would leave them.
+async function openWindow(
+  page: Page,
+  origin: string,
+  window: Extract<Shot, { kind: "window" }>,
+  theme: string,
+): Promise<void> {
+  await page.goto("about:blank");
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send("Storage.clearDataForOrigin", {
+    origin,
+    storageTypes: "local_storage,session_storage",
+  });
+  await devtools.detach();
+  await page.setViewportSize(window.size);
+  const url = new URL(window.path, origin);
+  url.searchParams.set("theme", theme);
+  await page.goto(url.href);
+  await settled(page);
+  for (const step of window.steps) await run(page, step);
+  // Off whatever the last click left it over, which would draw hovered.
+  await page.mouse.move(0, 0);
+}
+
+const SHOT_TIMEOUT_MS = 60_000;
+
+// Headless Chrome draws the terminal's WebGL blank, so its canvas is masked.
+// A page that never settles (its fonts still loading, say) would hold the run
+// for good, so a shot has a minute.
+function shoot(
+  page: Page,
+  origin: string,
+  name: string,
+  shot: Shot,
+  theme: string,
+): Promise<Buffer> {
+  let late: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    capture(page, origin, name, shot, theme),
+    new Promise<never>((_resolve, reject) => {
+      late = setTimeout(
+        () => reject(new Error("the page did not settle within a minute")),
+        SHOT_TIMEOUT_MS,
+      );
+    }),
+  ]).finally(() => clearTimeout(late));
+}
+
+async function capture(
+  page: Page,
+  origin: string,
+  name: string,
+  shot: Shot,
+  theme: string,
+): Promise<Buffer> {
+  if (shot.kind === "window") await openWindow(page, origin, shot, theme);
+  else {
+    await page.setViewportSize(SCENE_VIEWPORT);
+    await page.goto(`${origin}/scenes.html?scene=${name}&theme=${theme}`);
+  }
+  await settled(page);
   await page.waitForTimeout(300);
   return page.locator("#root").screenshot({
     animations: "disabled",
@@ -243,7 +351,7 @@ try {
   ]);
   browser = await chromium.launch({ channel: "chrome" });
   const context = await browser.newContext({
-    viewport: { width: 1440, height: 1000 },
+    viewport: SCENE_VIEWPORT,
     reducedMotion: "reduce",
   });
   const [basePage, headPage, diffPage] = await Promise.all([
@@ -251,13 +359,13 @@ try {
     context.newPage(),
     context.newPage(),
   ]);
-  const [baseScenes, headScenes] = await Promise.all([
-    sceneNames(basePage, baseOrigin),
-    sceneNames(headPage, headOrigin),
+  const [baseShots, headShots] = await Promise.all([
+    shotsOf(basePage, baseOrigin),
+    shotsOf(headPage, headOrigin),
   ]);
-  const scenes = headScenes.filter((name) => baseScenes.includes(name));
-  const added = headScenes.filter((name) => !baseScenes.includes(name));
-  const removed = baseScenes.filter((name) => !headScenes.includes(name));
+  const scenes = [...headShots.keys()].filter((name) => baseShots.has(name));
+  const added = [...headShots.keys()].filter((name) => !baseShots.has(name));
+  const removed = [...baseShots.keys()].filter((name) => !headShots.has(name));
 
   rmSync(out, { recursive: true, force: true });
   for (const dir of ["base", "head", "diff"]) {
@@ -266,11 +374,13 @@ try {
   const differing: { shot: string; pixels: number }[] = [];
   const unshot: { shot: string; side: "base" | "head"; reason: string }[] = [];
   for (const scene of scenes) {
+    const [onBase, onHead] = [baseShots.get(scene), headShots.get(scene)];
+    if (onBase === undefined || onHead === undefined) continue;
     for (const theme of THEMES) {
       const shot = `${theme}-${scene}`;
       const [baseShot, headShot] = await Promise.allSettled([
-        shoot(basePage, baseOrigin, scene, theme),
-        shoot(headPage, headOrigin, scene, theme),
+        shoot(basePage, baseOrigin, scene, onBase, theme),
+        shoot(headPage, headOrigin, scene, onHead, theme),
       ]);
       // A scene that never settles is named in the report, not the end of the
       // run.

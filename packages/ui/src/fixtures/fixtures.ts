@@ -1,6 +1,7 @@
 import type * as Types from "effect/Types";
 import type { DeviceInfo } from "@shigomori/contracts/hubProtocol";
 import type {
+  CarryOverCandidate,
   CommitSummary,
   CustomPort,
   Project,
@@ -574,6 +575,38 @@ export const fakeDisks: Record<string, FakeDisk> = {
   },
   [WORK_IMAC_ID]: { home: "/Users/rin", dirs: { "/Users/rin": [] } },
 };
+
+// What the carry-over picker lists at a project's root.
+export const fakeCarryOverCandidates: CarryOverCandidate[] = [
+  {
+    name: "node_modules",
+    isDirectory: true,
+    ignored: true,
+    inPrimary: false,
+    worktrees: ["happy-hummingbird", "quiet-quail"],
+  },
+  {
+    name: "src",
+    isDirectory: true,
+    ignored: false,
+    inPrimary: true,
+    worktrees: [],
+  },
+  {
+    name: ".env.local",
+    isDirectory: false,
+    ignored: true,
+    inPrimary: true,
+    worktrees: [],
+  },
+  {
+    name: "package.json",
+    isDirectory: false,
+    ignored: false,
+    inPrimary: true,
+    worktrees: [],
+  },
+];
 
 export const fakeRemoteUrls: Record<string, string> = {
   [SM_IDENTITY]: "git@github.com:sylophi/shigoto-no-mori.git",
