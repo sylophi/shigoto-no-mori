@@ -5,7 +5,6 @@ import type {
   CommitPicks,
   FileHunks,
   CommitMessage,
-  Worktree,
 } from "@shigomori/contracts/schemas";
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import type * as Effect from "effect/Effect";
@@ -26,10 +25,7 @@ import {
   useViewErrorToast,
 } from "@/lib/runtime/viewHooks";
 import { hostViewAtom } from "@/lib/runtime/atoms";
-import {
-  worktreeViewGeneration,
-  writeBackWorktree,
-} from "@/hooks/worktrees/useWorktrees";
+import { worktreeViewGeneration } from "@/hooks/worktrees/useWorktrees";
 
 type TreeView =
   | "watchChangeStatus"
@@ -113,13 +109,6 @@ export function useWorktreeChanges(projectId: string, worktreeId: string) {
   );
 }
 
-function refreshChanges(
-  api: HostApi,
-  scope: { projectId: string; worktreeId: string },
-): void {
-  void api.run(api.worktrees.refreshChangeStatus(scope)).catch(() => undefined);
-}
-
 export function useFileHunks(
   projectId: string,
   worktreeId: string,
@@ -139,37 +128,18 @@ export function useDiscardHunks() {
   );
 }
 
-export function useRefreshTree() {
-  const { api } = useHostScope();
-  return (scope: { projectId: string; worktreeId: string }) =>
-    refreshChanges(api, scope);
-}
-
-export function useWorkingTreeWriteBack() {
-  const registry = useRegistry();
-  const { api, deviceId } = useHostScope();
-  return (
-    scope: { projectId: string; worktreeId: string },
-    worktree: Worktree,
-  ): void => {
-    writeBackWorktree(registry, deviceId, worktree);
-    refreshChanges(api, scope);
-  };
-}
-
+// The host shows what the change left, its row and its tree, before it
+// answers (EFFECT.md, section 10).
 export function useWorkingTreeMutation<
   Input extends { projectId: string; worktreeId: string },
-  Result extends Worktree | { readonly worktree: Worktree },
+  Result,
 >(
   call: (api: HostApi) => (input: Input) => Effect.Effect<Result, unknown>,
   errorTitle: string,
 ) {
   const { api } = useHostScope();
-  const writeBack = useWorkingTreeWriteBack();
   return useMutation<Result, Error, Input>({
     mutationFn: (input) => api.run(call(api)(input)),
-    onSuccess: (data, vars) =>
-      writeBack(vars, "worktree" in data ? data.worktree : data),
     meta: { errorTitle },
   });
 }
@@ -184,10 +154,9 @@ interface CommitInput extends CommitPicks {
 
 export function useCommitChanges() {
   const { api, deviceId } = useHostScope();
-  const writeBack = useWorkingTreeWriteBack();
   return useMutation<CommitChangesResult, Error, CommitInput>({
     mutationFn: (input) => api.run(api.worktrees.commit(input)),
-    onSuccess: (data, vars) => {
+    onSuccess: (_data, vars) => {
       // Cleared here in case the user left the page. Summary is absent on
       // amends that keep HEAD's message.
       if (vars.summary !== undefined) {
@@ -200,11 +169,7 @@ export function useCommitChanges() {
           EMPTY_DRAFT,
         );
       }
-      writeBack(vars, data.worktree);
     },
-    // Refresh on error because git stages picks before hooks or identity checks
-    // can fail.
-    onError: (_err, vars) => refreshChanges(api, vars),
     // Composer renders full hook and git errors inline.
     meta: { silentError: true },
   });

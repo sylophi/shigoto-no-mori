@@ -25,9 +25,7 @@ import { useRegistry } from "@/lib/runtime/viewHooks";
 import { useShowAppTerminal } from "@/hooks/launchers/useLaunchers";
 import {
   changeWorktreeRow,
-  forgetWorktreeRows,
   forgetWorktreeViews,
-  spliceWorktreeRow,
 } from "@/hooks/worktrees/useWorktrees";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
 import { scriptRunsOf } from "@/hooks/scripts/scriptRuns";
@@ -52,13 +50,9 @@ interface CreateWorktreeInput {
 }
 
 export function useCreateWorktree() {
-  const registry = useRegistry();
-  const { api, deviceId } = useHostScope();
+  const { api } = useHostScope();
   return useMutation<CreateWorktreeResult, Error, CreateWorktreeInput>({
     mutationFn: (input) => api.run(api.worktrees.create(input)),
-    onSuccess: (result) => {
-      spliceWorktreeRow(registry, deviceId, result.worktree);
-    },
     meta: { errorTitle: "Couldn't create the worktree" },
   });
 }
@@ -72,8 +66,7 @@ interface CreateWorktreeFromPullRequestInput {
 
 export function useCreateWorktreeFromPullRequest() {
   const queryClient = useQueryClient();
-  const registry = useRegistry();
-  const { api, deviceId, keys } = useHostScope();
+  const { api, keys } = useHostScope();
   return useMutation<
     CreateWorktreeResult,
     Error,
@@ -93,12 +86,10 @@ export function useCreateWorktreeFromPullRequest() {
         }),
       );
     },
-    onSuccess: (result, vars) => {
-      spliceWorktreeRow(registry, deviceId, result.worktree);
-      void queryClient.invalidateQueries({
+    onSuccess: (_result, vars) =>
+      queryClient.invalidateQueries({
         queryKey: keys.branches(vars.projectId),
-      });
-    },
+      }),
     meta: { errorTitle: "Couldn't check out pull request" },
   });
 }
@@ -146,7 +137,6 @@ function useReplaceWorktree<
     onMutate: () => ({ from: router.state.location.pathname }),
     onSuccess: (result, vars, context) => {
       const row = rowOf(result);
-      spliceWorktreeRow(registry, deviceId, row, vars.worktreeId);
       moveWorktreeState(
         queryClient,
         registry,
@@ -240,8 +230,6 @@ export function forgetDeletedWorktrees(
   projectId: string,
   worktreeIds: readonly string[],
 ): void {
-  if (worktreeIds.length === 0) return;
-  forgetWorktreeRows(registry, deviceId, projectId, worktreeIds);
   for (const worktreeId of worktreeIds) {
     forgetWorktreeState(queryClient, registry, deviceId, projectId, worktreeId);
   }
@@ -418,10 +406,10 @@ function useWorktreeRowMutation<V extends WorktreeVars>(
       );
       try {
         const worktree = await api.run(call(api, input));
-        change.answered(worktree);
+        change.end();
         return worktree;
       } catch (error) {
-        change.failed();
+        change.end(true);
         throw error;
       }
     },
