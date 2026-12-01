@@ -1,18 +1,16 @@
 import type { TerrierReadiness } from "@shigomori/contracts/schemas/terrier";
-import { errorMessageOf } from "@shigomori/contracts/errors";
 import { lastSegment } from "@shigomori/contracts/projectPaths";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Config from "./Config.ts";
 import * as Paths from "./Paths.ts";
 import { byHostKind } from "./platform.ts";
-import { type CommandError, exec, stderrOf } from "./processes.ts";
+import { exec, stderrOf } from "./processes.ts";
 import { keptAnswers } from "./keptAnswers.ts";
 import { terrierProjectId } from "./terrierId.ts";
 
@@ -63,68 +61,17 @@ export class Terrier extends Context.Service<
   }
 >()("sm/engine/Terrier") {}
 
-class TerrierUnreadable extends Schema.TaggedError<TerrierUnreadable>()(
-  "TerrierUnreadable",
-  { reason: Schema.String },
-) {}
-
 // A missing `projects` or a row without `path` is an error, so a terrier whose
 // output changed shape says so instead of quietly listing nothing.
-const parseListing = (
-  stdout: string,
-): Effect.Effect<ReadonlyArray<string>, TerrierUnreadable> => {
-  let doc: unknown;
-  try {
-    doc = JSON.parse(stdout);
-  } catch (error) {
-    // Go's encoding/json words for output that isn't JSON at all.
-    const first = stdout.trimStart()[0];
-    return Effect.fail(
-      new TerrierUnreadable({
-        reason:
-          first !== undefined && !/[[{"\-\d tfn]/.test(first)
-            ? `invalid character '${first}' looking for beginning of value`
-            : String(error),
-      }),
-    );
-  }
-  if (!Predicate.isObject(doc) || Array.isArray(doc)) {
-    return Effect.fail(
-      new TerrierUnreadable({ reason: "its output isn't a JSON object" }),
-    );
-  }
-  const projects = (doc as { projects?: unknown }).projects;
-  if (!Array.isArray(projects)) {
-    return Effect.fail(
-      new TerrierUnreadable({ reason: "no projects list in its output" }),
-    );
-  }
-  const paths: string[] = [];
-  for (const row of projects as ReadonlyArray<unknown>) {
-    const path = Predicate.isObject(row)
-      ? (row as { path?: unknown }).path
-      : undefined;
-    if (typeof path !== "string") {
-      return Effect.fail(
-        new TerrierUnreadable({
-          reason: "a project without a path in its output",
-        }),
-      );
-    }
-    paths.push(path);
-  }
-  return Effect.succeed(paths);
-};
+const decodeListing = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      projects: Schema.Array(Schema.Struct({ path: Schema.String })),
+    }),
+  ),
+);
 
 const baseName = (path: string) => lastSegment(path) || "/";
-
-// In Go's words for an exit and a kill.
-const failureOf = (error: CommandError) => {
-  if (error.exitCode !== null) return `exit status ${error.exitCode}`;
-  return error.reason === "timed-out"
-    ? "signal: killed"
-    : errorMessageOf(error.cause ?? error);
-};
 
 // Code-unit order, as Go compares strings.
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -167,16 +114,22 @@ const make = Effect.gen(function* () {
     timeout: "10 seconds",
   }).pipe(
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-    Effect.flatMap(({ stdout }) => parseListing(stdout)),
-    Effect.map((paths) => ({ kind: "listed" as const, paths })),
+    Effect.flatMap(({ stdout }) => decodeListing(stdout)),
+    Effect.map(({ projects }) => ({
+      kind: "listed" as const,
+      paths: projects.map(({ path }) => path),
+    })),
     Effect.catchTags({
-      TerrierUnreadable: ({ reason }) =>
-        Effect.succeed({ kind: "unreadable" as const, reason }),
+      SchemaError: (error) =>
+        Effect.succeed({
+          kind: "unreadable" as const,
+          reason: error.message.replace(/\s*\n\s*/g, " "),
+        }),
       CommandError: (error) =>
         Effect.succeed(
           error.reason === "not-found"
             ? { kind: "missing" as const }
-            : { kind: "unreadable" as const, reason: failureOf(error) },
+            : { kind: "unreadable" as const, reason: error.message },
         ),
     }),
   );
