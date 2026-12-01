@@ -245,7 +245,7 @@ const MirrorGitStatusSchema = strict(
 );
 export type MirrorGitStatus = typeof MirrorGitStatusSchema.Type;
 
-export const MirrorSessionSchema = strict(
+const MirrorSessionSchema = strict(
   Schema.Struct({
     session: MirrorSessionIdSchema,
     name: Schema.String,
