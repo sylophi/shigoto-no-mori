@@ -325,9 +325,7 @@ export function useSetMirrorIgnores() {
   return useMutation({
     mutationFn: (input: { session: string } & MirrorIgnoreChoice) =>
       api.run(api.mirror.setIgnores(input)),
-    onError: (err) =>
-      notifyError("Couldn't change what the mirror leaves out", err),
-    meta: { silentError: true },
+    meta: { errorTitle: "Couldn't change what the mirror leaves out" },
   });
 }
 
@@ -387,13 +385,11 @@ export function useMirrorControls() {
   });
   const pause = useMutation({
     mutationFn: (session: string) => api.run(api.mirror.pause({ session })),
-    onError: (err) => notifyError("Couldn't pause mirroring", err),
-    meta: { silentError: true },
+    meta: { errorTitle: "Couldn't pause mirroring" },
   });
   const resume = useMutation({
     mutationFn: (session: string) => api.run(api.mirror.resume({ session })),
-    onError: (err) => notifyError("Couldn't resume mirroring", err),
-    meta: { silentError: true },
+    meta: { errorTitle: "Couldn't resume mirroring" },
   });
   return { stop, pause, resume };
 }
