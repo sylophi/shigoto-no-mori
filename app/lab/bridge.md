@@ -40,7 +40,7 @@ Lab scripts access `window.__smLab.api` through [`reliability/pageApi.mts`](reli
 
 ## Arguments
 
-`api.<module>.<call>` and `hub.invokePeer` both accept the call's contract payload from `packages/contracts/src/modules/<module>.ts`, such as `portForward.stop({forwardId})` and `ports.list({projectId, worktreeId})`. A push is a stream identified by its module contract and event name. `api.listen` subscribes to it and returns a stop function that ends the subscription: `api.listen(api.pushes(mirrorContract, "changed"), handler)`.
+`api.<module>.<call>` and `hub.invokePeer` both accept the call's contract payload from `packages/contracts/src/modules/<module>.ts`, such as `portForward.stop({forwardId})` and `projects.defaultBranch({projectId})`. A push is a stream identified by its module contract and event name. `api.listen` subscribes to it and returns a stop function that ends the subscription: `api.listen(api.pushes(mirrorContract, "changed"), handler)`.
 
 If a call rejects with an error naming a missing or unexpected key, the payload does not match the call's contract schema.
 

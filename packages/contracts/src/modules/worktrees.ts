@@ -182,12 +182,6 @@ export const worktreesContract = defineContract(
   ),
   // Ungated like the diffs, which already show any blob's text.
   invoke("readBlob", ReadBlobPayloadSchema, WorktreeFileSchema, ungated),
-  invoke(
-    "changeStatus",
-    WorktreeScopedPayloadSchema,
-    Schema.Array(ChangedFileSchema),
-    ungated,
-  ),
   view(
     "watchChangeStatus",
     WorktreeScopedPayloadSchema,

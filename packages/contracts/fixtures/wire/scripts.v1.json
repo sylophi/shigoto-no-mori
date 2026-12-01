@@ -21,11 +21,6 @@
       "code": null
     }
   },
-  "scripts:list": {
-    "success": {
-      "runs": []
-    }
-  },
   "scripts:orphanReport": {
     "success": {
       "stopped": 0

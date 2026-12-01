@@ -2,9 +2,6 @@
   "sharing:changed": {
     "payload": true
   },
-  "sharing:read": {
-    "success": true
-  },
   "sharing:set": {
     "payload": true
   },

@@ -19,8 +19,6 @@ export const globalConfigViews: ViewHandlers<
 };
 
 export const globalConfigHandlers = {
-  read: () =>
-    Effect.flatMap(EngineConfig.Config, (config) => config.readDevice),
   writeDeviceSettings: ({ patch }) =>
     Effect.flatMap(EngineConfig.Config, (config) => config.patch(patch)).pipe(
       // Invalidate immediately (before the store-change tick) so the next

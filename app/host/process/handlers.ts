@@ -61,7 +61,7 @@ import { packageScriptsHandlers } from "@host/ipc/modules/packageScripts";
 import { portForwardHandlers } from "@host/ipc/modules/portForward";
 import * as PortForwards from "@host/portForward/PortForwards";
 import { portPoolHandlers } from "@host/ipc/modules/portPool";
-import { portsHandlers, portsViews } from "@host/ipc/modules/ports";
+import { portsViews } from "@host/ipc/modules/ports";
 import { projectsHandlers, projectsViews } from "@host/ipc/modules/projects";
 import { runtimeHandlers } from "@host/ipc/modules/runtime";
 import { scriptsHandlers, scriptsViews } from "@host/ipc/modules/scripts";
@@ -362,7 +362,7 @@ export const hostHandlers = Layer.mergeAll(
     globalConfigViews,
   ),
   HostRpc.handlers(portPoolContract, portPoolHandlers),
-  HostRpc.handlers(portsContract, portsHandlers, portsViews),
+  HostRpc.handlers(portsContract, {}, portsViews),
   HostRpc.handlers(terrierContract, terrierHandlers),
   HostRpc.handlers(agentsContract, agentsHandlers),
   HostRpc.handlers(launchersContract, launchersHandlers),

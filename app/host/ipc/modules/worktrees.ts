@@ -321,8 +321,6 @@ export const worktreesHandlers = {
   readBlob: ({ oid, path, ...input }) =>
     atPath(input, (root) => readGitBlob(root, oid, path)),
 
-  changeStatus: (input) =>
-    atPath(input, (path) => withGit((git) => git.changes(path))),
   refreshChangeStatus: (input) => Views.refresh(treeViews(input)),
 
   discardHunks: (input) =>

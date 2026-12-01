@@ -831,7 +831,8 @@ function hostHandlersFor(
       changes.fileDiff(worktreeId, paths),
     "worktrees:readFile": ({ path }) => fakeFile(path),
     "worktrees:readBlob": ({ oid }) => fakeBlob(oid),
-    "worktrees:changeStatus": ({ worktreeId }) => changes.status(worktreeId),
+    "worktrees:watchChangeStatus": ({ worktreeId }) =>
+      changes.status(worktreeId),
     "worktrees:commit": ({ worktreeId, summary, paths, hunks, amend }) =>
       changes.commit(worktreeId, { summary, paths, hunks, amend }),
     "worktrees:discardChanges": ({ worktreeId, paths }) =>
@@ -895,7 +896,7 @@ function hostHandlersFor(
         ports: patchedPorts(stored?.ports ?? [], patch),
       });
     },
-    "ports:list": ({ worktreeId }) => ({
+    "ports:watch": ({ worktreeId }) => ({
       ports: mergeWorktreePorts(
         fakePoolPorts[worktreeId] ?? [],
         worktreeData.get(worktreeId)?.ports ?? [],
@@ -913,13 +914,13 @@ function hostHandlersFor(
       launchers: [],
     }),
     "portPool:isActive": () => true,
-    "sharing:read": () => !notSharing.has(forest.deviceId),
+    "sharing:watch": () => !notSharing.has(forest.deviceId),
     "sharing:set": (on) => {
       if (on) notSharing.delete(forest.deviceId);
       else notSharing.add(forest.deviceId);
       emit("sharing:changed", on);
     },
-    "globalConfig:read": () => fakeGlobalConfig,
+    "globalConfig:watch": () => fakeGlobalConfig,
     "globalConfig:writeDeviceSettings": () => undefined,
     "updater:get": updaterState,
     "updater:check": () => undefined,
@@ -1067,7 +1068,7 @@ function hostHandlersFor(
         .map(({ deviceId: _device, ...stream }) => stream),
       starting: [],
     }),
-    "scripts:list": () => ({
+    "scripts:watch": () => ({
       runs: [...(fakeRunningScripts[forest.deviceId] ?? [])],
     }),
     "scripts:attach": ({ runId }) => {

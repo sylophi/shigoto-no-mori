@@ -9,7 +9,6 @@ export const sharingContract = defineContract(
   "sharing",
   { scope: "host", version: CORE_VERSION },
   // This device's own: no peer reads or flips it.
-  invoke("read", VoidSchema, Schema.Boolean, { remote: false, gated: false }),
   view("watch", VoidSchema, Schema.Boolean, { remote: false, gated: false }),
   invoke("set", Schema.Boolean, VoidSchema, { remote: false, gated: true }),
   // A peer hears it whether or not this device shares.

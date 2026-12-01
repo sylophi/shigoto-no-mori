@@ -1,7 +1,4 @@
 {
-  "globalConfig:read": {
-    "success": {}
-  },
   "globalConfig:watch": {
     "success": {
       "githubCli": true,
