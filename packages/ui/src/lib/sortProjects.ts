@@ -2,13 +2,6 @@ import { assertNever } from "./utils.ts";
 import type { Project, ProjectSortMode } from "@shigomori/contracts/schemas";
 
 // `manual` preserves the stored, drag-arranged order.
-export function sortProjects(
-  projects: readonly Project[],
-  mode: ProjectSortMode,
-): readonly Project[] {
-  return sortByProject(projects, mode, (project) => project);
-}
-
 export function sortByProject<T>(
   items: readonly T[],
   mode: ProjectSortMode,

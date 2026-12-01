@@ -1,7 +1,5 @@
-import {
-  villageLifeEnabled,
-  villageLifeShows,
-} from "@shigomori/ui/lib/villageLife.ts";
+import { clientSetting } from "@shigomori/contracts/schemas/config";
+import { villageLifeShows } from "@shigomori/ui/lib/villageLife.ts";
 import { useVillagerDataStatus } from "@/hooks/villagers/useVillagerData";
 import { useClientConfig } from "./useClientConfig";
 
@@ -9,7 +7,7 @@ import { useClientConfig } from "./useClientConfig";
 // them all off together. False until loaded, so an extra never flashes in.
 export function useVillageLife(): boolean {
   const { data: config } = useClientConfig();
-  const on = config !== undefined && villageLifeEnabled(config);
+  const on = config !== undefined && clientSetting(config, "villageLife");
   const { data: status } = useVillagerDataStatus({ enabled: on });
   return config !== undefined && villageLifeShows(config, status);
 }

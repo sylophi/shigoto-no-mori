@@ -25,7 +25,7 @@ import {
   useTunnelState,
 } from "@/hooks/remote/useHubStatus";
 import { useNow } from "@shigomori/ui/hooks/useNow.ts";
-import { hostsProjects } from "@shigomori/ui/lib/deviceTraits.ts";
+import { hostsProjects } from "@shigomori/contracts/platform";
 import { ClerkSignInButton } from "@/components/account/ClerkSignInButton";
 import { DeviceRegistryRow } from "./DeviceRegistryRow";
 import {

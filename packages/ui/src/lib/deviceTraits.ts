@@ -11,8 +11,6 @@ export type DeviceTraits = {
   spec: (appVersion: string) => string;
 };
 
-export { hostsProjects };
-
 export function deviceTraits(platform: string): DeviceTraits {
   if (!hostsProjects(platform)) {
     return {

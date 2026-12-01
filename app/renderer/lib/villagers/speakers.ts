@@ -1,10 +1,8 @@
 import { throughCancel } from "@/lib/queryClientOptions";
 import type { QueryClient } from "@tanstack/react-query";
 import type { VillagerProfiles } from "@shigomori/contracts/schemas";
-import {
-  villageLifeEnabled,
-  villageLifeShows,
-} from "@shigomori/ui/lib/villageLife.ts";
+import { clientSetting } from "@shigomori/contracts/schemas/config";
+import { villageLifeShows } from "@shigomori/ui/lib/villageLife.ts";
 import { villagerDataStatusQueryOptions } from "@/hooks/villagers/useVillagerData";
 import {
   faceUrl,
@@ -22,7 +20,7 @@ export async function villageProfiles(
 ): Promise<VillagerProfiles | null> {
   // No retries: a failed read leaves the toast plain now rather than late.
   const config = await api.run(api.clientConfig.read());
-  if (!villageLifeEnabled(config)) return null;
+  if (!clientSetting(config, "villageLife")) return null;
   const status = await throughCancel(() =>
     queryClient.ensureQueryData({
       ...villagerDataStatusQueryOptions(api),

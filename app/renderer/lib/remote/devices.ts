@@ -4,7 +4,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { CommandAccess } from "@shigomori/ui/lib/commandAccessCopy.ts";
 import type { HostApi } from "@/lib/runtime/Api";
 import type { RendererApi } from "@/lib/runtime/pageApi";
-import { hostsProjects } from "@shigomori/ui/lib/deviceTraits.ts";
+import { hostsProjects } from "@shigomori/contracts/platform";
 import {
   type DeviceStatusView,
   deviceStatusView,
