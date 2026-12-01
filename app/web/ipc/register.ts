@@ -10,7 +10,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { ClientLinks } from "@/lib/runtime/ClientLinks";
-import { startClientNow } from "@/lib/runtime/client";
+import { disposeWithPage, startClientNow } from "@/lib/runtime/client";
 import type { RendererApi } from "@/lib/runtime/pageApi";
 import { accountContract } from "@shigomori/contracts/modules/account";
 import { clientConfigContract } from "@shigomori/contracts/modules/clientConfig";
@@ -47,67 +47,49 @@ import {
   keepWebDeviceId,
   readWebDeviceId,
 } from "../account/deviceId";
-import { defaultWebDeviceName, type BrowserHints } from "../account/deviceName";
+import { viteEnv } from "../account/config";
+import { browserHintsOf, defaultWebDeviceName } from "../account/deviceName";
 import { defaultWebDeviceShape } from "../account/deviceIcon";
-import {
-  readKey,
-  readJsonKey,
-  writeKey,
-  type KeyValueStorage,
-} from "../lib/kvStorage";
+import { readKey, readJsonKey, writeKey } from "../lib/kvStorage";
 import { createLocalRegistrar } from "./localRegistrar";
 
-export type WebBridgeDeps = {
-  localStorage: KeyValueStorage;
-  deviceId: string;
-  env: Record<string, string | undefined>;
-  userAgent: string;
-  browserHints?: BrowserHints;
-  openExternal: (url: string) => void;
-  isDev: boolean;
-  appVersion: string;
-};
-
-export type WebBridge = {
-  api: RendererApi;
-  notifyProfileChanged(): void;
-  notifyClientConfigChanged(): void;
-  notifySharedSettingsChanged(): void;
-  stop(): Promise<void>;
-};
-
-export const CLIENT_CONFIG_KEY = "sm.web.clientConfig";
-export const PROFILE_KEY = "sm.web.account";
+const CLIENT_CONFIG_KEY = "sm.web.clientConfig";
+const PROFILE_KEY = "sm.web.account";
 const DEVICE_STORE_KEY = "sm.web.device";
 const MINT_WAIT_MS = 30_000;
 const MINT_LOCK = "sm.web.accountChange";
 
-export const SHARED_SETTINGS_KEY = "sm.web.sharedSettings";
+const SHARED_SETTINGS_KEY = "sm.web.sharedSettings";
 
-// Serialize minting across tabs with navigator.locks so fresh tabs share one
-// id.
-export async function establishWebDeviceId(
-  storage: KeyValueStorage,
-): Promise<string> {
-  const stored = readWebDeviceId(storage);
+// Serialize minting across tabs with navigator.locks so fresh tabs share one id.
+async function establishWebDeviceId(): Promise<string> {
+  const stored = readWebDeviceId();
   if (stored !== null) return stored;
-  const mint = () => getWebDeviceId(storage);
   const locks = globalThis.navigator?.locks;
-  if (locks === undefined) return mint();
+  if (locks === undefined) return getWebDeviceId();
   return locks
-    .request(MINT_LOCK, { signal: AbortSignal.timeout(MINT_WAIT_MS) }, mint)
+    .request(
+      MINT_LOCK,
+      { signal: AbortSignal.timeout(MINT_WAIT_MS) },
+      getWebDeviceId,
+    )
     .catch((error: unknown) => {
       if (error instanceof DOMException && error.name === "TimeoutError") {
-        return mint();
+        return getWebDeviceId();
       }
       throw error;
     });
 }
 
-export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
-  const config = resolveServiceConfig(deps.env);
-  const { deviceId } = deps;
-  const tab = createLocalRegistrar({ validateOutputs: deps.isDev });
+export async function installWebBridge(): Promise<{
+  readonly api: RendererApi;
+}> {
+  const deviceId = await establishWebDeviceId();
+  const config = resolveServiceConfig(viteEnv());
+  const isDev = import.meta.env.DEV;
+  const appVersion = __APP_VERSION__;
+  const userAgent = navigator.userAgent;
+  const tab = createLocalRegistrar({ validateOutputs: isDev });
 
   const deviceScope = Scope.makeUnsafe();
   const device: Colibrii.Device = isConfigured(config)
@@ -134,17 +116,17 @@ export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
     DirectPlane.make({
       device,
       localDeviceId: deviceId,
-      localAppVersion: deps.appVersion,
+      localAppVersion: appVersion,
       broadcastStatus: (status) =>
         tab.push(hubContract, "statusChanged", status),
       broadcastPeerPush: (push) => tab.push(hubContract, "peerPush", push),
     }).pipe(Scope.provide(deviceScope)),
   );
 
-  const detectedIcon = defaultWebDeviceShape(deps.userAgent);
+  const detectedIcon = defaultWebDeviceShape(userAgent);
   const profile = profileStore({
-    readRaw: () => readKey(deps.localStorage, PROFILE_KEY),
-    writeRaw: (text) => writeKey(deps.localStorage, PROFILE_KEY, text),
+    readRaw: () => readKey(PROFILE_KEY),
+    writeRaw: (text) => writeKey(PROFILE_KEY, text),
   });
 
   let knownAccountId: string | null = null;
@@ -172,14 +154,14 @@ export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
       ...devicePort,
       // Ensure localStorage still holds this tab's id before enrolling.
       enroll: (input) => {
-        keepWebDeviceId(deps.localStorage, deviceId);
+        keepWebDeviceId(deviceId);
         return devicePort.enroll(input);
       },
     },
     profile: () => profile,
     deviceId: async () => deviceId,
     defaultName: async () => ({
-      name: defaultWebDeviceName(deps.userAgent, deps.browserHints),
+      name: defaultWebDeviceName(userAgent, browserHintsOf(navigator)),
       provisional: false,
     }),
     detectedIcon: async () => detectedIcon,
@@ -191,19 +173,14 @@ export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
   });
 
   const readClientConfig = () =>
-    readJsonKey(
-      deps.localStorage,
-      CLIENT_CONFIG_KEY,
-      StoredClientConfigSchema,
-      {},
-    );
+    readJsonKey(CLIENT_CONFIG_KEY, StoredClientConfigSchema, {});
   const clientConfigNow = Effect.runSync(
     SubscriptionRef.make(readClientConfig()),
   );
   const clientConfigChanged = () =>
     Effect.runSync(SubscriptionRef.set(clientConfigNow, readClientConfig()));
   const writeClientConfig = (next: Record<string, unknown>) => {
-    writeKey(deps.localStorage, CLIENT_CONFIG_KEY, JSON.stringify(next));
+    writeKey(CLIENT_CONFIG_KEY, JSON.stringify(next));
     clientConfigChanged();
   };
   const rotationTurnOf = rotationOwner();
@@ -229,7 +206,6 @@ export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
 
   const readSharedSettings = () =>
     readJsonKey(
-      deps.localStorage,
       SHARED_SETTINGS_KEY,
       SharedSettingsDocSchema,
       EMPTY_SHARED_SETTINGS,
@@ -248,11 +224,7 @@ export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
       transact: (next) => {
         const result = next(readSharedSettings());
         if (result !== undefined) {
-          writeKey(
-            deps.localStorage,
-            SHARED_SETTINGS_KEY,
-            JSON.stringify(result),
-          );
+          writeKey(SHARED_SETTINGS_KEY, JSON.stringify(result));
         }
       },
     },
@@ -270,7 +242,7 @@ export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
 
   const shellHandlers: Handlers<typeof shellContract> = {
     openExternal: ({ url }) => {
-      deps.openExternal(url);
+      window.open(url, "_blank", "noopener,noreferrer");
     },
     showItemInFolder: () => {},
   };
@@ -303,9 +275,9 @@ export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
   );
   const api = {
     deviceId,
-    appVersion: deps.appVersion,
+    appVersion,
     clerkPublishableKey: config.publishableKey,
-    isDev: deps.isDev,
+    isDev,
     isExperimental: false,
     isElectron: false,
     platform: WEB_PLATFORM,
@@ -322,17 +294,22 @@ export async function createWebBridge(deps: WebBridgeDeps): Promise<WebBridge> {
     ),
   );
 
-  return {
-    api,
-
-    notifyProfileChanged: announceProfile,
-    notifyClientConfigChanged: clientConfigChanged,
-    notifySharedSettingsChanged: () =>
-      announceSharedSettings(sharedSettingsCopy.read()),
-
-    stop: async () => {
+  disposeWithPage({
+    dispose: async () => {
       await Effect.runPromise(Scope.close(deviceScope, Exit.void));
       await client.dispose();
     },
-  };
+  });
+  // Forward cross-tab localStorage updates (key === null means a full clear).
+  window.addEventListener("storage", (event) => {
+    if (event.key === PROFILE_KEY || event.key === null) announceProfile();
+    if (event.key === CLIENT_CONFIG_KEY || event.key === null) {
+      clientConfigChanged();
+    }
+    if (event.key === SHARED_SETTINGS_KEY || event.key === null) {
+      announceSharedSettings(sharedSettingsCopy.read());
+    }
+  });
+
+  return { api };
 }

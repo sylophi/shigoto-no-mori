@@ -28,7 +28,7 @@ One UI, two shells. The desktop window and the browser tab render the same [`ren
 
 | Concern | Desktop (Electron) | Web (browser) |
 | --- | --- | --- |
-| Composition root: handlers on the wires, the direct plane, the page api | [`host/process/`](host/process/) (the host) + [`main/ipc/register.ts`](main/ipc/register.ts) (the shell) + [`main/preload.ts`](main/preload.ts) + [`renderer/lib/runtime/`](renderer/lib/runtime/) | [`web/ipc/register.ts`](web/ipc/register.ts) + [`web/preload.ts`](web/preload.ts) |
+| Composition root: handlers on the wires, the direct plane, the page api | [`host/process/`](host/process/) (the host) + [`main/ipc/register.ts`](main/ipc/register.ts) (the shell) + [`main/preload.ts`](main/preload.ts) + [`renderer/lib/runtime/`](renderer/lib/runtime/) | [`web/ipc/register.ts`](web/ipc/register.ts) |
 | Transport under the page api | [`shared/ipc/shell.ts`](shared/ipc/shell.ts) (the shell, over a port) + [`shared/remote/hostLink.ts`](shared/remote/hostLink.ts) (the host, over the loopback) | [`web/ipc/localRegistrar.ts`](web/ipc/localRegistrar.ts) (the tab's own modules) + the direct plane (every host, a peer) |
 | Account: profile, device name and icon | [`main/electron/account.ts`](main/electron/account.ts) + [`main/core/account/`](main/core/account/) | [`web/account/`](web/account/) |
 | Colibrii device: enrollment, hub socket, links | [`host/lib/PeerDevice.ts`](host/lib/PeerDevice.ts) (the host's, node) | [`web/ipc/register.ts`](web/ipc/register.ts) (the tab's, browser) |
