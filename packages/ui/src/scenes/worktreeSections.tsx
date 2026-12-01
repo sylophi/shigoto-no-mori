@@ -655,7 +655,9 @@ export function WorktreeSectionsScene() {
               onClose={noop}
             />
           </ModalBox>
-          <OpenLocalhostButtonView port={5173} />
+          <div>
+            <OpenLocalhostButtonView port={5173} />
+          </div>
         </ScenePart>
         <ScenePart label="A flow's frame">
           <DialogHeader

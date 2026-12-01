@@ -36,7 +36,6 @@ import {
   ScriptItemView,
   TerminalItemView,
 } from "@shigomori/ui/views/live/LiveItemsView.tsx";
-import { useOutside } from "@shigomori/ui/outside.tsx";
 
 // A device inline, by its id.
 function DeviceName({ deviceId }: { deviceId: string }) {
@@ -206,19 +205,12 @@ export function ForwardItem({
   worktree: Worktree | undefined;
 }) {
   const [open, setOpen] = useState(false);
-  const { openUrl } = useOutside();
   const stop = usePortForwardStop();
   return (
     <ForwardItemView
       localPort={forward.localPort}
       remotePort={forward.remotePort}
       connCount={forward.connCount}
-      onOpen={() =>
-        openUrl(
-          `http://localhost:${forward.localPort}`,
-          "Couldn't open the port",
-        )
-      }
       onChangePort={worktree ? () => setOpen(true) : null}
       stopping={stop.isPending}
       onStop={() => stop.mutate(forward.forwardId)}
