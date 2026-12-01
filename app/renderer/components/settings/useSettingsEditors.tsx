@@ -91,8 +91,8 @@ export function useSettingsEditorRegistry() {
   return { registry, summary, saveAll, discardAll };
 }
 
-// No dependency array on purpose: the registry wants the latest closures, and its
-// summary comparison keeps that from re-rendering anything.
+// No dependency array on purpose: the registry wants the latest closures, and
+// its summary comparison keeps that from re-rendering anything.
 export function useRegisterSettingsEditor(
   id: string,
   editor: SettingsEditor,
