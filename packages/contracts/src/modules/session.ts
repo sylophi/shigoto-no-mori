@@ -71,8 +71,6 @@ export type BusyOperations = typeof BusyOperationsSchema.Type;
 export const sessionContract = defineContract(
   "session",
   { scope: "host", remote: false },
-  // Whether the service has let this device go, so nothing is owed.
-  invoke("signOut", VoidSchema, Schema.Boolean),
   invoke("windowFocused", Schema.Boolean, VoidSchema),
   // The hub socket and the peer links check in at once.
   invoke("wake", VoidSchema, VoidSchema),

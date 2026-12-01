@@ -9,7 +9,6 @@ import * as Agents from "@shigomori/engine/Agents";
 import { dirname } from "@shigomori/engine/canonicalPath";
 import * as HostFacts from "@host/lib/HostFacts";
 import * as HostRpc from "@host/socket/hostRpc";
-import { deviceCalls } from "./account";
 import * as Shell from "@host/lib/Shell";
 import * as WtFolder from "@shigomori/engine/WtFolder";
 import { asCall, changing } from "@host/lib/Engine";
@@ -21,7 +20,6 @@ export const sessionHandlers = (options: {
   readonly quit: (hurried: boolean) => void;
 }) =>
   HostRpc.handlers(sessionContract, {
-    signOut: () => onRoot(deviceCalls.signOut),
     windowFocused: (focused) =>
       Effect.sync(
         () =>

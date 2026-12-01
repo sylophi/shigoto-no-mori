@@ -24,6 +24,7 @@ import type * as DeviceId from "@host/lib/config/DeviceId";
 import type * as DataDirHolders from "@host/lib/DataDirHolders";
 import type * as HostAccount from "@host/lib/HostAccount";
 import type * as HostFacts from "@host/lib/HostFacts";
+import type * as PeerDevice from "@host/lib/PeerDevice";
 import type * as Shell from "@host/lib/Shell";
 import type * as PeerReach from "@host/ipc/PeerReach";
 import type * as MirrorEngine from "@host/mirror/MirrorEngine";
@@ -55,6 +56,7 @@ export type HostServices =
   | BackgroundFetch.BackgroundFetch
   | HostAccount.HostAccount
   | HostFacts.HostFacts
+  | PeerDevice.PeerDevice
   | Shell.Shell
   | DeviceId.DeviceId
   | PeerReach.PeerReach

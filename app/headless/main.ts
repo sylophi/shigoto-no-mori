@@ -8,7 +8,7 @@ import { log } from "@shared/log";
 import { finishPendingNuke } from "@shared/nuke";
 import { applyUserShellEnv } from "@shared/shellEnv";
 import { takeUpdateEndpointOverrides } from "@shared/updater/endpoints";
-import { followAccountDevices, login, signOutForNuke } from "./account";
+import { followAccountDevices, login } from "./account";
 import { headlessFacts } from "./facts";
 import { finishNuke, nuking, runNuke } from "./nuke";
 import { followSharedSettings } from "./sharedSettings";
@@ -58,7 +58,7 @@ async function main(): Promise<void> {
     ready: async ({ port, deviceId }) => {
       log.info(`[host] up on 127.0.0.1:${port} as device ${deviceId}`);
       followAccountDevices();
-      if (nuking) await runNuke(facts, signOutForNuke);
+      if (nuking) await runNuke(facts);
     },
     failed: async () => process.exit(CANT_START_EXIT),
   });

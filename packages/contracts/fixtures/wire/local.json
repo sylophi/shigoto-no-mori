@@ -330,9 +330,6 @@
       "hurried": false
     }
   },
-  "session:signOut": {
-    "success": true
-  },
   "session:updaterState": {
     "payload": {
       "kind": "unsupported"
@@ -499,16 +496,7 @@
       "route": "["
     }
   },
-  "window:nuke": {
-    "success": {
-      "left": [
-        {
-          "what": "0",
-          "why": ""
-        }
-      ]
-    }
-  },
+  "window:nuke": {},
   "window:open": {
     "payload": {
       "route": "/"

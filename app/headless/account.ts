@@ -25,7 +25,6 @@ import {
   accountIdOf,
   startCodeSignIn,
 } from "@shared/account/handlers";
-import { nukeSignOut } from "@shared/account/hostShell";
 
 const call = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: callFailureOf });
@@ -57,8 +56,6 @@ export function followAccountDevices(): void {
   void listDevices();
   setInterval(() => void listDevices(), LIST_DEVICES_EVERY_MS).unref();
 }
-
-export const signOutForNuke = () => nukeSignOut(deviceCalls);
 
 export const login = HostRpc.handlers(loginContract, {
   status: () =>

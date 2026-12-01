@@ -33,19 +33,18 @@ export function DangerZone() {
       setProgress(null);
       try {
         const host = await api.run(api.runtime.nuke());
-        const shell = await api.run(api.window.nuke());
+        await api.run(api.window.nuke());
         // A blanket invalidateQueries() would refetch everything and raise a
         // burst of "Unknown project/worktree" toasts, so cancel and drop the
         // cache instead.
         await queryClient.cancelQueries();
         queryClient.clear();
         setOpenProject(null);
-        const all = [...host.left, ...shell.left];
-        if (all.length === 0) {
+        if (host.left.length === 0) {
           void api.run(api.window.relaunch());
           return;
         }
-        setLeft(all);
+        setLeft(host.left);
       } catch (err) {
         notifyError("Couldn't nuke Shigoto no Mori's data", err);
       }

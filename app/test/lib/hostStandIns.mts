@@ -9,6 +9,8 @@ import * as AccountPeers from "../../host/lib/control/AccountPeers.ts";
 import * as DeviceId from "../../host/lib/config/DeviceId.ts";
 import { DataDirHolders } from "../../host/lib/DataDirHolders.ts";
 import * as HostFacts from "../../host/lib/HostFacts.ts";
+import * as PeerDevice from "../../host/lib/PeerDevice.ts";
+import { unconfiguredDevice } from "../../shared/hub/inertDevice.ts";
 import * as Registry from "@shigomori/engine/Registry";
 import * as Shell from "../../host/lib/Shell.ts";
 import * as PeerReach from "../../host/ipc/PeerReach.ts";
@@ -143,6 +145,7 @@ const standIns = Layer.mergeAll(
     }),
   ),
   Layer.succeed(DataDirHolders, DataDirHolders.of({ release: Effect.void })),
+  Layer.succeed(PeerDevice.PeerDevice, unconfiguredDevice),
 );
 
 export const layer = PortForwards.layer.pipe(Layer.provideMerge(standIns));

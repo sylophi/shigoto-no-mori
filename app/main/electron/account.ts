@@ -11,7 +11,6 @@ import type { DeviceAccount } from "@shigomori/contracts/modules/session";
 import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
-import { host } from "../hostProcess";
 import { updateClientConfig } from "./clientConfig";
 import { accountIdOf } from "@shared/account/handlers";
 import { serviceConfigOf } from "@shared/account/hostShell";
@@ -60,12 +59,6 @@ export function accountSignedIn(): boolean {
 export function clerkPublishableKey(): string {
   return serviceConfig().publishableKey;
 }
-
-// The device is the host's, so the nuke asks it.
-export const signOutForNuke = async (): Promise<string | null> =>
-  (await Effect.runPromise(host().signOut()))
-    ? null
-    : "The account service couldn't be told this device signed out.";
 
 const idChanges = Effect.runSync(PubSub.unbounded<void>());
 export const accountIdChanges: Stream.Stream<void> =
