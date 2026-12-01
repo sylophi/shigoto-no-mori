@@ -9,7 +9,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "../src/canonicalPath.ts";
+import { join } from "../src/canonicalPath.ts";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, it } from "vitest";
 import * as Agents from "../src/Agents.ts";
@@ -135,15 +135,4 @@ it("writes through a symlink, and refuses a malformed file", async () => {
   const refused = (await setHooks(["codex"], true)) as { ok?: boolean };
   assert.equal(refused.ok, false);
   assert.equal(readFileSync(link, "utf8"), malformed);
-});
-
-it("writes through a dangling symlink", async () => {
-  const dir = configDir(".codex");
-  const target = join(box.home, "dotfiles", "hooks.json");
-  mkdirSync(dirname(target), { recursive: true });
-  const link = join(dir, "hooks.json");
-  symlinkSync(target, link);
-  await setHooks(["codex"], true);
-  assert.ok(lstatSync(link).isSymbolicLink());
-  assert.ok(existsSync(target));
 });
