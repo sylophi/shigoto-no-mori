@@ -5,8 +5,6 @@ import { useBranchHistory } from "@/hooks/git/useBranchCommits";
 import { useRouteWorktree } from "@/hooks/worktrees/useRouteWorktree";
 import { useBranchDiff } from "@/hooks/worktrees/useWorktreeDiff";
 import { BranchCombobox } from "@/components/shared/BranchCombobox";
-import { GitPageSidebar } from "@/components/worktreeDetail/git/GitPageSidebar";
-import { GitPageActions } from "@/components/worktreeDetail/git/GitPageActions";
 import { DiffPage } from "./DiffPage";
 import { BranchDiffSubtitleView } from "@shigomori/ui/views/diff/DiffTitlesView.tsx";
 import { INLINE_BRANCH_PICKER } from "@shigomori/ui/views/shared/BranchComboboxView.tsx";
@@ -55,15 +53,7 @@ export function BranchDiff() {
           className={INLINE_BRANCH_PICKER}
         />
       }
-      sidebarActions={<GitPageActions worktree={worktree} />}
-      renderSidebar={(files) => (
-        <GitPageSidebar
-          worktree={worktree}
-          tab="history"
-          selected="branch"
-          files={files}
-        />
-      )}
+      git={{ tab: "history", selected: "branch" }}
       emptyMessage="This branch changes nothing yet."
     />
   );

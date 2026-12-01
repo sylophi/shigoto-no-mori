@@ -15,6 +15,9 @@ import { useOpenInEditor } from "@/hooks/launchers/useLaunchers";
 import { useDiffSides } from "@/hooks/worktrees/useWorktreeFile";
 import { usePhoneLayout } from "@/hooks/ui/useViewport";
 import { SidebarTakeover } from "@/components/sidebar/SidebarTakeover";
+import { GitPageActions } from "@/components/worktreeDetail/git/GitPageActions";
+import { GitPageSidebar } from "@/components/worktreeDetail/git/GitPageSidebar";
+import type { GitTab } from "@shigomori/ui/views/worktreeDetail/git/GitPageSidebarView.tsx";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import type { DiffChangesControls } from "@shigomori/ui/views/diff/changesControls.ts";
 import {
@@ -93,8 +96,7 @@ export function DiffPage({
   changes,
   footer,
   details,
-  renderSidebar,
-  sidebarActions,
+  git,
   retryMedia,
 }: {
   diff: Pick<UseQueryResult<string>, "data" | "isLoading" | "error">;
@@ -108,8 +110,8 @@ export function DiffPage({
   changes?: DiffChangesControls;
   footer?: ReactNode;
   details?: ReactNode;
-  renderSidebar?: (index: ReactNode) => ReactNode;
-  sidebarActions?: ReactNode;
+  // The Git page's sidebar, around the file index.
+  git?: { tab: GitTab; selected?: string };
 }) {
   const { data: patch, isLoading, error } = diff;
   const backLabel = useWorktreeName(worktree);
@@ -179,7 +181,7 @@ export function DiffPage({
     className: "min-h-0 flex-1",
   };
   const sidebarWith = (index: ReactNode) =>
-    renderSidebar ? renderSidebar(index) : index;
+    git ? <GitPageSidebar worktree={worktree} {...git} files={index} /> : index;
 
   const selectFromSheet = (key: string) => {
     setFileSheetOpen(false);
@@ -225,7 +227,7 @@ export function DiffPage({
         takeover={
           <SidebarTakeover
             back={{ label: backLabel, onClick: onBack }}
-            actions={sidebarActions}
+            actions={git && <GitPageActions worktree={worktree} />}
           >
             {sidebarWith(
               showIndex && (

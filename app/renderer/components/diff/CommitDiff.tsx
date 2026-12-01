@@ -10,8 +10,6 @@ import { useCommitRewrites } from "@/hooks/worktrees/useCommitRewrites";
 import { NO_REWRITE } from "@shigomori/ui/lib/commitRewrite.ts";
 import type { CommitSummary, Worktree } from "@shigomori/contracts/schemas";
 import { CommitDetails } from "./CommitDetails";
-import { GitPageSidebar } from "@/components/worktreeDetail/git/GitPageSidebar";
-import { GitPageActions } from "@/components/worktreeDetail/git/GitPageActions";
 import { DiffPage } from "./DiffPage";
 import { CommitBylineView } from "@shigomori/ui/views/diff/DiffTitlesView.tsx";
 
@@ -61,15 +59,7 @@ export function CommitDiff() {
           />
         )
       }
-      sidebarActions={<GitPageActions worktree={worktree} />}
-      renderSidebar={(files) => (
-        <GitPageSidebar
-          worktree={worktree}
-          tab="history"
-          selected={`commit:${hash}`}
-          files={files}
-        />
-      )}
+      git={{ tab: "history", selected: `commit:${hash}` }}
       emptyMessage="This commit changes no files."
     />
   );
