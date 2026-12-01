@@ -801,6 +801,36 @@ it("one-shot transfer: a file the receiving side couldn't write keeps the files 
   );
 });
 
+const carryPulled = (
+  ignoreMode: "everything" | "custom" = "everything",
+  ignores: string[] = [],
+) =>
+  runHost(
+    carryIgnoredOnce(
+      {
+        localRoot: dialerRoot,
+        localWorktreeId: dialerWorktreeId,
+        sourceDeviceId: LISTENER,
+        sourceProjectId: listenerProjectId,
+        sourceWorktreeId: listenerWorktreeId,
+        remoteRoot: listenerWorktree,
+        name: "feature",
+        ignoreMode,
+        ignores,
+        ignoredPaths: PeerReach.peerSyncFor(LISTENER).allIgnoredPaths({
+          projectId: listenerProjectId,
+          worktreeId: listenerWorktreeId,
+        }),
+        ignoredRepos: PeerReach.peerSyncFor(LISTENER).ignoredRepos({
+          projectId: listenerProjectId,
+          worktreeId: listenerWorktreeId,
+        }),
+        direction: "pull",
+      },
+      () => {},
+    ),
+  );
+
 it("a move's files step carries only the source's ignored files: a tracked file a Windows checkout writes with CRLF is no conflict, and ignored paths past the cap keep the files from counting as crossed", async () => {
   // Of 300 ignored logs, what the engine's cap on patterns leaves out stays
   // on the source, and the outcome says so, so a teardown keeps it.
@@ -826,31 +856,7 @@ it("a move's files step carries only the source's ignored files: a tracked file 
   try {
     assert.equal(read(join(listenerWorktree, "readme.txt")), "base\r\n");
     assert.equal(read(join(dialerRoot, "readme.txt")), "base\n");
-    const files = await runHost(
-      carryIgnoredOnce(
-        {
-          localRoot: dialerRoot,
-          localWorktreeId: dialerWorktreeId,
-          sourceDeviceId: LISTENER,
-          sourceProjectId: listenerProjectId,
-          sourceWorktreeId: listenerWorktreeId,
-          remoteRoot: listenerWorktree,
-          name: "feature",
-          ignoreMode: "everything",
-          ignores: [],
-          ignoredPaths: PeerReach.peerSyncFor(LISTENER).allIgnoredPaths({
-            projectId: listenerProjectId,
-            worktreeId: listenerWorktreeId,
-          }),
-          ignoredRepos: PeerReach.peerSyncFor(LISTENER).ignoredRepos({
-            projectId: listenerProjectId,
-            worktreeId: listenerWorktreeId,
-          }),
-          direction: "pull",
-        },
-        () => {},
-      ),
-    );
+    const files = await carryPulled();
     assert.deepEqual(files, {
       crossed: false,
       conflicts: 0,
@@ -902,34 +908,8 @@ it("a move's files step that carries a repository nested in an ignored folder do
     "-qm",
     "only here",
   ]);
-  const carry = (ignoreMode: "everything" | "custom", ignores: string[]) =>
-    runHost(
-      carryIgnoredOnce(
-        {
-          localRoot: dialerRoot,
-          localWorktreeId: dialerWorktreeId,
-          sourceDeviceId: LISTENER,
-          sourceProjectId: listenerProjectId,
-          sourceWorktreeId: listenerWorktreeId,
-          remoteRoot: listenerWorktree,
-          name: "feature",
-          ignoreMode,
-          ignores,
-          ignoredPaths: PeerReach.peerSyncFor(LISTENER).allIgnoredPaths({
-            projectId: listenerProjectId,
-            worktreeId: listenerWorktreeId,
-          }),
-          ignoredRepos: PeerReach.peerSyncFor(LISTENER).ignoredRepos({
-            projectId: listenerProjectId,
-            worktreeId: listenerWorktreeId,
-          }),
-          direction: "pull",
-        },
-        () => {},
-      ),
-    );
   try {
-    assert.deepEqual(await carry("everything", []), {
+    assert.deepEqual(await carryPulled(), {
       crossed: false,
       conflicts: 0,
       error: "the git history of vendor/tool isn't copied",
@@ -940,7 +920,7 @@ it("a move's files step that carries a repository nested in an ignored folder do
     rmSync(join(dialerRoot, "build.log"), { force: true });
 
     writeFileSync(join(listenerWorktree, "vendor", "other.txt"), "other\n");
-    assert.deepEqual(await carry("custom", ["/vendor/tool"]), {
+    assert.deepEqual(await carryPulled("custom", ["/vendor/tool"]), {
       crossed: true,
       conflicts: 0,
     });
@@ -976,31 +956,7 @@ it("a move's files step that finds an ignored file already on the copy with othe
   }
   writeFileSync(join(listenerWorktree, "build.log"), "log\n");
   try {
-    const files = await runHost(
-      carryIgnoredOnce(
-        {
-          localRoot: dialerRoot,
-          localWorktreeId: dialerWorktreeId,
-          sourceDeviceId: LISTENER,
-          sourceProjectId: listenerProjectId,
-          sourceWorktreeId: listenerWorktreeId,
-          remoteRoot: listenerWorktree,
-          name: "feature",
-          ignoreMode: "everything",
-          ignores: [],
-          ignoredPaths: PeerReach.peerSyncFor(LISTENER).allIgnoredPaths({
-            projectId: listenerProjectId,
-            worktreeId: listenerWorktreeId,
-          }),
-          ignoredRepos: PeerReach.peerSyncFor(LISTENER).ignoredRepos({
-            projectId: listenerProjectId,
-            worktreeId: listenerWorktreeId,
-          }),
-          direction: "pull",
-        },
-        () => {},
-      ),
-    );
+    const files = await carryPulled();
     assert.deepEqual(files, {
       crossed: false,
       conflicts: 1,
