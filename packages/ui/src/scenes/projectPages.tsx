@@ -1,7 +1,10 @@
 import { FramedList } from "../primitives/framed-list.tsx";
 import { EditorFooterView } from "../views/shared/EditorFooterView.tsx";
 import { BranchComboboxView } from "../views/shared/BranchComboboxView.tsx";
-import { DeviceTabBarView } from "../views/shared/DeviceTabBarView.tsx";
+import {
+  DeviceTabBarView,
+  StaleDeviceNoteView,
+} from "../views/shared/DeviceTabBarView.tsx";
 import { ProjectIconView } from "../views/shared/ProjectIconView.tsx";
 import { WorktreeKindIconView } from "../views/shared/WorktreeKindIconView.tsx";
 import { ModalBox } from "../primitives/modal-shell.tsx";
@@ -99,90 +102,97 @@ export function ConfigureScene() {
     title: "Configure",
     allDevicesTab: true,
     body: (
-      <ConfigureFormView
-        form={{
-          defaultBranch: "main",
-          setup: "pnpm install",
-          teardown: "",
-          launchers: [
-            { id: "storybook", label: "Storybook", command: "pnpm storybook" },
-          ],
-          carryOver: [
-            { path: ".env.local", mode: "copy" },
-            { path: "node_modules", mode: "symlink" },
-          ],
-          useWorktreeInclude: true,
-          showPrimaryInInbox: false,
-        }}
-        setForm={noop}
-        projectPath={SM.path}
-        home={HOME}
-        remote={false}
-        deviceLabel={deviceById(LOCAL_DEVICE_ID).label}
-        onReveal={noop}
-        onOpenLaunchTools={noop}
-        branchPicker={
-          <BranchComboboxView
-            id="default-branch"
-            branches={BRANCHES}
-            fetching={false}
-            onOpen={noop}
-            value="main"
-            onChange={noop}
-            placeholder="main"
-          />
-        }
-        location={
-          <WorktreeLocationFieldView
-            label={LAYOUT_OPTIONS[0]?.label}
-            description={LAYOUT_OPTIONS[0]?.description}
-            shownPath={null}
-            home={HOME}
-            blocked={false}
-            onChange={noop}
-          />
-        }
-        carryOver={
-          <CarryOverSectionView
-            entries={[
+      <>
+        <StaleDeviceNoteView note="Mini is offline, and its copy of this project loads when it reconnects." />
+        <ConfigureFormView
+          form={{
+            defaultBranch: "main",
+            setup: "pnpm install",
+            teardown: "",
+            launchers: [
+              {
+                id: "storybook",
+                label: "Storybook",
+                command: "pnpm storybook",
+              },
+            ],
+            carryOver: [
               { path: ".env.local", mode: "copy" },
               { path: "node_modules", mode: "symlink" },
-            ]}
-            includePaths={[".claude/settings.local.json"]}
-            stats={{
-              ".env.local": {
-                isDirectory: false,
-                inPrimary: true,
-                worktrees: [],
-              },
-              node_modules: {
-                isDirectory: true,
-                inPrimary: false,
-                worktrees: ["happy-hummingbird", "quiet-quail"],
-              },
-            }}
-            isCovered={() => false}
-            includeFileExists
-            noMatches={false}
-            useWorktreeInclude
-            onToggleUseWorktreeInclude={noop}
-            onChangeMode={noop}
-            onRemove={noop}
-            onPickPath={noop}
-            picker={null}
-          />
-        }
-        saveError={null}
-        footer={
-          <EditorFooterView
-            isDirty
-            isPending={false}
-            isSuccess={false}
-            onDiscard={noop}
-            onSave={noop}
-          />
-        }
-      />
+            ],
+            useWorktreeInclude: true,
+            showPrimaryInInbox: false,
+          }}
+          setForm={noop}
+          projectPath={SM.path}
+          home={HOME}
+          remote={false}
+          deviceLabel={deviceById(LOCAL_DEVICE_ID).label}
+          onReveal={noop}
+          onOpenLaunchTools={noop}
+          branchPicker={
+            <BranchComboboxView
+              id="default-branch"
+              branches={BRANCHES}
+              fetching={false}
+              onOpen={noop}
+              value="main"
+              onChange={noop}
+              placeholder="main"
+            />
+          }
+          location={
+            <WorktreeLocationFieldView
+              label={LAYOUT_OPTIONS[0]?.label}
+              description={LAYOUT_OPTIONS[0]?.description}
+              shownPath={null}
+              home={HOME}
+              blocked={false}
+              onChange={noop}
+            />
+          }
+          carryOver={
+            <CarryOverSectionView
+              entries={[
+                { path: ".env.local", mode: "copy" },
+                { path: "node_modules", mode: "symlink" },
+              ]}
+              includePaths={[".claude/settings.local.json"]}
+              stats={{
+                ".env.local": {
+                  isDirectory: false,
+                  inPrimary: true,
+                  worktrees: [],
+                },
+                node_modules: {
+                  isDirectory: true,
+                  inPrimary: false,
+                  worktrees: ["happy-hummingbird", "quiet-quail"],
+                },
+              }}
+              isCovered={() => false}
+              includeFileExists
+              noMatches={false}
+              useWorktreeInclude
+              onToggleUseWorktreeInclude={noop}
+              onChangeMode={noop}
+              onRemove={noop}
+              onPickPath={noop}
+              picker={null}
+            />
+          }
+          saveError={null}
+          footer={
+            <EditorFooterView
+              isDirty
+              isPending={false}
+              isSuccess={false}
+              onDiscard={noop}
+              onSave={noop}
+            />
+          }
+        />
+      </>
     ),
   });
 }

@@ -48,15 +48,15 @@ export function MirrorBadgeView({
 }
 
 export function DeviceBadgeClusterView({
-  devices,
+  members,
 }: {
-  devices: readonly SidebarDeviceBadge[];
+  members: readonly { device: SidebarDeviceBadge }[];
 }) {
-  if (devices.length === 0) return null;
+  if (members.length === 0) return null;
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
-      {devices.map((badge) => (
-        <DeviceBadgeView key={badge.deviceId} badge={badge} />
+      {members.map(({ device }) => (
+        <DeviceBadgeView key={device.deviceId} badge={device} />
       ))}
     </span>
   );

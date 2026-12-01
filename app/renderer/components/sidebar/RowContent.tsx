@@ -31,28 +31,18 @@ export function RowContent({
   isHovered,
 }: RowContentProps) {
   switch (row.kind) {
-    case "project":
+    case "project": {
+      const { key: _, ...fields } = row;
       return (
         <ProjectRow
-          project={row.project}
-          local={row.local}
-          groupId={row.groupId}
-          groupKey={row.groupKey}
-          pinned={row.pinned}
-          folder={row.folder}
-          folders={row.folders}
-          section={row.section}
-          expanded={row.expanded}
-          folded={row.folded}
+          {...fields}
           current={row.groupKey === currentGroupKey}
-          branches={row.branches}
-          devices={row.devices}
-          members={row.members}
           onToggle={() => onToggle(row.groupKey)}
           arrangeMode={arrangeMode}
           isHovered={isHovered}
         />
       );
+    }
     case "owner-header":
       return (
         <FoldHeaderView

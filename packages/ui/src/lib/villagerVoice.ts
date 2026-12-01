@@ -3,6 +3,7 @@ import type {
   VillagerProfiles,
   Worktree,
 } from "@shigomori/contracts/schemas";
+import { listed } from "@shigomori/contracts/words";
 import { type VillagerRarity, villagerRarity } from "./villagers/rarity.ts";
 
 export interface Speaker {
@@ -176,12 +177,9 @@ export const MOVE_TOAST_MS: Record<VillagerRarity, number> = {
 };
 
 function names(list: readonly string[]): string {
-  const [first, second, third, fourth] = list;
-  if (first === undefined) return "";
-  if (second === undefined) return first;
-  if (third === undefined) return `${first} and ${second}`;
-  if (fourth === undefined) return `${first}, ${second} and ${third}`;
-  return `${first}, ${second} and ${list.length - 2} others`;
+  return listed(
+    list.length > 3 ? [...list.slice(0, 2), `${list.length - 2} others`] : list,
+  );
 }
 
 function landedSummary(worktrees: readonly MoveSubject[]): string | null {

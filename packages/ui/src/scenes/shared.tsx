@@ -3,8 +3,6 @@ import { defaultBinding } from "../lib/keymap.ts";
 import type { ReactNode } from "react";
 import { DEVICE_ICONS } from "@shigomori/contracts/deviceIcon";
 import type { Worktree } from "@shigomori/contracts/schemas";
-import { BranchComboboxView } from "../views/shared/BranchComboboxView.tsx";
-import { CustomLauncherInputView } from "../views/shared/CustomLauncherInputView.tsx";
 import { DeviceChipView } from "../views/shared/DeviceChipView.tsx";
 import {
   DeviceGlyphView,
@@ -14,9 +12,7 @@ import {
 import {
   DeviceTabBarView,
   DeviceTabNoteView,
-  StaleDeviceNoteView,
 } from "../views/shared/DeviceTabBarView.tsx";
-import { EditorFooterView } from "../views/shared/EditorFooterView.tsx";
 import { FolderPickerView } from "../views/shared/FolderPickerView.tsx";
 import { BROWSE_VALUE_PREFIX } from "../views/shared/BrowseListPartsView.tsx";
 import { LauncherIconView } from "../views/shared/LauncherIconView.tsx";
@@ -25,11 +21,8 @@ import { PathPickerView } from "../views/shared/PathPickerView.tsx";
 import { PinnedMarkView } from "../views/shared/PinnedMarkView.tsx";
 import { ProjectDevicePageView } from "../views/shared/ProjectDevicePageView.tsx";
 import { ProjectIconView } from "../views/shared/ProjectIconView.tsx";
-import { ScriptEnvPopoverView } from "../views/shared/ScriptEnvPopoverView.tsx";
 import { ScriptStatusBadgeView } from "../views/shared/ScriptStatusBadgeView.tsx";
 import { TerrierPawView } from "../views/shared/TerrierPawView.tsx";
-import { ToggleRowView } from "../views/shared/ToggleRowView.tsx";
-import { VillagerIconView } from "../views/shared/VillagerIconView.tsx";
 import {
   VillagerFaceView,
   VillagerSaysView,
@@ -87,52 +80,6 @@ export function shigotoProjectPage({
       />
     </SceneWindowFrame>
   );
-}
-
-export function ProjectPageScene() {
-  return shigotoProjectPage({
-    title: "Configure",
-    allDevicesTab: true,
-    body: (
-      <>
-        <StaleDeviceNoteView note="Mini is offline, and its copy of this project loads when it reconnects." />
-        <div className="flex flex-col gap-6 p-6">
-          <section className="flex items-center justify-between gap-3">
-            <BranchComboboxView
-              branches={{ local: ["main", "v3"], remote: [] }}
-              fetching={false}
-              value="main"
-              onChange={noop}
-              className="max-w-64"
-            />
-            <ScriptEnvPopoverView />
-          </section>
-          <ToggleRowView
-            checked
-            onCheckedChange={noop}
-            label="Run setup on new worktrees"
-            description="The setup script runs in each worktree as it is created."
-          />
-          <CustomLauncherInputView
-            launcher={{
-              id: "lazygit",
-              label: "lazygit",
-              command: "lazygit",
-            }}
-            onChange={noop}
-            onRemove={noop}
-          />
-        </div>
-        <EditorFooterView
-          isDirty
-          isPending={false}
-          isSuccess={false}
-          onDiscard={noop}
-          onSave={noop}
-        />
-      </>
-    ),
-  });
 }
 
 export function PeerProjectPageScene() {
@@ -250,7 +197,6 @@ export function MarksScene() {
         ))}
       </Strip>
       <Strip label="Villagers">
-        <VillagerIconView src={FACE} size={24} />
         <VillagerFaceView face={FACE} className="size-7" />
         <span>
           <VillagerSaysView

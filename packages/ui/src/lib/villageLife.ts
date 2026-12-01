@@ -8,13 +8,9 @@ import type { VillagerDataStatus } from "@shigomori/contracts/schemas/villagers"
 
 type VillageConfig = Pick<ClientConfig, "villageLife">;
 
-export function villageLifeEnabled(config: VillageConfig): boolean {
-  return clientSetting(config, "villageLife");
-}
-
 export function villageLifeShows(
   config: VillageConfig,
   status: Pick<VillagerDataStatus, "kind"> | undefined,
 ): boolean {
-  return villageLifeEnabled(config) && status?.kind === "ready";
+  return clientSetting(config, "villageLife") && status?.kind === "ready";
 }

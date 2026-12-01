@@ -30,17 +30,7 @@ import {
 import { useLook } from "@/hooks/ui/useLook";
 import { useHasLocalHost } from "@/lib/localHost";
 import { holdThemeRotation } from "@/lib/themeRotation";
-import type {
-  ClientConfig,
-  GlobalConfig,
-  Theme,
-} from "@shigomori/contracts/schemas";
-import {
-  type DarkTheme,
-  darkTwin,
-  type LightTheme,
-  lightTwin,
-} from "@shigomori/ui/lib/themes.ts";
+import type { ClientConfig, GlobalConfig } from "@shigomori/contracts/schemas";
 import { AppearanceSection } from "./AppearanceSection";
 import { WorktreePrefixesSection } from "./WorktreePrefixesSection";
 import { LaunchToolsPanel } from "./LaunchToolsPanel";
@@ -73,7 +63,8 @@ import { offersUpdateAll, UpdateAllButton } from "./UpdateAllButton";
 import { VisitorsSection } from "@/components/visitors/VisitorsSection";
 import { useVillageLife } from "@/hooks/config/useVillageLife";
 import {
-  SettingsEditorRegistryProvider,
+  EditorRegistryContext,
+  useRegisterSettingsEditor,
   useSettingsEditorRegistry,
 } from "./useSettingsEditors";
 import { useDeviceSettingsForm } from "./useDeviceSettingsForm";
@@ -93,16 +84,16 @@ export function SettingsForm(props: {
 }) {
   const editors = useSettingsEditorRegistry();
   return (
-    <SettingsEditorRegistryProvider registry={editors.registry}>
+    <EditorRegistryContext value={editors.registry}>
       <SettingsPage {...props} editors={editors} />
-    </SettingsEditorRegistryProvider>
+    </EditorRegistryContext>
   );
 }
 
 function SettingsPage({
   initialConfig,
   initialClientConfig,
-  editors,
+  editors: { summary, saveAll, discardAll },
 }: {
   initialConfig: GlobalConfig;
   initialClientConfig: ClientConfig;
@@ -166,49 +157,14 @@ function SettingsPage({
     setOverride(null);
   };
 
-  const pickTheme = (theme: Theme) => {
-    setForm((prev) => ({ ...prev, theme }));
-    setOverride({ theme });
-  };
-
-  const setDoubutsu = (next: boolean) => {
-    setForm((prev) => ({ ...prev, doubutsu: next }));
-    setOverride({ doubutsu: next });
-  };
-
-  const pickPair = (lightTheme: LightTheme, darkTheme: DarkTheme) => {
-    setForm((prev) => ({ ...prev, lightTheme, darkTheme }));
-    setOverride({ light: lightTheme, dark: darkTheme });
-  };
-  const pickLightTheme = (lightTheme: LightTheme) => {
-    if (form.themeRotation) return pickPair(lightTheme, darkTwin(lightTheme));
-    setForm((prev) => ({ ...prev, lightTheme }));
-    setOverride({ light: lightTheme });
-  };
-  const pickDarkTheme = (darkTheme: DarkTheme) => {
-    if (form.themeRotation) return pickPair(lightTwin(darkTheme), darkTheme);
-    setForm((prev) => ({ ...prev, darkTheme }));
-    setOverride({ dark: darkTheme });
-  };
-  const setThemeRotation = (next: boolean) => {
-    setForm((prev) => ({ ...prev, themeRotation: next }));
-    if (next) pickPair(form.lightTheme, darkTwin(form.lightTheme));
-  };
-
-  const { summary: deviceForms, saveAll, discardAll } = editors;
-  const anyDirty = isDirty || deviceForms.isDirty;
-  const anyToSave = isDirty || deviceForms.canSave;
-  const anyPending = save.isPending || deviceForms.isPending;
-  const anySuccess = save.isSuccess || deviceForms.isSuccess;
-
-  const handleSaveAll = async () => {
-    if (isDirty) await handleSave();
-    await saveAll();
-  };
-  const handleDiscardAll = () => {
-    handleDiscard();
-    discardAll();
-  };
+  useRegisterSettingsEditor("client", {
+    isDirty,
+    canSave: isDirty,
+    isPending: save.isPending,
+    isSuccess: save.isSuccess,
+    save: handleSave,
+    discard: handleDiscard,
+  });
 
   const updates = useStagedUpdates();
   useStagedUpdateLanding(updates);
@@ -240,12 +196,9 @@ function SettingsPage({
       saveError={(save.error ?? deviceForm.saveError)?.message ?? null}
       footer={
         <EditorFooterView
-          isDirty={anyDirty}
-          isPending={anyPending}
-          isSuccess={anySuccess}
-          canSave={anyToSave}
-          onDiscard={handleDiscardAll}
-          onSave={() => void handleSaveAll()}
+          {...summary}
+          onDiscard={discardAll}
+          onSave={() => void saveAll()}
         />
       }
     >
@@ -253,32 +206,7 @@ function SettingsPage({
         id={settingsPanelId(APPEARANCE_TAB)}
         active={activeTab === APPEARANCE_TAB}
       >
-        <AppearanceSection
-          theme={form.theme}
-          onPick={pickTheme}
-          doubutsu={form.doubutsu}
-          onDoubutsuChange={setDoubutsu}
-          lightTheme={form.lightTheme}
-          onLightThemeChange={pickLightTheme}
-          darkTheme={form.darkTheme}
-          onDarkThemeChange={pickDarkTheme}
-          themeRotation={form.themeRotation}
-          onThemeRotationChange={setThemeRotation}
-          themeRotationEvery={form.themeRotationEvery}
-          onThemeRotationEveryChange={setField("themeRotationEvery")}
-          pauseAnimationsOnBattery={form.pauseAnimationsOnBattery}
-          onPauseAnimationsOnBatteryChange={setField(
-            "pauseAnimationsOnBattery",
-          )}
-          darkTerminals={form.darkTerminals}
-          onDarkTerminalsChange={setField("darkTerminals")}
-          terminalFontSize={form.terminalFontSize}
-          onTerminalFontSizeChange={setField("terminalFontSize")}
-          villageLife={form.villageLife}
-          onVillageLifeChange={setField("villageLife")}
-          villageNews={form.villageNews}
-          onVillageNewsChange={setField("villageNews")}
-        />
+        <AppearanceSection form={form} setForm={setForm} />
         <LayoutSectionView
           onReset={() => {
             resetLayout();

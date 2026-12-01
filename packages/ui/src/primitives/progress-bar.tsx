@@ -5,11 +5,15 @@ export function ProgressBar({
   caption,
   label,
   className,
+  track,
+  fill,
 }: {
   ratio: number;
-  caption: string;
+  caption?: string;
   label: string;
   className?: string;
+  track?: string;
+  fill?: string;
 }) {
   const percent = Math.round(ratio * 100);
   return (
@@ -20,14 +24,22 @@ export function ProgressBar({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+        className={cn(
+          "h-1.5 w-full overflow-hidden rounded-full bg-muted",
+          track,
+        )}
       >
         <div
-          className="h-full rounded-full bg-sky-500 transition-[width] duration-300 ease-out motion-reduce:transition-none"
+          className={cn(
+            "h-full rounded-full bg-sky-500 transition-[width] duration-300 ease-out motion-reduce:transition-none",
+            fill,
+          )}
           style={{ width: `${percent}%` }}
         />
       </div>
-      <span className="text-xs tabular-nums">{caption}</span>
+      {caption !== undefined && (
+        <span className="text-xs tabular-nums">{caption}</span>
+      )}
     </div>
   );
 }

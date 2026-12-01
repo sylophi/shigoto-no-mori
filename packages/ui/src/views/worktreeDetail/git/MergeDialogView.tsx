@@ -3,11 +3,10 @@ import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { Button } from "../../../primitives/button.tsx";
 import { DialogFrame } from "../../../primitives/dialog.tsx";
-import { InlineError } from "../../../primitives/inline-error.tsx";
 import { Input } from "../../../primitives/input.tsx";
 import { SegmentedControl } from "../../../primitives/segmented-control.tsx";
 import { SimpleTooltip } from "../../../primitives/tooltip.tsx";
-import { Warning } from "../../../primitives/warning.tsx";
+import { ErrorWarning, Warning } from "../../../primitives/warning.tsx";
 import { listed, pluralize } from "@shigomori/contracts/words";
 import type {
   IntegrateMethod,
@@ -116,13 +115,7 @@ export function MergeDialogView({
         {/* The error first: a failure can leave the very state that blocks
               another go (a squash whose commit a hook refused). */}
         {mergeError !== undefined ? (
-          <Warning>
-            <InlineError
-              multiline
-              title="Couldn't merge"
-              message={mergeError}
-            />
-          </Warning>
+          <ErrorWarning title="Couldn't merge" message={mergeError} />
         ) : (
           blocked !== null && <Warning>{blocked}</Warning>
         )}
@@ -145,15 +138,7 @@ function Outcome({
   error: Error | null;
 }) {
   if (ref !== "" && error) {
-    return (
-      <Warning>
-        <InlineError
-          multiline
-          title="Couldn't compare"
-          message={error.message}
-        />
-      </Warning>
-    );
+    return <ErrorWarning title="Couldn't compare" message={error.message} />;
   }
   let line: string;
   if (ref === "") line = "Pick the branch to bring in.";

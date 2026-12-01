@@ -27,7 +27,7 @@ const [loadProfiles] = Object.values(
 
 const villagers = Object.keys(villagerManifest.villagers).length;
 
-export const fakeHasVillagerData = meta !== undefined;
+const fakeHasVillagerData = meta !== undefined;
 
 const ABSENT: VillagerDataStatus = { kind: "absent", villagers };
 const READY: Extract<VillagerDataStatus, { kind: "ready" }> = {

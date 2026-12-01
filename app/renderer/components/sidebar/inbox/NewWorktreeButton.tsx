@@ -223,7 +223,8 @@ function TargetItem({
   const busy = creating === target.key;
   const badge = creator.isThisDevice
     ? undefined
-    : target.devices.find((device) => device.deviceId === creator.deviceId);
+    : target.members.find((m) => m.device.deviceId === creator.deviceId)
+        ?.device;
   const onSelect = () =>
     onPick(
       target.key,

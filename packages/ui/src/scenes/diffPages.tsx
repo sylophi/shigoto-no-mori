@@ -56,7 +56,7 @@ import { changeKey } from "@shigomori/contracts/schemas";
 import { createFakeChanges } from "../fixtures/changesFixtures.ts";
 import { COMMIT_AUTHOR, LOCAL_DEVICE_ID } from "../fixtures/fixtures.ts";
 import { fakeBlob } from "../fixtures/filesFixtures.ts";
-import { FAKE_DIFF } from "../fixtures/pullRequestFixtures.ts";
+import { COMMIT_PATCH } from "../fixtures/patches.ts";
 import { ScenePart, SceneWindowFrame } from "./frame.tsx";
 import { SceneSidebar } from "./sidebar.tsx";
 import { noop, projectNamed, worktreeNamed } from "./world.ts";
@@ -276,7 +276,7 @@ export function ChangesPageScene() {
 
 export function CommitPageScene() {
   const commit = HUM.recentCommits[0];
-  const files = filesOf(FAKE_DIFF);
+  const files = filesOf(COMMIT_PATCH);
   return diffPage({
     shown: files[0],
     sidebar: (

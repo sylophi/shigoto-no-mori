@@ -44,7 +44,6 @@ import { SettingsPanelView } from "../views/settings/SettingsPanelView.tsx";
 import {
   ACCOUNT_SECTION,
   APPEARANCE_TAB,
-  KEYBOARD_TAB,
   GENERAL_TAB,
   settingsPanelId,
   settingsSections,
@@ -285,20 +284,11 @@ export function SettingsAppearanceScene() {
         null,
         <>
           <AppearanceSectionView
-            theme={FORM.theme}
+            form={FORM}
+            setForm={setForm}
             onPick={noop}
-            doubutsu
             onDoubutsuChange={noop}
-            themeRotation={FORM.themeRotation}
             onThemeRotationChange={noop}
-            themeRotationEvery={FORM.themeRotationEvery}
-            onThemeRotationEveryChange={noop}
-            pauseAnimationsOnBattery
-            onPauseAnimationsOnBatteryChange={noop}
-            darkTerminals={false}
-            onDarkTerminalsChange={noop}
-            terminalFontSize={undefined}
-            onTerminalFontSizeChange={noop}
             defaultTerminalFontSize={12}
             battery
             lightPalette={
@@ -525,22 +515,6 @@ function keyboard(
       onReset={noop}
       onResetAll={noop}
     />
-  );
-}
-
-export function SettingsKeyboardScene() {
-  return (
-    <SceneWindowFrame
-      sidebar={settingsSidebar(KEYBOARD_TAB)}
-      pathname="/settings"
-    >
-      {page(
-        { eyebrow: "Settings", title: "Keyboard" },
-        KEYBOARD_TAB,
-        null,
-        keyboard(undefined, null, null),
-      )}
-    </SceneWindowFrame>
   );
 }
 

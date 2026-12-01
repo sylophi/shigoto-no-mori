@@ -169,7 +169,7 @@ export function ProjectTileView({
     dropping: boolean;
   };
 }) {
-  const { project, devices, branches, pinned } = row;
+  const { project, members, branches, pinned } = row;
   const descriptionId = useId();
   const lead = work?.lead;
   const worktrees =
@@ -232,7 +232,7 @@ export function ProjectTileView({
                 </span>
               </SimpleTooltip>
               {pinned && <PinnedMarkView />}
-              {showBadges && <DeviceBadgeClusterView devices={devices} />}
+              {showBadges && <DeviceBadgeClusterView members={members} />}
             </span>
             {/* Fixed two-line height keeps stats aligned across tiles regardless of description length. */}
             <SimpleTooltip whenTruncated tip={missing ? null : description}>

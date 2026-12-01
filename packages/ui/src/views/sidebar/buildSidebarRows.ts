@@ -94,7 +94,6 @@ export function buildSidebarRows({
         folder: null,
         folders: [],
         section: ALL_KEY,
-        devices: [],
         members: [],
       }));
     return {
@@ -549,7 +548,6 @@ function projectHeader(
       rowsDrawn || missing || unlisted !== null
         ? undefined
         : visible.filter((row) => !row.worktree.isPrimary).length,
-    devices: deviceBadgesOf(peers),
     members: membersOf(peers),
   };
 }
@@ -600,21 +598,8 @@ function membersOf(items: readonly ForestItem[]): RemoteProjectMember[] {
   const members = new Map<string, RemoteProjectMember>();
   for (const { device, project } of items) {
     if (!members.has(device.deviceId)) {
-      members.set(device.deviceId, {
-        deviceId: device.deviceId,
-        deviceLabel: device.label,
-        deviceIcon: device.icon,
-        project,
-      });
+      members.set(device.deviceId, { device, project });
     }
   }
   return [...members.values()];
-}
-
-function deviceBadgesOf(items: readonly ForestItem[]): SidebarDeviceBadge[] {
-  const badges = new Map<string, SidebarDeviceBadge>();
-  for (const { device } of items) {
-    if (!badges.has(device.deviceId)) badges.set(device.deviceId, device);
-  }
-  return [...badges.values()];
 }

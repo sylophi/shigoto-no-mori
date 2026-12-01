@@ -16,7 +16,7 @@ import { useWorktreePrefixes } from "@/hooks/sharedSettings/useWorktreePrefixes"
 import { useAllProjectWorktrees } from "@/hooks/worktrees/useWorktrees";
 import type { ForestItem } from "@shigomori/ui/lib/forest.ts";
 import { showPrimaryInInbox } from "@shigomori/ui/lib/showPrimaryInInbox.ts";
-import { sortProjects } from "@shigomori/ui/lib/sortProjects.ts";
+import { sortByProject } from "@shigomori/ui/lib/sortProjects.ts";
 import { projectGroupOrder } from "@shigomori/ui/views/sidebar/projectGroupOrder.ts";
 import { useDeviceBadges, useThisDevice } from "./deviceBadges";
 import { useDeviceFilter } from "./deviceFilter";
@@ -37,7 +37,7 @@ export function useForestSources({
   const folders = useProjectFolders();
   // Drag-reorder writes the stored order. That's safe because dragging needs
   // arrange mode, only reachable under the manual sort, where the orders match.
-  const orderedProjects = sortProjects(projects, sortMode);
+  const orderedProjects = sortByProject(projects, sortMode, (p) => p);
   const worktreeQueries = useAllProjectWorktrees(orderedProjects);
   const pullRequestQueries = useAllProjectPullRequests(orderedProjects);
   const configQueries = useAllProjectShigomoriConfigs(orderedProjects);

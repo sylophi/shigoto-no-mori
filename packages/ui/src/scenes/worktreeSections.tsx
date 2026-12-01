@@ -3,17 +3,6 @@ import { defaultBinding } from "../lib/keymap.ts";
 import { GitBranch } from "lucide-react";
 import { StaticMenu } from "../primitives/dropdown-menu.tsx";
 import { ModalBox } from "../primitives/modal-shell.tsx";
-import { TONE_PILL } from "../primitives/status-dot.tsx";
-import {
-  CardListView,
-  CardSkeletonView,
-  StepRailView,
-} from "../views/worktreeDetail/flow/FlowChromeView.tsx";
-import {
-  DialogBody,
-  DialogFooter,
-  DialogHeader,
-} from "../primitives/dialog.tsx";
 import {
   CommitMenuItemsView,
   CommitRowView,
@@ -650,27 +639,6 @@ export function WorktreeSectionsScene() {
           <div>
             <OpenLocalhostButtonView port={5173} />
           </div>
-        </ScenePart>
-        <ScenePart label="A flow's frame">
-          <DialogHeader
-            tint={TONE_PILL.sky}
-            icon={GitBranch}
-            title="Transplant"
-            onClose={noop}
-          >
-            <p>Move this worktree to another device.</p>
-          </DialogHeader>
-          <StepRailView
-            current={1}
-            steps={["Review", "Move", "Done"]}
-            label="Transplant"
-          />
-          <DialogBody>
-            <CardListView total={1}>
-              {[<CardSkeletonView key="s" rows={2} />]}
-            </CardListView>
-          </DialogBody>
-          <DialogFooter>{null}</DialogFooter>
         </ScenePart>
       </div>
     </div>

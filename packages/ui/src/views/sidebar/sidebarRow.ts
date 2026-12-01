@@ -2,7 +2,6 @@ import type {
   StackPosition,
   StackRail,
 } from "@shigomori/contracts/pullRequestStack";
-import type { DeviceIcon } from "@shigomori/contracts/deviceIcon";
 import type {
   Project,
   PullRequest,
@@ -29,9 +28,7 @@ export const GROUP_SHELVES = ["agentWorking", "shelved", "hidden"] as const;
 export type GroupShelf = (typeof GROUP_SHELVES)[number];
 
 export interface RemoteProjectMember {
-  deviceId: string;
-  deviceLabel: string;
-  deviceIcon: DeviceIcon;
+  device: SidebarDeviceBadge;
   project: Project;
 }
 
@@ -46,7 +43,6 @@ type SidebarRowKinds =
       expanded: boolean;
       folded?: boolean;
       branches?: number;
-      devices: readonly SidebarDeviceBadge[];
       members: readonly RemoteProjectMember[];
       pinned: boolean;
       pinnedEnd?: boolean;

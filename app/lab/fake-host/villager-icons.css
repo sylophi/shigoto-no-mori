@@ -1,4 +1,0 @@
-/* app.css only scans renderer/ and web/ for utilities, so the contact
-   sheet's own would drop out. */
-@import "../../renderer/app.css";
-@source "./villagerSheet.tsx";
