@@ -25,7 +25,7 @@ import {
   CONFIRM_DESTRUCTIVE_MS,
   useConfirmTwice,
 } from "@/hooks/ui/useConfirmTwice";
-import { useDeleteBlockedReason } from "@/hooks/worktrees/useDeleteAndNavigate";
+import { useDeleteBlockedReason } from "@/hooks/worktrees/useWorktreeDelete";
 import {
   useDeleteWorktree,
   useIsDeletingWorktree,

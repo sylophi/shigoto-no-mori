@@ -9,7 +9,7 @@ import {
   useScriptRuns,
   useScriptRunState,
 } from "@/hooks/scripts/useScriptRuns";
-import { useDeleteAndNavigate } from "@/hooks/worktrees/useDeleteAndNavigate";
+import { useWorktreeDelete } from "@/hooks/worktrees/useWorktreeDelete";
 import { useIsDeletingWorktree } from "@/hooks/worktrees/useWorktreeMutations";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import { scriptKey, type ScriptSlot } from "@/store/scriptSlot";
@@ -17,10 +17,7 @@ import { scriptKey, type ScriptSlot } from "@/store/scriptSlot";
 const live = (state: ScriptRunState) =>
   state.status === "running" || state.status === "starting";
 
-export function useWorktreeDeletionFooter(
-  worktree: Worktree,
-  siblings: readonly Worktree[],
-): {
+export function useWorktreeDeletionFooter(worktree: Worktree): {
   state: WorktreeFooterState;
   actions: WorktreeFooterActions;
   limboLabel: string | null;
@@ -34,7 +31,7 @@ export function useWorktreeDeletionFooter(
     retryCleanup,
     skipCleanup,
     dismiss,
-  } = useDeleteAndNavigate(worktree, siblings);
+  } = useWorktreeDelete(worktree);
   const { armed: confirmDelete, trigger: confirmDeleteTrigger } =
     useConfirmTwice(CONFIRM_QUICK_MS);
 

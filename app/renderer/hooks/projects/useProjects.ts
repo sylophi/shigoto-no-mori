@@ -30,8 +30,10 @@ import {
 } from "@/lib/runtime/atoms";
 import {
   type LiveViewState,
+  useRegistry,
   useView,
   useViewErrorToast,
+  whenViewShows,
 } from "@/lib/runtime/viewHooks";
 import { useApi } from "@/lib/runtime/pageApi";
 
@@ -67,27 +69,41 @@ export function useProjects(): LiveViewState<readonly Project[]> {
   return state;
 }
 
+// Callers navigate immediately after add/clone/create, and routes show "not
+// found" until the streamed list includes the project.
+function useWhenListed() {
+  const registry = useRegistry();
+  const { deviceId } = useHostScope();
+  return (project: Project) =>
+    whenViewShows(registry, projectsAtom(deviceId), (list) =>
+      list.some((p) => p.id === project.id),
+    ).then(() => project);
+}
+
 export function useAddProject() {
   const { api } = useHostScope();
+  const whenListed = useWhenListed();
   return useMutation<Project, Error, AddProjectPayload>({
-    mutationFn: (input) => api.run(api.projects.add(input)),
+    mutationFn: (input) => api.run(api.projects.add(input)).then(whenListed),
     meta: { errorTitle: "Couldn't add project" },
   });
 }
 
 export function useCloneProject() {
   const { api } = useHostScope();
+  const whenListed = useWhenListed();
   return useAbortableMutation<Project, CloneProjectPayload>({
     mutationFn: (input, signal) =>
-      api.run(api.projects.clone(input), { signal }),
+      api.run(api.projects.clone(input), { signal }).then(whenListed),
     meta: { errorTitle: "Couldn't clone the repository" },
   });
 }
 
 export function useCreateProject() {
   const { api } = useHostScope();
+  const whenListed = useWhenListed();
   return useMutation<Project, Error, CreateProjectPayload>({
-    mutationFn: (input) => api.run(api.projects.create(input)),
+    mutationFn: (input) => api.run(api.projects.create(input)).then(whenListed),
     meta: { errorTitle: "Couldn't create the repository" },
   });
 }

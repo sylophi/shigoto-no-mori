@@ -225,8 +225,8 @@ export function optimisticView<A, E>(
   );
 }
 
-// Shows the edit until the call it anticipates answers. The host's own value
-// is in the view by then (EFFECT.md, section 10), so the end only uncovers it.
+// Shows the edit over the view until `end`, which uncovers the view again
+// (EFFECT.md, section 10).
 export function overlay<A, E>(
   registry: AtomRegistry.AtomRegistry,
   shown: ReturnType<typeof optimisticView<A, E>>,

@@ -42,16 +42,11 @@ import { DescriptionSection } from "./DescriptionSection";
 interface InnerProps {
   worktree: Worktree;
   project: Project;
-  siblings: readonly Worktree[];
 }
 
 // Split out so per-worktree hooks only subscribe once worktree and project
 // resolve.
-export function WorktreeDetailInner({
-  worktree,
-  project,
-  siblings,
-}: InnerProps) {
+export function WorktreeDetailInner({ worktree, project }: InnerProps) {
   const { toProjectPage } = useProjectNav();
   const [transferDialog, setTransferDialog] = useState<TransferDialog>(null);
   const [mirrorAsked, setMirrorAsked] = useState(false);
@@ -78,7 +73,7 @@ export function WorktreeDetailInner({
     state: footerState,
     actions: footerActions,
     limboLabel,
-  } = useWorktreeDeletionFooter(worktree, siblings);
+  } = useWorktreeDeletionFooter(worktree);
   const home = runtime?.homedir ?? null;
   const inLimbo = limboLabel !== null;
 

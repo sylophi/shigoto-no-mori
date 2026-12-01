@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { CONFIRM_QUICK_MS, useConfirmTwice } from "@/hooks/ui/useConfirmTwice";
 import { useStackCleanup } from "@/hooks/pullRequests/useStackCleanup";
-import { useDeleteAndNavigate } from "@/hooks/worktrees/useDeleteAndNavigate";
+import { useWorktreeDelete } from "@/hooks/worktrees/useWorktreeDelete";
 import { useDeleteStackWorktrees } from "@/hooks/worktrees/useWorktreeMutations";
-import { useWorktrees } from "@/hooks/worktrees/useWorktrees";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
 import { notifyError } from "@/lib/toast";
@@ -27,9 +26,8 @@ export function ClosedPullRequestBox({
   stack: PullRequestStack | null;
 }) {
   const { deviceId } = useHostScope();
-  const { data: siblings = [] } = useWorktrees(worktree.projectId);
-  const { deleteMutation, runDelete, navigateAway, deleteBlockedReason } =
-    useDeleteAndNavigate(worktree, siblings);
+  const { deleteMutation, runDelete, deleteBlockedReason } =
+    useWorktreeDelete(worktree);
   const stackMutation = useDeleteStackWorktrees();
   const [stackError, setStackError] = useState<StackError | null>(null);
   const {
@@ -45,37 +43,32 @@ export function ClosedPullRequestBox({
 
   // A failure shows here while the page is still this worktree's, and as a
   // toast once the removal took it. A closed top over landed layers stays.
-  const runStack = (opts: StackRunOptions = {}) => {
+  // Awaited, not a callback of the call: the removal takes this page before
+  // it answers, and a call's own callbacks end with its component.
+  const runStack = async (opts: StackRunOptions = {}) => {
     if (!cleanup) return;
     setStackError(null);
     const own = cleanup.ready.find((device) => device.deviceId === deviceId);
-    stackMutation.mutate(
-      {
-        devices: cleanup.ready,
-        worktreeIds: own?.worktrees.map((w) => w.id) ?? [],
-        ...opts,
-      },
-      {
-        onSuccess: ({ removed, failures }) => {
-          const gone = removed.get(deviceId) ?? [];
-          const message = failures
-            .map((failure) => `${failure.label}: ${failure.message}`)
-            .join("\n");
-          if (gone.includes(worktree.id)) {
-            if (message) notifyError(STACK_ERROR_TITLE, message);
-            navigateAway([...removed.values()].flat());
-          } else if (failures.length > 0) {
-            const kinds = new Set(failures.map((failure) => failure.kind));
-            const kind = kinds.has("cleanup")
-              ? "cleanup"
-              : kinds.has("error")
-                ? "error"
-                : "refused";
-            setStackError({ message, kind });
-          }
-        },
-      },
-    );
+    const { removed, failures } = await stackMutation.mutateAsync({
+      devices: cleanup.ready,
+      worktreeIds: own?.worktrees.map((w) => w.id) ?? [],
+      ...opts,
+    });
+    const gone = removed.get(deviceId) ?? [];
+    const message = failures
+      .map((failure) => `${failure.label}: ${failure.message}`)
+      .join("\n");
+    if (gone.includes(worktree.id)) {
+      if (message) notifyError(STACK_ERROR_TITLE, message);
+    } else if (failures.length > 0) {
+      const kinds = new Set(failures.map((failure) => failure.kind));
+      const kind = kinds.has("cleanup")
+        ? "cleanup"
+        : kinds.has("error")
+          ? "error"
+          : "refused";
+      setStackError({ message, kind });
+    }
   };
 
   return (
