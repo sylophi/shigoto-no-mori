@@ -4,10 +4,7 @@ import { CSS, useCombinedRefs } from "@dnd-kit/utilities";
 import type { Project } from "@shigomori/contracts/schemas";
 import { ProjectIcon } from "@/components/shared/ProjectIcon";
 import { useSidebarMarks } from "@/hooks/config/useSidebarMarks";
-import {
-  DeviceBadgeClusterView,
-  type SidebarDeviceBadge,
-} from "@shigomori/ui/views/sidebar/DeviceBadgeView.tsx";
+import { DeviceBadgeClusterView } from "@shigomori/ui/views/sidebar/DeviceBadgeView.tsx";
 import { useLocateProject } from "./LocateProjectPicker";
 import { useFolderDrag } from "./ProjectFolder";
 import { ProjectGroupActions, useProjectGroup } from "./ProjectGroupActions";
@@ -28,7 +25,6 @@ interface ProjectRowProps {
   folded: boolean | undefined;
   current: boolean;
   branches: number | undefined;
-  devices: readonly SidebarDeviceBadge[];
   members: readonly RemoteProjectMember[];
   onToggle: () => void;
   arrangeMode: boolean;
@@ -48,7 +44,6 @@ export function ProjectRow({
   folded,
   current,
   branches,
-  devices,
   members,
   onToggle,
   arrangeMode,
@@ -117,7 +112,7 @@ export function ProjectRow({
           project={project}
           icon={<ProjectIcon {...icon} name={project.name} />}
           badges={
-            marks.projectDevices && <DeviceBadgeClusterView devices={devices} />
+            marks.projectDevices && <DeviceBadgeClusterView members={members} />
           }
           terrier={marks.terrier && terrierInGroup}
           pinned={pinned}

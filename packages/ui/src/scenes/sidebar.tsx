@@ -254,7 +254,7 @@ function SceneRow({
             <ProjectHeaderView
               project={row.project}
               icon={<ProjectIconView src={null} name={row.project.name} />}
-              badges={<DeviceBadgeClusterView devices={row.devices} />}
+              badges={<DeviceBadgeClusterView members={row.members} />}
               terrier={false}
               pinned={row.pinned}
               expanded={row.expanded}

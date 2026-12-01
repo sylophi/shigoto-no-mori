@@ -46,7 +46,6 @@ export function RowContent({
           folded={row.folded}
           current={row.groupKey === currentGroupKey}
           branches={row.branches}
-          devices={row.devices}
           members={row.members}
           onToggle={() => onToggle(row.groupKey)}
           arrangeMode={arrangeMode}
