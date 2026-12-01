@@ -17,11 +17,8 @@ import { host, hostDeviceId } from "../hostProcess";
 import { broadcastAll } from "../ipc/register";
 import { devProfileSuffix } from "./devProfile";
 import { updateClientConfig } from "./clientConfig";
-import {
-  defaultDesktopDeviceName,
-  type DefaultDeviceName,
-} from "@shared/account/defaultDeviceName";
-import { detectDesktopDeviceShape } from "../core/account/defaultDeviceIcon";
+import { settledDeviceName } from "@shared/account/defaultDeviceName";
+import { detectDesktopDeviceShape } from "@shared/account/defaultDeviceIcon";
 import {
   accountIdOf,
   type AccountShell,
@@ -74,22 +71,7 @@ export function deviceStoreKey(): string | null {
   }
 }
 
-// Cache only settled names. Provisional answers (when scutil fails) re-probe
-// next time.
-let settledDefaultName: string | null = null;
-let defaultNameInFlight: Promise<DefaultDeviceName> | null = null;
-async function defaultDeviceName(): Promise<DefaultDeviceName> {
-  if (settledDefaultName !== null) {
-    return { name: settledDefaultName, provisional: false };
-  }
-  defaultNameInFlight ??= defaultDesktopDeviceName().finally(() => {
-    defaultNameInFlight = null;
-  });
-  const resolved = await defaultNameInFlight;
-  const name = `${resolved.name}${devProfileSuffix()}`;
-  if (!resolved.provisional) settledDefaultName = name;
-  return { name, provisional: resolved.provisional };
-}
+const defaultDeviceName = settledDeviceName(devProfileSuffix);
 
 let detectedIconInFlight: Promise<DeviceIcon> | null = null;
 function detectedDeviceIcon(): Promise<DeviceIcon> {
