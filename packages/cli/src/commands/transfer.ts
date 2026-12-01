@@ -8,7 +8,7 @@ import * as Flag from "effect/cli/Flag";
 import { ExitCode, UsageError } from "../errors.ts";
 import { accessSwitches } from "./access.ts";
 import { deviceCommands } from "./login.ts";
-import { given, here, projectFlags, rest, worktreeArgs } from "../here.ts";
+import { projectFlags, rest, worktreeArgs } from "../here.ts";
 import { emit, note, out, Output, renderTable, styles } from "../output.ts";
 
 const onProgress = Effect.map(
@@ -211,12 +211,7 @@ export const devices = Command.make("devices", {}, (input) =>
       readonly project: Option.Option<string>;
       readonly projectId: Option.Option<string>;
     };
-    const at = yield* here;
-    const ref = {
-      project: Option.getOrUndefined(given(flags.project)),
-      projectId: Option.getOrUndefined(given(flags.projectId)),
-    };
-    const listed = yield* Transfer.devices(at, ref);
+    const { document: listed, scoped } = yield* Transfer.devices(flags);
     const { json, stdoutColor } = yield* Effect.service(Output);
     if (json) return yield* emit(listed);
     const { dim, green, yellow } = styles(stdoutColor);
@@ -224,10 +219,6 @@ export const devices = Command.make("devices", {}, (input) =>
     if (listed.devices.length === 0) {
       return yield* out(dim("The account has no other device."));
     }
-    const scoped =
-      ref.project !== undefined ||
-      ref.projectId !== undefined ||
-      at.current !== undefined;
     yield* out(
       renderTable(
         ["DEVICE", "PLATFORM", "STATUS"],

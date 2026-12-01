@@ -14,9 +14,8 @@ export const portsViews: ViewHandlers<
     Views.view(
       `ports:watch:${worktree.projectId}:${worktree.worktreeId}`,
       () =>
-        Effect.map(
-          Effect.flatMap(Ports.Ports, (ports) => ports.list(worktree)),
-          (ports) => ({ ports }),
+        Effect.flatMap(Ports.Ports, (ports) => ports.list(worktree)).pipe(
+          Effect.map((ports) => ({ ports })),
         ),
       Views.either(
         Views.wrote("worktree_data"),
