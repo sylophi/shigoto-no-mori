@@ -125,11 +125,15 @@ function waitNeed(event: AgentEvent): string {
   return "";
 }
 
-function clipLine(line: string, max: number): string {
-  const folded = line.split(/\s+/).filter(Boolean).join(" ");
-  const chars = [...folded];
-  return chars.length <= max ? folded : `${chars.slice(0, max - 1).join("")}…`;
-}
+export const truncate = (line: string, max: number): string => {
+  const chars = [...line];
+  return max < 2 || chars.length <= max
+    ? line
+    : `${chars.slice(0, max - 1).join("")}…`;
+};
+
+const clipLine = (line: string, max: number) =>
+  truncate(line.split(/\s+/).filter(Boolean).join(" "), max);
 
 export const anyWorking = (sessions: ReadonlyArray<AgentSession>) =>
   sessions.some(({ state }) => state === "working");

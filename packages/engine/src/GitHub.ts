@@ -22,6 +22,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { truncate } from "./agentSessions.ts";
 import { elapsedMillis } from "./elapsed.ts";
 import { envVar } from "./environment.ts";
 import { byFamily } from "./platform.ts";
@@ -282,13 +283,6 @@ const reasonOfStderr = (stderr: string): GitHubCliError["reason"] =>
       ? "unauthenticated"
       : "failed";
 
-const truncateRunes = (text: string, max: number): string => {
-  const chars = [...text];
-  return max < 2 || chars.length <= max
-    ? text
-    : `${chars.slice(0, max - 1).join("")}…`;
-};
-
 export const stderrOf = (error: GitHubCliError): string =>
   Processes.isCommandError(error.cause) ? Processes.stderrOf(error.cause) : "";
 
@@ -319,7 +313,7 @@ const reasonOf = (error: GitHubCliError): string => {
         .split("\n")
         .map((line) => line.trim())
         .find((line) => line !== "");
-      return first === undefined ? "gh failed" : truncateRunes(first, 60);
+      return first === undefined ? "gh failed" : truncate(first, 60);
     }
   }
 };

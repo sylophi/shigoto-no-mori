@@ -1,12 +1,6 @@
 import type * as Worktrees from "@shigomori/engine/Worktrees";
+import { truncate } from "@shigomori/engine/agentSessions";
 import type { Styles } from "../output.ts";
-
-export const truncate = (text: string, max: number) => {
-  const chars = [...text];
-  return max < 2 || chars.length <= max
-    ? text
-    : `${chars.slice(0, max - 1).join("")}…`;
-};
 
 export const divergenceCell = (
   paint: Styles,
