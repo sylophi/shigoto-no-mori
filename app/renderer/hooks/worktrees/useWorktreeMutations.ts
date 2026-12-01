@@ -232,6 +232,9 @@ const deleteFilters = (deviceId: string, worktreeId: string) => ({
   },
 });
 
+// Called on a removal's confirmed answer and again as the host announces it
+// (`followRemoval`): the push is not replayed to a link that was down for it,
+// and forgetting twice changes nothing.
 export function forgetDeletedWorktrees(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
@@ -280,11 +283,10 @@ function moveWorktreeState(
   forgetWorktreeState(queryClient, registry, deviceId, projectId, from);
 }
 
-// What this window kept for the worktree is forgotten as the host announces
-// the removal (`followRemoval`), whoever asked for it. The delete stays
-// pending until this window's list drops the row, which is when its page
-// leaves.
+// The delete stays pending until this window's list drops the row, which is
+// when its page leaves.
 export function useDeleteWorktree() {
+  const queryClient = useQueryClient();
   const registry = useRegistry();
   const { api, deviceId } = useHostScope();
   return useMutation<DeleteWorktreeResult, Error, DeleteWorktreeInput>({
@@ -292,6 +294,13 @@ export function useDeleteWorktree() {
     mutationFn: async (input) => {
       const result = await api.run(api.worktrees.delete(input));
       if (result.ok) {
+        forgetDeletedWorktrees(
+          queryClient,
+          registry,
+          deviceId,
+          input.projectId,
+          [input.worktreeId],
+        );
         await whenWorktreeListed(
           registry,
           deviceId,
@@ -321,6 +330,8 @@ export interface StackCleanupInput {
 }
 
 export function useDeleteStackWorktrees() {
+  const queryClient = useQueryClient();
+  const registry = useRegistry();
   const { deviceId } = useHostScope();
   return useMutation<StackCleanupOutcome, Error, StackCleanupInput>({
     mutationKey: deleteWorktreeMutationKey(deviceId),
@@ -338,6 +349,13 @@ export function useDeleteStackWorktrees() {
               }),
             );
             outcome.removed.set(device.deviceId, result.removed);
+            forgetDeletedWorktrees(
+              queryClient,
+              registry,
+              device.deviceId,
+              device.projectId,
+              result.removed,
+            );
             if (!result.ok) {
               outcome.failures.push({
                 label: device.label,
