@@ -450,7 +450,8 @@ export const bring = settled<"bring">((input, ctx) =>
         ),
       );
     }
-    // No device holds a repo this one can't identify, so pickWorktree found none.
+    // No device holds a repo this one can't identify, so pickWorktree found
+    // none.
     if (identity === null)
       return yield* Effect.die("bring without an identity");
     const choice = yield* choiceFor(

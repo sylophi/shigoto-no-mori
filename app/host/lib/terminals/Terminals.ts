@@ -280,7 +280,8 @@ const make = (baseEnv: NodeJS.ProcessEnv) =>
           },
         } satisfies Start;
       }).pipe(Effect.provide(engine));
-    // Return null on empty listing or uncertain errors so transient failures don't close live terminals.
+    // Return null on empty listing or uncertain errors so transient failures
+    // don't close live terminals.
     const presentIn = (
       projectId: string,
       gone: (projectId: string) => boolean,

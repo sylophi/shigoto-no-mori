@@ -295,7 +295,8 @@ export const makeRuns = ({
           ),
         );
       const startedAt = yield* Clock.currentTimeMillis;
-      // Re-check after spawn in case a concurrent delete already swept this worktree.
+      // Re-check after spawn in case a concurrent delete already swept this
+      // worktree.
       const refusedNow = marks.refusal(worktree.id, project.id);
       if (refusedNow !== null) {
         yield* close({ graceMs: DEFAULT_GRACE_MS, wait: true });
