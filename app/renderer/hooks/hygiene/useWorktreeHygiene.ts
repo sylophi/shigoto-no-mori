@@ -33,7 +33,8 @@ export function useAllProjectHygiene(
     queries: projects.map((project) => ({
       queryKey: keys.worktreeHygiene(project.id),
       queryFn: api.query(api.hygiene.list({ projectId: project.id })),
-      // Matches host cache TTL to avoid probing every repo on focus. Removals invalidate explicitly.
+      // Matches host cache TTL to avoid probing every repo on focus. Removals
+      // invalidate explicitly.
       staleTime: 60_000,
       // Avoids one toast per project if a directory moved.
       meta: { silentError: true },

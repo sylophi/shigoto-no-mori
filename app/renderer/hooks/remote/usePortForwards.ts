@@ -19,7 +19,8 @@ import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
 import { onHostReturn } from "@/lib/runtime/hostAnswering";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 
-// Subscribed once at boot so multiple peer surfaces do not multiply invalidations. Mutations rely on this push.
+// Subscribed once at boot so multiple peer surfaces do not multiply
+// invalidations. Mutations rely on this push.
 export function watchPortForwards(
   api: RendererApi,
   queryClient: QueryClient,

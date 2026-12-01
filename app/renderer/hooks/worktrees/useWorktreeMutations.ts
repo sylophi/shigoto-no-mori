@@ -540,7 +540,8 @@ export function useResumeAgent() {
   });
 }
 
-// Trigger an immediate refresh so newly marked worktrees fast-forward without waiting for the sweep.
+// Trigger an immediate refresh so newly marked worktrees fast-forward without
+// waiting for the sweep.
 function useSetAutoPull() {
   return useWorktreeRowMutation(
     (api, input: WorktreeVars & { autoPull: boolean }) =>

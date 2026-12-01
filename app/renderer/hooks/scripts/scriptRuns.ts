@@ -73,7 +73,8 @@ type OutputUpdate = { readonly data: string; readonly reset: boolean };
 interface RunMeta {
   worktreeId: string;
   slot: ScriptSlot;
-  // Monotonic end counter so unseen failures compare by order rather than clock.
+  // Monotonic end counter so unseen failures compare by order rather than
+  // clock.
   endOrder?: number;
 }
 
