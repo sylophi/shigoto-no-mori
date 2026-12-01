@@ -15,7 +15,6 @@ import type { MessagePortMain, WebContents } from "electron";
 import { resolvePush } from "@shared/ipc/push";
 import { type Invoke, type Served } from "@shared/ipc/served";
 import { ShellGroup } from "@shared/ipc/shell";
-import type { HandlerContext } from "@shared/ipc/transport";
 import { log } from "@shared/log";
 import { portSocket } from "@shared/remote/portSocket";
 import {
@@ -27,7 +26,7 @@ import * as Result from "effect/Result";
 
 export type Push = { readonly channel: string; readonly payload: unknown };
 
-export type ShellRegistrar = Served<HandlerContext> & {
+export type ShellRegistrar = Served & {
   readonly pushes: PubSub.PubSub<Push>;
 };
 
@@ -92,7 +91,7 @@ export const makePortServer = (registrar: ShellRegistrar, group: Group) =>
       });
 
     const serve =
-      (fn: Invoke<HandlerContext>) =>
+      (fn: Invoke) =>
       (payload: unknown, { client }: Options) =>
         Effect.flatMap(connectionOf(client.id), (connection) =>
           fn(payload, {

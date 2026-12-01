@@ -19,11 +19,6 @@ import {
 } from "./account";
 import { scheduleRelaunch } from "./relaunch";
 import { rememberVisibilityForRestart } from "./restartVisibility";
-import {
-  FATAL_RELAUNCH,
-  relaunchAllowed,
-  rendererGone,
-} from "../core/liveness/rateLimit";
 import { log } from "@shared/log";
 import { names } from "../flavor";
 
@@ -69,6 +64,16 @@ export const loginItemLayer = Layer.effectDiscard(
   ),
 );
 
+const CRASH_LOOP = { windowMs: 30_000, max: 3 };
+
+// Coalesces windows killed together (e.g. OS memory pressure) into one budget
+// hit.
+const GONE_TOGETHER_MS = 1_000;
+
+// Counted rather than timed so wall-clock jumps across restarts cannot distort
+// the limit.
+const FATAL_RELAUNCH = { max: 2, stableMs: 3 * 60_000 };
+
 // Shared across recreated windows so crash loops still trip the budget.
 let recentRendererCrashes: number[] = [];
 let lastGiveUp: number | undefined;
@@ -88,30 +93,34 @@ export function attachRenderProcessRecovery(
     closing = true;
   });
   webContents.on("render-process-gone", (_event, details) => {
+    // Only the app's own teardown explains a gone renderer. An exit's reason
+    // doesn't: an outside signal also reads as "killed" or "clean-exit".
+    if (deps.isShuttingDown() || closing || window.isDestroyed()) return;
     const now = performance.now();
-    const { verdict, recent } = rendererGone({
-      ownTeardown: deps.isShuttingDown() || closing || window.isDestroyed(),
-      recent: recentRendererCrashes,
-      now,
-      lastGiveUp,
-    });
-    recentRendererCrashes = recent;
-    if (verdict === "ignore") return;
-    if (verdict === "recreate") {
-      log.error(
-        `[liveness] window ${id}'s renderer gone (${details.reason}), recreating the window`,
+    const last = recentRendererCrashes.at(-1);
+    if (last === undefined || now - last >= GONE_TOGETHER_MS) {
+      recentRendererCrashes = recentRendererCrashes.filter(
+        (at) => now - at < CRASH_LOOP.windowMs,
       );
-      deps.recreateWindow();
-    } else {
-      log.error(
-        `[liveness] window ${id}'s renderer gone (${details.reason}) again, a crash loop: giving up to avoid thrashing`,
-      );
-      lastGiveUp = now;
-      deps.onGiveUp(verdict === "give-up");
-      // Refresh after the blocking give-up dialog so queued events from the
-      // same kill stay suppressed.
-      lastGiveUp = performance.now();
+      if (recentRendererCrashes.length >= CRASH_LOOP.max) {
+        log.error(
+          `[liveness] window ${id}'s renderer gone (${details.reason}) again, a crash loop: giving up to avoid thrashing`,
+        );
+        const quietly =
+          lastGiveUp !== undefined && now - lastGiveUp < GONE_TOGETHER_MS;
+        lastGiveUp = now;
+        deps.onGiveUp(!quietly);
+        // Refresh after the blocking give-up dialog so queued events from the
+        // same kill stay suppressed.
+        lastGiveUp = performance.now();
+        return;
+      }
+      recentRendererCrashes.push(now);
     }
+    log.error(
+      `[liveness] window ${id}'s renderer gone (${details.reason}), recreating the window`,
+    );
+    deps.recreateWindow();
   });
   webContents.on("unresponsive", () => {
     log.warn("[liveness] renderer is unresponsive");
@@ -146,7 +155,7 @@ function consumeRelaunchBudget(): boolean {
   } catch {
     // None known.
   }
-  if (!relaunchAllowed(relaunches)) return false;
+  if (relaunches >= FATAL_RELAUNCH.max) return false;
   try {
     atomicWriteJsonSync(
       relaunchMarkerPath(),

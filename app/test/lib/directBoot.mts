@@ -263,7 +263,7 @@ export async function bootDirectWire<const C extends readonly ContractModule[]>(
     for (const hear of pushListeners) hear(push);
   });
   await waitFor(
-    () => bridge.directPeers().peerAppVersions[LISTENER] !== undefined,
+    () => bridge.status().peerAppVersions[LISTENER] !== undefined,
     "the keeper to establish the direct session to the listener",
   );
   return { listener, toListener: bridgePeerReach(bridge, pushListeners) };

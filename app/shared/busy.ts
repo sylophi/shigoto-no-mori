@@ -274,14 +274,11 @@ export function busyDetail(
 // is refused with this.
 export function busyRemoteRefusal(
   busy: BusyOperations,
-  action: BusyAction | "move",
+  action: "restart" | "move",
 ): string | null {
   if (!isBusy(busy)) return null;
-  const verb = {
-    restart: "restarting to update",
-    quit: "quitting",
-    move: "moving the data folder",
-  }[action];
+  const verb =
+    action === "restart" ? "restarting to update" : "moving the data folder";
   const what = underWay(busy, true);
   const then = what.runningOnly
     ? `Stop ${what.obj}`

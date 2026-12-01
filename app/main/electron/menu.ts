@@ -12,7 +12,6 @@ import { navContract } from "@shigomori/contracts/modules/nav";
 import {
   askAboutTheApp,
   type GuideChoices,
-  guideChoicesKey,
 } from "@shigomori/contracts/modules/guide";
 import type { PushKeys, PushProducerPayload } from "@shigomori/contracts/types";
 import type { LaunchToolMenuEntry } from "@shigomori/contracts/schemas";
@@ -63,42 +62,6 @@ function shownGuideChoices(): GuideChoices {
   );
 }
 
-function sameChords(a: Chords, b: Chords): boolean {
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((key) => a[key] === b[key])
-  );
-}
-
-function entriesEqual(
-  a: readonly LaunchToolMenuEntry[],
-  b: readonly LaunchToolMenuEntry[],
-): boolean {
-  if (a.length !== b.length) return false;
-  return a.every(
-    (entry, i) => entry.id === b[i]?.id && entry.label === b[i]?.label,
-  );
-}
-
-function sameLaunchTools(a: LaunchTools, b: LaunchTools): boolean {
-  return a.enabled === b.enabled && entriesEqual(a.entries, b.entries);
-}
-
-function showing(change: () => void): void {
-  const tools = shownLaunchTools();
-  const chords = shownChords();
-  const guides = shownGuideChoices();
-  change();
-  if (
-    !sameLaunchTools(tools, shownLaunchTools()) ||
-    !sameChords(chords, shownChords()) ||
-    guideChoicesKey(guides) !== guideChoicesKey(shownGuideChoices())
-  ) {
-    buildAppMenu();
-  }
-}
-
 export function setLaunchToolsEnabled(
   windowId: number,
   enabled: boolean,
@@ -107,37 +70,37 @@ export function setLaunchToolsEnabled(
   // Omitting entries keeps the previous list so unmount cleanups can disable
   // items without clearing them.
   const current = launchToolsByWindow.get(windowId) ?? NO_LAUNCH_TOOLS;
-  showing(() =>
-    launchToolsByWindow.set(windowId, {
-      enabled,
-      entries: entries
-        ? entries.slice(0, MAX_LAUNCH_TOOL_SHORTCUTS)
-        : current.entries,
-    }),
-  );
+  launchToolsByWindow.set(windowId, {
+    enabled,
+    entries: entries
+      ? entries.slice(0, MAX_LAUNCH_TOOL_SHORTCUTS)
+      : current.entries,
+  });
+  if (windowId === focusedWindowId) buildAppMenu();
 }
 
 export function setChords(windowId: number, chords: Chords): void {
-  showing(() => chordsByWindow.set(windowId, chords));
+  chordsByWindow.set(windowId, chords);
+  if (windowId === focusedWindowId) buildAppMenu();
 }
 
 export function setGuideChoices(windowId: number, choices: GuideChoices): void {
-  showing(() => guideChoicesByWindow.set(windowId, choices));
+  guideChoicesByWindow.set(windowId, choices);
+  if (windowId === focusedWindowId) buildAppMenu();
 }
 
 export function noteMenuWindowFocused(windowId: number): void {
-  showing(() => {
-    focusedWindowId = windowId;
-  });
+  focusedWindowId = windowId;
+  buildAppMenu();
 }
 
 export function forgetWindowMenu(windowId: number): void {
-  showing(() => {
-    launchToolsByWindow.delete(windowId);
-    chordsByWindow.delete(windowId);
-    guideChoicesByWindow.delete(windowId);
-    if (focusedWindowId === windowId) focusedWindowId = null;
-  });
+  launchToolsByWindow.delete(windowId);
+  chordsByWindow.delete(windowId);
+  guideChoicesByWindow.delete(windowId);
+  if (focusedWindowId !== windowId) return;
+  focusedWindowId = null;
+  buildAppMenu();
 }
 
 function guideItems({

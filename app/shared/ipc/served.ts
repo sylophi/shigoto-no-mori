@@ -15,35 +15,30 @@ import type {
 } from "@shigomori/contracts/types";
 import * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
+import type { HandlerContext } from "./transport";
 
-export type Invoke<Ctx, E = CallFailure> = (
+export type Invoke = (
   input: unknown,
-  ctx: Ctx,
-) => Effect.Effect<unknown, E>;
+  ctx: HandlerContext,
+) => Effect.Effect<unknown, CallFailure>;
 
 type View = (input: unknown) => Stream.Stream<unknown, unknown>;
 
-export type Served<Ctx, E = CallFailure> = {
+export type Served = {
   readonly serve: <M extends ContractModule>(
     module: M,
-    handlers: Handlers<M, Ctx> | EffectHandlers<M, Ctx>,
+    handlers: Handlers<M, HandlerContext> | EffectHandlers<M, HandlerContext>,
   ) => void;
   readonly view: <M extends ContractModule>(
     module: M,
     views: ViewHandlers<M, never>,
   ) => void;
-  readonly invokeOf: (call: ContractCall) => Invoke<Ctx, E> | undefined;
+  readonly invokeOf: (call: ContractCall) => Invoke | undefined;
   readonly viewOf: (call: ContractCall) => View | undefined;
 };
 
-export function createServed<Ctx, E = CallFailure>(
-  options: {
-    readonly failure?: (error: unknown) => E;
-  } = {},
-): Served<Ctx, E> {
-  const failure =
-    options.failure ?? ((error: unknown) => callFailureOf(error) as E);
-  const invokes = new Map<string, Invoke<Ctx, E>>();
+export function createServed(): Served {
+  const invokes = new Map<string, Invoke>();
   const views = new Map<string, View>();
   const once = (call: ContractCall) => {
     const channel = channelOf(call);
@@ -54,28 +49,28 @@ export function createServed<Ctx, E = CallFailure>(
   };
   const mount = (
     call: ContractCall,
-    handler: (input: unknown, ctx: Ctx) => unknown,
+    handler: (input: unknown, ctx: HandlerContext) => unknown,
   ) => {
     invokes.set(once(call), (input, ctx) =>
       Effect.try({
         try: () => handler(input, ctx),
-        catch: failure,
+        catch: callFailureOf,
       }).pipe(
         Effect.flatMap((answer) =>
           Effect.isEffect(answer)
             ? (answer as Effect.Effect<unknown, unknown>)
             : Effect.tryPromise({
                 try: async () => answer,
-                catch: failure,
+                catch: callFailureOf,
               }),
         ),
-        Effect.mapError(failure),
+        Effect.mapError(callFailureOf),
       ),
     );
   };
   type ByKey = Record<
     string,
-    ((input: unknown, ctx: Ctx) => unknown) | undefined
+    ((input: unknown, ctx: HandlerContext) => unknown) | undefined
   >;
   return {
     serve(module, handlers) {

@@ -2,18 +2,29 @@ import type { AccountState, Device, TunnelState } from "@colibrii/sdk";
 import { callOf, channelOf, payloadOf } from "@shigomori/contracts/contract";
 import { accountContract } from "@shigomori/contracts/modules/account";
 import { sharingContract } from "@shigomori/contracts/modules/sharing";
+import type { OutdatedModules } from "@shigomori/contracts/link";
+import {
+  errorMessageOf,
+  NoDirectConnectionError,
+} from "@shigomori/contracts/errors";
 import type {
   HubPeerPush,
   HubSocketStatus,
   HubStatus,
 } from "@shigomori/contracts/modules/hub";
-import { makeHubHandlers, type HubHandlers } from "@shared/hub/bridgeHandlers";
+import type { HubHandlers } from "@shared/hub/bridgeHandlers";
 import * as DirectKeeper from "@shared/hub/directKeeper";
 import { type DialedDevice, peerLink } from "@shared/remote/deviceLink";
 import { decodeWelcome, encodeHello } from "@shared/remote/greeting";
+import { RemoteDisconnectedError } from "@shared/remote/rpcTransport";
 import { log } from "@shared/log";
+import * as Cause from "effect/Cause";
 import * as Data from "effect/Data";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as FiberSet from "effect/FiberSet";
 import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -23,7 +34,7 @@ import * as Stream from "effect/Stream";
 const COMMAND_ACCESS_CHANGED = callOf(accountContract, "commandAccessChanged");
 const SHARING_CHANGED = callOf(sharingContract, "changed");
 
-export type PeerConnection = DialedDevice & {
+type PeerConnection = DialedDevice & {
   acceptsCommands: boolean;
   sharesData: boolean;
 };
@@ -35,6 +46,21 @@ class UnreadableWelcomeError extends Data.TaggedError(
     return `${this.deviceId} answered a welcome this build can't read`;
   }
 }
+
+const noSession = (deviceId: string, error: unknown) =>
+  error instanceof NoDirectConnectionError
+    ? error
+    : new NoDirectConnectionError({ deviceId, reason: errorMessageOf(error) });
+
+// Interruption means the link scope closed, so treat it as a disconnect.
+const sessionFailure = (deviceId: string, cause: Cause.Cause<unknown>) => {
+  const error = Cause.hasInterruptsOnly(cause)
+    ? new RemoteDisconnectedError()
+    : Cause.squash(cause);
+  return error instanceof RemoteDisconnectedError
+    ? noSession(deviceId, error)
+    : error;
+};
 
 export type PeerDevice = Pick<Device, "account" | "roster" | "dial" | "wakes">;
 
@@ -86,7 +112,7 @@ export const make = (
           payloadOf(COMMAND_ACCESS_CHANGED),
         )(payload);
         if (Result.isSuccess(accepts)) {
-          handlers.setPeerFact(deviceId, "acceptsCommands", accepts.success);
+          setPeerFact(deviceId, "acceptsCommands", accepts.success);
         }
       }
       if (channel === channelOf(SHARING_CHANGED)) {
@@ -94,7 +120,7 @@ export const make = (
           payload,
         );
         if (Result.isSuccess(shares)) {
-          handlers.setPeerFact(deviceId, "sharesData", shares.success);
+          setPeerFact(deviceId, "sharesData", shares.success);
         }
       }
       deps.broadcastPeerPush({ deviceId, channel, payload });
@@ -124,28 +150,162 @@ export const make = (
     const status = (): HubStatus => ({
       socket,
       onlineDeviceIds: [...online],
-      ...handlers.directPeers(),
+      ...directPeers(),
       peerCoreOutdated: keeper.coreOutdated(),
       ...(deps.tunnel === undefined ? {} : { tunnel }),
     });
     const notifyStatusChanged = () => deps.broadcastStatus(status());
 
-    const handlers: HubHandlers = yield* makeHubHandlers({
-      status,
-      connectDirect: connectPeer,
-      onDirectChange: notifyStatusChanged,
-      onPeerDropped: (deviceId) => keeper.peerDropped(deviceId),
-      peerUnavailableReason: (deviceId) => keeper.unavailableReason(deviceId),
-    });
+    const run = yield* FiberSet.makeRuntime<never>();
+    type PeerEntry = {
+      connection: Deferred.Deferred<PeerConnection, unknown>;
+      fiber: Fiber.Fiber<void> | null;
+      // Non-null marks an established session.
+      version: string | null;
+      outdated: OutdatedModules | undefined;
+      acceptsCommands: boolean | null;
+      sharesData: boolean | null;
+    };
+    const peers = new Map<string, PeerEntry>();
+
+    function dropPeer(
+      deviceId: string,
+      entry: PeerEntry,
+      selfClosed = false,
+    ): void {
+      // Guard against a stale close evicting a replacement session.
+      if (peers.get(deviceId) !== entry) return;
+      peers.delete(deviceId);
+      // Notify keeper after delete so its redial sees an empty slot.
+      if (entry.version !== null) {
+        notifyStatusChanged();
+        if (selfClosed) {
+          log.info(`[peers] session to ${deviceId} closed`);
+          keeper.peerDropped(deviceId);
+        }
+      }
+    }
+
+    function closeDirectPeer(deviceId: string, entry: PeerEntry): void {
+      dropPeer(deviceId, entry);
+      if (entry.fiber !== null) run(Fiber.interrupt(entry.fiber));
+    }
+
+    function openPeer(deviceId: string): PeerEntry {
+      const existing = peers.get(deviceId);
+      if (existing !== undefined) return existing;
+      const entry: PeerEntry = {
+        connection: Deferred.makeUnsafe<PeerConnection, unknown>(),
+        fiber: null,
+        version: null,
+        outdated: undefined,
+        acceptsCommands: null,
+        sharesData: null,
+      };
+      peers.set(deviceId, entry);
+      entry.fiber = run(
+        Effect.gen(function* () {
+          const connection = yield* connectPeer(deviceId);
+          entry.version = connection.remoteAppVersion;
+          entry.outdated = connection.outdated;
+          // Preserve pushes received while the handshake was in flight.
+          entry.acceptsCommands ??= connection.acceptsCommands;
+          entry.sharesData ??= connection.sharesData;
+          yield* Deferred.succeed(entry.connection, connection);
+          if (peers.get(deviceId) === entry) notifyStatusChanged();
+          yield* connection.dropped;
+          dropPeer(deviceId, entry, true);
+        }).pipe(
+          Effect.scoped,
+          Effect.onExit((exit) => {
+            if (Exit.isSuccess(exit)) return Effect.void;
+            if (Cause.hasInterruptsOnly(exit.cause)) {
+              return Deferred.fail(
+                entry.connection,
+                new NoDirectConnectionError({ deviceId, reason: "closed" }),
+              );
+            }
+            // Evict failed dials so the peer can recover once its listener
+            // returns.
+            return Effect.andThen(
+              Deferred.fail(entry.connection, Cause.squash(exit.cause)),
+              Effect.sync(() =>
+                dropPeer(deviceId, entry, entry.version !== null),
+              ),
+            );
+          }),
+          Effect.ignore,
+        ),
+      );
+      return entry;
+    }
+
+    const requirePeer = (
+      deviceId: string,
+    ): Effect.Effect<PeerConnection, NoDirectConnectionError> =>
+      Effect.suspend(() => {
+        const entry = peers.get(deviceId);
+        if (entry === undefined) {
+          const reason = keeper.unavailableReason(deviceId);
+          return Effect.fail(
+            new NoDirectConnectionError(
+              reason == null ? { deviceId } : { deviceId, reason },
+            ),
+          );
+        }
+        return Deferred.await(entry.connection).pipe(
+          Effect.mapError((error) => noSession(deviceId, error)),
+        );
+      });
+
+    const dialPeer = (deviceId: string) =>
+      Effect.suspend(() => Deferred.await(openPeer(deviceId).connection));
+
+    const directPeers = () => {
+      const peerAppVersions: Record<string, string> = {};
+      const peerAcceptsCommands: Record<string, boolean> = {};
+      const peerSharesData: Record<string, boolean> = {};
+      const peerOutdated: Record<string, OutdatedModules> = {};
+      for (const [deviceId, entry] of peers) {
+        if (entry.version === null) continue;
+        peerAppVersions[deviceId] = entry.version;
+        if (entry.outdated !== undefined) {
+          peerOutdated[deviceId] = entry.outdated;
+        }
+        peerAcceptsCommands[deviceId] = entry.acceptsCommands ?? false;
+        peerSharesData[deviceId] = entry.sharesData ?? false;
+      }
+      return {
+        peerAppVersions,
+        peerAcceptsCommands,
+        peerSharesData,
+        peerOutdated,
+      };
+    };
+
+    const setPeerFact = (
+      deviceId: string,
+      fact: "acceptsCommands" | "sharesData",
+      value: boolean,
+    ) => {
+      const entry = peers.get(deviceId);
+      if (entry === undefined || entry[fact] === value) return;
+      entry[fact] = value;
+      if (entry.version !== null) notifyStatusChanged();
+    };
+
+    const closeDirectPeers = () => {
+      for (const [deviceId, entry] of peers) {
+        closeDirectPeer(deviceId, entry);
+      }
+    };
 
     // Registered before keeper's finalizer (LIFO) so peers close after the
     // keeper stops redialing.
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => handlers.closeDirectPeers()),
-    );
+    yield* Effect.addFinalizer(() => Effect.sync(closeDirectPeers));
 
     const keeper: DirectKeeper.DirectKeeper = yield* DirectKeeper.make({
-      dial: (deviceId) => handlers.dialPeer(deviceId),
+      dial: dialPeer,
       onCoreOutdatedChange: notifyStatusChanged,
     });
 
@@ -170,8 +330,8 @@ export const make = (
       }
       socket = next;
     });
-    yield* follow(deps.device.roster, (peers) => {
-      const next = peers.map((peer) => peer.deviceId);
+    yield* follow(deps.device.roster, (roster) => {
+      const next = roster.map((peer) => peer.deviceId);
       for (const id of next) {
         if (!online.includes(id)) log.info(`[hub] ${id} came online`);
       }
@@ -181,7 +341,7 @@ export const make = (
       online = next;
       // Multi-connection peers (web clients) never listen for incoming links.
       keeper.reconcile(
-        peers
+        roster
           .filter((peer) => peer.connections === "single")
           .map((peer) => peer.deviceId),
       );
@@ -196,5 +356,31 @@ export const make = (
       });
     }
 
-    return handlers;
+    return {
+      status,
+      invokeOnPeer: (deviceId, channel, input) =>
+        Effect.flatMap(requirePeer(deviceId), (peer) =>
+          peer.link
+            .call(channel, input)
+            .pipe(
+              Effect.catchCause((cause) =>
+                Effect.fail(sessionFailure(deviceId, cause)),
+              ),
+            ),
+        ),
+      watchPeer: ({ deviceId, channel, input }) =>
+        Stream.unwrap(
+          Effect.map(requirePeer(deviceId), (peer) =>
+            peer.link
+              .view(channel, input)
+              .pipe(
+                Stream.catchCause((cause) =>
+                  Stream.fail(sessionFailure(deviceId, cause)),
+                ),
+              ),
+          ),
+        ),
+      peerChannels: (deviceId) =>
+        Effect.map(requirePeer(deviceId), (peer) => peer.channels),
+    } satisfies HubHandlers;
   });

@@ -1,19 +1,3 @@
-export type BrowserHints = {
-  brands?: readonly string[];
-  brave?: boolean;
-};
-
-export function browserHintsOf(nav: Navigator): BrowserHints {
-  const withHints = nav as Navigator & {
-    userAgentData?: { brands?: { brand: string }[] };
-    brave?: unknown;
-  };
-  return {
-    brands: withHints.userAgentData?.brands?.map((entry) => entry.brand),
-    brave: withHints.brave !== undefined,
-  };
-}
-
 const BRAND_LABELS: Record<string, string> = {
   "Google Chrome": "Chrome",
   "Microsoft Edge": "Edge",
@@ -62,15 +46,16 @@ function firstMatch(
   return null;
 }
 
-export function defaultWebDeviceName(
-  userAgent: string,
-  hints: BrowserHints = {},
-): string {
+export function defaultWebDeviceName(): string {
+  const nav = navigator as Navigator & {
+    userAgentData?: { brands?: { brand: string }[] };
+    brave?: unknown;
+  };
   const browser =
-    (hints.brave === true ? "Brave" : null) ??
-    brandLabel(hints.brands) ??
-    firstMatch(BROWSERS, userAgent) ??
+    (nav.brave === undefined ? null : "Brave") ??
+    brandLabel(nav.userAgentData?.brands?.map((entry) => entry.brand)) ??
+    firstMatch(BROWSERS, nav.userAgent) ??
     "Browser";
-  const platform = firstMatch(PLATFORMS, userAgent);
+  const platform = firstMatch(PLATFORMS, nav.userAgent);
   return platform === null ? browser : `${browser} on ${platform}`;
 }

@@ -8,6 +8,7 @@ import {
 } from "electron";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { answerWithin } from "@shigomori/engine/liveness";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
@@ -55,11 +56,8 @@ import {
 import { makePortServer } from "./ipc/ShellLink";
 import { broadcastAll } from "./ipc/register";
 import { createShellRegistrar } from "./ipc/shellRegistrar";
-import { deviceIdWithin } from "./core/host/deviceId";
 import { beats, busyWithin, watchHost } from "./core/host/watchdog";
 import { lastEndedSpans, restartDetail } from "./core/host/restartLog";
-import { CRASH_WINDOW_MS, restartLedger } from "./core/host/restarts";
-import { busyAsks } from "./core/host/busyAsks";
 import { type HostBeat, isHostBeat } from "@shared/hostBeat";
 
 type Address = typeof HostAddressSchema.Type;
@@ -104,6 +102,8 @@ const START_SILENT_LIMIT_S = 60;
 const START_STALLS_ALLOWED = 1;
 const KILL_GRACE_MS = 5_000;
 const BUSY_DEADLINE = "3 seconds";
+const CRASH_WINDOW_MS = 60_000;
+const CRASHES_ALLOWED = 3;
 type HostBusy = Effect.Success<ReturnType<ReturnType<typeof host>["busy"]>>;
 const IDLE: HostBusy = {
   runningScripts: 0,
@@ -120,7 +120,7 @@ let windowFocused = false;
 type PortServer = Effect.Success<ReturnType<typeof makePortServer>>;
 let server: PortServer | null = null;
 let started = false;
-const restarts = restartLedger();
+let crashes: number[] = [];
 let address = deferred<Reported>();
 let reportedDeviceId: string | undefined;
 let onFailed: (failure: HostFailure) => void = () => {};
@@ -325,10 +325,11 @@ function fork(): void {
     // Only replace a settled address so callers waiting on an unready host wait
     // for its successor.
     if (address.settled()) address = deferred<Reported>();
-    const verdict = restarts.exited(performance.now());
-    if (verdict.kind === "give-up") {
+    const now = performance.now();
+    crashes = [...crashes.filter((at) => at >= now - CRASH_WINDOW_MS), now];
+    if (crashes.length > CRASHES_ALLOWED) {
       onFailed({
-        message: `The host stopped ${verdict.crashes} times in a minute.`,
+        message: `The host stopped ${crashes.length} times in a minute.`,
         store: null,
       });
       return;
@@ -346,7 +347,7 @@ export function restartParkedHost(): Promise<void> {
       parkedExit = null;
       nextPark = deferred<void>();
       restarting = null;
-      restarts.retried();
+      crashes = [];
       // Manual retry should not show an unexpected-restart banner.
       restartedFor = null;
       if (!quitting) fork();
@@ -358,14 +359,23 @@ export const hostRuntime = () => effectClient(runtimeContract, link());
 
 export const letHostGo = (): Promise<void> => Effect.runPromise(stop(true));
 
-const busy = busyAsks<UtilityProcess, HostBusy>({ idle: IDLE });
-export const hostBusy = (quitAfter: boolean) =>
-  Effect.suspend(() =>
-    busy.ask(child, busyWithin(host().busy(), BUSY_DEADLINE), quitAfter),
-  );
+// A host whose quit-bound busy ask went unanswered is killed on quit.
+let unanswered: UtilityProcess | null = null;
 export const hostBusyAgain = Effect.suspend(() =>
   busyWithin(host().busy(), BUSY_DEADLINE),
 );
+export const hostBusy = (quitAfter: boolean) =>
+  Effect.suspend(() => {
+    const asked = child;
+    return hostBusyAgain.pipe(
+      Effect.tap((busy) =>
+        Effect.sync(() => {
+          if (quitAfter) unanswered = Option.isNone(busy) ? asked : null;
+        }),
+      ),
+      Effect.map(Option.getOrElse(() => IDLE)),
+    );
+  });
 
 export const isQuitting = (): boolean => quitting;
 
@@ -377,10 +387,27 @@ export function hostAddress(): Promise<Address> {
   }));
 }
 
+class HostUnreportedError extends Schema.TaggedError<HostUnreportedError>()(
+  "HostUnreportedError",
+  {},
+) {
+  override get message(): string {
+    return "No host came up to say which device this is.";
+  }
+}
+
 export const hostDeviceId = (): Promise<string> =>
-  Effect.runPromise(
-    deviceIdWithin(reportedDeviceId, hostAddress, CRASH_WINDOW_MS),
-  );
+  reportedDeviceId !== undefined
+    ? Promise.resolve(reportedDeviceId)
+    : Effect.runPromise(
+        Effect.promise(hostAddress).pipe(
+          Effect.timeoutOrElse({
+            duration: CRASH_WINDOW_MS,
+            orElse: () => Effect.fail(new HostUnreportedError()),
+          }),
+          Effect.map((reported) => reported.deviceId),
+        ),
+      );
 
 export function noteUpdaterState(state: UpdaterState): void {
   if (child !== null) tell(host().updaterState(state));
@@ -406,7 +433,7 @@ const stop = (hurried: boolean) =>
     const exited = new Promise<void>((resolve) =>
       running.once("exit", () => resolve()),
     );
-    if (busy.kills(running)) {
+    if (unanswered === running) {
       running.kill();
       return Effect.promise(() => exited);
     }

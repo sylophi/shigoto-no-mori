@@ -1,5 +1,5 @@
 import { isMintedDeviceId } from "@shigomori/contracts/hubProtocol";
-import { readKey, writeKey, type KeyValueStorage } from "../lib/kvStorage";
+import { readStored, writeStored } from "@/lib/localStorage";
 
 const DEVICE_ID_KEY = "sm.web.deviceId";
 
@@ -7,25 +7,25 @@ function isValidDeviceId(value: string | null): value is string {
   return value !== null && isMintedDeviceId(value);
 }
 
-export function readWebDeviceId(storage: KeyValueStorage): string | null {
-  const found = readKey(storage, DEVICE_ID_KEY);
+export function readWebDeviceId(): string | null {
+  const found = readStored(DEVICE_ID_KEY);
   return isValidDeviceId(found) ? found : null;
 }
 
-export function getWebDeviceId(storage: KeyValueStorage): string {
-  const found = readWebDeviceId(storage);
+export function getWebDeviceId(): string {
+  const found = readWebDeviceId();
   if (found !== null) return found;
   const minted = crypto.randomUUID();
-  writeKey(storage, DEVICE_ID_KEY, minted);
+  writeStored(DEVICE_ID_KEY, minted);
   return minted;
 }
 
 // Restores a cleared id with raw setItem so storage write failures abort
 // enrollment.
-export function keepWebDeviceId(storage: KeyValueStorage, id: string): void {
-  const stored = readWebDeviceId(storage);
+export function keepWebDeviceId(id: string): void {
+  const stored = readWebDeviceId();
   if (stored === null) {
-    storage.setItem(DEVICE_ID_KEY, id);
+    localStorage.setItem(DEVICE_ID_KEY, id);
   } else if (stored !== id) {
     throw new Error(
       "Another tab of this browser changed its device. Reload this tab, then sign in.",

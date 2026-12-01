@@ -1,6 +1,7 @@
 import type { DeviceShape } from "@shigomori/contracts/deviceIcon";
 
-export function defaultWebDeviceShape(userAgent: string): DeviceShape {
+export function defaultWebDeviceShape(): DeviceShape {
+  const { userAgent } = navigator;
   if (/iPad/.test(userAgent)) return "tablet";
   if (/iPhone/.test(userAgent)) return "phone";
   // Android phones carry "Mobile" in the UA and tablets leave it out.

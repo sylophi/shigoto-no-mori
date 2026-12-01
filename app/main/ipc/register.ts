@@ -48,24 +48,25 @@ export function installShellPorts(): void {
   });
 }
 
+function shellSide<M extends ContractModule>(module: M): M {
+  if (isHostSide(module)) {
+    throw new Error(`${nameOf(module)} is the host's, not the shell's`);
+  }
+  return module;
+}
+
 export function registerContract<M extends ContractModule>(
   module: M,
   handlers: Handlers<M, HandlerContext>,
 ): void {
-  if (isHostSide(module)) {
-    throw new Error(`${nameOf(module)} is the host's, not the shell's`);
-  }
-  shellRegistrar.serve(module, handlers);
+  shellRegistrar.serve(shellSide(module), handlers);
 }
 
 export function registerViews<M extends ContractModule>(
   module: M,
   views: ViewHandlers<M, never>,
 ): void {
-  if (isHostSide(module)) {
-    throw new Error(`${nameOf(module)} is the host's, not the shell's`);
-  }
-  shellRegistrar.view(module, views);
+  shellRegistrar.view(shellSide(module), views);
 }
 
 export function broadcast<M extends ContractModule, K extends PushKeys<M>>(
