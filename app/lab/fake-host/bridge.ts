@@ -162,10 +162,7 @@ import {
 } from "@shigomori/contracts/projectPaths";
 import { devicePaths } from "@shigomori/ui/lib/devicePaths.ts";
 import { villagerHandlersFor } from "./villagerData";
-import { storedClientConfig } from "./pose";
-
-// The page reloads to change a pose.
-const pose = new URLSearchParams(location.search);
+import { pose, storedClientConfig } from "./pose";
 
 const FAKE_TERMINAL_TOOLS: ReadonlySet<string> = new Set([
   "app:claude-code",

@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { processTable } from "../../../test/processTable.mts";
 import { isAlive, signalIfAlive } from "../../../test/testProcesses.mts";
-import { descendantsIn } from "@shigomori/engine/processTable/descendants";
 import type { RendererApi } from "../../renderer/lib/runtime/pageApi.tsx";
 import { devProfilePaths } from "../../scripts/lib/devProfile.mts";
 import { pageApi, withPageApi } from "./pageApi.mts";
@@ -222,7 +221,7 @@ export class DevApp {
       roots.add(pid);
       if (table.get(ppid)?.command.includes("/electron/dist/")) roots.add(ppid);
     }
-    return [...new Set([...roots].flatMap((root) => processTree(root, table)))];
+    return treeOf(roots, table);
   }
 
   freeze(): number[] {
@@ -241,9 +240,8 @@ export class DevApp {
     const launched = this.launched;
     this.launched = null;
     if (launched?.pid === undefined) return;
-    // Electron leaves the launcher's process group, so the whole tree is
-    // signalled.
-    const tree = processTree(launched.pid);
+    // Electron leaves the launcher's process group, so the whole tree is signalled.
+    const tree = treeOf([launched.pid]);
     for (const pid of tree) signalIfAlive(pid, "SIGTERM");
     await waitFor(
       `${this.profile} to quit`,
@@ -264,7 +262,7 @@ export class DevApp {
     const launched = this.launched;
     this.launched = null;
     if (launched?.pid === undefined) return;
-    for (const pid of processTree(launched.pid)) signalIfAlive(pid, "SIGKILL");
+    for (const pid of treeOf([launched.pid])) signalIfAlive(pid, "SIGKILL");
   }
 
   private reapOrphans(): void {
@@ -349,7 +347,10 @@ function tailOf(path: string): string {
   return text.length > 4_000_000 ? text.slice(-4_000_000) : text;
 }
 
-function processTree(root: number, table = processTable()): number[] {
-  const pairs = [...table].map(([pid, { ppid }]) => `${pid} ${ppid}`);
-  return [root, ...descendantsIn(pairs.join("\n"), root)];
+function treeOf(roots: Iterable<number>, table = processTable()): number[] {
+  const tree = new Set(roots);
+  for (const pid of tree) {
+    for (const [child, { ppid }] of table) if (ppid === pid) tree.add(child);
+  }
+  return [...tree];
 }

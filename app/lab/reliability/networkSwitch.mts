@@ -40,10 +40,14 @@ class Flows {
 
   splice(client: Socket, upstream: Socket): void {
     this.carry(client, upstream);
-    if (!this.up) return;
+    if (this.up) this.join({ client, upstream });
+  }
+
+  private join({ client, upstream }: Flow): void {
     client.pipe(upstream);
     upstream.pipe(client);
     client.resume();
+    upstream.resume();
   }
 
   private stall({ client, upstream }: Flow): void {
@@ -70,10 +74,7 @@ class Flows {
         this.open.delete(flow);
         continue;
       }
-      flow.client.pipe(flow.upstream);
-      flow.upstream.pipe(flow.client);
-      flow.client.resume();
-      flow.upstream.resume();
+      this.join(flow);
     }
   }
 }

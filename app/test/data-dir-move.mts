@@ -48,12 +48,11 @@ import { trackTest } from "./lib/vitestKit.mts";
 
 scrubProcessGitEnv();
 
-const NOTHING_UNDER_WAY = { moving: false, bringing: [] } as const;
 const idle = {
   beforeMove: Effect.void,
   holdUpdater: Effect.succeed(null),
   killAllScripts: Effect.void,
-  movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
+  movesUnderWay: Effect.succeed({ moving: false, bringing: [] }),
 };
 const placeAt = (pointerFile: string, dataDir = engineDataDir) => ({
   dataDir,
@@ -532,9 +531,7 @@ it("a rename interrupted before its pointer moved keeps the staged pointer the n
     const found = await Effect.runPromise(
       rescueStrandedMove({
         named: engineDataDir,
-        pointerFile,
-        legacyPointerFile: null,
-        defaultDataDir: join(elsewhere, "home", ".sm"),
+        ...placeAt(pointerFile),
       }).pipe(Effect.provide(NodeServices.layer)),
     );
     assert.equal(found, destination);
@@ -590,9 +587,7 @@ it("a cancel during the folder's rename keeps the landed folder and its staged p
     const found = await Effect.runPromise(
       rescueStrandedMove({
         named: engineDataDir,
-        pointerFile,
-        legacyPointerFile: null,
-        defaultDataDir: join(elsewhere, "home", ".sm"),
+        ...placeAt(pointerFile),
       }).pipe(Effect.provide(NodeServices.layer)),
     );
     assert.equal(found, destination);
