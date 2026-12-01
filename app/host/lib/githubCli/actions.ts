@@ -260,22 +260,24 @@ export const listGithubOwners = Effect.fn("GithubActions.owners")(function* () {
 });
 
 const decodeViewerRepos = Schema.decodeUnknownOption(
-  Schema.Struct({
-    data: Schema.Struct({
-      viewer: Schema.Struct({
-        repositories: Schema.Struct({
-          nodes: Schema.Array(
-            Schema.NullOr(Schema.Struct({ nameWithOwner: Schema.String })),
-          ),
+  Schema.fromJsonString(
+    Schema.Struct({
+      data: Schema.Struct({
+        viewer: Schema.Struct({
+          repositories: Schema.Struct({
+            nodes: Schema.Array(
+              Schema.NullOr(Schema.Struct({ nameWithOwner: Schema.String })),
+            ),
+          }),
         }),
       }),
     }),
-  }),
+  ),
 );
 
 // The first hundred. One further back can still be typed in as owner/repo.
 export const listGithubRepos = Effect.fn("GithubActions.repos")(function* () {
-  const stdout = yield* runGh(
+  const repos = yield* runGh(
     [
       "api",
       "graphql",
@@ -284,40 +286,28 @@ export const listGithubRepos = Effect.fn("GithubActions.repos")(function* () {
     ],
     { fallback: "Couldn't list your GitHub repositories" },
   ).pipe(
+    Effect.map(decodeViewerRepos),
     Effect.catchTags({
       GhActionError: (err) => {
         // An organization whose SAML the token isn't authorized for makes gh
         // exit non-zero with the response on stdout. The repositories that did
         // come are still offered.
-        const partial = ghStream(err, "stdout");
-        return reposOf(partial) === null
+        const partial = decodeViewerRepos(ghStream(err, "stdout"));
+        return Option.isNone(partial)
           ? Effect.fail(err)
           : Effect.succeed(partial);
       },
     }),
   );
-  const repos = reposOf(stdout);
-  if (repos === null) {
+  if (Option.isNone(repos)) {
     return yield* new GhActionError({
       reason: "Couldn't list your GitHub repositories",
     });
   }
-  return repos;
-});
-
-function reposOf(stdout: string): string[] | null {
-  let json: unknown;
-  try {
-    json = JSON.parse(stdout);
-  } catch {
-    return null;
-  }
-  const parsed = decodeViewerRepos(json);
-  if (Option.isNone(parsed)) return null;
-  return parsed.value.data.viewer.repositories.nodes.flatMap((node) =>
+  return repos.value.data.viewer.repositories.nodes.flatMap((node) =>
     node ? [node.nameWithOwner] : [],
   );
-}
+});
 
 // GitHub swaps characters a repo name can't hold for dashes on its own.
 export const publishRepo = Effect.fn("GithubActions.publish")(function* (opts: {
