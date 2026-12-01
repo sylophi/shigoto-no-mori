@@ -13,6 +13,7 @@ import {
 import { useApi } from "@/lib/runtime/pageApi";
 import { PullFlowFrame, usePullFlow } from "../flow/PullFlow";
 import { LandedPath } from "../flow/FlowChrome";
+import { PullReviewStep } from "../flow/PullReview";
 import {
   type PeerTarget,
   usePeerDestination,
@@ -31,7 +32,6 @@ import {
   MirrorHeadlineView,
   MirrorLiveView,
 } from "@shigomori/ui/views/worktreeDetail/mirror/MirrorDialogView.tsx";
-import { MirrorReview } from "./MirrorReview";
 
 const STEPS = ["Review", "Mirror", "Live"] as const;
 
@@ -197,7 +197,12 @@ function MirrorFlow({
       }
     >
       {stage === "review" && (
-        <MirrorReview
+        <PullReviewStep
+          link="mirror"
+          sourceHeading="Original"
+          destinationHeading="Copy"
+          idleNote=""
+          startLabel="Start mirroring"
           worktree={worktree}
           project={project}
           target={target}

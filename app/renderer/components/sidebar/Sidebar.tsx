@@ -26,7 +26,11 @@ import {
 } from "./useFanOutErrorToast";
 import { buildSidebarRows } from "@shigomori/ui/views/sidebar/buildSidebarRows.ts";
 import { useForestSources } from "./forestSources";
-import { DeviceFilterBar } from "./DeviceFilterBar";
+import { setDeviceFilter } from "./deviceFilter";
+import {
+  ALL_DEVICES,
+  DeviceFilterBarView,
+} from "@shigomori/ui/views/sidebar/DeviceFilterBarView.tsx";
 import { buildInboxRows } from "@shigomori/ui/views/sidebar/inbox/buildInboxRows.ts";
 import { useShareInboxOrder } from "./inbox/inboxOrder";
 import { NewWorktreeButton } from "./inbox/NewWorktreeButton";
@@ -272,7 +276,13 @@ function Forest({
 
   return (
     <>
-      {!arrangeMode && <DeviceFilterBar {...filter} />}
+      {!arrangeMode && (
+        <DeviceFilterBarView
+          choices={filter.choices}
+          selectedId={filter.selected?.deviceId ?? ALL_DEVICES}
+          onPick={setDeviceFilter}
+        />
+      )}
       <ViewPaneView inbox={inbox} settled={viewSettled}>
         {arrangeMode ? null : inbox ? (
           <InboxCreateRowView

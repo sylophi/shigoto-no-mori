@@ -67,6 +67,7 @@ export function MirrorManageDialog({
     controls.stop.isPending ||
     setIgnores.isPending;
   const resumable = session.paused || isHaltedStatus(session.status);
+  const history = useMirrorHistory(worktree.id);
   return (
     <ModalShell
       label={`Mirror with ${names.other}`}
@@ -86,7 +87,14 @@ export function MirrorManageDialog({
           (resumable ? controls.resume : controls.pause).mutate(session.session)
         }
         onClose={onClose}
-        pair={<PairStrip session={session} names={names} />}
+        pair={
+          <MirrorPairStripView
+            session={session}
+            names={names}
+            runnerIcon={useDeviceIcon(useHostScope().deviceId)}
+            copyIcon={useDeviceIcon(session.deviceId)}
+          />
+        }
         ignores={
           <Ignores
             session={session}
@@ -95,7 +103,12 @@ export function MirrorManageDialog({
             setIgnores={setIgnores}
           />
         }
-        history={<HistoryList localWorktreeId={worktree.id} />}
+        history={
+          <MirrorHistoryListView
+            events={history.data}
+            isPending={history.isPending}
+          />
+        }
       />
     </ModalShell>
   );
@@ -156,24 +169,6 @@ function useStopConfirm(
   };
 }
 
-function PairStrip({
-  session,
-  names,
-}: {
-  session: MirrorSession;
-  names: MirrorNames;
-}) {
-  const { deviceId: runnerDeviceId } = useHostScope();
-  return (
-    <MirrorPairStripView
-      session={session}
-      names={names}
-      runnerIcon={useDeviceIcon(runnerDeviceId)}
-      copyIcon={useDeviceIcon(session.deviceId)}
-    />
-  );
-}
-
 function Ignores({
   session,
   worktree,
@@ -224,9 +219,4 @@ function Ignores({
       )}
     </LeaveOutPicker>
   );
-}
-
-function HistoryList({ localWorktreeId }: { localWorktreeId: string }) {
-  const { data: events, isPending } = useMirrorHistory(localWorktreeId);
-  return <MirrorHistoryListView events={events} isPending={isPending} />;
 }
