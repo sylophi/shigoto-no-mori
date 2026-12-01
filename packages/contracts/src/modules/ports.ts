@@ -1,4 +1,4 @@
-import { defineContract, invoke, view, ungated } from "../contract.ts";
+import { defineContract, view, ungated } from "../contract.ts";
 import {
   WorktreeScopedPayloadSchema,
   WorktreePortsResultSchema,
@@ -9,12 +9,6 @@ import {
 export const portsContract = defineContract(
   "ports",
   { scope: "host", version: 1 },
-  invoke(
-    "list",
-    WorktreeScopedPayloadSchema,
-    WorktreePortsResultSchema,
-    ungated,
-  ),
   view(
     "watch",
     WorktreeScopedPayloadSchema,

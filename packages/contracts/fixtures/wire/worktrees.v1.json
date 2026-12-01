@@ -105,24 +105,6 @@
       }
     }
   },
-  "worktrees:changeStatus": {
-    "payload": {
-      "projectId": "😀",
-      "worktreeId": "\n"
-    },
-    "success": [
-      {
-        "path": "xn",
-        "kind": "renamed",
-        "staged": "none"
-      },
-      {
-        "path": "\udc00",
-        "kind": "added",
-        "staged": "none"
-      }
-    ]
-  },
   "worktrees:checkoutBranch": {
     "payload": {
       "projectId": "r",

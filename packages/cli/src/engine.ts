@@ -15,7 +15,6 @@ import * as Layer from "effect/Layer";
 import * as Control from "./Control.ts";
 import { holders } from "./holders.ts";
 import { mirrorsOnDelete } from "./mirrorsOnDelete.ts";
-import * as Transfer from "./Transfer.ts";
 
 const open: Store.OpenDatabase = (filename, options) =>
   SqliteClient.make({ filename, ...options });
@@ -37,7 +36,7 @@ export class Unmigrated extends Context.Service<
 export const engine = (flavor: Flavor) =>
   Layer.unwrap(
     Effect.map(Store.importOwed(open), (owed) =>
-      Layer.mergeAll(mirrorsOnDelete, holders, Transfer.layer).pipe(
+      Layer.mergeAll(mirrorsOnDelete, holders).pipe(
         Layer.provideMerge(Control.layer(flavor)),
         Layer.provideMerge(
           engineServices({

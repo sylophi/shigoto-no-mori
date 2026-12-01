@@ -21,10 +21,6 @@ class UnconfiguredScriptError extends Schema.TaggedError<UnconfiguredScriptError
   }
 }
 
-const listed = Effect.map(Scripts.Scripts, (scripts) => ({
-  runs: scripts.list(),
-}));
-
 export const scriptsViews: ViewHandlers<
   typeof scriptsContract,
   Views.Services | Scripts.Scripts
@@ -32,7 +28,8 @@ export const scriptsViews: ViewHandlers<
   watch: () =>
     Views.view(
       "scripts:watch",
-      () => listed,
+      () =>
+        Effect.map(Scripts.Scripts, (scripts) => ({ runs: scripts.list() })),
       Views.pushed(scriptsContract, "changed"),
     ),
 };
@@ -74,8 +71,6 @@ export const scriptsHandlers = {
 
   orphanReport: () =>
     Effect.flatMap(OrphanSweep.OrphanSweep, (sweep) => sweep.takeReport),
-
-  list: () => listed,
 
   attach: ({ runId }, handlerCtx: HandlerContext) =>
     Effect.map(Scripts.Scripts, (scripts) =>

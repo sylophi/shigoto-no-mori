@@ -43,7 +43,6 @@ export const scriptsContract = defineContract(
     gatedBy("runCommands"),
   ),
   // Gated: a run's command line is as private as the run.
-  invoke("list", VoidSchema, RunningScriptsSchema, gatedBy("runCommands")),
   view("watch", VoidSchema, RunningScriptsSchema, gatedBy("runCommands")),
   // Payload-free: the list read is cheap.
   push("changed", VoidSchema, { remote: true }),

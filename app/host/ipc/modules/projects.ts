@@ -18,7 +18,6 @@ import {
 import {
   defaultBranchOf,
   findProject,
-  handedCloneUrl,
   listProjectsWithStatus,
   relocateProject,
 } from "@host/lib/projects";
@@ -88,11 +87,6 @@ export const projectsHandlers = {
     Effect.map(
       Effect.flatMap(findProject(projectId), defaultBranchOf),
       ({ ref }) => ref,
-    ),
-
-  cloneUrl: ({ projectId }) =>
-    Effect.flatMap(findProject(projectId), (project) =>
-      handedCloneUrl(project.path),
     ),
 
   listBranches: ({ projectId }) =>

@@ -8,30 +8,8 @@ import * as Flag from "effect/cli/Flag";
 import { ExitCode, UsageError } from "../errors.ts";
 import { accessSwitches } from "./access.ts";
 import { deviceCommands } from "./login.ts";
-import {
-  given,
-  here,
-  projectFlags,
-  rest,
-  worktreeArgs,
-  worktreeTarget,
-} from "../here.ts";
+import { projectFlags, rest, worktreeArgs } from "../here.ts";
 import { emit, note, out, Output, renderTable, styles } from "../output.ts";
-
-const raw = (flag: Option.Option<string>) => Option.getOrUndefined(flag);
-
-const transferFlags = {
-  ...worktreeArgs,
-  to: Flag.String("to").pipe(Flag.optional),
-  from: Flag.String("from").pipe(Flag.optional),
-  leaveOut: Flag.String("leave-out").pipe(Flag.optional),
-  source: Flag.String("source").pipe(Flag.optional),
-  cloneInto: Flag.String("clone-into").pipe(Flag.optional),
-  setup: Flag.Boolean("setup").pipe(Flag.withDefault(false)),
-  noSetup: Flag.Boolean("no-setup").pipe(Flag.withDefault(false)),
-};
-
-type TransferInput = Command.Command.Config.Infer<typeof transferFlags>;
 
 const onProgress = Effect.map(
   Effect.service(Output),
@@ -77,24 +55,17 @@ const report = (finished: {
     if (code !== 0) return yield* new ExitCode({ code });
   });
 
-const transferVerb = (name: "send" | "bring" | "mirror") =>
-  Command.make(name, transferFlags, (input: TransferInput) =>
+const verbs = {
+  send: Transfer.send,
+  bring: Transfer.bring,
+  mirror: Transfer.mirror,
+};
+
+const transferVerb = (name: keyof typeof verbs) =>
+  Command.make(name, Transfer.transferFlags, (input) =>
     Effect.gen(function* () {
-      const transfer = yield* Transfer.Transfer;
-      const at = yield* here;
-      const flags: Transfer.TransferFlags = {
-        to: raw(input.to),
-        from: raw(input.from),
-        leaveOut: raw(input.leaveOut),
-        source: raw(input.source),
-        cloneInto: raw(input.cloneInto),
-        setup: input.setup,
-        noSetup: input.noSetup,
-      };
-      const { document, headline, result } = yield* transfer[name](
-        at,
-        worktreeTarget(input),
-        flags,
+      const { document, headline, result } = yield* verbs[name](
+        input,
         yield* onProgress,
       );
       const { source } = result;
@@ -132,17 +103,10 @@ export const cloneProject = Command.make(
   },
   (input) =>
     Effect.gen(function* () {
-      const { document, headline, result } =
-        yield* (yield* Transfer.Transfer).cloneProject(
-          yield* here,
-          {
-            project: input.project,
-            from: raw(input.from),
-            to: raw(input.to),
-            into: raw(input.into),
-          },
-          yield* onProgress,
-        );
+      const { document, headline, result } = yield* Transfer.cloneProject(
+        input,
+        yield* onProgress,
+      );
       yield* report({
         document,
         headline,
@@ -151,7 +115,7 @@ export const cloneProject = Command.make(
           result.files?.crossed === true && "its carry-over files came along",
         ],
         path: result.project.path,
-        elsewhere: raw(input.to) === undefined ? undefined : result.device.name,
+        elsewhere: Option.isNone(input.to) ? undefined : result.device.name,
       });
     }),
 );
@@ -167,12 +131,7 @@ export const unmirror = Command.make(
   },
   (input) =>
     Effect.gen(function* () {
-      const stopped = yield* (yield* Transfer.Transfer).unmirror(
-        yield* here,
-        worktreeTarget(input),
-        { force: input.force },
-      );
-      const { document, worktree } = stopped;
+      const { document, worktree } = yield* Transfer.unmirror(input);
       const { json, stdoutColor, stderrColor } = yield* Effect.service(Output);
       const code = document.caveats.length > 0 ? 3 : 0;
       if (json) {
@@ -206,7 +165,7 @@ export const mirrors = Command.make("mirrors", { rest }, (input) =>
         problem: "mirrors takes no arguments.",
       });
     }
-    const listed = yield* (yield* Transfer.Transfer).mirrors;
+    const listed = yield* Transfer.mirrors;
     const { json, stdoutColor, stderrColor } = yield* Effect.service(Output);
     if (json) return yield* emit(listed);
     if (listed.daemon !== "running") {
@@ -252,12 +211,7 @@ export const devices = Command.make("devices", {}, (input) =>
       readonly project: Option.Option<string>;
       readonly projectId: Option.Option<string>;
     };
-    const at = yield* here;
-    const ref = {
-      project: Option.getOrUndefined(given(flags.project)),
-      projectId: Option.getOrUndefined(given(flags.projectId)),
-    };
-    const listed = yield* (yield* Transfer.Transfer).devices(at, ref);
+    const { document: listed, scoped } = yield* Transfer.devices(flags);
     const { json, stdoutColor } = yield* Effect.service(Output);
     if (json) return yield* emit(listed);
     const { dim, green, yellow } = styles(stdoutColor);
@@ -265,10 +219,6 @@ export const devices = Command.make("devices", {}, (input) =>
     if (listed.devices.length === 0) {
       return yield* out(dim("The account has no other device."));
     }
-    const scoped =
-      ref.project !== undefined ||
-      ref.projectId !== undefined ||
-      at.current !== undefined;
     yield* out(
       renderTable(
         ["DEVICE", "PLATFORM", "STATUS"],
@@ -296,14 +246,7 @@ export const listRemote = (input: {
   readonly from: Option.Option<string>;
 }) =>
   Effect.gen(function* () {
-    const listed = yield* (yield* Transfer.Transfer).peerWorktrees(
-      yield* here,
-      {
-        project: Option.getOrUndefined(given(input.project)),
-        projectId: Option.getOrUndefined(given(input.projectId)),
-        from: raw(input.from),
-      },
-    );
+    const listed = yield* Transfer.peerWorktrees(input);
     const { json, stdoutColor, stderrColor } = yield* Effect.service(Output);
     // In both modes, so an empty list doesn't read as nothing there when a
     // device wasn't asked.

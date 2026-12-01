@@ -121,13 +121,6 @@ export const projectsContract = defineContract(
     remote: true,
   }),
   invoke("defaultBranch", ProjectScopedPayloadSchema, Schema.String, ungated),
-  // Credentials never ride along.
-  invoke(
-    "cloneUrl",
-    ProjectScopedPayloadSchema,
-    Schema.NullOr(Schema.String),
-    ungated,
-  ),
   invoke("listBranches", ProjectScopedPayloadSchema, BranchListSchema, ungated),
   invoke(
     "pickWorktreeName",

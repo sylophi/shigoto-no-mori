@@ -1,13 +1,6 @@
-import type { CallsOf, OutputOf } from "@shigomori/contracts/contract";
-import type {
-  UnknownProjectError,
-  UnknownWorktreeError,
-} from "@shigomori/contracts/errors";
 import {
-  type ControlCloneResult,
   controlContract,
   ControlLeaveOutSchema,
-  type ControlPeerWorktree,
   type ControlTransferResult,
 } from "@shigomori/contracts/modules/control";
 import {
@@ -15,27 +8,30 @@ import {
   SyncSourceFateSchema,
 } from "@shigomori/contracts/modules/sync";
 import type { ViewInput } from "@shigomori/contracts/types";
-import type * as Git from "@shigomori/engine/Git";
 import * as Paths from "@shigomori/engine/Paths";
-import type { RegisteredProject } from "@shigomori/engine/Registry";
 import * as Worktrees from "@shigomori/engine/Worktrees";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as Types from "effect/Types";
+import type * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 import * as Control from "./Control.ts";
+import { given, here, worktreeArgs, worktreeTarget } from "./here.ts";
 
-export type TransferFlags = {
-  readonly to?: string | undefined;
-  readonly from?: string | undefined;
-  readonly leaveOut?: string | undefined;
-  readonly source?: string | undefined;
-  readonly cloneInto?: string | undefined;
-  readonly setup?: boolean | undefined;
-  readonly noSetup?: boolean | undefined;
+export const transferFlags = {
+  ...worktreeArgs,
+  to: Flag.String("to").pipe(Flag.optional),
+  from: Flag.String("from").pipe(Flag.optional),
+  leaveOut: Flag.String("leave-out").pipe(Flag.optional),
+  source: Flag.String("source").pipe(Flag.optional),
+  cloneInto: Flag.String("clone-into").pipe(Flag.optional),
+  setup: Flag.Boolean("setup").pipe(Flag.withDefault(false)),
+  noSetup: Flag.Boolean("no-setup").pipe(Flag.withDefault(false)),
 };
+
+type TransferInput = Command.Command.Config.Infer<typeof transferFlags>;
 
 type ProgressDocument = Readonly<SyncPullProgress> & {
   readonly event: "progress";
@@ -118,117 +114,12 @@ class StopUnconfirmed extends Schema.TaggedError<StopUnconfirmed>()(
   }
 }
 
-type NamedDevice = ControlPeerWorktree["device"];
-type SourceOutcome = NonNullable<ControlTransferResult["source"]>;
+const binaryName = Effect.map(Paths.Paths, (paths) => paths.binaryName);
 
-type ControlCall = CallsOf<typeof controlContract>;
-type Answer<
-  K extends (ControlCall["_tag"] extends `control:${infer N}` ? N : never),
-> = OutputOf<Extract<ControlCall, { readonly _tag: `control:${K}` }>>["Type"];
-type MirrorStop = Answer<"mirrorStop">;
-type MirrorList = Answer<"mirrors">;
-type DeviceList = Answer<"devices">;
-
-type Ok<T> = Readonly<T> & { readonly ok: true };
-type WithCaveats<T> = Ok<T> & { readonly caveats: ReadonlyArray<string> };
-
-type Transferred = {
-  readonly document: WithCaveats<ControlTransferResult>;
-  readonly headline: string;
-  readonly result: ControlTransferResult;
-};
-
-type Cloned = {
-  readonly document: WithCaveats<ControlCloneResult>;
-  readonly headline: string;
-  readonly result: ControlCloneResult;
-};
-
-type PeerWorktrees = {
-  readonly document: ReadonlyArray<
-    ControlPeerWorktree["worktree"] & { readonly device: NamedDevice }
-  >;
-  readonly project: RegisteredProject;
-  readonly unreachable: ReadonlyArray<string>;
-};
-
-type Unmirrored = {
-  readonly document: WithCaveats<MirrorStop>;
-  readonly worktree: Worktrees.WorktreeIdentity;
-};
-
-type ResolveError =
-  | Worktrees.TargetError
-  | UnknownWorktreeError
-  | UnknownProjectError
-  | Git.GitError;
-
-type ReadError = Control.ControlError;
-
-type TransferError = TransferRefused | ResolveError | ReadError;
-
-type ProjectRef = Pick<Worktrees.Target, "project" | "projectId">;
-
-type CloneInput = {
-  readonly project: string;
-  readonly from?: string | undefined;
-  readonly to?: string | undefined;
-  readonly into?: string | undefined;
-};
-
-export class Transfer extends Context.Service<
-  Transfer,
-  {
-    readonly send: (
-      here: Worktrees.Here,
-      target: Worktrees.Target,
-      flags: TransferFlags,
-      onProgress: OnProgress,
-    ) => Effect.Effect<Transferred, TransferError>;
-    readonly bring: (
-      here: Worktrees.Here,
-      target: Worktrees.Target,
-      flags: TransferFlags,
-      onProgress: OnProgress,
-    ) => Effect.Effect<Transferred, TransferError>;
-    readonly mirror: (
-      here: Worktrees.Here,
-      target: Worktrees.Target,
-      flags: TransferFlags,
-      onProgress: OnProgress,
-    ) => Effect.Effect<Transferred, TransferError>;
-    readonly cloneProject: (
-      here: Worktrees.Here,
-      input: CloneInput,
-      onProgress: OnProgress,
-    ) => Effect.Effect<Cloned, TransferError>;
-    readonly unmirror: (
-      here: Worktrees.Here,
-      target: Worktrees.Target,
-      options: { readonly force: boolean },
-    ) => Effect.Effect<Unmirrored, ResolveError | ReadError | StopUnconfirmed>;
-    readonly mirrors: Effect.Effect<Ok<MirrorList>, ReadError>;
-    readonly devices: (
-      here: Worktrees.Here,
-      ref: ProjectRef,
-    ) => Effect.Effect<Ok<DeviceList>, ResolveError | ReadError>;
-    readonly peerWorktrees: (
-      here: Worktrees.Here,
-      ref: Pick<Worktrees.Target, "project" | "projectId"> & {
-        readonly from?: string | undefined;
-      },
-    ) => Effect.Effect<
-      PeerWorktrees,
-      TransferRefused | ResolveError | ReadError
-    >;
-  }
->()("sm/cli/Transfer") {}
-
-const refused = (
-  binary: string,
-  reason: TransferRefused["reason"],
-  flagName = "",
-) => new TransferRefused({ reason, flag: flagName, binary });
+const refused = (reason: TransferRefused["reason"], flag = "") =>
+  Effect.flatMap(binaryName, (binary) =>
+    Effect.fail(new TransferRefused({ reason, flag, binary })),
+  );
 
 type TransferOptions = Omit<
   ViewInput<typeof controlContract, "send">,
@@ -237,45 +128,44 @@ type TransferOptions = Omit<
 const isLeaveOut = Schema.is(ControlLeaveOutSchema);
 const isSourceFate = Schema.is(SyncSourceFateSchema);
 
+type Direction = { readonly mirror: boolean; readonly sent: boolean };
+
 const transferOptions = (
-  flags: TransferFlags,
-  options: {
-    readonly device: string | undefined;
-    readonly mirror: boolean;
-    readonly sent: boolean;
-    readonly binary: string;
-  },
-): Effect.Effect<TransferOptions, TransferRefused> => {
-  const fail = (reason: TransferRefused["reason"]) =>
-    Effect.fail(refused(options.binary, reason));
+  flags: TransferInput,
+  options: Direction,
+): Effect.Effect<TransferOptions, TransferRefused, Paths.Paths> => {
   const input: Types.Mutable<TransferOptions> = {};
-  if (options.device !== undefined && options.device !== "") {
-    input["device"] = options.device;
-  }
+  const device = Option.getOrElse(
+    options.sent ? flags.to : flags.from,
+    () => "",
+  );
+  if (device !== "") input["device"] = device;
   if (options.mirror) input["mirror"] = true;
-  const rule = flags.leaveOut ?? "";
+  const rule = Option.getOrElse(flags.leaveOut, () => "");
   if (rule !== "") {
-    if (!isLeaveOut(rule)) return fail("leave-out");
+    if (!isLeaveOut(rule)) return refused("leave-out");
     input["leaveOut"] = rule;
   }
-  if (flags.setup === true && flags.noSetup === true) return fail("setup-both");
-  if (flags.setup === true) input["setup"] = true;
-  if (flags.noSetup === true) input["setup"] = false;
-  const fate = flags.source ?? "";
+  if (flags.setup && flags.noSetup) return refused("setup-both");
+  if (flags.setup) input["setup"] = true;
+  if (flags.noSetup) input["setup"] = false;
+  const fate = Option.getOrElse(flags.source, () => "");
   if (fate !== "") {
-    if (options.mirror) return fail("mirror-source");
-    if (!isSourceFate(fate)) return fail("source");
+    if (options.mirror) return refused("mirror-source");
+    if (!isSourceFate(fate)) return refused("source");
     input["source"] = fate;
   }
-  if (flags.cloneInto !== undefined) {
-    if (!options.sent) return fail("clone-into-bring");
-    if (flags.cloneInto.trim() === "") return fail("clone-into-blank");
-    input["cloneInto"] = flags.cloneInto;
+  if (Option.isSome(flags.cloneInto)) {
+    if (!options.sent) return refused("clone-into-bring");
+    if (flags.cloneInto.value.trim() === "") return refused("clone-into-blank");
+    input["cloneInto"] = flags.cloneInto.value;
   }
   return Effect.succeed(input);
 };
 
-const SOURCE_FATE_DONE: Partial<Record<SourceOutcome["fate"], string>> = {
+const SOURCE_FATE_DONE: Partial<
+  Record<typeof SyncSourceFateSchema.Type, string>
+> = {
   shelve: "shelved",
   teardown: "removed",
 };
@@ -333,277 +223,288 @@ const stepLine = ({ step, createPhase }: SyncPullProgress): string => {
   return createPhase === undefined ? label : `${label} (${createPhase})`;
 };
 
-const appDocument = <T extends object>(answer: T): Ok<T> => ({
+const appDocument = <T extends object>(answer: T) => ({
   ...answer,
-  ok: true,
+  ok: true as const,
 });
 
-const make = Effect.gen(function* () {
-  const app = (yield* Control.Control).client(controlContract);
-  const worktrees = yield* Worktrees.Worktrees;
-  const paths = yield* Paths.Paths;
-  const { binaryName: binary } = paths;
-  const path = yield* Path.Path;
-
-  // Refuse blank --to/--from so an unset shell var does not fall back to the
-  // default device.
-  const checkDeviceFlags = (flags: TransferFlags) => {
-    for (const name of ["to", "from"] as const) {
-      const value = flags[name];
-      if (value !== undefined && value.trim() === "") {
-        return Effect.fail(refused(binary, "blank-device", name));
-      }
+const app = Effect.map(Control.Control, (control) =>
+  control.client(controlContract),
+);
+// Refuse blank --to/--from so an unset shell var does not fall back to the
+// default device.
+const checkDeviceFlags = Effect.fn(function* (flags: {
+  readonly to?: Option.Option<string>;
+  readonly from?: Option.Option<string>;
+}) {
+  for (const name of ["to", "from"] as const) {
+    if (Option.exists(flags[name] ?? Option.none(), (v) => v.trim() === "")) {
+      return yield* refused("blank-device", name);
     }
-    return Effect.void;
-  };
+  }
+});
 
-  const progressOf = (onProgress: OnProgress) => {
-    let last = "";
-    return (pushed: SyncPullProgress) => {
-      const line = stepLine(pushed);
-      const fresh = line !== last;
-      if (fresh) last = line;
-      return onProgress({
-        document: { ...pushed, event: "progress" },
-        line: fresh ? line : undefined,
-      });
-    };
-  };
-
-  const transferred = Effect.fn(function* (
-    transfer: Effect.Effect<ControlTransferResult, ReadError>,
-    direction: { readonly mirror: boolean; readonly sent: boolean },
-  ) {
-    const result = yield* transfer;
-    return {
-      document: { ...appDocument(result), caveats: caveatsOf(result) },
-      headline: headlineOf(result, direction),
-      result,
-    };
-  });
-
-  const runSend = Effect.fn(function* (
-    here: Worktrees.Here,
-    target: Worktrees.Target,
-    flags: TransferFlags,
-    mirror: boolean,
-    onProgress: OnProgress,
-  ) {
-    const located = yield* worktrees.resolve(here, target);
-    const input = yield* transferOptions(flags, {
-      device: flags.to,
-      mirror,
-      sent: true,
-      binary,
+const progressOf = (onProgress: OnProgress) => {
+  let last = "";
+  return (pushed: SyncPullProgress) => {
+    const line = stepLine(pushed);
+    const fresh = line !== last;
+    if (fresh) last = line;
+    return onProgress({
+      document: { ...pushed, event: "progress" },
+      line: fresh ? line : undefined,
     });
-    return yield* transferred(
-      app.send(
-        {
-          ...input,
-          projectId: located.project.id,
-          worktreeId: located.worktree.id,
-        },
-        progressOf(onProgress),
-      ),
-      { mirror, sent: true },
-    );
-  });
+  };
+};
 
-  const runBring = Effect.fn(function* (
-    here: Worktrees.Here,
-    target: Worktrees.Target,
-    flags: TransferFlags,
-    mirror: boolean,
-    onProgress: OnProgress,
-  ) {
-    const project = yield* worktrees.resolveProjectRef(here, target);
-    const wanted = target.ref ?? "";
-    if (wanted === "") return yield* refused(binary, "no-worktree");
-    const input = yield* transferOptions(flags, {
-      device: flags.from,
-      mirror,
-      sent: false,
-      binary,
-    });
-    return yield* transferred(
-      app.bring(
-        { ...input, projectId: project.id, worktree: wanted },
-        progressOf(onProgress),
-      ),
-      { mirror, sent: false },
-    );
-  });
+const transferred = Effect.fn(function* (
+  transfer: Effect.Effect<ControlTransferResult, Control.ControlError>,
+  direction: Direction,
+) {
+  const result = yield* transfer;
+  return {
+    document: { ...appDocument(result), caveats: caveatsOf(result) },
+    headline: headlineOf(result, direction),
+    result,
+  };
+});
 
-  const send = Effect.fn("Transfer.send")(function* (
-    here: Worktrees.Here,
-    target: Worktrees.Target,
-    flags: TransferFlags,
-    onProgress: OnProgress,
-  ) {
-    yield* checkDeviceFlags(flags);
-    if ((flags.from ?? "") !== "") {
-      return yield* refused(binary, "send-direction");
-    }
-    return yield* runSend(here, target, flags, false, onProgress);
-  });
-
-  const bring = Effect.fn("Transfer.bring")(function* (
-    here: Worktrees.Here,
-    target: Worktrees.Target,
-    flags: TransferFlags,
-    onProgress: OnProgress,
-  ) {
-    yield* checkDeviceFlags(flags);
-    if ((flags.to ?? "") !== "") {
-      return yield* refused(binary, "bring-direction");
-    }
-    return yield* runBring(here, target, flags, false, onProgress);
-  });
-
-  const mirror = Effect.fn("Transfer.mirror")(function* (
-    here: Worktrees.Here,
-    target: Worktrees.Target,
-    flags: TransferFlags,
-    onProgress: OnProgress,
-  ) {
-    yield* checkDeviceFlags(flags);
-    const from = flags.from ?? "";
-    if ((flags.to ?? "") !== "" && from !== "") {
-      return yield* refused(binary, "mirror-both");
-    }
-    return from === ""
-      ? yield* runSend(here, target, flags, true, onProgress)
-      : yield* runBring(here, target, flags, true, onProgress);
-  });
-
-  const cloneProject = Effect.fn("Transfer.cloneProject")(function* (
-    here: Worktrees.Here,
-    input: CloneInput,
-    onProgress: OnProgress,
-  ) {
-    yield* checkDeviceFlags(input);
-    const from = input.from ?? "";
-    const to = input.to ?? "";
-    if (from !== "" && to !== "") return yield* refused(binary, "clone-both");
-    if (input.into !== undefined && input.into.trim() === "") {
-      return yield* refused(binary, "into-blank");
-    }
-    // Resolve local --into against cwd, but send remote paths as typed so ~
-    // expands on the peer.
-    const cloneInto =
-      input.into === undefined
-        ? {}
-        : {
-            cloneInto:
-              to === ""
-                ? path.resolve(here.cwd, paths.expandHome(input.into))
-                : input.into,
-          };
-    const result = yield* app.clone(
-      to === ""
-        ? {
-            _tag: "from",
-            project: input.project,
-            ...(from === "" ? {} : { device: from }),
-            ...cloneInto,
-          }
-        : {
-            _tag: "to",
-            projectId: (yield* worktrees.resolveProject(here, input.project))
-              .id,
-            device: to,
-            ...cloneInto,
-          },
-      progressOf(onProgress),
-    );
-    const { settings, files } = result;
-    return {
-      document: {
-        ...appDocument(result),
-        caveats: [
-          ...(settings.copied
-            ? []
-            : [`its settings did not come along: ${settings.error ?? ""}`]),
-          ...((files?.error ?? "") !== ""
-            ? [`the carry-over files did not all cross: ${files?.error}`]
-            : []),
-          ...((files?.conflicts ?? 0) > 0
-            ? [
-                `${files?.conflicts} carry-over ${files?.conflicts === 1 ? "path" : "paths"} kept the checkout's own version`,
-              ]
-            : []),
-        ],
-      },
-      headline:
-        to === ""
-          ? `cloned ${result.project.name} from "${result.device.name}"`
-          : `cloned ${result.project.name} onto "${result.device.name}"`,
-      result,
-    };
-  });
-
-  const unmirror = Effect.fn("Transfer.unmirror")(function* (
-    here: Worktrees.Here,
-    target: Worktrees.Target,
-    options: { readonly force: boolean },
-  ) {
-    const located = yield* worktrees.resolve(here, target);
-    const stopped = yield* app
-      .mirrorStop({
+const runSend = Effect.fn(function* (
+  flags: TransferInput,
+  mirror: boolean,
+  onProgress: OnProgress,
+) {
+  const located = yield* (yield* Worktrees.Worktrees).resolve(
+    yield* here,
+    worktreeTarget(flags),
+  );
+  const direction = { mirror, sent: true };
+  const input = yield* transferOptions(flags, direction);
+  return yield* transferred(
+    (yield* app).send(
+      {
+        ...input,
         projectId: located.project.id,
         worktreeId: located.worktree.id,
-        ...(options.force ? { force: true } : {}),
-      })
-      .pipe(
-        Effect.catchTags({
-          ControlRefused: (error) =>
-            error.code === "stop-unconfirmed"
-              ? Effect.fail(new StopUnconfirmed({ said: error.said, binary }))
-              : Effect.fail(error),
-        }),
-      );
-    return {
-      document: {
-        ...appDocument(stopped),
-        caveats:
-          (stopped.copyStayed ?? "") === "" ? [] : [stopped.copyStayed ?? ""],
       },
-      worktree: located.worktree,
-    };
+      progressOf(onProgress),
+    ),
+    direction,
+  );
+});
+
+const runBring = Effect.fn(function* (
+  flags: TransferInput,
+  mirror: boolean,
+  onProgress: OnProgress,
+) {
+  const target = worktreeTarget(flags);
+  const project = yield* (yield* Worktrees.Worktrees).resolveProjectRef(
+    yield* here,
+    target,
+  );
+  const wanted = target.ref ?? "";
+  if (wanted === "") return yield* refused("no-worktree");
+  const direction = { mirror, sent: false };
+  const input = yield* transferOptions(flags, direction);
+  return yield* transferred(
+    (yield* app).bring(
+      { ...input, projectId: project.id, worktree: wanted },
+      progressOf(onProgress),
+    ),
+    direction,
+  );
+});
+
+const named = (flag: Option.Option<string>) => Option.isSome(given(flag));
+
+export const send = Effect.fn("Transfer.send")(function* (
+  flags: TransferInput,
+  onProgress: OnProgress,
+) {
+  yield* checkDeviceFlags(flags);
+  if (named(flags.from)) return yield* refused("send-direction");
+  return yield* runSend(flags, false, onProgress);
+});
+
+export const bring = Effect.fn("Transfer.bring")(function* (
+  flags: TransferInput,
+  onProgress: OnProgress,
+) {
+  yield* checkDeviceFlags(flags);
+  if (named(flags.to)) return yield* refused("bring-direction");
+  return yield* runBring(flags, false, onProgress);
+});
+
+export const mirror = Effect.fn("Transfer.mirror")(function* (
+  flags: TransferInput,
+  onProgress: OnProgress,
+) {
+  yield* checkDeviceFlags(flags);
+  if (named(flags.to) && named(flags.from)) {
+    return yield* refused("mirror-both");
+  }
+  return named(flags.from)
+    ? yield* runBring(flags, true, onProgress)
+    : yield* runSend(flags, true, onProgress);
+});
+
+export const cloneProject = Effect.fn("Transfer.cloneProject")(function* (
+  input: {
+    readonly project: string;
+    readonly from: Option.Option<string>;
+    readonly to: Option.Option<string>;
+    readonly into: Option.Option<string>;
+  },
+  onProgress: OnProgress,
+) {
+  yield* checkDeviceFlags(input);
+  if (named(input.from) && named(input.to)) {
+    return yield* refused("clone-both");
+  }
+  if (Option.exists(input.into, (into) => into.trim() === "")) {
+    return yield* refused("into-blank");
+  }
+  const from = Option.getOrElse(input.from, () => "");
+  const to = Option.getOrElse(input.to, () => "");
+  const at = yield* here;
+  const paths = yield* Paths.Paths;
+  const path = yield* Path.Path;
+  // Resolve local --into against cwd, but send remote paths as typed so ~
+  // expands on the peer.
+  const cloneInto = Option.match(input.into, {
+    onNone: () => ({}),
+    onSome: (into) => ({
+      cloneInto:
+        to === "" ? path.resolve(at.cwd, paths.expandHome(into)) : into,
+    }),
   });
-
-  const mirrors = app
-    .mirrors()
-    .pipe(Effect.map(appDocument), Effect.withSpan("Transfer.mirrors"));
-
-  const devices = Effect.fn("Transfer.devices")(function* (
-    here: Worktrees.Here,
-    ref: ProjectRef,
-  ) {
-    const scoped =
-      (ref.project ?? "") !== "" ||
-      (ref.projectId ?? "") !== "" ||
-      here.current !== undefined;
-    const input = scoped
-      ? { projectId: (yield* worktrees.resolveProjectRef(here, ref)).id }
-      : {};
-    return appDocument(yield* app.devices(input));
-  });
-
-  const peerWorktrees = Effect.fn("Transfer.peerWorktrees")(function* (
-    here: Worktrees.Here,
-    ref: Pick<Worktrees.Target, "project" | "projectId"> & {
-      readonly from?: string | undefined;
+  const result = yield* (yield* app).clone(
+    to === ""
+      ? {
+          _tag: "from",
+          project: input.project,
+          ...(from === "" ? {} : { device: from }),
+          ...cloneInto,
+        }
+      : {
+          _tag: "to",
+          projectId: (yield* (yield* Worktrees.Worktrees).resolveProject(
+            at,
+            input.project,
+          )).id,
+          device: to,
+          ...cloneInto,
+        },
+    progressOf(onProgress),
+  );
+  const { settings, files } = result;
+  return {
+    document: {
+      ...appDocument(result),
+      caveats: [
+        ...(settings.copied
+          ? []
+          : [`its settings did not come along: ${settings.error ?? ""}`]),
+        ...((files?.error ?? "") !== ""
+          ? [`the carry-over files did not all cross: ${files?.error}`]
+          : []),
+        ...((files?.conflicts ?? 0) > 0
+          ? [
+              `${files?.conflicts} carry-over ${files?.conflicts === 1 ? "path" : "paths"} kept the checkout's own version`,
+            ]
+          : []),
+      ],
     },
-  ) {
-    yield* checkDeviceFlags({ from: ref.from });
-    const project = yield* worktrees.resolveProjectRef(here, ref);
-    const from = ref.from ?? "";
-    const listed = yield* app.peerWorktrees(
-      from === ""
-        ? { projectId: project.id }
-        : { projectId: project.id, device: from },
+    headline:
+      to === ""
+        ? `cloned ${result.project.name} from "${result.device.name}"`
+        : `cloned ${result.project.name} onto "${result.device.name}"`,
+    result,
+  };
+});
+
+export const unmirror = Effect.fn("Transfer.unmirror")(function* (
+  input: Parameters<typeof worktreeTarget>[0] & { readonly force: boolean },
+) {
+  const binary = yield* binaryName;
+  const located = yield* (yield* Worktrees.Worktrees).resolve(
+    yield* here,
+    worktreeTarget(input),
+  );
+  const stopped = yield* (yield* app)
+    .mirrorStop({
+      projectId: located.project.id,
+      worktreeId: located.worktree.id,
+      ...(input.force ? { force: true } : {}),
+    })
+    .pipe(
+      Effect.catchTags({
+        ControlRefused: (error) =>
+          error.code === "stop-unconfirmed"
+            ? Effect.fail(new StopUnconfirmed({ said: error.said, binary }))
+            : Effect.fail(error),
+      }),
     );
+  return {
+    document: {
+      ...appDocument(stopped),
+      caveats:
+        (stopped.copyStayed ?? "") === "" ? [] : [stopped.copyStayed ?? ""],
+    },
+    worktree: located.worktree,
+  };
+});
+
+export const mirrors = Effect.flatMap(app, (control) => control.mirrors()).pipe(
+  Effect.map(appDocument),
+  Effect.withSpan("Transfer.mirrors"),
+);
+
+export const devices = Effect.fn("Transfer.devices")(function* (flags: {
+  readonly project: Option.Option<string>;
+  readonly projectId: Option.Option<string>;
+}) {
+  const at = yield* here;
+  const ref = {
+    project: Option.getOrUndefined(given(flags.project)),
+    projectId: Option.getOrUndefined(given(flags.projectId)),
+  };
+  const scoped =
+    ref.project !== undefined ||
+    ref.projectId !== undefined ||
+    at.current !== undefined;
+  const worktrees = yield* Worktrees.Worktrees;
+  const input = scoped
+    ? { projectId: (yield* worktrees.resolveProjectRef(at, ref)).id }
+    : {};
+  return {
+    document: appDocument(yield* (yield* app).devices(input)),
+    scoped,
+  };
+});
+
+export const peerWorktrees = Effect.fn("Transfer.peerWorktrees")(
+  function* (input: {
+    readonly project: Option.Option<string>;
+    readonly projectId: Option.Option<string>;
+    readonly from: Option.Option<string>;
+  }) {
+    yield* checkDeviceFlags(input);
+    const project = yield* (yield* Worktrees.Worktrees).resolveProjectRef(
+      yield* here,
+      {
+        project: Option.getOrUndefined(given(input.project)),
+        projectId: Option.getOrUndefined(given(input.projectId)),
+      },
+    );
+    const listed = yield* (yield* app).peerWorktrees({
+      projectId: project.id,
+      ...Option.match(given(input.from), {
+        onNone: () => ({}),
+        onSome: (device) => ({ device }),
+      }),
+    });
     return {
       document: listed.worktrees.map(({ device, worktree }) => ({
         ...worktree,
@@ -612,18 +513,5 @@ const make = Effect.gen(function* () {
       project,
       unreachable: listed.unreachable,
     };
-  });
-
-  return Transfer.of({
-    send,
-    bring,
-    mirror,
-    cloneProject,
-    unmirror,
-    mirrors,
-    devices,
-    peerWorktrees,
-  });
-});
-
-export const layer = Layer.effect(Transfer, make);
+  },
+);

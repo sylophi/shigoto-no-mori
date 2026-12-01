@@ -93,12 +93,6 @@
       }
     }
   },
-  "projects:cloneUrl": {
-    "payload": {
-      "projectId": "0"
-    },
-    "success": ""
-  },
   "projects:create": {
     "payload": {
       "parentDir": "V",
