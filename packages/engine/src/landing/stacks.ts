@@ -228,9 +228,10 @@ export const makeStacks = ({
       Effect.gen(function* () {
         const deadline = (yield* elapsedMillis) + SETTLE_TIMEOUT_MS;
         while ((yield* elapsedMillis) < deadline) {
-          const verdict = yield* github
-            .mergeStateStatus(repo, number)
-            .pipe(Effect.option);
+          const verdict = yield* github.mergeProgress(repo, number).pipe(
+            Effect.map((progress) => progress.mergeStateStatus),
+            Effect.option,
+          );
           if (Option.isNone(verdict)) return;
           if (verdict.value !== "UNKNOWN" && verdict.value !== "") return;
           yield* Effect.sleep(Duration.seconds(1));

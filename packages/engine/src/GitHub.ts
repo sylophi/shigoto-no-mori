@@ -232,10 +232,6 @@ export class GitHub extends Context.Service<
       repo: string,
       number: number,
     ) => Effect.Effect<MergeProgress, GitHubCliError | GitHubOutputError>;
-    readonly mergeStateStatus: (
-      repo: string,
-      number: number,
-    ) => Effect.Effect<string, GitHubCliError>;
     readonly stackFor: (
       repo: string,
       number: number,
@@ -364,10 +360,6 @@ const repositoryOf = (stdout: string) =>
   Option.flatMap(Schema.decodeOption(RepositoryAnswer)(stdout), ({ data }) =>
     Option.fromNullishOr(data.repository),
   );
-
-const MergeStateAnswer = Schema.fromJsonString(
-  Schema.Struct({ mergeStateStatus: GoJson.text }),
-);
 
 const StackAnswer = Schema.Struct({
   number: GoJson.count,
@@ -800,23 +792,6 @@ const make = Effect.gen(function* () {
     return progress;
   });
 
-  const mergeStateStatus = Effect.fn("GitHub.mergeStateStatus")(function* (
-    repo: string,
-    number: number,
-  ) {
-    const stdout = yield* run(repo, [
-      "pr",
-      "view",
-      String(number),
-      "--json",
-      "mergeStateStatus",
-    ]);
-    return Option.match(Schema.decodeOption(MergeStateAnswer)(stdout), {
-      onNone: () => "",
-      onSome: (answer) => answer.mergeStateStatus,
-    });
-  });
-
   const stackFor = Effect.fn("GitHub.stackFor")(function* (
     repo: string,
     number: number,
@@ -937,7 +912,6 @@ const make = Effect.gen(function* () {
     mergeSettings,
     repoMergeConfig,
     mergeProgress,
-    mergeStateStatus,
     stackFor,
     stacks,
     mergeStackAsync,
