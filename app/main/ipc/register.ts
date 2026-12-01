@@ -10,13 +10,35 @@ import type {
   PushKeys,
   PushProducerPayload,
   Handlers,
-  ViewHandlers,
 } from "@shigomori/contracts/types";
+import { accountContract } from "@shigomori/contracts/modules/account";
+import { clientConfigContract } from "@shigomori/contracts/modules/clientConfig";
+import { dialogContract } from "@shigomori/contracts/modules/dialog";
+import { guideContract } from "@shigomori/contracts/modules/guide";
+import { menuContract } from "@shigomori/contracts/modules/menu";
+import { migrationContract } from "@shigomori/contracts/modules/migration";
+import { navContract } from "@shigomori/contracts/modules/nav";
+import { releasesContract } from "@shigomori/contracts/modules/releases";
+import { shellContract } from "@shigomori/contracts/modules/shell";
+import { windowContract } from "@shigomori/contracts/modules/window";
 import { resolvePush } from "@shared/ipc/push";
 import { SHELL_PORT_CHANNEL } from "@shared/ipc/shell";
 import type { HandlerContext } from "@shared/ipc/transport";
 import * as ShellLink from "./ShellLink";
 import { createShellRegistrar } from "./shellRegistrar";
+import {
+  clientConfigHandlers,
+  clientConfigViews,
+} from "./modules/clientConfig";
+import { dialogHandlers } from "./modules/dialog";
+import { guideHandlers } from "./modules/guide";
+import { menuHandlers } from "./modules/menu";
+import { migrationHandlers } from "./modules/migration";
+import { navHandlers } from "./modules/nav";
+import { releasesHandlers } from "./modules/releases";
+import { shellHandlers } from "./modules/shell";
+import { windowHandlers } from "./modules/window";
+import { accountHandlers } from "../electron/account";
 
 const shellRegistrar = createShellRegistrar();
 
@@ -48,24 +70,29 @@ export function installShellPorts(): void {
   });
 }
 
-export function registerContract<M extends ContractModule>(
-  module: M,
-  handlers: Handlers<M, HandlerContext>,
-): void {
+function shellSide<M extends ContractModule>(module: M): M {
   if (isHostSide(module)) {
     throw new Error(`${nameOf(module)} is the host's, not the shell's`);
   }
-  shellRegistrar.serve(module, handlers);
+  return module;
 }
 
-export function registerViews<M extends ContractModule>(
-  module: M,
-  views: ViewHandlers<M, never>,
-): void {
-  if (isHostSide(module)) {
-    throw new Error(`${nameOf(module)} is the host's, not the shell's`);
-  }
-  shellRegistrar.view(module, views);
+export function registerShellHandlers(): void {
+  const serve = <M extends ContractModule>(
+    module: M,
+    handlers: Handlers<M, HandlerContext>,
+  ) => shellRegistrar.serve(shellSide(module), handlers);
+  serve(clientConfigContract, clientConfigHandlers);
+  shellRegistrar.view(shellSide(clientConfigContract), clientConfigViews);
+  serve(accountContract, accountHandlers);
+  serve(windowContract, windowHandlers);
+  serve(navContract, navHandlers);
+  serve(migrationContract, migrationHandlers);
+  serve(dialogContract, dialogHandlers);
+  serve(shellContract, shellHandlers);
+  serve(releasesContract, releasesHandlers);
+  serve(menuContract, menuHandlers);
+  serve(guideContract, guideHandlers);
 }
 
 export function broadcast<M extends ContractModule, K extends PushKeys<M>>(

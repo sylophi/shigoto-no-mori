@@ -8,7 +8,6 @@ import { names } from "../flavor";
 import { showInFileManager } from "./fileManager";
 import { signOutForNuke } from "./account";
 import { setsLoginItem } from "./liveness";
-import { hostKind } from "@shigomori/engine/platform";
 
 export async function nukeShell(): Promise<NukeReport> {
   const left: NukeReport["left"][number][] = [];
@@ -26,7 +25,7 @@ export async function nukeShell(): Promise<NukeReport> {
       why: errorMessageOf(error),
     });
   }
-  if (hostKind() === "app" && setsLoginItem()) {
+  if (setsLoginItem()) {
     app.setLoginItemSettings({ openAtLogin: false });
   }
   writeNukeMarker(app.getPath("userData"), nukedPaths(app.getPath("logs")));

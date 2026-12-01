@@ -1,4 +1,4 @@
-import { contextBridge, webUtils } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import { exposeClerkBridge } from "@clerk/electron/preload";
 import {
   APP_VERSION_FLAG,
@@ -10,7 +10,7 @@ import {
   ROUTE_FLAG,
   SIDEBAR_RIGHT_FLAG,
 } from "./argFlags";
-import { requestShellPort } from "./preloadPort";
+import { SHELL_PORT_CHANNEL } from "@shared/ipc/shell";
 import { current as currentPlatform } from "@shigomori/engine/platform";
 
 exposeClerkBridge();
@@ -31,7 +31,14 @@ const bridge = {
   pathOfFile: ((file: File) => webUtils.getPathForFile(file)) as
     | ((file: File) => string)
     | undefined,
-  requestShellPort,
+  // Relays the MessagePort via postMessage because contextBridge cannot
+  // transfer ports.
+  requestShellPort: () => {
+    ipcRenderer.once(SHELL_PORT_CHANNEL, (event) => {
+      window.postMessage(SHELL_PORT_CHANNEL, "*", [...event.ports]);
+    });
+    ipcRenderer.send(SHELL_PORT_CHANNEL);
+  },
 } as const;
 
 export type ElectronBridge = typeof bridge;

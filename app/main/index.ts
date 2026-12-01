@@ -30,10 +30,9 @@ import { asksForRemoteDebugging } from "./electron/debugSwitches";
 import { enableDevCdpPort } from "./electron/devCdp";
 import { captureConsoleToFile } from "./electron/logFile";
 import { devProfileSuffix, initDevProfile } from "./electron/devProfile";
-import { registerShellHandlers } from "./ipc/handlers";
 import { buildAppMenu } from "./electron/menu";
 import type { HostFailure } from "./hostProcess";
-import { installShellPorts } from "./ipc/register";
+import { installShellPorts, registerShellHandlers } from "./ipc/register";
 import {
   dataDir,
   dataDirPointerRead,
