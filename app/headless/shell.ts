@@ -7,7 +7,6 @@ import * as Stream from "effect/Stream";
 import * as Shell from "@host/lib/Shell";
 import { quit } from "@host/process/run";
 import type { HostFacts } from "@shared/hostFacts";
-import type { HeadlessAccount } from "./account";
 import { makeHeadlessUpdater } from "./updater";
 
 const refused = (words: string) => Effect.fail(callFailureOf(new Error(words)));
@@ -15,10 +14,7 @@ const refused = (words: string) => Effect.fail(callFailureOf(new Error(words)));
 const call = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: callFailureOf });
 
-export const layer = (
-  facts: HostFacts,
-  account: Pick<HeadlessAccount, "setAcceptsCommands">,
-) =>
+export const layer = (facts: HostFacts) =>
   Layer.unwrap(
     Effect.map(PubSub.unbounded<UpdaterState>(), (states) => {
       const updater = makeHeadlessUpdater(facts, (state) =>
@@ -56,8 +52,6 @@ export const layer = (
           // Headless servers have no keychain, so store keys stay unencrypted
           // on disk.
           deviceStoreKey: Effect.succeed(null),
-          setAcceptsCommands: (enabled) =>
-            call(async () => account.setAcceptsCommands(enabled)),
           keepReachable: Effect.succeed(null),
           setKeepReachable: () =>
             refused(

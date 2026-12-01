@@ -34,13 +34,15 @@ export const standInMirror = (engine: MirrorEngine["Service"]): void => {
   mirror = engine;
 };
 
-let account = AccountPeers.AccountPeers.of({
+type AccountReads = Pick<
+  AccountPeers.AccountPeers["Service"],
+  "listDevices" | "directPeers"
+>;
+let account: AccountReads = {
   listDevices: Effect.succeed([]),
   directPeers: Effect.succeed({}),
-});
-export const standInAccount = (
-  next: AccountPeers.AccountPeers["Service"],
-): void => {
+};
+export const standInAccount = (next: AccountReads): void => {
   account = next;
 };
 
@@ -87,6 +89,7 @@ const standIns = Layer.mergeAll(
     AccountPeers.AccountPeers,
     AccountPeers.AccountPeers.of({
       listDevices: Effect.suspend(() => account.listDevices),
+      setAcceptsCommands: () => Effect.void,
       directPeers: Effect.suspend(() => account.directPeers),
     }),
   ),
@@ -135,7 +138,6 @@ const standIns = Layer.mergeAll(
       guide: () => Effect.die(new Error("not in this check")),
       account: () => Effect.void,
       deviceStoreKey: Effect.succeed(null),
-      setAcceptsCommands: () => Effect.void,
       keepReachable: Effect.succeed(null),
       setKeepReachable: () => Effect.void,
     }),

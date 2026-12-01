@@ -111,7 +111,8 @@ export class SharingGate extends RpcMiddleware.Service<
   { requires: LinkPeer }
 >()("sm/remote/SharingGate", { error: NotSharingError }) {}
 
-const hostSideClientModules = new Set(["hub", "portForward"]);
+// Client modules a desktop window asks its host for, over the loopback.
+const hostSideClientModules = new Set(["account", "hub", "portForward"]);
 
 export const isHostSide = (module: ContractModule): boolean =>
   scopeOf(module) === "host" || hostSideClientModules.has(nameOf(module));

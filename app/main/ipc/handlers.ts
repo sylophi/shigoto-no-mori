@@ -1,4 +1,3 @@
-import { accountContract } from "@shigomori/contracts/modules/account";
 import { clientConfigContract } from "@shigomori/contracts/modules/clientConfig";
 import { dialogContract } from "@shigomori/contracts/modules/dialog";
 import { guideContract } from "@shigomori/contracts/modules/guide";
@@ -20,13 +19,11 @@ import { navHandlers } from "./modules/nav";
 import { releasesHandlers } from "./modules/releases";
 import { shellHandlers } from "./modules/shell";
 import { windowHandlers } from "./modules/window";
-import { accountHandlers } from "../electron/account";
 import { registerContract, registerViews } from "./register";
 
 export function registerShellHandlers(): void {
   registerContract(clientConfigContract, clientConfigHandlers);
   registerViews(clientConfigContract, clientConfigViews);
-  registerContract(accountContract, accountHandlers);
   registerContract(windowContract, windowHandlers);
   registerContract(navContract, navHandlers);
   registerContract(migrationContract, migrationHandlers);

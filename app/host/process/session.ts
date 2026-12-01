@@ -9,8 +9,7 @@ import * as Agents from "@shigomori/engine/Agents";
 import { dirname } from "@shigomori/engine/canonicalPath";
 import * as HostFacts from "@host/lib/HostFacts";
 import * as HostRpc from "@host/socket/hostRpc";
-import { deviceCalls } from "./device";
-import { noteAcceptsCommands } from "./handlers";
+import { deviceCalls } from "./account";
 import * as Shell from "@host/lib/Shell";
 import * as WtFolder from "@shigomori/engine/WtFolder";
 import { asCall, changing } from "@host/lib/Engine";
@@ -22,16 +21,7 @@ export const sessionHandlers = (options: {
   readonly quit: (hurried: boolean) => void;
 }) =>
   HostRpc.handlers(sessionContract, {
-    acceptsCommands: (accountId) =>
-      onRoot(() => noteAcceptsCommands(accountId)),
-    account: () => onRoot(deviceCalls.account),
-    enroll: (input) => onRoot(() => deviceCalls.enroll(input)),
     signOut: () => onRoot(deviceCalls.signOut),
-    listDevices: () => onRoot(deviceCalls.listDevices),
-    renameDevice: (input) => onRoot(() => deviceCalls.renameDevice(input)),
-    setDeviceData: (input) => onRoot(() => deviceCalls.setDeviceData(input)),
-    removeDevice: (deviceId) =>
-      onRoot(() => deviceCalls.removeDevice(deviceId)),
     windowFocused: (focused) =>
       Effect.sync(
         () =>

@@ -8,7 +8,7 @@ import { log } from "@shared/log";
 import { finishPendingNuke } from "@shared/nuke";
 import { applyUserShellEnv } from "@shared/shellEnv";
 import { takeUpdateEndpointOverrides } from "@shared/updater/endpoints";
-import { headlessAccount } from "./account";
+import { followAccountDevices, login, signOutForNuke } from "./account";
 import { headlessFacts } from "./facts";
 import { finishNuke, nuking, runNuke } from "./nuke";
 import { followSharedSettings } from "./sharedSettings";
@@ -49,17 +49,16 @@ async function main(): Promise<void> {
   if (nuked !== null) finishNuke(nuked.left);
   process.on("SIGTERM", stopped);
   process.on("SIGINT", stopped);
-  const account = headlessAccount(facts);
   await runHost({
     facts,
-    shell: HeadlessShell.layer(facts, account),
+    shell: HeadlessShell.layer(facts),
     openSpans: new Map(),
-    loopback: account.login,
+    loopback: login,
     follows: followSharedSettings,
     ready: async ({ port, deviceId }) => {
       log.info(`[host] up on 127.0.0.1:${port} as device ${deviceId}`);
-      account.boot(deviceId);
-      if (nuking) await runNuke(facts, account.signOutForNuke);
+      followAccountDevices();
+      if (nuking) await runNuke(facts, signOutForNuke);
     },
     failed: async () => process.exit(CANT_START_EXIT),
   });

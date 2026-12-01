@@ -50,14 +50,11 @@ export class Shell extends Context.Service<
     readonly guide: (
       payload: GuideDrivePayload,
     ) => Effect.Effect<GuideReply, CallFailure>;
+    // Answered before the windows are told of the change.
     readonly account: (state: DeviceAccount) => Effect.Effect<void>;
     // Null where there is no keychain. A failure is a keychain that could not
     // be had, never a reason to store plain.
     readonly deviceStoreKey: Effect.Effect<string | null, CallFailure>;
-    // Refused signed out.
-    readonly setAcceptsCommands: (
-      enabled: boolean,
-    ) => Effect.Effect<void, CallFailure>;
     readonly keepReachable: Effect.Effect<boolean | null, CallFailure>;
     readonly setKeepReachable: (
       on: boolean,

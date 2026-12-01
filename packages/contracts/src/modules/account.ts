@@ -7,7 +7,7 @@ import { DeviceIconSchema } from "../deviceIcon.ts";
 import { LoginCodeSchema } from "./login.ts";
 
 // Client-scoped on purpose: the account belongs to the machine showing the
-// window.
+// window. A desktop window asks its host, a web tab serves its own.
 
 const AccountStatusSchema = Schema.Struct({
   configured: Schema.Boolean,

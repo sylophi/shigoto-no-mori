@@ -8,7 +8,6 @@ import {
 } from "electron";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import { answerWithin } from "@shigomori/engine/liveness";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
@@ -43,12 +42,7 @@ import {
   releaseUpdaterBridge,
   updaterCalls,
 } from "./electron/updater";
-import {
-  accountHandlers,
-  accountReported,
-  commandSwitchForHost,
-  deviceStoreKey,
-} from "./electron/account";
+import { accountReported, deviceStoreKey } from "./electron/account";
 import {
   patchClientConfig,
   readClientConfigSync,
@@ -122,7 +116,6 @@ let server: PortServer | null = null;
 let started = false;
 let crashes: number[] = [];
 let address = deferred<Reported>();
-let reportedDeviceId: string | undefined;
 let onFailed: (failure: HostFailure) => void = () => {};
 // Holds a failed migration host parked until the user clicks Retry.
 let parkedExit: Promise<void> | null = null;
@@ -186,7 +179,6 @@ const shellCalls: Handlers<typeof shellCallsContract, HandlerContext> = {
   ready: (reported) => {
     upHost = child;
     startStalls = 0;
-    reportedDeviceId = reported.deviceId;
     address.resolve(reported);
     if (restartedFor !== null) {
       broadcastAll(windowContract, "hostRestarted", restartedFor);
@@ -197,7 +189,6 @@ const shellCalls: Handlers<typeof shellCallsContract, HandlerContext> = {
     } else {
       started = true;
     }
-    tell(host().acceptsCommands(commandSwitchForHost()));
     tell(host().windowFocused(windowFocused));
     tell(host().updaterState(currentUpdaterState()));
     const watched = child;
@@ -236,8 +227,6 @@ const shellCalls: Handlers<typeof shellCallsContract, HandlerContext> = {
   stopUpdaterBridge: () => releaseUpdaterBridge(),
   guide: ({ session: token, action }) =>
     onGuide((guide) => guide.drive(token, action)),
-  setAcceptsCommands: (enabled) =>
-    accountHandlers.setAcceptsCommands(enabled, null),
   account: (state) => accountReported(state),
   deviceStoreKey: () => deviceStoreKey(),
   keepReachable: () => clientSetting(readClientConfigSync(), "keepReachable"),
@@ -386,28 +375,6 @@ export function hostAddress(): Promise<Address> {
     deviceId,
   }));
 }
-
-class HostUnreportedError extends Schema.TaggedError<HostUnreportedError>()(
-  "HostUnreportedError",
-  {},
-) {
-  override get message(): string {
-    return "No host came up to say which device this is.";
-  }
-}
-
-export const hostDeviceId = (): Promise<string> =>
-  reportedDeviceId !== undefined
-    ? Promise.resolve(reportedDeviceId)
-    : Effect.runPromise(
-        Effect.promise(hostAddress).pipe(
-          Effect.timeoutOrElse({
-            duration: CRASH_WINDOW_MS,
-            orElse: () => Effect.fail(new HostUnreportedError()),
-          }),
-          Effect.map((reported) => reported.deviceId),
-        ),
-      );
 
 export function noteUpdaterState(state: UpdaterState): void {
   if (child !== null) tell(host().updaterState(state));

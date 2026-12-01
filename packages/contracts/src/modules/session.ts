@@ -1,6 +1,5 @@
 import * as Schema from "effect/Schema";
 import { defineContract, invoke } from "../contract.ts";
-import { DeviceIdSchema, DeviceInfoSchema } from "../hubProtocol.ts";
 import { GuideLaunchSchema } from "./guide.ts";
 import { UpdaterStateSchema } from "../schemas/runtime.ts";
 import { VoidSchema } from "../schemas/index.ts";
@@ -30,17 +29,6 @@ export const DeviceAccountSchema = Schema.Union([
   }),
 ]);
 export type DeviceAccount = typeof DeviceAccountSchema.Type;
-
-const DeviceDataSchema = strict(
-  Schema.Struct({
-    // os.platform(), or "web".
-    platform: Schema.String,
-    icon: Schema.String,
-  }),
-);
-export type DeviceData = typeof DeviceDataSchema.Type;
-
-const DeviceNameSchema = Schema.String.check(Schema.isBetweenLength(1, 256));
 
 const ChangeKindSchema = Schema.Literals([
   "commit",
@@ -83,35 +71,8 @@ export type BusyOperations = typeof BusyOperationsSchema.Type;
 export const sessionContract = defineContract(
   "session",
   { scope: "host", remote: false },
-  // The account the command switch the shell keeps is on for, null
-  // when off: at start and as it flips.
-  invoke("acceptsCommands", Schema.NullOr(Schema.String), VoidSchema),
-  invoke("account", VoidSchema, DeviceAccountSchema),
-  invoke(
-    "enroll",
-    strict(
-      Schema.Struct({
-        loginToken: Schema.String,
-        name: DeviceNameSchema,
-        data: DeviceDataSchema,
-      }),
-    ),
-    VoidSchema,
-  ),
   // Whether the service has let this device go, so nothing is owed.
   invoke("signOut", VoidSchema, Schema.Boolean),
-  invoke("listDevices", VoidSchema, Schema.Array(DeviceInfoSchema)),
-  invoke(
-    "renameDevice",
-    strict(Schema.Struct({ deviceId: DeviceIdSchema, name: DeviceNameSchema })),
-    VoidSchema,
-  ),
-  invoke(
-    "setDeviceData",
-    strict(Schema.Struct({ deviceId: DeviceIdSchema, data: DeviceDataSchema })),
-    VoidSchema,
-  ),
-  invoke("removeDevice", DeviceIdSchema, VoidSchema),
   invoke("windowFocused", Schema.Boolean, VoidSchema),
   // The hub socket and the peer links check in at once.
   invoke("wake", VoidSchema, VoidSchema),

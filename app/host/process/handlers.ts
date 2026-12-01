@@ -1,6 +1,4 @@
-import { accountIdOf } from "@shared/account/handlers";
 import { join } from "node:path";
-import { accountContract } from "@shigomori/contracts/modules/account";
 import { branchesContract } from "@shigomori/contracts/modules/branches";
 import { forwardContract } from "@shigomori/contracts/modules/forward";
 import { fsContract } from "@shigomori/contracts/modules/fs";
@@ -13,7 +11,6 @@ import { servedHub } from "@shared/hub/bridgeHandlers";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
-import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
 import { callFailureOf } from "@shigomori/contracts/errors";
@@ -53,12 +50,10 @@ import { hygieneHandlers } from "@host/ipc/modules/hygiene";
 import { launchersHandlers } from "@host/ipc/modules/launchers";
 import { mirrorHandlers, mirrorViews } from "@host/ipc/modules/mirror";
 import { MirrorLedger } from "@host/mirror/MirrorLedger";
-import { MirrorEngine } from "@host/mirror/MirrorEngine";
 import { ScriptChanges } from "@host/lib/scripts/ScriptChanges";
 import * as HostPushes from "@host/lib/HostPushes";
 import { packageScriptsHandlers } from "@host/ipc/modules/packageScripts";
 import { portForwardHandlers } from "@host/ipc/modules/portForward";
-import * as PortForwards from "@host/portForward/PortForwards";
 import { portPoolHandlers } from "@host/ipc/modules/portPool";
 import { portsViews } from "@host/ipc/modules/ports";
 import { projectsHandlers, projectsViews } from "@host/ipc/modules/projects";
@@ -68,7 +63,6 @@ import {
   sharedSettingsHandlers,
   sharedSettingsViews,
 } from "@host/ipc/modules/sharedSettings";
-import * as SharedSettingsStore from "@host/lib/sharedSettings/store";
 import { cliHandlers } from "@host/ipc/modules/cli";
 import { sharingHandlers, sharingViews } from "@host/ipc/modules/sharing";
 import { terminalsHandlers, terminalsViews } from "@host/ipc/modules/terminals";
@@ -91,15 +85,10 @@ import * as PeerReach from "@host/ipc/PeerReach";
 import * as HostRpc from "@host/socket/hostRpc";
 import * as MirrorDaemon from "@host/mirror/MirrorDaemon";
 import { dataDir } from "@shared/paths";
-import type { AccountState } from "@colibrii/sdk";
-import { profileFile } from "@shared/account/profileFile";
-import { type AccountFacts, HostAccount } from "@host/lib/HostAccount";
-import { acceptsPeerCommands } from "./account";
-import { deviceCalls } from "./device";
-import { hostFacts } from "./facts";
+import { accountIdOf } from "@shared/account/handlers";
+import { log } from "@shared/log";
+import { account, accountHandlers, deviceCalls } from "./account";
 import { hubHandlers, peerAdmissions } from "./wires";
-import { log, warnOnFailure } from "@shared/log";
-import * as Graph from "./graph";
 
 // hubHandlers() throws LayerDownError before the hub starts.
 const bridge = Effect.try({ try: hubHandlers, catch: callFailureOf });
@@ -176,111 +165,6 @@ const fileSyncDir = () => join(dataDir(), "file-sync");
 
 export const mirrorDaemonLayer = MirrorDaemon.layer({ dataDir: fileSyncDir });
 
-function teardownStep(what: string, run: () => unknown): Promise<void> {
-  return warnOnFailure(`[account] ${what} failed`, run);
-}
-
-async function applyAccount(next: AccountFacts | null): Promise<void> {
-  const previous = await Graph.run(
-    Effect.flatMap(HostAccount, (account) => account.set(next)),
-  );
-  const leaving =
-    previous.facts !== null &&
-    (next === null || next.accountId !== previous.facts.accountId);
-  const first = !previous.reported;
-  if (leaving) {
-    await stopPortForwardsTo(() => false);
-    await teardownStep("the mirror sweep", () =>
-      Graph.run(Effect.flatMap(MirrorEngine, (engine) => engine.leaveAccount)),
-    );
-  }
-  if (!first && previous.facts?.acceptsCommands !== next?.acceptsCommands) {
-    await Graph.run(
-      HostPushes.push(
-        accountContract,
-        "commandAccessChanged",
-        acceptsPeerCommands(),
-      ),
-    );
-  }
-  if (leaving) {
-    await teardownStep("dropping the shared settings", () =>
-      Graph.run(SharedSettingsStore.clear),
-    );
-  }
-}
-
-let reportedAccount: string | null | undefined;
-let switchFor: string | null = null;
-
-const applyNow = (): Promise<void> =>
-  reportedAccount === undefined
-    ? Promise.resolve()
-    : applyAccount(
-        reportedAccount === null
-          ? null
-          : {
-              accountId: reportedAccount,
-              acceptsCommands: switchFor === reportedAccount,
-            },
-      );
-
-export function noteDeviceAccount(state: AccountState): Promise<void> {
-  // Pre-Colibrii installs boot signed out while waiting to re-enroll. Keep
-  // account unknown so mirror sweep does not terminate existing sessions before
-  // sign-in.
-  if (
-    reportedAccount === undefined &&
-    Predicate.isTagged(state, "SignedOut") &&
-    !state.removed &&
-    profileFile(hostFacts().userDataPath).enrolledBefore()
-  ) {
-    return Promise.resolve();
-  }
-  const next = accountIdOf(state);
-  if (next === reportedAccount) return Promise.resolve();
-  reportedAccount = next;
-  return applyNow();
-}
-
-export function noteAcceptsCommands(accountId: string | null): Promise<void> {
-  if (accountId === switchFor) return Promise.resolve();
-  switchFor = accountId;
-  return applyNow();
-}
-
-let lastMembership = new Set<string>();
-
-const endWithDeparted = (stillOn: (deviceId: string) => boolean): void => {
-  void Graph.run(
-    Effect.flatMap(MirrorLedger, (ledger) =>
-      ledger.endMirrorsWithPeers(
-        stillOn,
-        "The other device left the account. The copy stays as a worktree.",
-      ),
-    ),
-  ).catch(() => {});
-  // Forwards follow account membership rather than live presence so sleeping
-  // peers keep them.
-  void stopPortForwardsTo(stillOn);
-};
-
-export function noteAccountDevices(deviceIds: ReadonlyArray<string>): void {
-  // Deduplicate because device lists refresh on every window focus.
-  const onAccount = new Set(deviceIds);
-  const same =
-    onAccount.size === lastMembership.size &&
-    [...onAccount].every((id) => lastMembership.has(id));
-  if (same) return;
-  lastMembership = onAccount;
-  endWithDeparted((deviceId) => onAccount.has(deviceId));
-}
-
-export function noteDeviceRemoved(removed: string): void {
-  lastMembership.delete(removed);
-  endWithDeparted((deviceId) => deviceId !== removed);
-}
-
 export const rootServices = Layer.mergeAll(
   peerReachLayer,
   Layer.succeed(
@@ -295,6 +179,11 @@ export const rootServices = Layer.mergeAll(
           catch: listDevicesFailure,
         }),
       ),
+      setAcceptsCommands: (enabled) =>
+        Effect.tryPromise({
+          try: async () => account.setAcceptsCommands(enabled, null),
+          catch: callFailureOf,
+        }),
       directPeers: Effect.sync(() => {
         const status = hubHandlers().status();
         return Object.fromEntries(
@@ -312,15 +201,6 @@ export const rootServices = Layer.mergeAll(
     }),
   ),
 );
-
-const stopPortForwardsTo = (
-  keep: (deviceId: string) => boolean,
-): Promise<void> =>
-  Graph.runIfUp(
-    Effect.flatMap(PortForwards.PortForwards, (engine) =>
-      engine.stopForwardsTo(keep),
-    ),
-  );
 
 const hub = servedHub(hubHandlers);
 
@@ -365,6 +245,7 @@ export const hostHandlers = Layer.mergeAll(
 );
 
 export const loopbackHandlers = Layer.mergeAll(
+  accountHandlers,
   HostRpc.handlers(controlContract, controlHandlers, controlTransfers),
   HostRpc.handlers(guideDriveContract, guideDriveHandlers),
 );

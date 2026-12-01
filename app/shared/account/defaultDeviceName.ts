@@ -33,7 +33,7 @@ async function macComputerName(): Promise<string | null> {
   }
 }
 
-export async function defaultDesktopDeviceName(): Promise<DefaultDeviceName> {
+async function defaultDesktopDeviceName(): Promise<DefaultDeviceName> {
   const fallback = { name: shortHostname(hostname()), provisional: false };
   if (currentPlatform() !== "darwin") return fallback;
   const computerName = await macComputerName();

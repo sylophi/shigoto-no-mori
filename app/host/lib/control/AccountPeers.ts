@@ -1,6 +1,7 @@
 import { ControlError } from "@shigomori/contracts/modules/control";
 import { messageOf } from "@shigomori/engine/errorDocument";
 import {
+  type CallFailure,
   HubCredentialRejectedError,
   type HubRateLimitedError,
   HubUpdateRequiredError,
@@ -38,6 +39,10 @@ export class AccountPeers extends Context.Service<
       DeviceInfo[],
       ControlError | AccountUnreachableError | HubRateLimitedError
     >;
+    // The command switch, as the account page flips it. Refused signed out.
+    readonly setAcceptsCommands: (
+      enabled: boolean,
+    ) => Effect.Effect<void, CallFailure>;
     // Only devices with a direct session up, the only ones a call can reach.
     readonly directPeers: Effect.Effect<Readonly<Record<string, DirectPeer>>>;
   }

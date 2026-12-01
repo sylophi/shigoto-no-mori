@@ -1,10 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, safeStorage } from "electron";
-import { CLONED_LOGIN_MARKER } from "@shared/packaging/appName.mts";
 import { byPlatform } from "@shigomori/engine/platform";
-import { accountContract } from "@shigomori/contracts/modules/account";
 import {
   departed,
   withoutPeerState,
@@ -13,39 +11,17 @@ import type { DeviceAccount } from "@shigomori/contracts/modules/session";
 import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
-import { host, hostDeviceId } from "../hostProcess";
-import { broadcastAll } from "../ipc/register";
-import { devProfileSuffix } from "./devProfile";
+import { host } from "../hostProcess";
 import { updateClientConfig } from "./clientConfig";
-import { settledDeviceName } from "@shared/account/defaultDeviceName";
-import { detectDesktopDeviceShape } from "@shared/account/defaultDeviceIcon";
-import {
-  accountIdOf,
-  type AccountShell,
-  type DevicePort,
-  makeAccountHandlers,
-  switchFor,
-} from "@shared/account/handlers";
-import { nukeSignOut, serviceConfigOf } from "@shared/account/hostShell";
-import type { ProfileStore } from "@shared/account/profile";
-import { profileFile } from "@shared/account/profileFile";
-import type { DeviceIcon } from "@shigomori/contracts/deviceIcon";
+import { accountIdOf } from "@shared/account/handlers";
+import { serviceConfigOf } from "@shared/account/hostShell";
 import {
   isConfigured,
   type AccountServiceConfig,
 } from "@shigomori/contracts/accountServiceConfig";
-import { envSetting } from "@shared/config";
 import { warnOnFailure } from "@shared/log";
-import { current as currentPlatform } from "@shigomori/engine/platform";
 
-// Lazy because app.getPath and dev userData suffixes are only finalized after
-// startup.
-let cachedProfile: ProfileStore | null = null;
 let cachedConfig: AccountServiceConfig | null = null;
-
-function profile(): ProfileStore {
-  return (cachedProfile ??= profileFile(app.getPath("userData")));
-}
 
 function serviceConfig(): AccountServiceConfig {
   return (cachedConfig ??= serviceConfigOf(app.isPackaged));
@@ -71,18 +47,6 @@ export function deviceStoreKey(): string | null {
   }
 }
 
-const defaultDeviceName = settledDeviceName(devProfileSuffix);
-
-let detectedIconInFlight: Promise<DeviceIcon> | null = null;
-function detectedDeviceIcon(): Promise<DeviceIcon> {
-  detectedIconInFlight ??= detectDesktopDeviceShape();
-  return detectedIconInFlight;
-}
-
-// Kick off shell probes at boot so they overlap window creation.
-void defaultDeviceName();
-void detectedDeviceIcon();
-
 export function accountServiceConfigured(): boolean {
   return isConfigured(serviceConfig());
 }
@@ -97,21 +61,11 @@ export function clerkPublishableKey(): string {
   return serviceConfig().publishableKey;
 }
 
-export function commandSwitchForHost(): string | null {
-  return profile().read().acceptsCommandsFor ?? null;
-}
-
-const device: DevicePort = {
-  account: () => Effect.runPromise(host().account()),
-  enroll: (input) => Effect.runPromise(host().enroll(input)),
-  signOut: () => Effect.runPromise(host().signOut()),
-  listDevices: () => Effect.runPromise(host().listDevices()),
-  renameDevice: (input) => Effect.runPromise(host().renameDevice(input)),
-  setDeviceData: (input) => Effect.runPromise(host().setDeviceData(input)),
-  removeDevice: (deviceId) => Effect.runPromise(host().removeDevice(deviceId)),
-};
-
-export const signOutForNuke = (): Promise<string | null> => nukeSignOut(device);
+// The device is the host's, so the nuke asks it.
+export const signOutForNuke = async (): Promise<string | null> =>
+  (await Effect.runPromise(host().signOut()))
+    ? null
+    : "The account service couldn't be told this device signed out.";
 
 const idChanges = Effect.runSync(PubSub.unbounded<void>());
 export const accountIdChanges: Stream.Stream<void> =
@@ -129,36 +83,5 @@ export async function accountReported(state: DeviceAccount): Promise<void> {
       () => updateClientConfig(withoutPeerState),
     );
   }
-  broadcastAll(accountContract, "changed", { accountId: after });
-  // Switching accounts while signed in can change command access without a
-  // toggle event.
-  broadcastAll(
-    accountContract,
-    "commandAccessChanged",
-    switchFor(profile().read(), state) !== null,
-  );
   PubSub.publishUnsafe(idChanges, undefined);
 }
-
-const desktopAccount: AccountShell = {
-  config: serviceConfig,
-  device,
-  profile,
-  deviceId: () => hostDeviceId(),
-  defaultName: defaultDeviceName,
-  detectedIcon: detectedDeviceIcon,
-  platform: currentPlatform(),
-  sharedSignIn: () =>
-    existsSync(join(app.getPath("userData"), CLONED_LOGIN_MARKER)),
-  codeSignIn: envSetting("SHIGOMORI_CODE_SIGN_IN") === "1",
-  changed: () =>
-    broadcastAll(accountContract, "changed", {
-      accountId: reported === null ? null : accountIdOf(reported),
-    }),
-  acceptsCommandsChanged: async (accountId) => {
-    broadcastAll(accountContract, "commandAccessChanged", accountId !== null);
-    await Effect.runPromise(host().acceptsCommands(accountId));
-  },
-};
-
-export const accountHandlers = makeAccountHandlers(desktopAccount);

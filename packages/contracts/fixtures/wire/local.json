@@ -307,17 +307,6 @@
   "releases:list": {
     "success": []
   },
-  "session:acceptsCommands": {
-    "payload": null
-  },
-  "session:account": {
-    "success": {
-      "_tag": "Stopped",
-      "deviceId": ")0",
-      "accountId": "\ud800",
-      "reason": "credential-rejected"
-    }
-  },
   "session:busy": {
     "success": {
       "runningScripts": 3,
@@ -328,16 +317,6 @@
       "queuedMoves": 1
     }
   },
-  "session:enroll": {
-    "payload": {
-      "loginToken": "\u0000",
-      "name": "\udc00",
-      "data": {
-        "platform": "u",
-        "icon": ":c"
-      }
-    }
-  },
   "session:guideLaunch": {
     "payload": {
       "session": "n80D$PJ9Ebstno7q",
@@ -345,31 +324,10 @@
       "terminal": "terminal"
     }
   },
-  "session:listDevices": {
-    "success": []
-  },
   "session:migrationRetry": {},
   "session:quit": {
     "payload": {
       "hurried": false
-    }
-  },
-  "session:removeDevice": {
-    "payload": "y"
-  },
-  "session:renameDevice": {
-    "payload": {
-      "deviceId": "*y",
-      "name": "\n"
-    }
-  },
-  "session:setDeviceData": {
-    "payload": {
-      "deviceId": "-1",
-      "data": {
-        "platform": "\t",
-        "icon": "_"
-      }
     }
   },
   "session:signOut": {
@@ -466,9 +424,6 @@
   },
   "shellCalls:relaunch": {},
   "shellCalls:resumeUpdater": {},
-  "shellCalls:setAcceptsCommands": {
-    "payload": true
-  },
   "shellCalls:setKeepReachable": {
     "payload": false
   },
