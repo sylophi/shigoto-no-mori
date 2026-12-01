@@ -1,27 +1,3 @@
-// The mirror sessions this device runs, the executor behind the mirror
-// handlers (host/ipc/modules/mirror.ts): starting one, stopping it with
-// its copy, pausing, and re-opening it on a new rule, over the mirror
-// engine (MirrorEngine.ts) and what the ledger keeps (MirrorLedger.ts).
-//
-// start = send, then mirror. The send (sync's, reused verbatim) lands
-// the worktree's branch, commits and uncommitted changes on the peer
-// as a new worktree through the ordinary create, so carry-over (and
-// setup, when the dialog asked for it) ride along and git agrees on
-// both sides before a single file is watched. The mirror session then
-// opens between the two worktrees, with almost nothing left to move.
-// The session always runs HERE, on the device holding the original,
-// whichever device asked for it (the copy's device asks over the
-// grant, startFrom below): it reaches the copy's `file-sync serve`
-// and git state through the peer's grant (openStream, gitState,
-// applyGitState), which is the grant the send already needed. So a
-// stop always removes the peer's worktree. The copy's root path is
-// read off the peer's own landing answer over the grant-gated wire,
-// never taken from the caller.
-//
-// A primary checkout is mirrored the same way, its copy on
-// mirror/<branch> in a mirror-<name> folder (contracts' git/branches.ts),
-// and the session's mode says so, so the git follower reads the two
-// branch names as one. Both primaries keep what they had.
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -77,18 +53,6 @@ const decodeMirrorStartToResult = Schema.decodeUnknownSync(
 
 type Daemon = MirrorEngine["Service"];
 
-// The mirror: one of this device's worktrees, sent to a peer and kept
-// in step with the copy made there. No leave-out rule goes to the
-// send: the session opened next carries the ignored files and keeps
-// carrying them. No session, so no copy either: the peer's copy is
-// removed (the original still holds the branch and its uncommitted
-// changes), or a retry would refuse on the branch the failed attempt
-// left behind. That removal is best effort: its own failure is
-// logged, not thrown over the real error. A cancel (sync:cancelMove,
-// by the worktree, from the caller: the copy's device when it asked
-// for the mirror) is the send's cancel while the send runs, and
-// past it the same rollback as a failed session open, the session
-// ended if the open outran the cancel.
 class MirrorStartRefusedError extends Schema.TaggedError<MirrorStartRefusedError>()(
   "MirrorStartRefusedError",
   { reason: Schema.String },
@@ -131,19 +95,11 @@ export const startMirrorTo = (
           mirror: original.checkout,
           onCopy: noteCopy,
         });
-        // The copy's root as the peer's landing answered it, re-parsed
-        // by the send.
         const copy = sent.worktree;
         noteCopy(copy.id);
         const session = yield* Effect.gen(function* () {
-          // The copy's create ran its carry-over (and the setup script,
-          // when asked), which wrote files of the peer's own into it.
-          // Opened on that, the two-way session would hold every such
-          // path the rule does not leave out as a conflict from its first
-          // cycle (or carry a file only the copy has back here). So the
-          // copy is made an exact copy of the original first, the rule's
-          // paths left alone, and the session opens on two identical
-          // trees.
+          // Carry-over and setup on the copy may write peer-specific files. Sync them
+          // one-way from the original first so the two-way session starts without conflicts.
           const replica = yield* transferFilesOnce(
             {
               localRoot: source.path,
@@ -163,8 +119,6 @@ export const startMirrorTo = (
               reason: `The files could not be brought in step: ${replica.error ?? "unknown error"}`,
             });
           }
-          // The copy's files are right either way: without this some of
-          // them only read changed, which is no reason to fail the start.
           yield* peerMirrorFor(input.targetDeviceId)
             .resetStaleSizes({ projectId: copy.projectId, worktreeId: copy.id })
             .pipe(
@@ -175,8 +129,6 @@ export const startMirrorTo = (
                 ),
               ),
             );
-          // A session the open made is ended again if the start was
-          // cancelled before it was in.
           return yield* Effect.acquireRelease(
             Effect.uninterruptible(
               daemon.create({
@@ -208,16 +160,14 @@ export const startMirrorTo = (
         return {
           ...sent,
           session,
-          // Only a shell outside Windows starts a script by its #! line.
+          // Only non-Windows shells execute scripts by their #! line.
           crlfScripts: original.crlfScripts && !isWindowsPath(copy.path),
         };
       }).pipe(
         Effect.onError(() =>
           Effect.sync(() => ledger.forgetStarting(input.worktreeId)),
         ),
-        // A send for the whole start, the send's own count joining it,
-        // so a quit asks first: past the send, the files' first pass
-        // and the session's open go with it too.
+        // Keeps quit busy-prompts active across the whole start, not just sendWorktree.
         (start) =>
           counted(
             start,
@@ -228,15 +178,6 @@ export const startMirrorTo = (
     );
   });
 
-// The ask from the copy's side. The session runs on the peer, which
-// holds the original: this device asks the peer's startTo towards
-// here, and the peer's send, stream and git half land through this
-// device's own switches, so a switch that is off refuses the ask
-// before the peer hears of it. The peer's progress comes back as its
-// pushes, keyed by its worktree, and is relayed to the caller. The
-// caller going away (a closed window or CLI socket aborts the
-// context) cancels the start on the peer, the way the dialog's
-// cancel does: the peer's send stops and the copy it made here goes.
 export const startMirrorFrom = (
   input: MirrorStartFromPayload,
   ctx: HandlerContext,
@@ -265,10 +206,7 @@ export const startMirrorFrom = (
         },
       );
     }),
-    // A move like the others (Moves.ts), so the dialog's and the
-    // CLI's cancel (sync:cancelMove, by the source worktree) and a
-    // caller going away both reach it, and interrupt the peer's send
-    // over the device link.
+    // Register under the source worktreeId so cancelMove and client disconnect cancel the peer's start.
     () =>
       Effect.flatMap(Moves.Moves, (moves) =>
         moves.run(
@@ -296,16 +234,6 @@ export const startMirrorFrom = (
   });
 };
 
-// Stop ends the session and removes the copy the mirror made: the
-// mirror was the copy's reason to exist, and the source keeps the
-// branch. The copy is the peer's worktree, and the original here
-// stays. The delete follows the terminate (ledger/ends.ts says why). A
-// copy the delete cannot remove is reported with the session already
-// gone: the worktree page then offers the ordinary delete.
-//
-// A stop whose original is gone (removed outside the app) ends the
-// session alone: the copy is then the only one there is, and it is
-// never removed, forced or not.
 export const stopMirror = (session: string, force: boolean) =>
   Effect.gen(function* () {
     const daemon = yield* MirrorEngine;
@@ -317,7 +245,7 @@ export const stopMirror = (session: string, force: boolean) =>
       });
     }
     if (!(yield* Effect.promise(() => rootExists(raw.localRoot)))) {
-      // A moved original's, waiting on its peer, isn't gone.
+      // Never delete the copy when the original is gone, as it is the only remaining one.
       yield* ledger.endMirrorKeepingCopy(
         daemon,
         raw,
@@ -327,21 +255,12 @@ export const stopMirror = (session: string, force: boolean) =>
       );
       return { removedCopy: false };
     }
-    // The copy goes with the stop, so it must hold nothing the original
-    // lacks: git in step, looked at again now rather than read off the
-    // last verdict (a commit on the copy a moment ago is exactly what
-    // must not be lost), and the files settled, since git says nothing
-    // about an edit the engine has not carried yet or holds still as a
-    // conflict. A commit made on the copy after the look keeps it (the
-    // delete's `expectHead`).
+    // Re-read git state live before deleting the copy so a recent commit on it is not lost.
     if (!force) {
       const git = yield* daemon.refreshGit(session);
       const live = (yield* findSession(daemon, session)) ?? raw;
       const blocker = mirrorStopBlocker({ ...live, git });
       if (blocker !== undefined) {
-        // A copy the peer no longer lists (deleted while this device
-        // missed the announcement, or moved) holds nothing to protect
-        // and nothing to remove, so the session just ends.
         if (yield* ledger.endMirrorIfCopyGone(raw)) {
           return { removedCopy: true };
         }
@@ -364,10 +283,6 @@ export const stopMirror = (session: string, force: boolean) =>
     return { removedCopy: true };
   });
 
-// The stop past the safety check: the engine ends the session, then
-// the copy on the peer goes. A copy that stayed is reported, with the
-// session already gone. The original here keeps its page, so its
-// thread gets the line either way.
 const stopAndRemoveCopy = Effect.fnUntraced(function* (
   daemon: Daemon,
   ledger: MirrorLedger["Service"],
@@ -387,11 +302,8 @@ const stopAndRemoveCopy = Effect.fnUntraced(function* (
   }
 });
 
-// A resume against a peer that is away answers with the connect's
-// error after the engine has already un-paused the session and started
-// its loop, which keeps retrying: that is a resume, not a failure, and
-// the page shows it reconnecting. A halted session resumes the same
-// way, its loop started again.
+// Resuming against an offline peer fails on connect after already unpausing
+// the session. Treat that as a successful resume so it keeps reconnecting.
 export const pauseOrResume = (session: string, verb: "pause" | "resume") =>
   Effect.gen(function* () {
     const daemon = yield* MirrorEngine;
@@ -412,18 +324,8 @@ export const pauseOrResume = (session: string, verb: "pause" | "resume") =>
     );
   });
 
-// The engine cannot re-configure a live session, so a change of
-// ignores re-opens it on the same pair (MirrorEngine's recreate, which
-// keeps the old one until the new one is up and carries the git
-// follower's agreement across), the labels carried over. The pair's
-// files are already in agreement, so the new session's first cycle
-// has little to do.
-//
-// Only on a settled pair: the new session starts with no shared
-// history, so a path only one side holds crosses to the other. On a
-// pair in step that is nothing. On a paused, halted or conflicted
-// one it would bring back what was deleted on one side meanwhile,
-// and a paused session would come back running.
+// Recreates the session because live ignores cannot change. Requires a settled pair
+// because the new session has no history and would resurrect one-sided deletions.
 export const reopenMirror = (
   session: string,
   ignoreMode: MirrorIgnoreMode,

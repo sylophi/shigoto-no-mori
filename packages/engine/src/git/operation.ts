@@ -1,7 +1,3 @@
-// Git's operation state: a worktree stopped in the middle of a merge, a
-// rebase, a cherry-pick, a revert or a squash waiting on conflicts, and
-// the moves that see it through (settle each conflicted file, then
-// continue or abort).
 import type { GitOperationState } from "@shigomori/contracts/schemas";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -11,11 +7,7 @@ import { splitZ } from "../gitParse.ts";
 import { GitRefusedError, stderrOf } from "./documents.ts";
 import { type RunningArea, waitingForIndex } from "./running.ts";
 
-// The files git leaves in a worktree's own git dir while an operation
-// waits on the user, in the order they are named when several are
-// there (a cherry-pick sequence has both CHERRY_PICK_HEAD and the
-// sequencer directory, and the first says more). rebase-apply is also
-// `git am`'s, which marks itself with an `applying` file inside.
+// Ordered by specificity: rebase-apply/applying distinguishes git am from rebase.
 const OPERATION_MARKERS: { path: string; operation: string }[] = [
   { path: "rebase-merge", operation: "rebase" },
   { path: "rebase-apply/applying", operation: "git am" },
@@ -27,8 +19,6 @@ const OPERATION_MARKERS: { path: string; operation: string }[] = [
   { path: "BISECT_LOG", operation: "bisect" },
 ];
 
-// The kinds the banner can continue. The rest (`git am`, a bisect, a
-// bare sequencer) it can only abort.
 const CONTINUABLE = new Set([
   "merge",
   "rebase",
@@ -37,7 +27,6 @@ const CONTINUABLE = new Set([
   "squash",
 ]);
 
-// The editor stays shut: a continue takes the message git prepared.
 const NO_EDITOR = { env: { GIT_EDITOR: "true" } };
 
 export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
@@ -59,7 +48,7 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
       worktree: string,
     ) {
       return splitZ(
-        // diff-files, which never writes the index back (see the runner).
+        // diff-files avoids writing back the index stat cache.
         yield* run(worktree, [
           "diff-files",
           "--name-only",
@@ -77,9 +66,6 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
       );
     });
 
-    // The operation under way in the worktree whose git dir this is, or
-    // null. One listing of the git dir answers all of them, bar the one
-    // marker inside rebase-apply, looked at only when that is there.
     const operationInProgress = Effect.fn("Git.operationInProgress")(function* (
       dir: string,
     ) {
@@ -100,12 +86,6 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
       );
     });
 
-    // A command of the app's that git stopped part-way (a conflict, or
-    // another program's git holding index.lock) is undone, the abort
-    // waiting a held lock out as a one-step write does. One refused
-    // before it began has nothing to undo, and one that can't be undone
-    // is left for the banner. Callers refuse an operation already under way
-    // first (refuseMidOperation), so the stop is theirs.
     const undoStopped = Effect.fn("Git.undoStopped")(function* (
       worktree: string,
       verb: "rebase" | "merge" | "revert" | "cherry-pick",
@@ -124,12 +104,8 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
       );
     });
 
-    // `merge --squash` leaves no MERGE_HEAD, only the message it made in
-    // SQUASH_MSG, which a commit or a reset clears but a discard of the
-    // files doesn't. So it is a squash under way only while the index
-    // holds one: conflicted, or staged and not yet committed. Otherwise
-    // the message is git's leftover, and is cleared here so staged work
-    // later on doesn't read as the squash.
+    // merge --squash leaves only SQUASH_MSG without MERGE_HEAD.
+    // Remove stale SQUASH_MSG once nothing is staged or conflicted.
     const squashPending = (worktree: string, dir: string, conflicted: number) =>
       Effect.gen(function* () {
         const message = path.join(dir, "SQUASH_MSG");
@@ -139,8 +115,6 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
         return false;
       });
 
-    // The branch a rebase replays, which git keeps in its state dir while
-    // HEAD is detached for the replay. Null when none is under way.
     const rebasingBranch = (dir: string) =>
       Effect.gen(function* () {
         const names = yield* Effect.forEach(
@@ -175,10 +149,6 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
       } satisfies GitOperationState;
     });
 
-    // Refuses a move that rewrites history, makes a commit or starts a
-    // merge while git waits on the user mid-operation or over conflicted
-    // files, where git might go along with it, or refuse in a way that
-    // reads like the move's own stop.
     const refuseMidOperation = Effect.fn("Git.refuseMidOperation")(function* (
       worktree: string,
     ) {
@@ -208,8 +178,7 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
             });
           }
           switch (operation) {
-            // Strip, or the "# Conflicts:" list git adds to the message
-            // stays in it, as an editor would have dropped it.
+            // --cleanup=strip drops git's "# Conflicts:" comment lines.
             case "merge":
               yield* run(
                 worktree,
@@ -227,9 +196,7 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
             case "rebase":
               yield* run(worktree, ["rebase", "--continue"], NO_EDITOR);
               return;
-            // A pick or revert that came out empty once its conflicts
-            // were settled is skipped, as a rebase drops one: git won't
-            // commit it.
+            // Skip when conflict resolution made the commit empty, since git refuses to commit it.
             case "cherry-pick":
             case "revert":
               if (!(yield* hasStagedChanges(worktree))) {
@@ -283,12 +250,6 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
       );
     });
 
-    // Settles one conflicted file with one side's version, or as it
-    // stands, and stages it. The path came out of `git status`, so it is
-    // a filename and never a pattern. "mine" is the branch the worktree
-    // is on, which git calls "ours" everywhere but a rebase: there HEAD
-    // is the branch being replayed onto and "theirs" is the worktree's
-    // own commit. A side that deleted the file settles it as a removal.
     const resolveConflict = Effect.fn("Git.resolveConflict")(function* (input: {
       readonly worktree: string;
       readonly path: string;
@@ -304,8 +265,8 @@ export const makeOperation = ({ running }: { readonly running: RunningArea }) =>
             return;
           }
           const operation = yield* operationInProgress(yield* gitDir(worktree));
+          // During a rebase, git's --ours/--theirs are inverted relative to the worktree's branch.
           const ours = (side === "mine") !== (operation === "rebase");
-          // A side that deleted the file has no version to check out.
           const checkedOut = yield* run(worktree, [
             "--literal-pathspecs",
             "checkout",

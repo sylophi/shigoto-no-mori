@@ -35,74 +35,31 @@ import {
 } from "./sidebarRow.ts";
 import { sortWorktrees } from "../../lib/sortWorktrees.ts";
 
-// A set of group keys (projectGroupKey) as the builder asks it: only
-// whether one is in.
 export type GroupKeySet = Pick<ReadonlySet<string>, "has">;
 
 export interface BuildSidebarRowsArgs {
-  // Every device's projects, this machine's first (forestGroups). The
-  // PR maps are what gathers a stack's rows together.
   items: readonly ForestItem[];
-  // The device the filter picked, null for every device. The groups
-  // holding a project there are listed, their headers drawn off those
-  // projects, and their rows filed by deviceFiling.
   deviceFilter: string | null;
-  // The group key (projectGroupKey) of the project the tree is inside,
-  // null on the list of projects. A key no group here goes by (the
-  // device filter narrowed the project away, or it was removed) reads
-  // as the list rather than as an empty tree. Unread while `inline`.
   openKey: string | null;
-  // Lists every project's worktrees under its header on the list of
-  // projects, the groups in `collapsed` drawn as their header alone,
-  // rather than one project at a time. Null steps into projects.
   inline: { collapsed: GroupKeySet } | null;
-  // Where each group sits (projectGroupOrder), decided over every
-  // device's projects so the device filter never reorders the groups.
   order: ProjectGroupOrder;
-  // How a project's worktrees are ordered, by group key
-  // (useWorktreeSorts).
   worktreeSort: (groupKey: string) => WorktreeSortMode;
-  // The groups whose shelf is open, per shelf.
   openShelves: Record<GroupShelf, GroupKeySet>;
-  // Worktrees starting with one of these fold away like shelved ones.
   hiddenPrefixes: readonly string[];
-  // Whether a working agent session shelves its worktree (isAgentWorking).
   allowAgentWorking: boolean;
-  // Gathers the open project's worktrees starting with one of
-  // `prefixes` under a header per prefix (groupPrefixOf), those `shut`
-  // names drawn as their header alone. Null groups nothing.
   byPrefix: {
     prefixes: readonly string[];
     shut: (groupKey: string, prefix: string) => boolean;
   } | null;
   arrangeMode: boolean;
-  // Splits the list of projects under a header per owner (ownerOf),
-  // the owners where `order` puts them, the ones in `shut` drawn as
-  // their header alone, and the pinned projects above them all. Null
-  // lists the projects as one run, and so does a list with a single
-  // owner, which a header would only repeat.
   byOwner: { shut: ReadonlySet<string> } | null;
-  // The folders (ProjectGroupOrder.folders) drawn as their header
-  // alone, by fold key (the "project-folder" row's).
   shutFolders: ReadonlySet<string>;
-  // The mirrored pairs (useMirrorPairs). A pair is one worktree on two
-  // machines, so the folded side's row folds into the kept side's.
   mirrors: readonly MirrorPair[];
-  // Every peer's badge off the device registry (useDeviceBadges),
-  // whether or not its rows are in `items`: a kept row's mirror names
-  // the folded side's device, whose own rows the filter may hide.
+  // Includes peers hidden by deviceFilter so kept mirror rows can badge their folded peer.
   deviceBadges: ReadonlyMap<string, SidebarDeviceBadge>;
 }
 
-// Flattens every device's items into the SidebarRow list the
-// virtualizer renders. A plain function, not a hook: the reads are
-// subscribed once by the Sidebar and handed to whichever builder the
-// active view needs, so flipping views doesn't tear the subscriptions
-// down and re-probe git for every project.
-//
-// No memo, deliberately. The result is O(rows) to rebuild and the inputs
-// change whenever anything on screen does, so a cache here would need a
-// deep fingerprint to stay correct and would save nothing.
+// Deliberately not memoized: O(rows) to rebuild and inputs change with every render.
 export function buildSidebarRows({
   items,
   openKey,
@@ -121,7 +78,6 @@ export function buildSidebarRows({
   deviceBadges,
 }: BuildSidebarRowsArgs): SidebarViewModel {
   if (arrangeMode) {
-    // Arranging is this machine's stored order, a row per project.
     const rows: SidebarRow[] = items
       .filter((item) => item.device.isThisDevice)
       .map(({ project, device }) => ({
@@ -132,8 +88,6 @@ export function buildSidebarRows({
         project,
         local: true,
         expanded: false,
-        // Arranging draws the stored order, which the pins don't lead,
-        // and no folders.
         pinned: false,
         folder: null,
         folders: [],
@@ -160,29 +114,20 @@ export function buildSidebarRows({
     pairs,
     deviceBadges,
   });
-  // A run of rows per group under its header, so the list's pinned and
-  // owner sections move a project's worktrees with it.
   const chunks: Chunk[] = [];
   let pinned: SidebarRow | undefined;
-  // The header each row behind a shut fold stands behind, for
-  // revealKey.
   const shutFoldRows = new Map<string, string>();
-  // Every row filed, by worktreeAt, for revealKey.
   const filedKeys = new Map<string, string>();
   const hide = (rows: readonly WorktreeRow[], foldKey: string) => {
     for (const row of rows) shutFoldRows.set(row.key, foldKey);
   };
-  // The tree draws one level: the open project on its own, or the list
-  // of projects, a header each, and inline each one's rows under it.
-  // (A repo registered twice here is two groups under one key, and
-  // opens as both.)
+  // A repo registered twice produces two groups with the same key and opens as both.
   const open =
     inline === null ? groups.filter((group) => group.key === openKey) : [];
   const inProject = open.length > 0;
   for (const group of inProject ? open : groups) {
     const { id: groupId, key: groupKey } = group;
     const [lead] = group.picked;
-    // Inline, whether the project is folded to its header.
     const isFolded =
       inline === null ? undefined : inline.collapsed.has(groupKey);
     const rowsDrawn = inProject || isFolded === false;
@@ -198,13 +143,10 @@ export function buildSidebarRows({
     });
     const rows: SidebarRow[] = [];
     chunks.push({ header, rows });
-    // The open project's header stands over its rows rather than among
-    // them. A repo registered twice opens as both its groups, and those
-    // keep their headers in the rows, each over its own.
+    // Skip pinning when a repo is registered twice so each group keeps its own header.
     if (inProject && open.length === 1) pinned = header;
     if (lead.project.pathExists === false) continue;
     if (!rowsDrawn) {
-      // A folded project's header stands in for its rows.
       if (isFolded) {
         hide(visible, header.key);
         for (const shelf of GROUP_SHELVES) hide(shelves[shelf], header.key);
@@ -219,10 +161,6 @@ export function buildSidebarRows({
         groupId,
       });
     }
-    // In the project's sort, then a stack's rows sit together on a
-    // rail, top layer first, wherever its layers are checked out:
-    // gathered at its first layer's place. The trunk comes off the
-    // first listing that names one, and the PRs off the group's lead.
     const trunk = group.picked
       .map((item) => trunkOf(item.worktrees))
       .find((branch) => branch !== undefined);
@@ -234,13 +172,10 @@ export function buildSidebarRows({
         prs,
         trunk,
       ).map(({ item, position, rail }) => {
-        // The rows were built for this build, so they are ours to fill in.
         item.stack = position;
         item.stackRail = rail;
         return item;
       });
-    // A fold's rows: placed when it is open, else left out with the
-    // fold's header standing in for each.
     const foldRows = (
       foldedRows: WorktreeRow[],
       shown: boolean,
@@ -250,13 +185,8 @@ export function buildSidebarRows({
       hide(foldedRows, foldKey);
       return [];
     };
-    // The open rows a prefix gathers sit under its header, after the
-    // rest, the prefixes in their (sorted) order. A stack goes whole to
-    // where its lowest listed layer files, so its rail stays in one
-    // piece under one header.
+    // File an entire stack under its lowest listed layer's prefix so its rail stays intact.
     const { prefixes, shut } = byPrefix ?? NO_PREFIX_GROUPS;
-    // Stacks by their bottom branch, each with the prefix its lowest
-    // listed layer files under.
     const stackOf = (worktree: Worktree) =>
       worktree.detached
         ? null
@@ -346,24 +276,14 @@ export function buildSidebarRows({
     rows: drawn,
     pinned,
     level: inProject ? openKey : inline === null ? null : undefined,
-    // Every project renders a header, so "no rows" here only ever means
-    // "no projects", which the shell already has its own answer for.
     emptyMessage: null,
     revealKey: (_projectId, worktreeId, deviceId) => {
-      // A row behind a shut shelved or hidden fold, or a shut group:
-      // its header stands in for it. Inline, a folded project
-      // can itself be behind a shut owner, whose header then does.
       const shown = (key: string | undefined): string | undefined => {
         if (key === undefined) return undefined;
         if (drawn.some((r) => r.key === key)) return key;
         return shown(shutFoldRows.get(key));
       };
-      // A row is absent while its listing is in flight or the tree is
-      // not inside its project, which reveals nothing: the shell opens
-      // the project of the worktree on screen, and the row is revealed
-      // once it draws. Settling for the header would mark the reveal
-      // done before then. A worktree folded into its pair's kept row
-      // reveals that.
+      // Return null while unlisted so reveal waits for the row instead of settling on the header.
       const at = worktreeAt(deviceId, worktreeId);
       const kept = pairs.keptOf.get(at);
       return (
@@ -384,14 +304,11 @@ const emptyShelves = <T>(): Record<GroupShelf, T[]> => ({
   hidden: [],
 });
 
-// Arranging draws no worktree rows, so a project's header is the
-// closest thing there is to reveal.
 function headerKeyIfPresent(rows: SidebarRow[], projectId: string) {
   const key = `p:${projectId}`;
   return rows.some((r) => r.key === key) ? key : null;
 }
 
-// A group's header and, when they are drawn, the rows under it.
 interface Chunk {
   header: ProjectListRow;
   rows: SidebarRow[];
@@ -401,11 +318,6 @@ const EMPTY: ReadonlySet<string> = new Set();
 
 const rowsOf = ({ header, rows }: Chunk): SidebarRow[] => [header, ...rows];
 
-// The list of projects' rows: the pinned ones first, the last of them
-// marked for the gap under it when more follow and it is a header
-// alone, then the rest's sections (groupSections), each owner's and
-// folder's under its header. A shut header's rows are handed to
-// `hide`, the header standing in for them (revealKey).
 function listRows(
   chunks: readonly Chunk[],
   order: ProjectGroupOrder,
@@ -460,15 +372,10 @@ function listRows(
   return [...lead, ...after];
 }
 
-// A group the tree lists, with its projects on the picked device
-// (`picked`), which its header and its listing's state go by.
 interface ShownGroup extends ForestGroup {
   picked: [ForestItem, ...ForestItem[]];
 }
 
-// Every group holding a project on the picked device, in the order's
-// place for it. Every group is in the order, which was built over a
-// superset of these items. The fallback only keeps the comparator total.
 function shownGroups(
   items: readonly ForestItem[],
   order: ProjectGroupOrder,
@@ -487,10 +394,6 @@ function shownGroups(
     });
 }
 
-// What a group lists, the open rows and each fold's. Worked out the
-// same way at both levels, so the list's count is the rows the project
-// draws once opened. `unlisted` is the row standing in for a listing
-// that is loading or failed, and the item it stands for.
 interface FiledGroup {
   visible: WorktreeRow[];
   shelves: Record<GroupShelf, WorktreeRow[]>;
@@ -500,14 +403,8 @@ interface FiledGroup {
   } | null;
 }
 
-// Files the groups. A folded side's row folds only into a kept row
-// that is really on screen, decided up front over every group: its
-// listing still loading or failed, its fold shut or the filter leaving
-// it out, the folded row stays its own, or a healthy worktree would
-// vanish behind a gap. The one exception is a folded row behind the
-// same fold of the same group as the kept row: the two only ever show
-// together, so it folds in and the fold's count holds still across the
-// toggle.
+// Fold a mirror only when its kept row is visible, or behind the same shelf of the same group,
+// so a healthy worktree never vanishes behind a loading, failed, or filtered kept copy.
 function groupFiler({
   groups,
   openShelves,
@@ -552,13 +449,7 @@ function groupFiler({
       groupId: group.id,
     };
   };
-  // Every device's worktrees of the repo sort in together
-  // (sortWorktrees), a peer's rendering on EVERY path below: a group
-  // whose local listing is still loading, or failed, would otherwise
-  // hide the peer's perfectly healthy worktrees behind a local-only
-  // failure. They share the group's folds, so a device showing only
-  // peers' work (the web client) can still reach them. This machine's
-  // rows come first (forestGroups), which a tie in the sort keeps.
+  // Keep peer worktrees visible even when the local listing is loading or failed.
   const groupRows = (group: ShownGroup): WorktreeRow[] =>
     group.items.flatMap((item) =>
       item.listing === "ready" && item.project.pathExists !== false
@@ -591,7 +482,6 @@ function groupFiler({
   return (group) => {
     const visible: WorktreeRow[] = [];
     const shelves = emptyShelves<WorktreeRow>();
-    // The kept row of a mirrored pair stands for both copies.
     for (const row of filed.get(group) ?? [])
       if (!foldedInto(row))
         (row.shelf === null ? visible : shelves[row.shelf]).push(row);
@@ -613,8 +503,6 @@ function groupFiler({
   };
 }
 
-// A group's header: on the list of projects, or `expanded` over the
-// open project. `folded` is the inline list's (the project row's).
 function projectHeader(
   group: ShownGroup,
   { visible, unlisted }: FiledGroup,
@@ -648,11 +536,7 @@ function projectHeader(
     folder: order.folders.get(group.key) ?? null,
     folders: [...(order.filed.get(section)?.keys() ?? [])],
     section,
-    // The worktrees beside the primary checkouts. Those are left out
-    // because every project has one, and a number on every line
-    // would say nothing about where the work is. None while a listing
-    // is loading or failed, since the rest's share alone would read as
-    // the whole.
+    // Exclude primary checkouts and omit while any listing is incomplete.
     branches:
       rowsDrawn || missing || unlisted !== null
         ? undefined
@@ -662,7 +546,6 @@ function projectHeader(
   };
 }
 
-// What lists the projects as the tree does (projectListSections).
 export type ProjectListArgs = Pick<
   BuildSidebarRowsArgs,
   | "items"
@@ -673,8 +556,6 @@ export type ProjectListArgs = Pick<
   | "mirrors"
 > & { byOwner: boolean };
 
-// The list of projects' headers in its order, with no project's rows
-// drawn and so no fold open.
 export function projectHeaders({
   items,
   order,
@@ -707,9 +588,6 @@ const NO_SHELVES: Record<GroupShelf, GroupKeySet> = {
 
 type WorktreeRow = Extract<SidebarRow, { kind: "worktree" }>;
 
-// The group's (device, project) pairs, in the order they were merged,
-// one per device like the badges: a device that registered the same
-// repo twice acts through its first registration.
 function membersOf(items: readonly ForestItem[]): RemoteProjectMember[] {
   const members = new Map<string, RemoteProjectMember>();
   for (const { device, project } of items) {
@@ -725,8 +603,6 @@ function membersOf(items: readonly ForestItem[]): RemoteProjectMember[] {
   return [...members.values()];
 }
 
-// One badge per contributing device, first sighting wins the order (a
-// device usually contributes one project slice here anyway).
 function deviceBadgesOf(items: readonly ForestItem[]): SidebarDeviceBadge[] {
   const badges = new Map<string, SidebarDeviceBadge>();
   for (const { device } of items) {

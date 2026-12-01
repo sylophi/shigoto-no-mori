@@ -12,9 +12,6 @@ import (
 	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
 )
 
-// A name Windows would store under another one, or as a device, is
-// never made here, alone or inside a folder, which keeps the rest of
-// its contents.
 func TestServeLeavesOutNamesWindowsCantKeep(t *testing.T) {
 	t.Setenv("MUTAGEN_DATA_DIRECTORY", filepath.Join(t.TempDir(), "mutagen"))
 	root := t.TempDir()

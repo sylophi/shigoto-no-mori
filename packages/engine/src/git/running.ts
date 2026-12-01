@@ -1,4 +1,3 @@
-// Git's runner: a git process in a worktree, its spawn slots, and one index write at a time per worktree.
 import * as Arr from "effect/Array";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -39,10 +38,6 @@ import {
 import { current } from "../platform.ts";
 import * as Shells from "../Shells.ts";
 
-// A transfer that stalls (a connection left half open by a sleep or a
-// network that changed) ends rather than waiting for good: http's own
-// floor, under 1 KB/s for a minute. ssh's keepalive is the user's own
-// config to set, which an override here would take from them.
 const NETWORK_SUBCOMMANDS = new Set([
   "fetch",
   "pull",
@@ -50,9 +45,7 @@ const NETWORK_SUBCOMMANDS = new Set([
   "ls-remote",
   "clone",
 ]);
-// The commands git runs the person's hooks for, whose output goes to
-// files (captureToFiles): a hook gets git's stderr, and pre-push its
-// stdout too, and what it leaves in the background is the person's.
+// Hook-running commands capture output to files so backgrounded hook children cannot hold pipes open.
 const RUNS_HOOKS = new Set([
   "am",
   "checkout",
@@ -67,18 +60,13 @@ const RUNS_HOOKS = new Set([
   "switch",
   "worktree add",
 ]);
-// A network git that hasn't finished by its deadline is stuck (a remote
-// that stopped answering mid-transfer over ssh, which the stall limit
-// can't see): it ends, with its git, rather than holding its caller for
-// good. A push's covers its pre-push hook too (an LFS upload, a test
-// run). A pull has none, since ending one can stop it partway through
-// the working tree, so the engine pulls as a fetch and a merge. A
-// clone has none: a large one takes what it takes, and its caller can
-// cancel it.
+// Deadlines for network commands that can hang over SSH.
+// Pull and clone are excluded (pull can leave a half-updated tree, clones can be large).
 const NETWORK_DEADLINES = new Map<string, Duration.Input>([
   ["fetch", "5 minutes"],
   ["push", "10 minutes"],
 ]);
+// Stall detection for HTTP transfers. Leave SSH keepalive to user config.
 const STALL_LIMIT = [
   "-c",
   "http.lowSpeedLimit=1000",
@@ -86,13 +74,7 @@ const STALL_LIMIT = [
   "http.lowSpeedTime=60",
 ];
 
-// The writes that take index.lock before they change anything, so one
-// refused because another git holds it changed nothing and is asked
-// again: the lock is held for moments, by another program's git (a
-// person's `git status` writing back the index it refreshed). A
-// command of several steps (a stash, a merge, a rebase, a pull) can be
-// refused after its first, and isn't: a stash finishes its own
-// (git/stash.ts).
+// Single-step index writes safe to retry when another git process briefly holds index.lock.
 const WAITS_FOR_INDEX = new Set([
   "add",
   "apply",
@@ -107,20 +89,9 @@ const WAITS_FOR_INDEX = new Set([
   "update-index",
 ]);
 
-// What a read leaves the index as: a `git status` refreshes the index's
-// stat cache and writes it back under index.lock when it can, which
-// refuses the person's own `git commit` or `rebase` in a terminal at
-// that moment (a probe on this repository: 68 of 400 writes refused
-// beside a listing every 0.3 s, none with this). A status is always a
-// read. Porcelain `git diff` writes it back too and ignores this, so
-// the reads of the working tree are plumbing (`diff-index`,
-// `diff-files`), which never write it.
+// Prevent git status from taking index.lock to refresh its stat cache and racing with user writes.
 const OPTIONAL_LOCKS_OFF = { GIT_OPTIONAL_LOCKS: "0" };
 
-// git's own refusal, its first line, "fatal:" or (a stash's first
-// step) "error:". A post-checkout hook that prints the same comes after
-// the switch's "Switched to branch", and a pre-commit hook's runs again
-// with its commit, which nothing recorded yet.
 export const indexHeld = (error: unknown): boolean => {
   if (!(error instanceof GitCommandError) || error.exitCode === null) {
     return false;
@@ -138,9 +109,7 @@ export const waitingForIndex = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     while: indexHeld,
   });
 
-// PATH and DEVELOPER_DIR as a spawn with `env` sees them: a call's
-// own, else the environment now, not the engine's copy of it, since a
-// test's wrapper on PATH changes it under a running engine.
+// Read live env rather than cached engine config because tests override PATH at runtime.
 const lookupVariables = (env: Readonly<Record<string, string>>) =>
   Effect.suspend(() => {
     const now = ConfigProvider.fromEnv({ preserveEmptyStrings: true });
@@ -161,15 +130,8 @@ export const makeRunning = Effect.gen(function* () {
   const shells = yield* Shells.Shells;
   const slots = yield* Semaphore.make(SPAWN_SLOTS);
 
-  // Apple's /usr/bin/git is a launcher that looks up the selected
-  // developer dir's git on every run, some 6-9 ms a spawn, so reads run
-  // that git directly, by the absolute path xcrun names (it finds its
-  // exec-path from its own location). That git leaves out the
-  // launcher's SDKROOT, CPATH, LIBRARY_PATH and MANPATH, so what a read
-  // starts (a filter, a textconv, a credential helper, fsmonitor) runs
-  // without them, while hooked commands still go through the launcher
-  // for a hook building native code. Looked up again each minute, for
-  // an `xcode-select -s` or a moved Xcode.
+  // Bypass macOS /usr/bin/git xcrun shim for read commands to save 6-9ms per spawn.
+  // Hooked commands still use the shim for SDK env vars.
   const gits = yield* keptAnswers(
     ([searched, developerDir]: readonly [string, string | undefined]) =>
       Effect.gen(function* () {
@@ -199,9 +161,7 @@ export const makeRunning = Effect.gen(function* () {
   ) {
     if (current() !== "darwin") return "git";
     const [searched, developerDir] = yield* lookupVariables(env);
-    // Only the entries ahead of the first relative or empty one, which
-    // the spawn searches from its cwd and the lookup can't: a git not
-    // found ahead of it is left to the spawn.
+    // Stop before the first relative or empty PATH entry since spawn resolves those against cwd.
     const ahead = Arr.takeWhile((searched ?? "").split(":"), (dir) =>
       dir.startsWith("/"),
     );
@@ -209,7 +169,6 @@ export const makeRunning = Effect.gen(function* () {
     return yield* gits.get([ahead.join(":"), developerDir]);
   });
 
-  // A git in `cwd`, its stdout taken whole by `read`.
   const runner = <A>(
     span: string,
     read: (
@@ -224,7 +183,6 @@ export const makeRunning = Effect.gen(function* () {
       options: RunOptions = {},
     ) {
       const subcommand = subcommandOf(args);
-      // `worktree`'s own subcommand decides, as `worktree list`.
       const slotKey =
         subcommand === "worktree"
           ? `worktree ${args[args.indexOf(subcommand) + 1] ?? ""}`
@@ -241,8 +199,7 @@ export const makeRunning = Effect.gen(function* () {
           const gitArgs = NETWORK_SUBCOMMANDS.has(subcommand)
             ? [...STALL_LIMIT, ...args]
             : [...args];
-          // LC_ALL=C pins git's messages to English, so what the engine
-          // matches on and relays reads the same everywhere.
+          // Pin git messages to English for stderr matching.
           const env = {
             ...options.env,
             LC_ALL: "C",
@@ -252,10 +209,7 @@ export const makeRunning = Effect.gen(function* () {
             options.stdin === undefined
               ? undefined
               : Stream.make(encoder.encode(options.stdin));
-          // In a process group of its own (the spawner's default), so
-          // closing the scope ends git with its hooks and its ssh. That
-          // also leaves it no terminal to prompt on: a credential or
-          // host-key question fails instead of waiting.
+          // Runs in its own process group so scope close kills git, hooks, and ssh without prompting on a tty.
           const ran = RUNS_HOOKS.has(slotKey)
             ? captureToFiles(spawner, "git", gitArgs, {
                 cwd,
@@ -290,8 +244,7 @@ export const makeRunning = Effect.gen(function* () {
                 const stderr = handle.stderr.pipe(
                   Stream.mapError(failed(null)),
                 );
-                // Its exit ends its process group: what a child of it
-                // leaves running would hold its pipes open.
+                // Kill process group on exit so child processes do not hold pipes open.
                 return yield* readToExit(
                   handle,
                   Effect.all(
@@ -358,13 +311,8 @@ export const makeRunning = Effect.gen(function* () {
   const run = runner("Git.run", (stdout, limit, tooLarge) =>
     readAll(stdout, limit, { tooLarge, decoder }),
   );
-  // `run` for output that isn't text: a blob's contents.
   const runBytes = runner("Git.runBytes", readAllBytes);
 
-  // What git printed, whatever its exit, for a read that has an answer
-  // either way (a merge-tree that exits 1 on a conflict, a log of a ref
-  // that may not resolve). A git that never ran answers empty, and
-  // output past the cap still fails: a prefix isn't the answer.
   const runLenient = (
     cwd: string,
     args: readonly string[],
@@ -374,24 +322,17 @@ export const makeRunning = Effect.gen(function* () {
       Effect.catchTags({ GitCommandError: () => Effect.succeed("") }),
     );
 
-  // A status leaves the index's stat cache as it found it (see
-  // OPTIONAL_LOCKS_OFF), and a few writes check files by that cache
-  // alone: `read-tree -m -u`, `reset --keep` and `--merge`, and the
-  // aborts built on them. Refreshed before them, so a file saved with
-  // its content unchanged isn't read as in the way.
+  // Refresh stat cache before commands that rely on it, since GIT_OPTIONAL_LOCKS=0 skips refreshing.
   const refreshIndex = (worktree: string) =>
     runLenient(worktree, ["update-index", "-q", "--refresh"]);
 
-  // Exit 0 or not, for the checks git answers with its exit code.
   const succeeds = (cwd: string, args: readonly string[]) =>
     run(cwd, args).pipe(
       Effect.as(true),
       Effect.orElseSucceed(() => false),
     );
 
-  // One git per chunk of paths, in order, since index writes take
-  // index.lock. Every path came out of git and is a filename, never a
-  // pattern: without --literal-pathspecs `a[1].txt` is a glob.
+  // --literal-pathspecs prevents git from treating filenames like a[1].txt as globs.
   const runChunked = (
     worktree: string,
     args: readonly string[],
@@ -402,9 +343,7 @@ export const makeRunning = Effect.gen(function* () {
       run(worktree, ["--literal-pathspecs", ...args, "--", ...chunk], options),
     );
 
-  // Writes to one worktree's index run one after another: git takes
-  // index.lock for each, so two quick discards, or a discard racing a
-  // reset, would otherwise fail on the lock instead of waiting.
+  // Serialize index writes per worktree to avoid self-inflicted index.lock failures.
   const indexLocks = new Map<string, Semaphore.Semaphore>();
   const withIndexLock = <A, E, R>(
     worktree: string,
@@ -419,9 +358,6 @@ export const makeRunning = Effect.gen(function* () {
       return lock.withPermit(task);
     });
 
-  // A file of the repository's git dir (`index`, `info/exclude`, a
-  // hook), as an absolute path: a linked worktree's own, or the common
-  // dir's, as git resolves it.
   const gitPath = (cwd: string, name: string) =>
     Effect.map(
       run(cwd, ["rev-parse", "--path-format=absolute", "--git-path", name]),

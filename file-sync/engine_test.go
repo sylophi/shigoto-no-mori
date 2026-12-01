@@ -1,14 +1,5 @@
 package main
 
-// End-to-end proof for the mirror engine (engine.go), in one process:
-// a real daemon driven over its NDJSON control pipe, a stand-in
-// gateway doing exactly what the app's will (read the preface, answer
-// ok, serve a Mutagen endpoint on the socket), and real directories.
-// Nothing here is a double on the sync path: Mutagen scans, watches,
-// stages and transitions real files. A session reaches only the root it
-// is served, and the sessions a v2 daemon left come back under v3's
-// labels.
-
 import (
 	"bufio"
 	"bytes"
@@ -29,9 +20,6 @@ import (
 	"time"
 )
 
-// The gateway stand-in: every accepted socket is one mirror stream,
-// served at root as the host serves the worktree it opened the stream
-// for.
 func startTestGateway(t *testing.T, root string) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -65,7 +53,6 @@ func startTestGateway(t *testing.T, root string) string {
 	return listener.Addr().String()
 }
 
-// A running daemon plus the two halves of its control channel.
 type testDaemon struct {
 	t        *testing.T
 	requests io.WriteCloser
@@ -111,7 +98,6 @@ func (d *testDaemon) snapshot() []map[string]any {
 	return append([]map[string]any(nil), d.docs...)
 }
 
-// Sends a request and waits for its response.
 func (d *testDaemon) call(req mirrorRequest) map[string]any {
 	d.t.Helper()
 	line, err := json.Marshal(req)
@@ -134,7 +120,6 @@ func (d *testDaemon) call(req mirrorRequest) map[string]any {
 	return response
 }
 
-// The most recent state doc's entry for one session, or nil.
 func (d *testDaemon) sessionState(session string) map[string]any {
 	docs := d.snapshot()
 	for i := len(docs) - 1; i >= 0; i-- {
@@ -177,10 +162,6 @@ func fileAbsent(path string) bool {
 	return os.IsNotExist(err)
 }
 
-// The serving side reaches the worktree it was opened for and nothing
-// else: a session naming another folder there, here a replica, which
-// would empty it, syncs into the worktree, and the folder it named is
-// never touched.
 func TestMirrorServeHoldsTheStreamToItsRoot(t *testing.T) {
 	remote := t.TempDir()
 	gateway := startTestGateway(t, remote)
@@ -220,11 +201,6 @@ func writeFileT(t *testing.T, path, content string) {
 	}
 }
 
-// A data dir v2 left: its sessions persisted with v2's labels and the
-// root-anchored .git pointer rule. The rewrite gives each its mode,
-// keeps every other label, leaves the labels of a session with a mode
-// or no kind alone, unanchors every one's pointer rule, and changes
-// nothing on a second pass.
 func TestRelabelV2Sessions(t *testing.T) {
 	dataDir := t.TempDir()
 	dir := filepath.Join(dataDir, filesystem.MutagenSynchronizationSessionsDirectoryName)
@@ -274,8 +250,6 @@ func TestRelabelV2Sessions(t *testing.T) {
 			if session.Name != name {
 				t.Errorf("%s: name became %q", name, session.Name)
 			}
-			// The root-anchored pointer rule of an older session, made the
-			// unanchored one, whatever its labels.
 			if ignores := session.Configuration.Ignores; !slices.Equal(ignores, []string{"node_modules", ".git"}) {
 				t.Errorf("%s: ignores %v", name, ignores)
 			}
@@ -291,8 +265,6 @@ func TestRelabelV2Sessions(t *testing.T) {
 	}
 }
 
-// A session a v2 daemon created, its kind in v2's labels, comes back
-// from a restart running, its labels rewritten into a mode.
 func TestMirrorV2SessionLoadsRelabelled(t *testing.T) {
 	dataDir := filepath.Join(t.TempDir(), "mirror-data")
 	local := t.TempDir()

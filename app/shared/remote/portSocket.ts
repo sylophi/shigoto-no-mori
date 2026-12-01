@@ -1,9 +1,3 @@
-// A MessagePort as the WebSocket surface Effect's Socket reads
-// (Socket.fromWebSocket), so Effect RPC runs over a port exactly as it
-// runs over the device link's socket: the desktop window's calls to the
-// shell (main/ipc/ShellLink.ts) ride one. The two ends hand over
-// different ports, the DOM's in the window and Electron's MessagePortMain
-// in the shell, so each passes how to listen to its own.
 import type * as Socket from "effect/socket/Socket";
 
 type Listener = (event: Socket.WebSocketEvent) => void;
@@ -11,8 +5,6 @@ type Listener = (event: Socket.WebSocketEvent) => void;
 export type PortEnds = {
   readonly postMessage: (data: Uint8Array) => void;
   readonly close: () => void;
-  // Starts delivery, handing every message's data to `onMessage` and the
-  // port closing (the other end gone) to `onClose`.
   readonly listen: (
     onMessage: (data: unknown) => void,
     onClose: () => void,
@@ -26,7 +18,7 @@ export function portSocket(port: PortEnds): Socket.WebSocketLike {
     error: new Set<Listener>(),
     close: new Set<Listener>(),
   };
-  // A listener added `once` is removed by the one it was added as.
+  // Track wrapped once-listeners so removeEventListener matches the original callback.
   const onceOf = new Map<Listener, Listener>();
   let readyState = 1;
   const emit = (type: keyof typeof listeners, event: Socket.WebSocketEvent) => {

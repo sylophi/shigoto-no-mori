@@ -1,19 +1,3 @@
-// The renderer's boot, one for both shells, in two parts: startApp once
-// a page, for what its windows share (the atoms, the query client, the
-// device registry sync and each peer's push watch), and mountWindow for
-// each window drawn into it (its router and its provider tree): the one
-// at the page's #root in the desktop app and the web client, several on
-// the marketing site. Each entry hands over the two things that differ
-// between a desktop window and a browser tab: the Clerk provider flavor
-// (@clerk/electron/react rides the preload bridge for token storage and
-// the system-browser OAuth transport, plain @clerk/react is the
-// browser's) and the router history (memory in a window, real browser
-// history in a tab). The wiring that only exists on a machine with
-// projects of its own (this machine's push watch, the script run
-// stream, the orphan sweep report, the worktree lifecycle, the port
-// forwards) starts only where there is a local host. The entry hands
-// over the page's api (lib/runtime/pageApi.tsx): startApp passes it to
-// what it starts, and mountWindow puts it in the window's context.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -67,34 +51,21 @@ import { worktreeLifecycleAtom } from "./hooks/worktrees/useWorktreeLifecycle";
 import "./app.css";
 import { pluralize } from "@shigomori/contracts/words";
 
-// Not render blocking, unlike app.css (see fonts.css). A failed fetch
-// leaves the fallback face, which is what text paints in meanwhile.
+// Loaded dynamically so font fetches do not block first paint.
 import("@shigomori/ui/styles/fonts.css").catch(() => {});
 
-// What the page's windows share.
 export interface AppClient {
   api: RendererApi;
   registry: AtomRegistry.AtomRegistry;
   queryClient: QueryClient;
-  // Settles once the launch's palette rotation has landed.
   paletteTurned: Promise<void>;
-  // Aborts as the page goes, before the registry is disposed.
   page: AbortSignal;
 }
 
-export function startApp({
-  api,
-}: {
-  // The page's api, which the entry built.
-  api: RendererApi;
-}): AppClient {
-  // The shared config (defaults, global error toasts, the meta
-  // opt-outs) lives in lib/queryClientOptions.ts.
+export function startApp({ api }: { api: RendererApi }): AppClient {
   const queryClient = createAppQueryClient(
     (deviceId) => remoteDeviceById(registry, deviceId)?.label,
   );
-  // The page's atoms, over its client's api, for as long as the page
-  // lives.
   const registry = AtomRegistry.make({
     initialValues: [
       [apiAtom, api],
@@ -102,11 +73,7 @@ export function startApp({
       [queryClientAtom, queryClient],
     ],
   });
-  // What the page starts and could read or write the registry as the
-  // page goes (a focus or network listener, a list's end as the
-  // registry's own disposal stops its views, a window's React tree
-  // still rendering) ends with `page`, which ends before the registry
-  // is disposed.
+  // Aborted before registry.dispose() so listeners and trees stop touching the registry first.
   const page = new AbortController();
   window.addEventListener("pagehide", (event) => {
     if (event.persisted) return;
@@ -114,12 +81,6 @@ export function startApp({
     registry.dispose();
   });
 
-  // A peer's views start again on each new session to it, and its
-  // worktree lifecycle and git fetches are heard from the moment its
-  // session lands until the account goes (worktreeLifecycleAtom and
-  // gitFetchingAtom say why), in both shells: the web shell views
-  // peers' removals and fetches too. What the atoms keep of a peer goes
-  // with the account.
   const peerLifecycles = new Map<string, () => void>();
   const peerAtoms: PeerFollower = {
     sessionLanded: (deviceId) => {
@@ -143,16 +104,6 @@ export function startApp({
   followFocus(api, queryClient);
   if (api.isElectron) startLocalHost(api, queryClient, registry, page.signal);
 
-  // Remote devices: the remote device registry, rebuilt from the
-  // account's device list plus the hub bridge status, on boot and on
-  // every account or hub change. Each peer's pushes reach the cache
-  // through the same watchHost this machine's do (startLocalHost),
-  // from the moment the peer is first seen. On a hostless client that
-  // is the ONLY thing keeping the forest live between focus refetches.
-  // Its followers: the peers' atoms, the shared settings exchange (this
-  // device's copy follows its peers' and theirs follow it), and the
-  // sweep requests (a host sweeps while someone is looking, and this
-  // window says so to the hosts it is looking at).
   startRemoteDeviceSync({
     api,
     queryClient,
@@ -177,12 +128,8 @@ export function startApp({
     signal: page.signal,
   });
 
-  // Villagers moving in and out of any device's worktrees, told in
-  // their voice whoever moved them (Village life).
   startVillagerMoves(api, queryClient, registry, page.signal);
 
-  // Agent sessions on any device: the waiting ones for the Live page,
-  // and on the desktop the notifications.
   startAgentWatch(api, registry, page.signal);
 
   const paletteTurned = startThemeRotation(api, registry, page.signal);
@@ -190,10 +137,6 @@ export function startApp({
   return { api, registry, queryClient, paletteTurned, page: page.signal };
 }
 
-// A window over the page's client, drawn into `element`, its theme
-// root. With `themeFromRoot` the root's theme is the page's around it
-// (a frame on the marketing site). Otherwise the window wears its
-// settings'.
 export function mountWindow(
   { api, registry, queryClient, paletteTurned, page }: AppClient,
   {
@@ -210,9 +153,6 @@ export function mountWindow(
 ): AppRouter {
   const router = createAppRouter(history, element, api.isElectron);
 
-  // Leaving a worktree's pages (the ones with a $worktreeId param) tells
-  // its device's script runs, so a failure the sidebar marked while nobody was
-  // there stops being news once they have been.
   const worktreeShown = () => {
     const params = router.state.matches.at(-1)?.params as
       | { deviceId?: string; worktreeId?: string }
@@ -230,16 +170,12 @@ export function mountWindow(
     shown = next;
   });
 
-  // Mirror focus onto the root so CSS can pause the infinite animations
-  // (the doubutsu wallpaper drift and stripes, the spinners) while nobody is
-  // looking: a running animation asks the compositor for a frame every
-  // vsync, and those frames are most of the app's idle energy.
+  // Lets CSS pause infinite animations while unfocused to cut idle compositor work.
   const syncFocusClass = (focused: boolean) =>
     element.classList.toggle("unfocused", !focused);
   syncFocusClass(documentFocused());
   onWindowFocus(syncFocusClass);
 
-  // What a view opens outside the app goes through the host.
   const outside = {
     openUrl: (url: string, errorTitle?: string) =>
       openExternalUrl(api, url, errorTitle),
@@ -247,8 +183,6 @@ export function mountWindow(
       revealInFolder(api, path, errorTitle),
   };
 
-  // Rendered once the launch's palette rotation has landed, so the
-  // first frame wears the palette it moved to.
   void paletteTurned.then(() => {
     const root = createRoot(element);
     page.addEventListener("abort", () => root.unmount(), { once: true });
@@ -277,27 +211,17 @@ export function mountWindow(
   return router;
 }
 
-// The host probes its hub socket and every direct session, and dials at
-// once what was waiting out a backoff, as on the shell's resume. Gone, a
-// dead link reads as reconnecting within the probe's window rather than
-// as connected until the heartbeat gives up.
 function networkChanged(api: RendererApi): void {
   void api.run(api.window.networkChanged()).catch(() => undefined);
 }
 
-// The boot-scope subscriptions about THIS machine's projects. Events
-// arrive whether or not any component is mounted (e.g. the carry-over
-// failure toast must fire even if the user navigated away from the new
-// worktree's detail page), so the atoms that hear them are mounted for
-// the page's life.
+// Mounted at boot so local events and toasts fire even when no page is open.
 function startLocalHost(
   api: RendererApi,
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
   signal: AbortSignal,
 ): void {
-  // This machine's broadcasts, into its cache, exactly as a peer's
-  // land in theirs.
   watchHost(queryClient, api.deviceId, api);
   followDeviceSettings(registry, queryClient, api.deviceId);
   askAgainOnHostReturn(queryClient, signal);
@@ -309,10 +233,6 @@ function startLocalHost(
   registry.mount(gitFetchingAtom(api.deviceId));
   watchPortForwards(api, queryClient, signal);
 
-  // Scripts that survived a crash or a force quit are stopped by the
-  // host at boot. Their consoles died with the session that started
-  // them, so this toast is the only place the user can find out that a
-  // dev server they left running is gone (and its port free again).
   void api
     .run(api.scripts.orphanReport())
     .then(({ stopped }) => {
@@ -327,21 +247,12 @@ function startLocalHost(
     })
     .catch(() => undefined);
 
-  // The network gone or back, as this window's Chromium sees it.
   window.addEventListener("online", () => networkChanged(api), { signal });
   window.addEventListener("offline", () => networkChanged(api), { signal });
 }
 
-// Whether someone is looking at the window (lib/focus.ts). The page's
-// visibility alone would count a window behind another app's as looked
-// at and draw the wallpaper's drift every frame; the window's focus and
-// blur say it. In Electron they don't fire on every focus transition
-// (notably ⌘Tab back into the app, where focus arrives at the
-// BrowserWindow level rather than the document), so the window's IPC
-// channel comes on top. React Query keeps its own signal, the page's
-// visibility, since it also holds a failed read's retry until the page
-// reads focused: a window left in view behind another keeps retrying.
-// From here it takes only the focus refetches.
+// Electron misses window focus/blur on Cmd+Tab, so supplement DOM events with BrowserWindow IPC.
+// React Query keeps its own visibility signal for retries and only takes focus refetches here.
 function followFocus(api: RendererApi, queryClient: QueryClient): void {
   window.addEventListener("focus", () => setWindowFocused(true));
   window.addEventListener("blur", () => setWindowFocused(false));

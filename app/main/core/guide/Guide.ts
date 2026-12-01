@@ -1,18 +1,3 @@
-// The guide's sessions and what they do in a window (contracts'
-// modules/guide.ts). A window that asks gets a session: a token bound to
-// that window alone, which `sm guide mcp` presents with every action. A
-// session ends when its window stops it, asks again, or closes, and its
-// token is refused from then. The window's page is driven through the
-// DevTools protocol, attached at a session's first action and detached
-// as it ends.
-//
-// Some controls are the user's alone, as the page declares them
-// (`data-users-alone`, packages/ui's lib/usersAlone.ts) on the control or
-// around it: one that deletes, removes or signs out, one that lets the
-// account's other devices into this machine, what runs code, and the
-// app's terminals. A click, a key or text on one is refused.
-// A name that says it deletes is refused too, should a control go
-// undeclared. The agent's server ends its session as it stops.
 import { randomBytes } from "node:crypto";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -36,8 +21,6 @@ import type {
 } from "@shigomori/contracts/modules/guide";
 import { USERS_ALONE } from "@shigomori/ui/lib/usersAlone.ts";
 import { axOutline } from "./axOutline";
-
-// Each error carries a code, which the wire keeps beside the message.
 
 export class GuideSessionEnded extends Schema.TaggedError<GuideSessionEnded>()(
   "GuideSessionEnded",
@@ -98,28 +81,20 @@ export class GuidePageFailed extends Schema.TaggedError<GuidePageFailed>()(
   }
 }
 
-// A window's page, as the guide drives it.
 export type GuidePage = {
-  // One DevTools protocol command.
   readonly send: (
     method: string,
     params?: Record<string, unknown>,
   ) => Effect.Effect<unknown, GuidePageFailed>;
-  // The route the window shows.
   readonly route: Effect.Effect<string>;
   readonly navigate: (route: string) => Effect.Effect<void>;
-  // The window as a PNG, base64.
   readonly screenshot: Effect.Effect<string, GuidePageFailed>;
-  // Waits for the page to take in what an action did.
   readonly settle: Effect.Effect<void>;
 };
 
-// The windows, as the shell holds them.
 export class GuideWindows extends Context.Service<
   GuideWindows,
   {
-    // Attaches the protocol to the window's page until the scope closes.
-    // Fails when the window is gone, or its page won't take it.
     readonly attach: (
       windowId: number,
     ) => Effect.Effect<
@@ -131,11 +106,9 @@ export class GuideWindows extends Context.Service<
       windowId: number,
       state: GuideState | null,
     ) => Effect.Effect<void>;
-    // Opens the user's agent on a session (the host's session:guideLaunch).
     readonly launch: (
       input: GuideStart & { readonly session: string },
     ) => Effect.Effect<void, CallFailure>;
-    // Each window as it closes.
     readonly closed: Stream.Stream<number>;
   }
 >()("sm/shell/GuideWindows") {}
@@ -152,16 +125,12 @@ type Session = {
 export class Guide extends Context.Service<
   Guide,
   {
-    // Opens the harness on a new session for the window, in place of the
-    // one it had. A launch that fails leaves none.
     readonly start: (
       windowId: number,
       start: GuideStart,
     ) => Effect.Effect<void, CallFailure>;
-    // Ends the window's session, if it has one.
     readonly end: (windowId: number) => Effect.Effect<void>;
     readonly read: (windowId: number) => Effect.Effect<GuideState | null>;
-    // One action, in the window the token's session is bound to.
     readonly drive: (
       token: string,
       action: GuideAction,
@@ -172,8 +141,6 @@ export class Guide extends Context.Service<
   }
 >()("sm/shell/Guide") {}
 
-// The control a node belongs to, as the page draws it: its variant and
-// its name.
 const CONTROL_OF = `(node) => {
   if (node === null) return null;
   const control =
@@ -183,14 +150,10 @@ const CONTROL_OF = `(node) => {
   return { variant, name: name.trim().slice(0, 200) };
 }`;
 
-// Why the page leaves a node to the user, null when it doesn't.
 const ALONE_OF = `(node) =>
   node?.closest?.("[${USERS_ALONE}]")?.getAttribute("${USERS_ALONE}") ?? null`;
 
-// What the page says of a node: its control, the control under its
-// middle (a click lands on whatever is on top there), whether either is
-// the user's alone, whether it is in a terminal, and where its middle
-// is, scrolled into view.
+// Checks both the element and elementFromPoint(x, y) because clicks hit the topmost element.
 const INSPECT = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement;
   if (el === null) return null;
@@ -210,7 +173,6 @@ const INSPECT = `function () {
   };
 }`;
 
-// The same of the focused element, for a key.
 const FOCUSED = `(() => {
   const el = document.activeElement;
   const controlOf = ${CONTROL_OF};
@@ -223,12 +185,10 @@ const FOCUSED = `(() => {
   };
 })()`;
 
-// A name that deletes, removes or signs out, for a control the page
-// left undeclared.
+// Fallback guard for destructive controls lacking a data-users-alone attribute.
 const DESTRUCTIVE_NAME =
   /\b(delete|remove|discard|sign out|revoke|tear down|nuke|erase|wipe|drop|forget|unlink|uninstall)\b/i;
 
-// Why a node is the user's alone, undefined when it isn't.
 const aloneFor = (facts: Facts): GuideRefused["reason"] | undefined => {
   if (facts.terminal || facts.alone === "terminal") return "terminal";
   if (facts.alone === "access") return "access";
@@ -273,23 +233,19 @@ const factsFields = {
   terminal: Schema.Boolean,
 };
 type Facts = Schema.Struct<typeof factsFields>["Type"];
-// What the page says of an element, or null when it is gone.
 const decodeSpot = Schema.decodeUnknownOption(
   Schema.NullOr(
     Schema.Struct({ ...factsFields, x: Schema.Number, y: Schema.Number }),
   ),
 );
 const decodeFacts = Schema.decodeUnknownOption(Schema.Struct(factsFields));
-// Facts the page couldn't give (it threw): the user's, so nothing that
-// acts on a control goes through.
+// Fail closed when inspecting the focused element throws.
 const UNREADABLE: Facts = {
   controls: [],
   alone: "unreadable",
   terminal: false,
 };
 
-// What `press` sends for each key: its code, its Windows key code (which
-// Chromium routes by), and the text it types.
 const KEYS: Record<
   GuideKey,
   { readonly code: string; readonly keyCode: number; readonly text?: string }
@@ -305,7 +261,6 @@ const KEYS: Record<
   ArrowRight: { code: "ArrowRight", keyCode: 39 },
 };
 
-// The actions that change the page, which it takes a moment to show.
 const SETTLES = new Set<GuideAction["_tag"]>([
   "navigate",
   "click",
@@ -331,7 +286,6 @@ const mouse = (
     clickCount: 1,
   });
 
-// A key down and up, with the text it types.
 const sendKey = (page: GuidePage, key: GuideKey) =>
   Effect.gen(function* () {
     const { code, keyCode, text } = KEYS[key];
@@ -356,7 +310,6 @@ const decodeEvaluated = Schema.decodeUnknownOption(
     result: Schema.Struct({ value: Schema.optional(Schema.Unknown) }),
   }),
 );
-// The value an evaluate answered with, by value.
 const valueOf = (answer: unknown): unknown =>
   Option.getOrUndefined(
     Option.map(decodeEvaluated(answer), ({ result }) => result.value),
@@ -368,12 +321,10 @@ const decodeObjectId = Schema.decodeUnknownOption(
 const make = Effect.gen(function* () {
   const windows = yield* GuideWindows;
   const sessions = yield* Ref.make<ReadonlyMap<string, Session>>(new Map());
-  // One action at a time, so two never interleave their input.
+  // Serializes input actions so they never interleave.
   const lock = yield* Semaphore.make(1);
-  // One start at a time, so a window never holds two sessions, and a
-  // launch has opened or failed before the next one replaces it. Stop
-  // and a window's close never wait on it: a launch can hang on macOS
-  // asking whether the app may control the terminal.
+  // Serializes start calls per window. end() intentionally bypasses this because
+  // terminal launches can hang on a macOS automation permission prompt.
   const starts = yield* Semaphore.make(1);
 
   const byWindow = (windowId: number) =>
@@ -394,9 +345,7 @@ const make = Effect.gen(function* () {
   const tell = (session: Session) =>
     windows.tell(session.windowId, stateOf(session));
 
-  // The window hears what guides it once the session is gone: nothing,
-  // or a start's that came in meanwhile (a start while the agent's
-  // server ends its session, or while a launch fails).
+  // Re-read current session after close so an overlapping start is not overwritten with null.
   const endSession = (session: Session) =>
     Effect.gen(function* () {
       yield* close(session);
@@ -425,8 +374,7 @@ const make = Effect.gen(function* () {
       page: undefined,
       point: null,
     };
-    // The new session in the old one's place at once, so a Stop while
-    // the old one lets go of the page ends the new one.
+    // Swap in the new session before closing the old one so a concurrent end() cancels the new one.
     yield* Ref.update(sessions, (all) => {
       const next = new Map(all);
       if (previous !== undefined) next.delete(previous.token);
@@ -435,7 +383,6 @@ const make = Effect.gen(function* () {
     if (previous !== undefined) {
       yield* Scope.close(previous.scope, Exit.void);
     }
-    // Stopped meanwhile: nothing to show or open.
     if (!(yield* Ref.get(sessions)).has(session.token)) return;
     yield* tell(session);
     yield* windows
@@ -448,8 +395,6 @@ const make = Effect.gen(function* () {
     return session === undefined ? null : stateOf(session);
   });
 
-  // The session's page, attached at its first action. Leaving the page
-  // takes the mark and the protocol with it.
   const pageOf = (session: Session) =>
     Effect.gen(function* () {
       if (session.page !== undefined) return session.page;
@@ -493,8 +438,6 @@ const make = Effect.gen(function* () {
   const spotOf = (page: GuidePage, ref: number) =>
     Effect.gen(function* () {
       const objectId = yield* objectOf(page, ref);
-      // One the page couldn't say (it threw) is gone as far as an action
-      // on it goes, and one that is the user's alone is refused.
       const spot = Option.getOrNull(
         decodeSpot(yield* call(page, objectId, INSPECT)),
       );
@@ -549,7 +492,7 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const facts = yield* focused(page);
           const alone = aloneFor(facts);
-          // Moving off a control is the guide's, never into a terminal.
+          // Allow navigation keys off a protected control, but block activation and all terminal keys.
           if (
             alone === "terminal" ||
             (alone !== undefined && (key === "Enter" || key === "Space"))
@@ -598,7 +541,6 @@ const make = Effect.gen(function* () {
 
   yield* Effect.forkScoped(Stream.runForEach(windows.closed, end));
 
-  // A quit ends every session, detaching from its page.
   yield* Effect.addFinalizer(() =>
     Effect.flatMap(Ref.get(sessions), (all) =>
       Effect.forEach(all.values(), close, { discard: true }),

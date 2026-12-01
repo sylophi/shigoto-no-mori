@@ -9,10 +9,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// ps reads the processes here, and the shell profile holds PATH.
 var osVerbs = map[string]func(args []string, stdout, stderr io.Writer) int{}
 
-// An errno's name ("ENOENT") and its text.
 func errnoOf(err error) (entryError, bool) {
 	var errno unix.Errno
 	if !errors.As(err, &errno) {

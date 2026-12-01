@@ -9,9 +9,6 @@ import {
 import type { PushKeys, PushProducerPayload } from "@shigomori/contracts/types";
 import * as Schema from "effect/Schema";
 
-// A push as it goes out: its channel and its payload decoded at the
-// source, so a producer bug surfaces here rather than as a shape the far
-// end can't read.
 export function resolvePush<M extends ContractModule, K extends PushKeys<M>>(
   module: M,
   key: K,

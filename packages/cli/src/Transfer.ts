@@ -1,19 +1,3 @@
-// The cross-device verbs. Two ideas, each with a direction:
-//
-//   send   [<name>] --to <device>       move a worktree to another device
-//   bring  <worktree> --from <device>   move one of theirs here
-//   mirror [<name>] --to <device>       keep a copy of it in step there
-//   mirror <worktree> --from <device>   keep a copy of theirs in step here,
-//                                       the mirror running on their device
-//
-// plus a project cloned between devices (`sm projects clone`), unmirror,
-// mirrors, devices and a peer's worktrees. They run in the
-// app (Control says why), through the same orchestrators its own dialogs
-// use. The app resolves the names a person says (a device by its name, a
-// peer's worktree by its folder name or branch, the one device that
-// qualifies when none is named) and the folder a clone goes in, so a
-// name is passed through as given. Answers are the documents `sm --json`
-// prints, with the headline a person reads.
 import type { CallsOf, OutputOf } from "@shigomori/contracts/contract";
 import type {
   UnknownProjectError,
@@ -43,8 +27,6 @@ import * as Schema from "effect/Schema";
 import type * as Types from "effect/Types";
 import * as Control from "./Control.ts";
 
-// A transfer's flags as the command line gave them. An absent flag was
-// not given, and an empty string was given blank.
 export type TransferFlags = {
   readonly to?: string | undefined;
   readonly from?: string | undefined;
@@ -55,8 +37,6 @@ export type TransferFlags = {
   readonly noSetup?: boolean | undefined;
 };
 
-// A progress push: the event `sm --json` prints for it, and the step's
-// line when it differs from the one before (a transfer pushes per chunk).
 type ProgressDocument = Readonly<SyncPullProgress> & {
   readonly event: "progress";
 };
@@ -67,7 +47,6 @@ type Progress = {
 
 export type OnProgress = (progress: Progress) => Effect.Effect<void>;
 
-// The command line was what was wrong (the terminal exits 2).
 class TransferRefused extends Schema.TaggedError<TransferRefused>()(
   "TransferRefused",
   {
@@ -86,7 +65,6 @@ class TransferRefused extends Schema.TaggedError<TransferRefused>()(
       "clone-into-blank",
       "into-blank",
     ]),
-    // The flag a blank device was given to.
     flag: Schema.String,
     binary: Schema.String,
   },
@@ -128,8 +106,6 @@ class TransferRefused extends Schema.TaggedError<TransferRefused>()(
   }
 }
 
-// The app refused to stop a mirror that isn't in step. Its words, and
-// what to do about it.
 class StopUnconfirmed extends Schema.TaggedError<StopUnconfirmed>()(
   "StopUnconfirmed",
   { said: Schema.String, binary: Schema.String },
@@ -145,7 +121,6 @@ class StopUnconfirmed extends Schema.TaggedError<StopUnconfirmed>()(
 type NamedDevice = ControlPeerWorktree["device"];
 type SourceOutcome = NonNullable<ControlTransferResult["source"]>;
 
-// A control call's answer, as its contract types it.
 type ControlCall = CallsOf<typeof controlContract>;
 type Answer<
   K extends (ControlCall["_tag"] extends `control:${infer N}` ? N : never),
@@ -154,31 +129,21 @@ type MirrorStop = Answer<"mirrorStop">;
 type MirrorList = Answer<"mirrors">;
 type DeviceList = Answer<"devices">;
 
-// --- what the verbs answer ------------------------------------------------
-
-// The answers as the contracts type them, which is what the app sends.
 type Ok<T> = Readonly<T> & { readonly ok: true };
 type WithCaveats<T> = Ok<T> & { readonly caveats: ReadonlyArray<string> };
 
-// A finished send, bring or mirror: the document `sm --json` prints (the
-// terminal exits 3 when it has caveats), the headline, and the answer
-// the lines read.
 type Transferred = {
   readonly document: WithCaveats<ControlTransferResult>;
   readonly headline: string;
   readonly result: ControlTransferResult;
 };
 
-// A peer's project cloned here: the document `sm --json` prints (the
-// terminal exits 3 when it has caveats), and the headline.
 type Cloned = {
   readonly document: WithCaveats<ControlCloneResult>;
   readonly headline: string;
   readonly result: ControlCloneResult;
 };
 
-// A project's worktrees on the other devices: the document (list's
-// shape, each saying whose it is), and the devices that weren't asked.
 type PeerWorktrees = {
   readonly document: ReadonlyArray<
     ControlPeerWorktree["worktree"] & { readonly device: NamedDevice }
@@ -187,8 +152,6 @@ type PeerWorktrees = {
   readonly unreachable: ReadonlyArray<string>;
 };
 
-// A stopped mirror, and the worktree it was asked of. A copy that stayed
-// is its caveat.
 type Unmirrored = {
   readonly document: WithCaveats<MirrorStop>;
   readonly worktree: Worktrees.WorktreeIdentity;
@@ -216,52 +179,39 @@ type CloneInput = {
 export class Transfer extends Context.Service<
   Transfer,
   {
-    // `sm worktrees send`: one of this device's worktrees to another.
     readonly send: (
       here: Worktrees.Here,
       target: Worktrees.Target,
       flags: TransferFlags,
       onProgress: OnProgress,
     ) => Effect.Effect<Transferred, TransferError>;
-    // `sm worktrees bring`: the peer's worktree `target.ref` names, here.
     readonly bring: (
       here: Worktrees.Here,
       target: Worktrees.Target,
       flags: TransferFlags,
       onProgress: OnProgress,
     ) => Effect.Effect<Transferred, TransferError>;
-    // `sm worktrees mirror`: a send that stays, or with --from a bring
-    // that stays.
     readonly mirror: (
       here: Worktrees.Here,
       target: Worktrees.Target,
       flags: TransferFlags,
       onProgress: OnProgress,
     ) => Effect.Effect<Transferred, TransferError>;
-    // `sm projects clone`: the project another device names `project`,
-    // cloned from there and registered here with its settings, or with
-    // `to`, this device's project set up on that device the same way.
     readonly cloneProject: (
       here: Worktrees.Here,
       input: CloneInput,
       onProgress: OnProgress,
     ) => Effect.Effect<Cloned, TransferError>;
-    // `sm worktrees unmirror`: the mirror stopped and its copy removed.
     readonly unmirror: (
       here: Worktrees.Here,
       target: Worktrees.Target,
       options: { readonly force: boolean },
     ) => Effect.Effect<Unmirrored, ResolveError | ReadError | StopUnconfirmed>;
-    // `sm worktrees mirrors`: the mirrors this device is part of.
     readonly mirrors: Effect.Effect<Ok<MirrorList>, ReadError>;
-    // `sm devices`, inside a project or naming one, each device saying
-    // whether it could take part.
     readonly devices: (
       here: Worktrees.Here,
       ref: ProjectRef,
     ) => Effect.Effect<Ok<DeviceList>, ResolveError | ReadError>;
-    // `sm worktrees list --remote`: the project's worktrees on the other
-    // devices, or on the one `from` names.
     readonly peerWorktrees: (
       here: Worktrees.Here,
       ref: Pick<Worktrees.Target, "project" | "projectId"> & {
@@ -273,8 +223,6 @@ export class Transfer extends Context.Service<
     >;
   }
 >()("sm/cli/Transfer") {}
-
-// --- the pure parts -------------------------------------------------------
 
 const refused = (
   binary: string,
@@ -289,11 +237,6 @@ type TransferOptions = Omit<
 const isLeaveOut = Schema.is(ControlLeaveOutSchema);
 const isSourceFate = Schema.is(SyncSourceFateSchema);
 
-// The options every transfer takes, as the control op takes them.
-// Nothing asked is nothing sent: the app then applies the project's
-// saved leave-out rule and the setup default that goes with it. `sent`
-// is the direction: --clone-into names a folder on the device a send
-// goes to, and a bring lands in this device's own checkout.
 const transferOptions = (
   flags: TransferFlags,
   options: {
@@ -332,7 +275,6 @@ const transferOptions = (
   return Effect.succeed(input);
 };
 
-// What became of a source whose fate was carried out.
 const SOURCE_FATE_DONE: Partial<Record<SourceOutcome["fate"], string>> = {
   shelve: "shelved",
   teardown: "removed",
@@ -340,9 +282,6 @@ const SOURCE_FATE_DONE: Partial<Record<SourceOutcome["fate"], string>> = {
 export const sourceFateDone = (fate: string): string =>
   isSourceFate(fate) ? (SOURCE_FATE_DONE[fate] ?? "") : "";
 
-// The work landed, but something that should have followed it didn't:
-// the uncommitted changes weren't applied on the copy, the ignored files
-// didn't cross, or the source's fate couldn't be carried out.
 const caveatsOf = (result: ControlTransferResult): ReadonlyArray<string> => [
   ...(result.captured && !result.dirtyApplied
     ? [
@@ -389,19 +328,15 @@ const STEP_LABELS: ReadonlyMap<string, string> = new Map([
   ["files", "copying ignored files"],
 ]);
 
-// A step's line: its label, and the create phase while one runs.
 const stepLine = ({ step, createPhase }: SyncPullProgress): string => {
   const label = STEP_LABELS.get(step) ?? step;
   return createPhase === undefined ? label : `${label} (${createPhase})`;
 };
 
-// The app's own document, whole, with the fields beside it.
 const appDocument = <T extends object>(answer: T): Ok<T> => ({
   ...answer,
   ok: true,
 });
-
-// --- the service ----------------------------------------------------------
 
 const make = Effect.gen(function* () {
   const app = (yield* Control.Control).client(controlContract);
@@ -410,9 +345,7 @@ const make = Effect.gen(function* () {
   const { binaryName: binary } = paths;
   const path = yield* Path.Path;
 
-  // A blank device is refused, not read as none: an unset shell
-  // variable in `--from "$DEVICE"` would otherwise read as no direction,
-  // and turn a bring into a send to whichever device qualifies.
+  // Refuse blank --to/--from so an unset shell var does not fall back to the default device.
   const checkDeviceFlags = (flags: TransferFlags) => {
     for (const name of ["to", "from"] as const) {
       const value = flags[name];
@@ -423,7 +356,6 @@ const make = Effect.gen(function* () {
     return Effect.void;
   };
 
-  // Progress as the app streams it.
   const progressOf = (onProgress: OnProgress) => {
     let last = "";
     return (pushed: SyncPullProgress) => {
@@ -449,9 +381,6 @@ const make = Effect.gen(function* () {
     };
   });
 
-  // One of this device's worktrees to another device: moved, or with
-  // `mirror` kept in step there. The primary checkout goes only as a
-  // mirror (its copy lands on mirror/<branch> there), which the app says.
   const runSend = Effect.fn(function* (
     here: Worktrees.Here,
     target: Worktrees.Target,
@@ -479,7 +408,6 @@ const make = Effect.gen(function* () {
     );
   });
 
-  // One of another device's worktrees to this one, the same two ways.
   const runBring = Effect.fn(function* (
     here: Worktrees.Here,
     target: Worktrees.Target,
@@ -559,8 +487,7 @@ const make = Effect.gen(function* () {
     if (input.into !== undefined && input.into.trim() === "") {
       return yield* refused(binary, "into-blank");
     }
-    // A folder here is typed against the shell's cwd. One on the other
-    // device goes as typed, `~` its home.
+    // Resolve local --into against cwd, but send remote paths as typed so ~ expands on the peer.
     const cloneInto =
       input.into === undefined
         ? {}
@@ -613,8 +540,6 @@ const make = Effect.gen(function* () {
     };
   });
 
-  // Stops the mirror the worktree is part of and removes the copy,
-  // whichever side that is. The original stays.
   const unmirror = Effect.fn("Transfer.unmirror")(function* (
     here: Worktrees.Here,
     target: Worktrees.Target,
@@ -635,7 +560,6 @@ const make = Effect.gen(function* () {
               : Effect.fail(error),
         }),
       );
-    // The mirror stopped either way. A copy that stayed is the caveat.
     return {
       document: {
         ...appDocument(stopped),

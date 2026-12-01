@@ -1,8 +1,3 @@
-// The app's updater (shared/updater/machine.ts) in a host with no shell
-// around it: the host is asked in this process, nobody is at it to
-// confirm a busy restart (so it refuses as for another device), and the
-// install puts the staged version in place here and quits, for the
-// unit to start the new one.
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -47,7 +42,6 @@ export const makeHeadlessUpdater = (
   });
   return {
     ...updater,
-    // Over the engine's updater, its paths, fetch and process table.
     layer: updater.layer.pipe(
       Layer.provide(
         Updater.layer(facts.flavor).pipe(

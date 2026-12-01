@@ -1,8 +1,3 @@
-// The server's half of the link protocol both of its servers speak: the
-// shell's over ports (main/ipc/ShellLink.ts) and the host's over sockets
-// (host/socket/DeviceLink.ts). Effect's binary layout, the requests
-// written in, the disconnects and the protocol's options. Each server
-// keeps its connections and reads them itself.
 import { LINK_MAX_FRAME_BYTES } from "@shigomori/contracts/link";
 import * as Effect from "effect/Effect";
 import * as SchemaBinary from "effect/encoding/SchemaBinary";
@@ -12,8 +7,6 @@ import * as RpcMessage from "effect/rpc/RpcMessage";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as RpcServer from "effect/rpc/RpcServer";
 
-// A client as the protocol answers it: its parser and its wire, or none
-// once it is gone.
 export type ServedClient = {
   readonly parser: RpcSerialization.Parser;
   readonly send: (encoded: Uint8Array<ArrayBuffer>) => void;
@@ -68,7 +61,6 @@ export const makeServerProtocol = (options: {
     };
   });
 
-// A frame's requests, or why the parser couldn't read it.
 export function decodeFrame(
   parser: RpcSerialization.Parser,
   frame: Uint8Array | string,
@@ -82,9 +74,7 @@ export function decodeFrame(
   }
 }
 
-// A whole message's requests, for a wire that keeps messages whole: read
-// alone, with layerSchemaBinary's envelope, so a frame cut short or a bad
-// frame after a good one fails here and not in the next message.
+// Fresh parser per message so a truncated frame fails here instead of corrupting the next message.
 export function decodeMessage(
   message: Uint8Array | string,
 ): Result.Result<ReadonlyArray<RpcMessage.FromClientEncoded>, unknown> {
@@ -105,8 +95,7 @@ export function decodeMessage(
   }
 }
 
-// What a dropped frame says in a log: its size and the parse error,
-// never its bytes, which can carry a token.
+// Log size and error only, never raw frame bytes which may contain tokens.
 export const frameWords = (frame: Uint8Array | string, error: unknown) =>
   `${typeof frame === "string" ? frame.length : frame.byteLength} bytes: ${(error instanceof
   Error

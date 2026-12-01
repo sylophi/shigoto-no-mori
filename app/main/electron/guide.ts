@@ -1,7 +1,3 @@
-// The guide's windows as Electron holds them (core/guide/Guide.ts): a
-// window's page driven through its own DevTools protocol client, which
-// opens no port, its guide told to it alone, the agent opened by the
-// host, and each window as it closes.
 import { BrowserWindow, type WebContents } from "electron";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -16,14 +12,11 @@ import { host } from "../hostProcess";
 import { broadcast } from "../ipc/register";
 import { liveWindow, navigateWindow, onWindowClosed } from "./windows";
 
-// The protocol version Electron's debugger speaks.
 const PROTOCOL = "1.3";
 
-// How long a page takes in a click or a key before the guide reads it.
 const SETTLE = "150 millis";
 
-// Attached again when something else detached it (opening DevTools
-// does).
+// Re-attach if DevTools detached the debugger.
 const attach = (webContents: WebContents) =>
   Effect.try({
     try: () => {
@@ -67,8 +60,7 @@ const windowsLayer = Layer.succeed(
           route: Effect.sync(() => liveWindow(windowId)?.route ?? ""),
           navigate: (route) =>
             Effect.sync(() => navigateWindow(windowId, route)),
-          // At the window's own size, which is all an agent reads, not
-          // the display's pixels.
+          // Downscale to logical window size rather than physical HiDPI pixels.
           screenshot: Effect.tryPromise({
             try: async () => {
               const image = await webContents.capturePage();
@@ -105,8 +97,6 @@ const windowsLayer = Layer.succeed(
   }),
 );
 
-// The guide, for the shell's handlers and its host's calls, with the
-// context its layer was built in, so its spans reach the shell's trace.
 const guide = layerLatch<{
   readonly service: Guide.Guide["Service"];
   readonly context: Context.Context<never>;
@@ -121,8 +111,6 @@ export const layer = Layer.effectDiscard(
   ),
 ).pipe(Layer.provide(Guide.layer), Layer.provide(windowsLayer));
 
-// A guide call from a window or the host: its failure as an Error, which
-// the wire carries with its message and code.
 export const onGuide = <A, E>(
   use: (service: Guide.Guide["Service"]) => Effect.Effect<A, E>,
 ): Promise<A> =>

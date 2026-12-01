@@ -1,19 +1,3 @@
-// The host's byte channels on one device link (shared/remote/channels.ts
-// has the dialer's). A handler that opens a channel for its caller
-// attaches the far end here under the id the caller minted. The
-// caller's `read`, `write`, `end` and `reset` calls (modules/link.ts)
-// reach it through the link's serving (DeviceLink.ts). The caller starts
-// reading as it attaches its own end, which can be before the open has
-// attached this one, so a call naming an id not attached yet waits for
-// it, briefly. A call naming one this side dropped fails at once: the
-// caller hears a drop only through its calls.
-//
-// Both directions are numbered calls the caller keeps in flight, as
-// many as fill the link (shared/remote/channels.ts sizes them): a read
-// answers the next of this side's queued bytes, a write hands the
-// caller's to the endpoint, each in its number's turn. A call further
-// ahead than CHANNEL_CALLS_IN_FLIGHT is refused, so a channel holds a
-// bounded number of them, and at most that many writes' bytes.
 import {
   ChannelRefusedError,
   RemoteCallError,
@@ -33,22 +17,16 @@ import {
 import { CHANNEL_WINDOW_BYTES } from "@shared/remote/channels";
 import { MAX_CHANNELS_PER_LINK } from "@shared/remote/link";
 
-// How long a call naming a channel waits for its open to attach it. An
-// open that dials a port or spawns a serve child answers well within.
+// Caller may start reading before the open handler attaches this end.
 const ATTACH_WAIT_MS = 60_000;
 
-// Ids gone with no channel left to say so: the ones this side dropped,
-// and the ones the caller reset before anything attached them, kept for
-// the one attach that may follow so it comes back closed. Bounded, the
-// oldest going first.
+// Caps remembered dropped or pre-reset channel ids so late attaches return closed.
 const MAX_TOMBSTONES = 64;
 
 type Failure = typeof CallFailureSchema.Type;
 
 const refused = (text: string) => new RemoteCallError({ text });
 
-// Why a call numbered `seq` cannot wait its turn behind `next`: it
-// came already, or it is further ahead than a caller may be.
 function outOfTurn(kind: string, seq: number, next: number): string | null {
   if (seq < next) return `${kind} ${seq} came twice`;
   if (seq >= next + CHANNEL_CALLS_IN_FLIGHT) {
@@ -59,28 +37,22 @@ function outOfTurn(kind: string, seq: number, next: number): string | null {
 
 type Channel = {
   readonly endpoint: ChannelEndpoint;
-  // This side's bytes the caller has not read yet.
   readonly outbound: Uint8Array[];
   queued: number;
   paused: boolean;
-  // The next read to answer, and the reads waiting, by number.
   nextRead: number;
   readonly reads: Map<
     number,
     (answer: Effect.Effect<Uint8Array, Failure>) => void
   >;
-  // The next write to hand the endpoint, and the ones that came early.
   nextSeq: number;
   readonly early: Map<number, () => void>;
   sentEnd: boolean;
-  // The caller read the end: this direction is done.
   readEnd: boolean;
   receivedEnd: boolean;
   gone: boolean;
 };
 
-// The queued bytes a read answers with, up to a read's most: whole
-// pieces where they fit, the rest of one split off for the next.
 function takeBatch(channel: Channel): Uint8Array {
   const first = channel.outbound[0];
   if (first === undefined) return new Uint8Array(0);
@@ -107,7 +79,6 @@ function takeBatch(channel: Channel): Uint8Array {
 }
 
 export type HostChannels = LinkChannels & {
-  // The caller's calls on a channel, as the link serves them.
   readonly read: (
     channelId: string,
     seq: number,
@@ -119,10 +90,7 @@ export type HostChannels = LinkChannels & {
   ) => Effect.Effect<void, Failure>;
   readonly end: (channelId: string) => Effect.Effect<void, Failure>;
   readonly reset: (channelId: string) => Effect.Effect<void>;
-  // A switch turned off: every channel goes, and the link takes new ones
-  // once both are on again.
   readonly dropAll: () => void;
-  // The link is gone: every channel resets, and attach refuses.
   readonly closeAll: () => void;
 };
 
@@ -151,8 +119,6 @@ export function makeHostChannels(): HostChannels {
     channel.endpoint.onComplete?.();
   }
 
-  // Gone from this side: the caller's reads fail, which is its reset,
-  // the ones waiting here and the ones still on their way.
   function drop(channelId: string, channel: Channel): void {
     if (channel.gone) return;
     remove(channelId, channel);
@@ -163,11 +129,6 @@ export function makeHostChannels(): HostChannels {
     channel.reads.clear();
   }
 
-  // Answers the reads waiting in turn while there are bytes, or the end,
-  // to answer them with: the first read past the end answers empty, and
-  // so does every read the caller had in flight behind it. The bytes
-  // answered leave the window, and a paused writer resumes once all of
-  // it was read.
   function serveReads(channelId: string, channel: Channel): void {
     for (;;) {
       const answer = channel.reads.get(channel.nextRead);
@@ -261,9 +222,7 @@ export function makeHostChannels(): HostChannels {
         },
       };
       if (tombstones.delete(channelId)) {
-        // An id gone already (most often the caller's reset, come before
-        // this end attached): a closed handle, and the endpoint hears it
-        // the way it would have live.
+        // Caller reset this id before attach arrived. Return a closed handle and notify onReset.
         channel.gone = true;
         queueMicrotask(() => endpoint.onReset());
         return handle;
@@ -295,8 +254,6 @@ export function makeHostChannels(): HostChannels {
             }
             channel.reads.set(seq, resume);
             serveReads(channelId, channel);
-            // A read the caller gave up on (its reset, the link going)
-            // leaves its turn to nobody: the channel goes with it.
             return Effect.sync(() => {
               if (channel.reads.get(seq) === resume) channel.reads.delete(seq);
             });
@@ -308,8 +265,6 @@ export function makeHostChannels(): HostChannels {
       awaitChannel(channelId).pipe(
         Effect.flatMap((channel) =>
           Effect.callback<void, Failure>((resume) => {
-            // Handed over in turn: the endpoint sees the bytes in the
-            // order they were written, and answers each once taken.
             const deliver = () => {
               if (channel.gone || channel.receivedEnd) {
                 resume(Effect.fail(refused(`channel ${channelId} is closed`)));

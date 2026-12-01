@@ -1,13 +1,8 @@
 ---
-// The app's stylesheet, which the frames' views and the live app draw
-// with. It themes only inside a frame's root.
 import "shigoto-no-mori/renderer/app.css";
 import "../styles/global.css";
-// The two faces the first screen uses, preloaded under the same hashed
-// names the stylesheet asks for.
 import latin500 from "../fonts/zen-maru-gothic-latin-500-normal.woff2?url";
 import latin700 from "../fonts/zen-maru-gothic-latin-700-normal.woff2?url";
-// Copied as is, under a hashed name, so it caches like the rest.
 import platformScript from "../scripts/platform.js?url";
 import themeScript from "../scripts/theme.js?url";
 import Icon from "../components/Icon.astro";
@@ -15,7 +10,6 @@ import { LATEST_RELEASE, RELEASES, REPO, WEB_APP } from "../site";
 
 const SITE_NAME = "Shigoto no Mori";
 const TITLE = "Shigoto no Mori: a git worktree manager for Mac and Windows";
-// Kept under about 160 characters, what search results show in full.
 const DESCRIPTION =
   "A Mac and Windows app for git worktrees. Create one in two clicks, open it in the tools you already use, and see where each branch stands, on any machine.";
 
@@ -34,7 +28,6 @@ const ogImageAlt =
     <meta name="description" content={DESCRIPTION} />
     <link rel="canonical" href={canonical} />
 
-    {/* Open Graph covers X too: it falls back to these for its card. */}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:url" content={canonical} />
@@ -50,12 +43,11 @@ const ogImageAlt =
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/img/icon.png" type="image/png" sizes="256x256" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    {/* The browser bar's colour on phones. theme.js sets it per theme. */}
     <meta name="theme-color" content="#cff2de" />
 
     <link rel="preload" href={latin500} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={latin700} as="font" type="font/woff2" crossorigin />
-    {/* Blocking on purpose: they set the theme and the platform before first paint. */}
+    {/* Blocking so theme and platform are set before first paint. */}
     <script is:inline src={themeScript}></script>
     <script is:inline src={platformScript}></script>
   </head>

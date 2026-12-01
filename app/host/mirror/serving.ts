@@ -1,9 +1,3 @@
-// What this device serves a peer that mirrors one of its worktrees
-// from here: the file stream (a fresh `file-sync serve` per channel)
-// and the git half the peer's follower reads and applies
-// (host/mirror/gitState.ts). The worktree must be one this host lists:
-// a peer can only mirror what this device lists, and the grant is the
-// wall, as everywhere on the byte-stream surface.
 import { join } from "node:path";
 import { gitContract } from "@shigomori/contracts/modules/git";
 import {
@@ -30,8 +24,6 @@ import { log } from "@shared/log";
 import { MirrorError } from "./MirrorEngine";
 import { MirrorLedger } from "./MirrorLedger";
 
-// A worktree being deleted here serves no stream and takes no git
-// state (MirrorLedger's holdServing).
 const refuseHeld = (ledger: MirrorLedger["Service"], worktreeId: string) =>
   ledger.servingHeld(worktreeId)
     ? Effect.fail(
@@ -43,14 +35,6 @@ function servingKey(ctx: HandlerContext, channelId: string): string {
   return `${ctx.callerDeviceId ?? ""}:${channelId}`;
 }
 
-// A mirror stream: the far end is a fresh `file-sync serve` for the
-// named worktree, spoken to over its stdio. The child dies with the
-// channel: a peer reset, an end from both sides or the socket dying all
-// kill it, and a child that exits on its own ends the channel the
-// ordinary way. The child serves the worktree's path alone: the root
-// the peer's Mutagen side names in the protocol is replaced by it. A
-// session from before the copy moved (the v3 migration's move into
-// wt/) names it by its old id, which the lookup follows.
 export const serveStream = Effect.fn("Mirror.serveStream")(function* (
   {
     projectId,
@@ -67,10 +51,8 @@ export const serveStream = Effect.fn("Mirror.serveStream")(function* (
   const { worktree } = yield* findProjectAndWorktree(projectId, worktreeId);
   yield* refuseHeld(ledger, worktree.id);
   const worktreePath = worktree.path;
-  // The child ends when its channel does.
   const closed = yield* Deferred.make<void>();
-  // Its own data directory under this host's, not ~/.mutagen, shared
-  // with any real Mutagen install and every other build and profile.
+  // Keep isolated from ~/.mutagen so other installs or profiles do not collide.
   const child = yield* (yield* FileSync).serve(
     worktreePath,
     join(dataDir(), "file-sync", "serve"),
@@ -93,15 +75,13 @@ export const serveStream = Effect.fn("Mirror.serveStream")(function* (
           ledger.forgetServing(key);
         },
       }),
-    // The connection died or the id was claimed during the lookup
-    // above: the child is in its own process group, so the destroyed
-    // stdio alone would not end it.
+    // Destroying stdio alone will not stop the child because it runs in its own process group.
     catch: (error) => {
       stopChild();
       return callFailureOf(error);
     },
   });
-  // A delete that began while the child started found nothing to end.
+  // Re-check in case a delete started while the serve child was spawning.
   if (ledger.servingHeld(worktree.id)) {
     stopChild();
     return yield* refuseHeld(ledger, worktree.id);
@@ -120,8 +100,7 @@ export const serveStream = Effect.fn("Mirror.serveStream")(function* (
     stopChild,
     transfer !== undefined,
   );
-  // A move's files step is under way for as long as the child serves
-  // it, so a quit here asks about it as about the landing before it.
+  // Keeps quit busy-prompts active while serving a transfer.
   if (transfer !== undefined) {
     yield* (yield* EngineChanges)
       .counted(
@@ -131,11 +110,7 @@ export const serveStream = Effect.fn("Mirror.serveStream")(function* (
       )
       .pipe(Effect.forkIn(child.scope));
   }
-  // A stage or unstage in the served worktree is the one git change the
-  // peer's follower cannot learn from the git-directory watcher. Told to
-  // the device mirroring it (the push is remote) under the id the peer's
-  // session holds, and this device's own, for as long as the child
-  // serves.
+  // Peer's git-dir watcher misses index-only changes, so push them under both requested and current ids.
   yield* watchIndexFile(worktreePath).pipe(
     Stream.runForEach(() =>
       Effect.gen(function* () {
@@ -156,7 +131,6 @@ export const serveStream = Effect.fn("Mirror.serveStream")(function* (
   );
 });
 
-// The git half, read or applied in place.
 export const servedGitState = ({
   projectId,
   worktreeId,
@@ -185,8 +159,6 @@ export const applyServedGitState = ({
       { id: worktree.id, path: worktree.path },
       { expect, state, sweep, copy: true },
     );
-    // A peer's follower landed its side here (a push into a copy): the
-    // pages showing the project refetch, as for the follower's own pulls.
     if (result.applied) {
       yield* HostPushes.push(gitContract, "projectChanged", {
         projectId: project.id,

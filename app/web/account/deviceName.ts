@@ -1,28 +1,8 @@
-// The default name a web device enrolls under: a short, human-readable
-// "browser on OS" derived from the user agent and, where the browser
-// offers them, its client hints. The web analogue of the desktop's
-// computer-name default. Deliberately coarse: user agents lie and
-// freeze, so this only needs to tell "Chrome on macOS" apart from
-// "Firefox on Windows" in the device list, and the user can rename the
-// device afterwards.
-//
-// The hints exist because every Chromium fork's user agent string says
-// "Chrome": Edge, Brave, Opera and the rest all enroll as Chrome from
-// the string alone. navigator.userAgentData.brands is the one place a
-// fork states its own name (not all do: Arc and Vivaldi keep quiet and
-// stay "Chrome"), and Brave, whose brands may not name it, is caught
-// by the navigator.brave object only it defines.
-
 export type BrowserHints = {
-  // navigator.userAgentData.brands, brand strings only. Chromium only,
-  // undefined elsewhere.
   brands?: readonly string[];
-  // Whether navigator.brave exists.
   brave?: boolean;
 };
 
-// The hints as a real browser exposes them. Reads the navigator shape
-// loosely because userAgentData is not in the DOM lib yet.
 export function browserHintsOf(nav: Navigator): BrowserHints {
   const withHints = nav as Navigator & {
     userAgentData?: { brands?: { brand: string }[] };
@@ -34,17 +14,12 @@ export function browserHintsOf(nav: Navigator): BrowserHints {
   };
 }
 
-// Brand entries as their products are called. An entry outside this
-// table passes through as the browser spelled it.
 const BRAND_LABELS: Record<string, string> = {
   "Google Chrome": "Chrome",
   "Microsoft Edge": "Edge",
 };
 
-// Every Chromium build pads its brand list with a GREASE entry ("Not
-// A;Brand", "Not/A)Brand", ...) and names Chromium itself, and neither
-// is the product. A list with nothing else says no more than the user
-// agent does, so the caller falls through to it.
+// Chromium pads userAgentData.brands with GREASE entries like "Not A;Brand".
 const GREASE = /not.?a.?brand/i;
 
 function brandLabel(brands: readonly string[] | undefined): string | null {
@@ -55,9 +30,7 @@ function brandLabel(brands: readonly string[] | undefined): string | null {
   return null;
 }
 
-// Ordered by specificity: Edge and Opera embed "Chrome" in their user
-// agents, and everything WebKit embeds "Safari", so the generic tokens
-// must come last.
+// Specific tokens first: Edge/Opera include "Chrome", WebKit browsers include "Safari".
 const BROWSERS: readonly [pattern: RegExp, label: string][] = [
   [/Edg\//, "Edge"],
   [/OPR\//, "Opera"],
@@ -66,10 +39,7 @@ const BROWSERS: readonly [pattern: RegExp, label: string][] = [
   [/Safari\//, "Safari"],
 ];
 
-// iPad and iPhone before Mac (an iPad UA can carry "like Mac OS X"),
-// and Android before Linux (Android UAs carry "Linux"). The Apple
-// handhelds are named as the device rather than the OS because that is
-// what tells the two apart in a list, and what their owners call them.
+// Specific platforms first: iPad/iPhone include "Mac OS X", Android includes "Linux".
 const PLATFORMS: readonly [pattern: RegExp, label: string][] = [
   [/iPad/, "iPad"],
   [/iPhone/, "iPhone"],
@@ -90,8 +60,6 @@ function firstMatch(
   return null;
 }
 
-// Always non-empty and far under the hub's 256-byte bound on a device
-// name, so a stored default can never later fail enrollment.
 export function defaultWebDeviceName(
   userAgent: string,
   hints: BrowserHints = {},

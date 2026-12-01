@@ -1,12 +1,3 @@
-// The peer plane over this device's Colibrii device (@colibrii/sdk):
-// the renderer-facing bridge (bridgeHandlers.ts), the keeper
-// (directKeeper.ts) on the device's roster, and the status the windows
-// read, from the device's account, roster and tunnel. The host
-// (host/process/wires.ts) and the web bridge (web/ipc/register.ts)
-// differ only by these deps.
-//
-// Pure aside from the injected deps (no electron, no node builtins). It
-// lives as long as the scope it is made in (quit, a tab's teardown).
 import type { AccountState, Device, TunnelState } from "@colibrii/sdk";
 import { callOf, channelOf, payloadOf } from "@shigomori/contracts/contract";
 import { accountContract } from "@shigomori/contracts/modules/account";
@@ -29,22 +20,14 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
-// The peer's command-access switch flipping, as its host pushes it. The
-// bridge records it on the peer's session so the status snapshot's
-// peerAcceptsCommands follows the switch live.
 const COMMAND_ACCESS_CHANGED = callOf(accountContract, "commandAccessChanged");
-// The peer's sharing switch flipping, kept the same way as
-// peerSharesData.
 const SHARING_CHANGED = callOf(sharingContract, "changed");
 
-// A DialedDevice, plus the host's switches its welcome carried, which
-// the bridge keeps current from the peer's pushes.
 export type PeerConnection = DialedDevice & {
   acceptsCommands: boolean;
   sharesData: boolean;
 };
 
-// A welcome this build can't read.
 class UnreadableWelcomeError extends Data.TaggedError(
   "UnreadableWelcomeError",
 )<{ readonly deviceId: string }> {
@@ -53,23 +36,17 @@ class UnreadableWelcomeError extends Data.TaggedError(
   }
 }
 
-// What of the Colibrii device the plane uses, which the checks stand in
-// for.
 export type PeerDevice = Pick<Device, "account" | "roster" | "dial" | "wakes">;
 
 export type DirectPlaneDeps = {
   readonly device: PeerDevice;
   readonly localDeviceId: string;
   readonly localAppVersion: string;
-  // The owner's fan-out sinks: every window the host serves, the tab's
-  // own wire in the browser.
   broadcastStatus(status: HubStatus): void;
   broadcastPeerPush(push: HubPeerPush): void;
-  // This device's tunnel, absent on the web client, which runs none.
   readonly tunnel?: Stream.Stream<TunnelState>;
 };
 
-// The words a person reads for each socket a person must act on.
 export const BLOCKED = {
   revoked: "this device was removed from the account, sign in again",
   superseded: "another instance of this device took over its connection",
@@ -95,8 +72,6 @@ const socketOf = (account: AccountState): HubSocketStatus => {
   );
 };
 
-// The plane, until its scope closes, which latches the keeper and then
-// closes every cached peer session.
 export const make = (
   deps: DirectPlaneDeps,
 ): Effect.Effect<HubHandlers, never, Scope.Scope> =>
@@ -105,7 +80,6 @@ export const make = (
     let online: ReadonlyArray<string> = [];
     let tunnel: TunnelState["status"] = "off";
 
-    // Pushes received on a peer link are the only peer pushes there are.
     const onPush = (deviceId: string, channel: string, payload: unknown) => {
       if (channel === channelOf(COMMAND_ACCESS_CHANGED)) {
         const accepts = Schema.decodeUnknownResult(
@@ -150,9 +124,6 @@ export const make = (
     const status = (): HubStatus => ({
       socket,
       onlineDeviceIds: [...online],
-      // Each established session's version, command access and
-      // sharing. peerAppVersions' keys are the session set (the
-      // renderer derives connectedness from them).
       ...handlers.directPeers(),
       peerCoreOutdated: keeper.coreOutdated(),
       ...(deps.tunnel === undefined ? {} : { tunnel }),
@@ -163,16 +134,11 @@ export const make = (
       status,
       connectDirect: connectPeer,
       onDirectChange: notifyStatusChanged,
-      // The keeper's redial signal and its no-session explanation. Both
-      // close over the binding below, resolved lazily and only ever
-      // fired after creation.
       onPeerDropped: (deviceId) => keeper.peerDropped(deviceId),
       peerUnavailableReason: (deviceId) => keeper.unavailableReason(deviceId),
     });
 
-    // Registered before the keeper's scope, so the sessions close once
-    // the keeper is latched: a redial firing during the close would dial
-    // fresh sessions into a teardown.
+    // Registered before keeper's finalizer (LIFO) so peers close after the keeper stops redialing.
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => handlers.closeDirectPeers()),
     );
@@ -192,8 +158,6 @@ export const make = (
         ),
         Effect.forkScoped,
       );
-    // The hub socket's and the roster's transitions, which Colibrii
-    // keeps to itself, go in the log.
     yield* follow(deps.device.account, (account) => {
       const next = socketOf(account);
       if (next.phase !== socket.phase) {
@@ -205,8 +169,6 @@ export const make = (
       }
       socket = next;
     });
-    // The peers to keep a session with. Colibrii closes the links of a
-    // peer that left.
     yield* follow(deps.device.roster, (peers) => {
       const next = peers.map((peer) => peer.deviceId);
       for (const id of next) {
@@ -216,7 +178,7 @@ export const make = (
         if (!next.includes(id)) log.info(`[hub] ${id} went offline`);
       }
       online = next;
-      // A web client, a hub connection per tab, never listens.
+      // Multi-connection peers (web clients) never listen for incoming links.
       keeper.reconcile(
         peers
           .filter((peer) => peer.connections === "single")

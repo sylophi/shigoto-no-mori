@@ -1,20 +1,3 @@
-// How a session ends, and what becomes of its copy on the peer. Most
-// ends keep the copy, a worktree of its own: it may be all that is left
-// of the work (the original gone, or moved out of the mirror's reach), a
-// delete would need a peer no longer on the account to confirm nothing
-// is held here alone, the original wasn't deleted after all or was
-// deleted while the two weren't in step, or there is nothing to delete
-// (the copy is gone, or a re-open replaced the session). Two delete it,
-// a person's stop of a live original and the original's delete here
-// while the two were in step, through endThenDeleteCopy: the session
-// ends first, since the other way round the copy's own delete would
-// stop the session itself, mid-delete (its device announces the
-// removal), and a delete that failed is looked into (copyIsGone) before
-// the copy reads as stayed. The delete is forced, since the copy holds
-// the original's uncommitted state by design. The original's delete
-// expects what the copy's device read of it when the two were found in
-// step, so a copy changed since stays, and a stop's expects what
-// CopyExpects holds.
 import * as Effect from "effect/Effect";
 import type { DeleteWorktreePayloadSchema } from "@shigomori/contracts/schemas";
 import { messageOf } from "@shigomori/engine/errorDocument";
@@ -26,7 +9,6 @@ import type { Marks } from "./marks";
 
 type Daemon = MirrorEngine["Service"];
 
-// What the copy's delete is held to, each as its device takes it.
 export type CopyExpects = Pick<
   typeof DeleteWorktreePayloadSchema.Type,
   "expect" | "expectHead" | "mirrorCopy"
@@ -37,17 +19,9 @@ export type Copy = Pick<
   "deviceId" | "projectId" | "worktreeId"
 >;
 
-// Whether the peer answers, within a few seconds, that it no longer
-// lists the session's copy. A peer that fails or stalls is no answer.
-// A folder deleted by hand still lists until git prunes it.
 const COPY_PROBE_MS = 5_000;
 
-// A session's end, noted on the original's thread. A moved original's
-// is the worktree it became (worktreeIdNow, read before the terminate:
-// the daemon's snapshot without the session can come before its
-// answer, and the bookkeeping then forgets the wait), its thread
-// carried there first, so a worktree made at the old folder doesn't
-// inherit it.
+// Caller captures worktreeIdNow before terminate because the snapshot dropping the session can race ahead.
 const noteEnded = (
   daemon: Daemon,
   raw: MirrorSessionRaw,
@@ -63,9 +37,8 @@ export const makeEnds = ({ marks }: { readonly marks: Marks }) =>
   Effect.gen(function* () {
     const reach = yield* PeerReach;
 
-    // Why the copy stayed (a cleanup step that failed on its device, or
-    // a call that failed while the copy is still listed), or undefined
-    // once it is gone.
+    // Terminate before deleting the copy so its removal push does not race the stop.
+    // Forced because copies hold mirrored uncommitted state by design.
     const endThenDeleteCopy = Effect.fn("MirrorLedger.endThenDeleteCopy")(
       function* (
         daemon: Daemon,
@@ -108,8 +81,6 @@ export const makeEnds = ({ marks }: { readonly marks: Marks }) =>
         Effect.provideService(PeerReach, reach),
       );
 
-    // The end of a mirror whose original is gone, the original's thread
-    // saying why.
     const endMirrorKeepingCopy = (
       daemon: Daemon,
       raw: MirrorSessionRaw,
@@ -121,7 +92,6 @@ export const makeEnds = ({ marks }: { readonly marks: Marks }) =>
         noteEnded(daemon, raw, detail, worktreeId);
       });
 
-    // True once the session ended. One that refuses is logged.
     const endOnce = <E, R>(
       session: string,
       end: Effect.Effect<unknown, E, R>,
@@ -139,8 +109,6 @@ export const makeEnds = ({ marks }: { readonly marks: Marks }) =>
         ),
       );
 
-    // Each session ended, then noted "stopped" on its original's thread.
-    // A session that refuses to end is logged, not thrown.
     const endSessions = (
       daemon: Daemon,
       doomed: readonly MirrorSessionRaw[],
@@ -169,9 +137,6 @@ export const makeEnds = ({ marks }: { readonly marks: Marks }) =>
         { concurrency: "unbounded", discard: true },
       );
 
-    // The sessions on a worktree deleted or moved here, ended. One that
-    // refuses is logged, not thrown: the delete is what was asked for,
-    // and a stuck mirror must not be what blocks it.
     const endSessionsOnWorktree = (daemon: Daemon, localWorktreeId: string) =>
       Effect.flatMap(daemon.sessions, (sessions) =>
         Effect.forEach(
@@ -180,9 +145,7 @@ export const makeEnds = ({ marks }: { readonly marks: Marks }) =>
           ),
           (raw) =>
             daemon.terminate(raw.session).pipe(
-              // A waiting session's old id has no worktree of its own:
-              // what was noted there since the move goes too, so a
-              // worktree made at the old folder doesn't inherit it.
+              // Clear history under the pre-move id too so a new worktree at the old path does not inherit it.
               Effect.tap(() =>
                 Effect.sync(() => {
                   const labelled = raw.localWorktreeId;

@@ -1,11 +1,3 @@
-// Every method of a service (EFFECT.md, section 7) is
-// `Effect.fn("Service.method")`, so each call has a span. In a service
-// module (../serviceModule.mts), a method its tag's interface types as
-// returning an `Effect.Effect` that the module hands `of` as a plain
-// function, inline or bound to a name, is reported. A method returning
-// a stream or a plain value is no Effect.fn, and one built some other
-// way (a forwarder, a sub-maker's) is left alone, as is a tag whose
-// interface is a named type.
 import { isServiceModule } from "../serviceModule.mts";
 import type { Node, Rule } from "../types.mts";
 
@@ -17,7 +9,6 @@ const isFunction = (node: Expression | undefined): boolean =>
   node?.type === "ArrowFunctionExpression" ||
   node?.type === "FunctionExpression";
 
-// `Effect.Effect<...>`.
 const isEffectType = (node: TypeNode | undefined): boolean =>
   node?.type === "TSTypeReference" &&
   node.typeName.type === "TSQualifiedName" &&
@@ -25,7 +16,6 @@ const isEffectType = (node: TypeNode | undefined): boolean =>
   node.typeName.left.name === "Effect" &&
   node.typeName.right.name === "Effect";
 
-// The names a destructuring pattern binds.
 function boundNames(pattern: Pattern): string[] {
   switch (pattern.type) {
     case "Identifier":
@@ -51,7 +41,6 @@ function boundNames(pattern: Pattern): string[] {
   }
 }
 
-// The names of the members `shape` types as functions returning an effect.
 function effectMethods(shape: TypeNode): Set<string> {
   const names = new Set<string>();
   if (shape.type !== "TSTypeLiteral") return names;
@@ -89,11 +78,8 @@ export default {
   },
   create(context) {
     if (!isServiceModule(context.filename)) return {};
-    // Each tag's effect methods, by the tag's name.
     const tags = new Map<string, Set<string>>();
-    // The names the module binds to a plain function, and the names it
-    // binds to anything else: a name bound both ways, in two scopes, is
-    // left alone.
+    // Track non-function bindings so shadowed names bound both ways are skipped.
     const functions = new Set<string>();
     const others = new Set<string>();
     const calls: Node<"CallExpression">[] = [];
@@ -137,7 +123,6 @@ export default {
       }
     };
     return {
-      // class Tag extends Context.Service<Tag, { ... }>()("sm/...") {}
       ClassDeclaration(node) {
         const outer = node.superClass;
         if (!node.id || outer?.type !== "CallExpression") return;
@@ -173,8 +158,7 @@ export default {
       CallExpression(node) {
         calls.push(node);
       },
-      // At the end, since a tag's interface and the names `of` is handed
-      // may come after the call in the module.
+      // Defer checking until Program:exit because tags and bindings may be declared after .of().
       "Program:exit"() {
         for (const node of calls) check(node);
       },

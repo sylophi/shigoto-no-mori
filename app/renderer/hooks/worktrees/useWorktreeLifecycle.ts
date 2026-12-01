@@ -1,13 +1,3 @@
-// A device's worktree lifecycle as its host pushes it: the in-flight
-// create phase (so the detail page can show a banner: carrying over /
-// setting up / provisioning ports, and the carry-over toasts can fire
-// after the call has already returned), and a removal under way, so a
-// worktree on its way out reads as deleting to every window and not
-// only to the one that pressed the button (a mirror stop, a
-// transplant's source teardown, the CLI's unmirror all remove through
-// the same host delete). The create phases stream to the caller, so
-// only this machine's atom hears them, while a peer's carries the
-// peer's removals.
 import { useAtomValue } from "@effect/atom-react";
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import type {
@@ -42,9 +32,6 @@ import { useApi } from "@/lib/runtime/pageApi";
 import { toast } from "@/lib/toast";
 import { withMember } from "@shigomori/ui/lib/toggleSet.ts";
 
-// The phase as the detail page's banner reads it. The pull dialogs
-// word the same phases as steps of their own run (flow/PullProgress.tsx
-// rows, pullSteps.ts headlines).
 export const CREATE_PHASE_LABEL = {
   carryOver: "Carrying over files…",
   setup: "Setting up…",
@@ -85,13 +72,6 @@ function withPhase(
   return { ...state, phases: next };
 }
 
-// A removal announced by any device (this machine or a peer) gets the
-// treatment this window's own delete gives its worktree: its in-flight
-// fetches cancelled as the delete starts (settled, they would answer
-// "Unknown worktree" and toast), and its row and queries dropped the
-// moment it is gone, for every viewer at once. This window's own
-// delete is left to its mutation, which forgets the row and routes off
-// it together once the invoke replies.
 function followRemoval(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
@@ -114,10 +94,6 @@ function followRemoval(
   }
 }
 
-// What a carry-over did that its caller has long stopped waiting for.
-// The host rewrote project.json (carry-over entries removed in favor of
-// .worktreeinclude), so the caches that mirror it are dropped and open
-// views refresh.
 function tellCarryOver(
   queryClient: QueryClient,
   deviceId: string,
@@ -190,15 +166,7 @@ function tellCarryOver(
   );
 }
 
-// The boot mounts this machine's where it has a host, and a peer's from
-// the moment its session lands until the account goes: a row a mirror
-// folds away is never drawn, so nothing else would listen before the
-// peer announces the copy's removal, and a push is not replayed. It
-// starts over on each new session to the device's host, since the wire
-// may drop, or the host die, between a removal's or a setup's start
-// and its close, and the close is not replayed. For a peer, the
-// session-landed sweep refetches the device's listing, which then says
-// whether the worktree is still there.
+// Restarts per host session because a drop mid-operation loses the closing push.
 export const worktreeLifecycleAtom = Atom.family((deviceId: string) =>
   clientAtoms.atom(
     (get) => {
@@ -221,16 +189,12 @@ export const worktreeLifecycleAtom = Atom.family((deviceId: string) =>
         Stream.tap((removal) =>
           heard("removal", () => {
             state = withRemoval(state, removal);
-            // Every removal, a close whose start this atom never heard
-            // included (a peer's session started over, a reload
-            // mid-delete): what it forgets it forgets once.
             if (queryClient !== null) {
               followRemoval(queryClient, registry, deviceId, removal);
             }
           }),
         ),
       );
-      // Starting over shows nothing held until a push says otherwise.
       const states = (events: Stream.Stream<unknown, never, Api>) =>
         Stream.concat(
           Stream.make(NOTHING),
@@ -266,10 +230,7 @@ export const worktreeLifecycleAtom = Atom.family((deviceId: string) =>
 const lifecycleOf = (result: AsyncResult.AsyncResult<Lifecycle, unknown>) =>
   AsyncResult.isSuccess(result) ? result.value : NOTHING;
 
-// The worktree's create phase. The phases stream to this machine alone,
-// so a page scoped to a peer has none: a pull can mint a local worktree
-// with the SAME id as the peer's (ids hash the managed path), and the
-// peer's page must not take its phase.
+// Create phases are local-only, and remote worktrees can share a path-hash id with a local one.
 export function useWorktreeCreatePhase(
   worktree: Pick<Worktree, "id">,
 ): CreatePhase | null {
@@ -284,16 +245,10 @@ export function useWorktreeCreatePhase(
   );
 }
 
-// Whether the worktree's create run is still working in it, as far as
-// this window can tell: the create phases stream to this machine alone,
-// so a peer's page can't see them and relies on its host's refusals.
 export function useWorktreeSettingUp(worktree: Pick<Worktree, "id">): boolean {
   return useWorktreeCreatePhase(worktree) !== null;
 }
 
-// Whether the device is in the middle of removing the worktree, as
-// its host announced it. `deviceId` names the peer a remote row or
-// page belongs to, or this machine.
 export function useWorktreeRemoving(
   worktreeId: string,
   deviceId: string,

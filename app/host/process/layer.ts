@@ -1,8 +1,3 @@
-// The host's layer graph: what this machine serves, from the scripts it
-// runs to the wires its peers, its windows and the terminal reach it
-// on. It depends on nothing of the shell's (main/shellLayer.ts), which
-// starts it. Each subsystem here is a lifetime: acquiring it starts the
-// subsystem, and the scope closing stops it.
 import { updaterContract } from "@shigomori/contracts/modules/updater";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
@@ -73,9 +68,6 @@ import { hostFacts } from "./facts";
 import * as Graph from "./graph";
 import * as MigrationShell from "./migration";
 
-// A layer that failed to start is logged and the rest of the graph
-// still comes up, like a lifetime (lifetimes.ts).
-// What it would have provided is then absent (Effect.serviceOption).
 const logged = <A, R>(
   name: string,
   layer: Layer.Layer<A, never, R>,
@@ -88,35 +80,22 @@ const logged = <A, R>(
     ),
   );
 
-// Git state inside every project (commits, checkouts, refs written by
-// any tool), as a project-scoped ping on every wire.
 const gitWatcher = logged("the git watcher", GitWatcher.layer);
 
-// The peer plane over the device, below.
 const remotePlanes = logged("the device hub", remotePlanesLayer);
 
-// The mirror engine: the git follower and the threads, the daemon, and
-// the gateway the daemon dials peers through. The daemon resumes
-// persisted sessions the moment it is up, so it starts with the app.
-// The sessions it resumes are swept for a device on no account once the
-// shell's first account report lands (MirrorEngineLayer.ts).
 const mirrors = MirrorEngineLayer.layer.pipe(
   Layer.provideMerge(mirrorDaemonChangesLayer),
   Layer.provideMerge(mirrorDaemonLayer),
   Layer.provideMerge(MirrorGateway.layer),
 );
 
-// New scripts are refused from the moment the quit begins, so none
-// starts after the reap at the end has looked.
+// Refuse new scripts at quit start so none spawn after the final reap.
 const scriptGate = onQuit(
   "the script gate",
   Effect.flatMap(Scripts.Scripts, (it) => it.refuseNew),
 );
 
-// What lets go of the data folder before a move takes it away: the
-// store, the updater's bridge and the loopback's address file. The
-// updater stops starting anything earlier, as the move's last check
-// (holdUpdater).
 const dataDirHolders = Layer.effect(
   DataDirHolders,
   Effect.gen(function* () {
@@ -132,8 +111,6 @@ const dataDirHolders = Layer.effect(
   }),
 );
 
-// The updater's state as the shell reports it, to every window and
-// peer.
 const updaterStates = Layer.effectDiscard(
   Effect.gen(function* () {
     const pushes = yield* HostPushes.HostPushes;
@@ -147,78 +124,46 @@ const updaterStates = Layer.effectDiscard(
   }),
 );
 
-// What the host answers from caches: other tools' (gh, its PR maps
-// and port-pool) and the interactive shell's config place.
 const cachedAnswers = Layer.mergeAll(
   PullRequestMaps.layer.pipe(Layer.provideMerge(GithubCli.layer)),
   CliShell.layer,
   Ports.layer,
 );
 
-// The bottom of the graph, closed last.
 const foundation = (
   engine: Parameters<typeof Engine.layer>[0],
   migration: Migration.Migration["Service"],
 ) =>
   cachedAnswers.pipe(
-    // A villager download under way stops here, and resumes next launch.
     Layer.provideMerge(Villagers.deviceLayer),
-    // The scratch copies of the index the mirrors' git reads take, for
-    // the follower and the peers' calls alike.
     Layer.provideMerge(ScratchIndex.layer),
-    // The views' shared reads, over every push the host makes and every
-    // store write.
     Layer.provideMerge(Views.layer),
-    // The engine's deletes stop the mirrors of what they take first.
     Layer.provideMerge(Layer.effect(MirrorsOnDelete, mirrorsOnDelete("both"))),
-    // What the host keeps about its mirrors while it works on them, which
-    // those deletes, the scripts' tombstone and the mirror engine share.
     Layer.provideMerge(MirrorLedger.layer),
     Layer.provideMerge(updaterStates),
-    // What the root provides from its own wiring: the peers' reach and
-    // the account's peers.
     Layer.provideMerge(rootServices),
-    // Every push the host makes, which the wires, the views and the
-    // host's own followers read, and every store write.
     Layer.provideMerge(HostPushes.layer),
     Layer.provideMerge(EngineStoreChanges.layer),
-    // This device's id, which the wires above name themselves by, read
-    // from the store once.
     Layer.provideMerge(DeviceId.layer),
-    // The account as the shell last reported it, which the wires above
-    // follow.
     Layer.provideMerge(HostAccount.layer),
-    // The engine and its store, which everything above reads and
-    // writes the projects, worktrees and settings through.
     Layer.provideMerge(Engine.layer(engine)),
-    // The v3 migration the store and the move into wt/ report to, told
-    // to the shell from before the store opens. Made before the graph,
-    // so a graph that fails still has it to tell (host.ts).
+    // Provided from outside so a failed graph startup can still report migration state.
     Layer.provideMerge(MigrationShell.tellShell),
     Layer.provideMerge(Layer.succeed(Migration.Migration, migration)),
   );
 
-// The lower half of the graph below: the file-sync children, the
-// scripts and the foundation, closed last.
 const scriptsAndFoundation = (options: {
   readonly hurried: () => boolean;
   readonly engine: Parameters<typeof Engine.layer>[0];
   readonly migration: Migration.Migration["Service"];
 }) =>
-  // Every file-sync child, the daemon and the serve children a peer's
-  // streams opened.
   FileSyncRunner.layer.pipe(
-    // What the user started through a script must not outlive the app,
-    // orphaned to launchd: its close stops every run.
     Layer.provideMerge(
       Scripts.layer({ hurried: options.hurried, env: () => process.env }),
     ),
-    // A crash, a force quit or an OOM skips the quit's reap, so what the
-    // last run left running is reaped here. It claims the records before
-    // any script can spawn, and kills in the background.
+    // Claims leftover script records before any new script spawns, then reaps in the background.
     Layer.provideMerge(OrphanSweep.layer),
-    // On Windows the engine's deletes and moves close the terminals in
-    // what they take or move first.
+    // Closes terminals holding a worktree before deletes or moves on Windows.
     Layer.provideMerge(
       Layer.effect(
         Holders,
@@ -227,71 +172,49 @@ const scriptsAndFoundation = (options: {
         ),
       ),
     ),
-    // Every terminal, each saved for the next start as it closes with
-    // the quit.
     Layer.provideMerge(
       Terminals.layer({
         start: terminalStart,
         worktrees: terminalWorktrees,
       }),
     ),
-    // The scripts' changed push, which outlives the quit's kills.
     Layer.provideMerge(scriptsChangedLayer),
-    // Every script start and end, which the push above reads.
     Layer.provideMerge(ScriptChanges.layer),
-    // Every script run, each in a scope the quit's policy above has
-    // already closed or shortened.
     Layer.provideMerge(ScriptRuns.layer),
-    // How the scripts, the terminals and the sweep end a process tree.
     Layer.provideMerge(ProcessTrees.layer(options.engine.nativefs)),
     Layer.provideMerge(foundation(options.engine, options.migration)),
   );
 
-// Handlers whose calls run on the graph as it is when each comes.
 const onGraph = (handlers: HostRpc.HandlerLayer) =>
   handlers.pipe(
     Layer.provide(Layer.succeed(HostRpc.HostGraph, Graph.services)),
   );
 
-// Built once, for both listeners.
 const served = onGraph(hostHandlers);
 
-// Built from the bottom up, so the scope closes from the top down: read
-// downward, this is the quit sequence.
+// Built bottom-up, so shutdown runs top-down.
 export const layer = (options: {
   readonly hurried: () => boolean;
   readonly engine: Parameters<typeof Engine.layer>[0];
   readonly migration: Migration.Migration["Service"];
-  // What the loopback serves beside every host module: the shell's
-  // session, and the entry's own.
   readonly loopback: HostRpc.HandlerLayer;
 }) =>
-  // The moves queued on another device run on everything below, and
-  // go first: a queued move running at the quit is rolled back while
-  // what it runs on is still up.
+  // Topmost so in-flight queued moves roll back on quit while dependencies are still up.
   MoveQueue.layer.pipe(Layer.provideMerge(below(options)));
 
-// This device on Colibrii: its hub socket, its links and its tunnel,
-// which connected peers see go away cleanly, and what follows it.
 const device = followDeviceAccount.pipe(
   Layer.provideMerge(followDeviceSettings),
   Layer.provideMerge(peerDeviceLayer),
-  // What a peer's link serves.
   Layer.provideMerge(deviceLinkLayer.pipe(Layer.provide(served))),
-  // The switch the listener's gate reads. Its changes go to this
-  // device's windows and, the push being remote, to every peer.
   Layer.provideMerge(Sharing.layer),
 );
 
 const below = (options: Parameters<typeof layer>[0]) =>
   dataDirHolders.pipe(
     Layer.provideMerge(scriptGate),
-    // Port forwards start on demand. Stopping them before the remote
-    // planes gives their best-effort closes a socket to ride out on.
+    // Above remotePlanes so best-effort port-forward closes still have sockets during quit.
     Layer.provideMerge(PortForwards.layer),
-    // The loopback the terminal reaches the app on. It unpublishes its
-    // address first as it stops, so a terminal run during the quit
-    // reads "not running" instead of dialing a closing listener.
+    // Unpublishes its address first on quit so CLI calls see not-running instead of a closing socket.
     Layer.provideMerge(
       loopbackLayer.pipe(
         Layer.provide(
@@ -302,35 +225,22 @@ const below = (options: Parameters<typeof layer>[0]) =>
         ),
       ),
     ),
-    // A peer's worktree gone, which ends the mirrors into it and takes
-    // the originals here a delete of both sides stood for.
     Layer.provideMerge(PeerRemovals.layer),
-    // The worktree moves and removals, around the scripts and terminals
-    // they stop and refuse for and the mirrors they carry or end, and the
-    // carry-over reads.
     Layer.provideMerge(Worktrees.layer),
-    // The mirror's changed push, over the engine whose sessions it lists.
     Layer.provideMerge(mirrorChangesLayer),
     Layer.provideMerge(mirrors),
     Layer.provideMerge(remotePlanes),
     Layer.provideMerge(device),
-    // Every store write, the terminal's or the app's own, as pushes, and
-    // what the scripts and the projects' git watches follow of it.
     Layer.provideMerge(logged("the store's changes", StoreChanges.layer)),
     Layer.provideMerge(gitWatcher),
     Layer.provideMerge(BackgroundFetch.layer),
-    // Installing the CLI is a Settings action. A start only repairs an
-    // install whose target moved (an app update, another checkout).
     Layer.provideMerge(
       starts("the CLI repair", () => void repairCli(hostFacts())),
     ),
     Layer.provideMerge(
       logged("the synced project settings", ProjectSettingsSync.layer),
     ),
-    // Every commit to the shared settings, by any writer, announced to
-    // every window and peer.
     Layer.provideMerge(SharedSettingsStore.layer),
-    // The moves in flight, each one the quit comes before rolled back.
     Layer.provideMerge(Moves.layer),
     Layer.provideMerge(scriptsAndFoundation(options)),
   );

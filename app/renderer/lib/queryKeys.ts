@@ -1,28 +1,9 @@
-// Central registry of TanStack Query keys. Every queryKey in the
-// renderer should come from here so renames and prefix-based
-// invalidations can be audited in one place. Keys are camelCase tuples,
-// and shared prefixes (e.g. "githubCli") let one invalidateQueries call
-// knock out everything in that domain.
-//
-// Two scopes. Host-scoped keys describe a machine's git, fs,
-// processes, worktrees or config (including preferences that persist
-// in the host's store) and open with a constant "host"
-// sentinel followed by a device id, so a second device's data can
-// enter the cache without colliding and scope stays decidable from the
-// tuple alone. Client-scoped keys belong to this app instance alone
-// (the account, the port forwards, the releases) and never get either.
 import { refreshQueries } from "@/lib/askAgain";
 import type { QueryClient } from "@tanstack/react-query";
 
 const PR_BRANCH_SCOPE = "branch";
 const HOST_SCOPE = "host";
 
-// A host-scoped key builder for an ARBITRARY device id, the tuple body
-// behind every host builder below. A remote device's data caches under
-// its OWN id (its welcome deviceId), in exactly the families the local
-// builders use, so it sits beside this machine's data without
-// colliding. queryKeyDomain still classifies these correctly: it reads
-// the domain off the third slot whatever id sits in the second.
 function hostKeysFor(
   deviceId: string,
 ): <const T extends readonly unknown[]>(
@@ -31,55 +12,26 @@ function hostKeysFor(
   return (...segments) => [HOST_SCOPE, deviceId, ...segments];
 }
 
-// Domain segment of a key: the first element, or the third on
-// host-scoped keys, which carry the sentinel and a device id ahead of
-// it. Keyed off the sentinel, not the local id, so a remote device's
-// key classifies the same as ours. Predicates that classify keys by
-// domain go through this instead of indexing around the prefix by
-// hand.
 function queryKeyDomain(queryKey: readonly unknown[]): unknown {
   return queryKey[0] === HOST_SCOPE ? queryKey[2] : queryKey[0];
 }
 
-// The device id a host-scoped key is bound to, or undefined for a
-// client-scoped key. Keyed off the sentinel so the second slot is read
-// only where it holds a device id, keeping the sentinel encapsulated for
-// predicates that must tell a local host key from a remote one.
 export function hostKeyDeviceId(queryKey: readonly unknown[]): unknown {
   return queryKey[0] === HOST_SCOPE ? queryKey[1] : undefined;
 }
 
-// The client-scoped builders: they carry no device id and build the
-// same tuple whichever device a caller is looking at.
 export const queryKeys = {
-  // Client-scoped: the code highlighter holding a language, loaded in
-  // this window whichever device the code came from.
   codeHighlighter: (lang: string) => ["codeHighlighter", lang] as const,
 
-  // Client-scoped: the hub account credential lives in this app
-  // instance's userData, not a host's state. Status and the device list
-  // share the "account" prefix so the changed broadcast can invalidate
-  // both at once.
   account: () => ["account"] as const,
   accountStatus: () => ["account", "status"] as const,
   accountDevices: () => ["account", "devices"] as const,
 
-  // Client-scoped: the port-forward engine (its listeners and conns)
-  // lives in this machine's host process, whichever device a
-  // forward targets, so no host sentinel and no device id. One key
-  // for the whole list, and the UI filters per device.
   portForwards: () => ["portForwards"] as const,
 
-  // Client-scoped: the app's GitHub releases, one list for every
-  // device, which the changelog measures each one's version against.
   releases: () => ["releases"] as const,
 } as const;
 
-// The full builder set, bound to one device id. Host builders key
-// through hostKeysFor(deviceId), so a registry names exactly one
-// device's cache slots. The client-scoped builders (queryKeys) come
-// along, so one object answers for the whole key namespace wherever it
-// came from.
 function buildQueryKeys(deviceId: string) {
   const host = hostKeysFor(deviceId);
   return {
@@ -89,29 +41,20 @@ function buildQueryKeys(deviceId: string) {
 
     worktreeData: (projectId: string | null, worktreeId: string | null) =>
       host("worktreeData", projectId, worktreeId),
-    // The ignored files a transfer leaves behind on a source worktree
-    // (sync:ignoredPaths), read by the transplant dialog.
     worktreeIgnored: (projectId: string, worktreeId: string) =>
       host("worktreeIgnored", projectId, worktreeId),
-    // One folder of a worktree (sync:worktreeFolder), the mirror
-    // dialog's picker of what stays behind and the files page's tree.
     worktreeFolder: (
       projectId: string,
       worktreeId: string,
       relative: string,
       ruleIgnored: boolean,
     ) => host("worktreeFolder", projectId, worktreeId, relative, ruleIgnored),
-    // Every folder listing of one worktree, the prefix the files page's
-    // refresh drops.
     worktreeFolders: (projectId: string, worktreeId: string) =>
       host("worktreeFolder", projectId, worktreeId),
-    // One file of a worktree (worktrees:readFile), the files page's
-    // viewer, and the prefix over all of a worktree's.
     worktreeFile: (projectId: string, worktreeId: string, path: string) =>
       host("worktreeFile", projectId, worktreeId, path),
     worktreeFiles: (projectId: string, worktreeId: string) =>
       host("worktreeFile", projectId, worktreeId),
-    // One side of a media file in a diff (worktrees:readBlob).
     gitBlob: (
       projectId: string,
       worktreeId: string,
@@ -141,9 +84,7 @@ function buildQueryKeys(deviceId: string) {
     pickedWorktreeName: (projectId: string) =>
       host("pickedWorktreeName", projectId),
 
-    // Tidy-the-forest data. Split in two because the git facts are cheap
-    // and the disk walk is not: one key per worktree lets each size land
-    // on its own instead of the page waiting for the slowest checkout.
+    // Split from worktreeHygiene because disk walks are slow and land per worktree.
     worktreeHygiene: (projectId: string | null) =>
       host("worktreeHygiene", projectId),
     worktreeDiskUsage: (projectId: string, worktreeId: string) =>
@@ -168,10 +109,8 @@ function buildQueryKeys(deviceId: string) {
       ),
     stashDiff: (projectId: string, worktreeId: string, hash: string) =>
       host("stashDiff", projectId, worktreeId, hash),
-    // What a branch changes against the primary branch, or `base`.
     branchDiff: (projectId: string, worktreeId: string, base = "") =>
       host("branchDiff", projectId, worktreeId, base),
-    // How a branch and another to bring in stand, while HEAD is here.
     mergePreview: (
       projectId: string,
       worktreeId: string,
@@ -182,8 +121,6 @@ function buildQueryKeys(deviceId: string) {
 
     packageScripts: (projectId: string, worktreeId: string) =>
       host("packageScripts", projectId, worktreeId),
-    // Every worktree's listing of one project, which all carry the
-    // project's launch row picks.
     packageScriptsAll: (projectId: string) => host("packageScripts", projectId),
     packageScriptSort: (projectId: string) =>
       host("packageScriptSort", projectId),
@@ -192,9 +129,6 @@ function buildQueryKeys(deviceId: string) {
 
     portPoolInstalled: () => host("portPoolInstalled"),
     terrierReadiness: () => host("terrierReadiness"),
-    // The villager data (host/lib/VillagerData.ts): this device's own,
-    // read by its own window only, so only the local registry's are
-    // ever filled.
     villagerData: () => host("villagers", "status"),
     villagerProfiles: () => host("villagers", "profiles"),
     villagerFace: (slug: string) => host("villagers", "face", slug),
@@ -209,8 +143,6 @@ function buildQueryKeys(deviceId: string) {
     projectLaunchers: (projectId: string | null) =>
       host("launchers", projectId),
 
-    // All GitHub CLI queries share the "githubCli" prefix so toggling the
-    // integration can invalidate the whole subtree in one call.
     githubCliAll: () => host("githubCli"),
     githubCliReadiness: () => host("githubCli", "readiness"),
     githubOwners: () => host("githubCli", "owners"),
@@ -225,8 +157,6 @@ function buildQueryKeys(deviceId: string) {
       host("projects", "remoteImage", projectId, url),
     pullRequestDiff: (projectId: string, number: number | undefined) =>
       host("githubCli", "pullRequestDiff", projectId, number),
-    // The create pull request dialog's reads.
-    // The base is in the key: the draft's suggested base follows it.
     pullRequestDraft: (
       projectId: string,
       worktreeId: string,
@@ -245,8 +175,6 @@ function buildQueryKeys(deviceId: string) {
       host("githubCli", "pullRequestCompare", projectId, worktreeId, base),
     pullRequestOptions: (projectId: string) =>
       host("githubCli", "pullRequestOptions", projectId),
-    // PR queries share a project-scoped prefix so invalidating
-    // pullRequestsForProject reaches every open worktreePullRequest.
     pullRequestsAll: () => host("githubCli", "pullRequests"),
     pullRequestsForProject: (projectId: string) =>
       host("githubCli", "pullRequests", projectId),
@@ -257,7 +185,6 @@ function buildQueryKeys(deviceId: string) {
 
     fsListDirectory: (path: string) => host("fs", "listDirectory", path),
     fsListVolumes: () => host("fs", "listVolumes"),
-    // What is at the folder a move would clone into (sync:cloneDestination).
     cloneDestination: (
       parentDir: string,
       name: string,
@@ -265,8 +192,6 @@ function buildQueryKeys(deviceId: string) {
     ) => host("sync", "cloneDestination", parentDir, name, identity),
     fsIsGitRepo: (path: string) => host("fs", "isGitRepo", path),
 
-    // `ruleIgnored` is another verdict on the same folder, so it keys
-    // apart from the carry-over picker's.
     carryOverListing: (
       projectId: string,
       relative: string,
@@ -283,13 +208,8 @@ function buildQueryKeys(deviceId: string) {
       onProjectDrive: boolean,
     ) => host("relocationPlan", projectId, layout, customPath, onProjectDrive),
 
-    // Host-scoped: the payload (RuntimeInfoSchema) is
-    // a set of per-host facts served by the host-scoped runtime contract.
     runtimeInfo: () => host("runtime", "info"),
 
-    // Host-scoped: a mirror's thread of events, keyed by the local
-    // worktree like the host keeps it. (The mirror list itself is the
-    // host's view, hooks/remote/useMirrors.ts.)
     mirrorHistory: (worktreeId: string) => host("mirrorHistory", worktreeId),
 
     ...queryKeys,
@@ -298,8 +218,7 @@ function buildQueryKeys(deviceId: string) {
 
 export type QueryKeyRegistry = ReturnType<typeof buildQueryKeys>;
 
-// One registry per device id, so a registry is referentially stable for
-// a device's lifetime and safe in dependency arrays and context values.
+// Cached per deviceId for referential stability in hook deps and context.
 const registries = new Map<string, QueryKeyRegistry>();
 
 export function queryKeysFor(deviceId: string): QueryKeyRegistry {
@@ -310,65 +229,31 @@ export function queryKeysFor(deviceId: string): QueryKeyRegistry {
   return built;
 }
 
-// The "state on this device moved, refetch what you're showing" sweep,
-// for every device's externalChange broadcast (lib/hostWatch.ts, with
-// the pinging device's id). Deliberately broad within its scope (the
-// host debounces the signal and only active queries actually
-// refetch), but some domains sit it out:
-//
-// - githubCli for scope AND cost: a disk change says nothing about
-//   GitHub, and refetching PR lists here turns every ping into a burst
-//   of gh network calls.
-// - worktreeHygiene / worktreeDiskUsage for cost: both cache for 60s (a
-//   sweep is several git calls or a directory walk per worktree) and
-//   invalidation ignores staleTime. Focus, mount and the removal flow
-//   still cover them.
-// - runtime: static per-host facts. No git-state change touches them.
-// - fs: a git-state ping says nothing about a directory listing.
+// Domains skipped on git/disk external-change pings: unrelated to git state,
+// expensive to refetch (hygiene, doctor, githubCli), or self-polled (mirrorHistory).
 const externalChangeExempt = new Set([
-  // CLI links and rc hooks are not forest state, so a git-state ping
-  // never re-asks.
   "cli",
   "cliShell",
-  // The agents' hooks files, likewise: and an agent's turn changes
-  // forest state on every prompt.
   "agents",
-  // A full doctor run spawns git and gh on the host: it re-runs on
-  // demand, never on a ping.
   "doctor",
   "fs",
   "githubCli",
-  // Re-read on its own beat while on screen.
   "mirrorHistory",
   "runtime",
   "worktreeHygiene",
   "worktreeDiskUsage",
 ]);
 
-// Whether a key takes part in the state-moved sweeps below: everything
-// but the exempt domains.
 function externalChangeAllows(queryKey: readonly unknown[]): boolean {
   return !externalChangeExempt.has(String(queryKeyDomain(queryKey)));
 }
 
-// The project-id slot of a project-scoped host key, derived from a
-// sample built key like the PR matcher below, so the slot follows the
-// builders if the prefix ever grows instead of silently drifting.
+// Derived from a sample key so the slot tracks any prefix change.
 const projectIdIndex = queryKeysFor("d").shigomoriConfig("p").indexOf("p");
 function hostKeyProjectId(queryKey: readonly unknown[]): unknown {
   return queryKey[0] === HOST_SCOPE ? queryKey[projectIdIndex] : undefined;
 }
 
-// The EXTERNAL-CHANGE sweep, scoped to one device. Host-scoped keys
-// invalidate only when bound to THIS device id: a remote device's
-// queries cache under its own id in the same host families, so a
-// device-blind sweep would invalidate a peer's worktrees on a purely
-// local change (and vice versa). Client-scoped keys are this app
-// instance's, which no device's state moving touches. The exemptions
-// above are the whole point of this entry: "state on that device
-// moved" says nothing about GitHub or hygiene, so those sit the ping
-// out. See invalidateDeviceSession for the sibling that must NOT sit
-// them out.
 export function invalidateHostDevice(
   queryClient: QueryClient,
   deviceId: string,
@@ -381,10 +266,7 @@ export function invalidateHostDevice(
   });
 }
 
-// The queries a worktree owns on a device, for cancelling or dropping
-// them together when it goes: every host key of that device that
-// names the worktree id anywhere. Scoped by device, since worktree ids
-// are path hashes that can collide across the owner's machines.
+// Device-scoped because worktree ids are path hashes that can collide across machines.
 export function worktreeQueriesOn(
   deviceId: string,
   worktreeId: string,
@@ -394,14 +276,6 @@ export function worktreeQueriesOn(
     query.queryKey.includes(worktreeId);
 }
 
-// The PROJECT-SCOPED sweep, for git:projectChanged: one project's git
-// state moved on that device (a commit, a checkout, a ref written by
-// any tool), so only the host keys carrying that project id refetch,
-// under the same domain exemptions as the device-wide sweep. The
-// git-state builders put the project id right after the domain, which
-// is what hostKeyProjectId reads. Keys shaped otherwise (a client key,
-// a whole-host key, the githubCli and carryOver sub-trees, neither of
-// which is git state) carry no project id there and are left alone.
 export function invalidateHostProject(
   queryClient: QueryClient,
   deviceId: string,
@@ -416,29 +290,17 @@ export function invalidateHostProject(
   });
 }
 
-// The SESSION-LANDED sweep: a device's data wire just came up, so
-// everything host-scoped for it is fetchable now and none of it was a
-// moment ago. Same device-id scoping as invalidateHostDevice and
-// deliberately NO domain exemption, because the exempt list is tuned
-// for "that host's git state moved" and is exactly wrong here: every
-// query of the device fails with "no direct connection" until the
-// keeper lands, the exempt domains included, so exempting them would
-// leave those broken. Client-scoped keys are left alone in the other
-// direction: they belong to this app instance, never to the peer, so a
-// peer's session says nothing about them.
+// No domain exemptions: exempt queries also failed while disconnected.
 export function invalidateDeviceSession(
   queryClient: QueryClient,
   deviceId: string,
 ): void {
-  // Not refreshQueries: it runs once per landing, and a read out then
-  // is one failing toward its retry's backoff, so it is restarted.
+  // Uses invalidateQueries over refreshQueries to restart queries stuck in retry backoff.
   void queryClient.invalidateQueries({
     predicate: (query) => hostKeyDeviceId(query.queryKey) === deviceId,
   });
 }
 
-// Everything cached from one peer, gone: what a peer whose sharing
-// switch went off shared is not kept around to show.
 export function removeDeviceCache(
   queryClient: QueryClient,
   deviceId: string,
@@ -448,12 +310,7 @@ export function removeDeviceCache(
   });
 }
 
-// Matchers live beside the builders they mirror and share their segment
-// constants: a predicate that indexes a key by hand silently stops
-// matching the moment a segment moves, and nothing fails loudly.
-// Deriving length and scope position from a sample built key keeps the
-// match exact (a projectId literally named "branch" can't slip in) and
-// immune to the builder growing at either end.
+// Derived from a sample key so matching stays exact if the prefix changes.
 const sampleWorktreePullRequestKey = queryKeysFor("d").worktreePullRequest(
   "p",
   "b",

@@ -1,18 +1,3 @@
-// The device-scope seam for the host-scoped data layer. Every
-// host-scoped hook reads WHICH device it talks to (the api its
-// queryFns and mutationFns call, and the key registry its queries
-// cache under) from this context instead of hard-wiring the page's api.
-// With no provider mounted the context resolves to the local device,
-// so the hooks behave identically outside a provider.
-//
-// Two categories deliberately do NOT route through here:
-// - Client-scoped calls (dialog, shell, menu, nav, window, account,
-//   hub, clientConfig, portForward): they
-//   belong to the machine the window runs on, so their call sites keep
-//   the page's api (useApi) and HostApi excludes them.
-// - Host broadcast subscriptions: they are boot-scoped, one watchHost
-//   per device (lib/hostWatch.ts) over that device's api, writing into
-//   that device's registry, so no scope is involved.
 import type { HostApi } from "@/lib/runtime/Api";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { createContext, use, useState, type ReactNode } from "react";
@@ -24,38 +9,17 @@ import { apiOf, isLiveStatus, remoteDeviceById } from "@/lib/remote/devices";
 import { queryKeysFor, type QueryKeyRegistry } from "@/lib/queryKeys";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 
-// The host-scoped api (lib/runtime/Api.ts), the one a scope's hooks
-// reach: scope.api.dialog fails to compile rather than rejecting on a
-// remote device.
 export type { HostApi };
 
 export interface HostScope {
-  // The device whose data the subtree reads and mutates.
   deviceId: string;
-  // True when that device is another machine. Computed once here so the
-  // affordances that are local by nature (launching, configure links)
-  // gate on the scope instead of each re-deriving the comparison
-  // against localDeviceId.
   remote: boolean;
-  // True when there is a host behind the scope at all: a remote device
-  // always, the local scope only on the desktop. A hostless client (the
-  // web shell) has a local scope with nothing to answer host reads, so
-  // the hooks that read one gate on this instead of asking and being
-  // refused.
   hasHost: boolean;
-  // The api those calls go through: the page's locally, a peer's
-  // hub-backed api under a DeviceScope. A subtree kept through a blip
-  // holds an away peer's, whose calls fail until its session lands.
   api: HostApi;
-  // The key registry the subtree's queries cache under, bound to
-  // deviceId. Referentially stable per device (queryKeysFor memoizes),
-  // so it is safe in dependency arrays.
   keys: QueryKeyRegistry;
 }
 
-// A device's scope over its api (the page's for this machine, a peer's
-// off page.peerApi), one per device and page api, so the value is
-// stable for the page's life.
+// Memoized per (page, deviceId) for referential stability in context and hook deps.
 const scopes = new WeakMap<RendererApi, Map<string, HostScope>>();
 
 function scopeFor(page: RendererApi, deviceId: string): HostScope {
@@ -79,15 +43,10 @@ function scopeFor(page: RendererApi, deviceId: string): HostScope {
   return scope;
 }
 
-// What every hook reads with no provider mounted.
 const localHostScope = (page: RendererApi) => scopeFor(page, page.deviceId);
 
-// Null where no provider wraps the caller: the local device's scope.
 const HostScopeContext = createContext<HostScope | null>(null);
 
-// Any device's scope by id, for a caller outside React (the villager
-// toasts, lib/villagers/moves.ts): this machine's, or a peer's while
-// it can be asked. Undefined for a peer that can't.
 export function hostScopeOf(
   page: RendererApi,
   registry: AtomRegistry.AtomRegistry,
@@ -100,14 +59,7 @@ export function hostScopeOf(
   return live ? scopeFor(page, deviceId) : undefined;
 }
 
-// Scopes a subtree to a device. With `absent`, the subtree shows once
-// the device can be asked and stays through a blip after that, so what
-// sits under it (a seeded form and its unsaved edits, a scrolled diff)
-// outlives the blip: its requests fail meanwhile, and its cache
-// refetches as the session lands. A device that never could be asked
-// while this was mounted, that stopped sharing or that left the list
-// gets `absent` in its place. Without `absent`, the subtree shows
-// whatever the device's state.
+// Once reached, keep children mounted across transient blips so form and scroll state survive.
 export function DeviceScope({
   deviceId,
   absent,
@@ -136,16 +88,6 @@ export function DeviceScope({
   );
 }
 
-// The destination half of a cross-device flow, for the dialogs that
-// serve both directions. A transplant or a mirror lands on this
-// machine, so with no provider mounted this is this machine's scope. A
-// flow to a peer mounts DestinationProvider around its dialog, and
-// every destination read beneath (the project's config, its
-// carry-over, its branches and paths) goes to that peer instead. The
-// peer is absent until the dialog's destination is picked. The
-// provider is mounted either way, so picking re-scopes the subtree
-// without remounting it, and nothing beneath reads a destination
-// before there is one.
 const DestinationContext = createContext<HostScope | null>(null);
 
 export function DestinationProvider({
@@ -163,8 +105,6 @@ export function DestinationProvider({
   );
 }
 
-// The destination as it stands, for a piece that names it (the pull
-// flow's two ends) without re-pinning a subtree to it.
 export function useDestinationScope(): HostScope {
   const page = useApi();
   return use(DestinationContext) ?? localHostScope(page);
@@ -178,15 +118,11 @@ export function DestinationScope({ children }: { children: ReactNode }) {
   );
 }
 
-// Always a scope: the local device's when no provider wraps the
-// caller, so converting a host-scoped hook to read its scope from here
-// must not change its local behavior.
 export function useHostScope(): HostScope {
   const page = useApi();
   return use(HostScopeContext) ?? localHostScope(page);
 }
 
-// The name of the device the caller's scope reads, for prose.
 export function useScopedDeviceLabel(): string {
   return useRemoteDeviceLabel(useHostScope().deviceId);
 }

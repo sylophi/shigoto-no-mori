@@ -7,19 +7,14 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>Shigoto no Mori</title>
-    <!-- Copies of the desktop app's icon (app-root assets/icon.svg,
-         and icon.png at 180px) in public/, since the dev server cannot
-         serve files from outside this root. The PNG is for browsers
-         that skip SVG icons and for the phone home screen. -->
+    <!-- Copied into public/ because Vite web root cannot serve from app/assets. -->
     <link rel="icon" type="image/png" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
     <div id="root" data-theme-scope data-shell="web"></div>
-    <!-- External on purpose: the deploy's CSP is script-src 'self'
-         with no inline allowance, and a blocking script keeps the
-         pre-paint theme guarantee. See public/boot-theme.js. -->
+    <!-- External and blocking because deploy CSP disallows inline scripts and theme must apply before paint. -->
     <script src="/boot-theme.js"></script>
     <script type="module" src="/main.tsx"></script>
   </body>

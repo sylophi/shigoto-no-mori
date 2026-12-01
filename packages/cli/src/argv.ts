@@ -1,13 +1,5 @@
-// The command line's parsing, in front of effect/cli's: flags and
-// positionals interleave, any number of leading dashes name a flag
-// (`-no-cd`), a valued flag takes the next argument whatever it is, the
-// last of a repeated flag wins (a list flag keeps each), a boolean
-// takes no value and `--no-<name>` turns it off, and `--` makes the
-// rest positional. The command line comes out in the one form
-// effect/cli reads the same way: the command's names, each flag as
-// `--name=value` (a boolean as `=true` or `=false`, so no positional
-// after it reads as its value), then the positionals.
-// Each command's flags are read from its own definition.
+// Normalizes argv into the strict form effect/cli expects: interleaved flags, --no-<flag>,
+// and booleans emitted as --name=true/false so following positionals are not consumed as values.
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import type * as Command from "effect/cli/Command";
@@ -37,10 +29,7 @@ const flagOf = (param: Param.Any, list = false): Flag => {
   return flagOf(param.param, list || Predicate.isTagged(param, "Variadic"));
 };
 
-// The flags a command declares: its own (`config`), and the shared ones
-// its subcommands inherit (`contextConfig`). effect/cli keeps them on the
-// command without a public accessor. Effect is pinned, and every run
-// reads them, so a change there fails every test.
+// effect/cli does not expose declared flags publicly, so read them from internal fields.
 const declared = (
   command: Command.Command.Any,
   field: "config" | "contextConfig",
@@ -65,8 +54,6 @@ const index = (params: ReadonlyArray<Param.Any>, into: Map<string, Flag>) => {
   return into;
 };
 
-// Every flag the command at the end of `chain` reads, by name and alias:
-// its own and the ones its ancestors share.
 const flagsOf = (chain: ReadonlyArray<Command.Command.Any>): Flags =>
   chain.reduce(
     (into, command, i) =>
@@ -80,8 +67,6 @@ const flagsOf = (chain: ReadonlyArray<Command.Command.Any>): Flags =>
     new Map<string, Flag>(),
   );
 
-// Every flag a namespace and the commands under it read: the one spec
-// they are all parsed with.
 const namespaceFlags = (chain: ReadonlyArray<Command.Command.Any>): Flags => {
   const into = new Map(flagsOf(chain));
   const under = (command: Command.Command.Any): void => {
@@ -99,9 +84,6 @@ const namespaceFlags = (chain: ReadonlyArray<Command.Command.Any>): Flags => {
   return into;
 };
 
-// The namespaces that parse the flags first and take the verb from the
-// first positional. Every other takes it from the first argument, a
-// flag included.
 const FLAGS_FIRST = new Set(["config", "projects config", "devices"]);
 
 const subcommand = (command: Command.Command.Any, word: string) =>
@@ -111,7 +93,6 @@ const subcommand = (command: Command.Command.Any, word: string) =>
 
 const isFlag = (arg: string) => arg.startsWith("-") && arg !== "-";
 
-// A flag argument's name and its inline value, if any.
 const split = (arg: string) => {
   const name = arg.replace(/^-+/, "");
   const eq = name.indexOf("=");
@@ -120,8 +101,6 @@ const split = (arg: string) => {
     : { name: name.slice(0, eq), inline: name.slice(eq + 1) };
 };
 
-// A command line's words before its `--`, and the ones past it, which
-// are the command's whatever they look like (undefined without one).
 export const splitAtDashes = (args: ReadonlyArray<string>) => {
   const end = args.indexOf("--");
   return end === -1
@@ -131,12 +110,10 @@ export const splitAtDashes = (args: ReadonlyArray<string>) => {
 
 const refuse = (problem: string) => Effect.fail(new UsageError({ problem }));
 
-// The flags `tokens` give, by name, and the positionals between them.
 const parse = (tokens: ReadonlyArray<string>, flags: Flags) =>
   Effect.suspend(() => {
     const values = new Map<string, string[] | boolean>();
     const positionals: string[] = [];
-    // Where the first positional is, -1 without one.
     let first = -1;
     for (let i = 0; i < tokens.length; i++) {
       const arg = tokens[i] as string;
@@ -175,8 +152,6 @@ const parse = (tokens: ReadonlyArray<string>, flags: Flags) =>
     return Effect.succeed({ values, positionals, first });
   });
 
-// The command line under `root` (its words after the binary's) as
-// effect/cli is to read it, or its refusal.
 export const commandLine = (
   root: Command.Command.Any,
   args: ReadonlyArray<string>,
@@ -186,8 +161,6 @@ export const commandLine = (
     const line = splitAtDashes(args);
     const tokens = [...line.own];
 
-    // The command, a level at a time. A flags-first namespace's flags
-    // stay valid down to its verb, which takes only its own.
     const chain = [root];
     const path: string[] = [];
     for (;;) {
@@ -216,8 +189,6 @@ export const commandLine = (
         ? [`--${name}=${value}`]
         : value.map((each) => `--${name}=${each}`),
     );
-    // Past `--`, effect/cli reads a positional as it is, as only a flag
-    // could be read otherwise.
     return [
       ...path,
       ...flagArgs,

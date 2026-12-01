@@ -1,10 +1,3 @@
-// The OS is read in one place, packages/engine/src/platform.ts, and
-// what differs by it picks its case from a table every OS is placed in
-// (byFamily, byPlatform), so a new OS is a type error at each place
-// that differs. Everywhere else in the code the app runs (the shell,
-// the host, the engine, the terminal `sm`) `process.platform` and
-// `os.platform()` are refused. Build scripts and
-// tests read the machine they run on.
 import type { Rule } from "../types.mts";
 
 const AREA =
@@ -26,7 +19,6 @@ export default {
     const { filename } = context;
     if (!AREA.test(filename) || TEST.test(filename)) return {};
     if (PLATFORM_MODULE.test(filename)) return {};
-    // The names node:os is imported under whole (`import * as os`).
     const osNamespaces = new Set<string>();
     return {
       ImportDeclaration(node) {

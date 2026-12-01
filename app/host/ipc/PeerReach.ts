@@ -1,12 +1,3 @@
-// The one seam every reach into a peer device goes through: a client
-// for any contract on the peer's direct session, the byte channels of
-// that session, and each peer as it comes to take this device's calls.
-// The root provides it (host/process/handlers.ts), since the remote
-// plumbing lives there, and its calls must route through the
-// bridge's SHARED direct-session cache (makeHubHandlers), never a fresh
-// dial: the host keeps exactly one authed socket per deviceId, and a
-// second dial silently supersedes the session every remote-forest query
-// is riding on.
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
 import { worktreeDataContract } from "@shigomori/contracts/modules/worktreeData";
 import type { LinkChannels } from "@shigomori/contracts/link";
@@ -30,15 +21,8 @@ import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 import type { EffectClient, PushKeys } from "@shigomori/contracts/types";
 
-// The byte channels of a peer's cached session, which the source links
-// ride (host/lib/sync/sourceLink.ts): resolving once the direct
-// session exists, rejecting when there is none.
 export type PeerChannels = () => Promise<Pick<LinkChannels, "attach" | "has">>;
 
-// A peer's surface for one contract as effects: built per call, never
-// held. Each call continues the caller's span, interrupting it cancels
-// it on the peer, and a failure crosses as the contract's error or a
-// RemoteCallError (callFailureOf).
 export type PeerCalls<M extends ContractModule> = {
   readonly [K in keyof EffectClient<M>]: EffectClient<M>[K] extends (
     ...args: infer A
@@ -54,7 +38,6 @@ export class PeerReach extends Context.Service<
       contract: M,
       deviceId: string,
     ) => PeerCalls<M>;
-    // A push of the peer's, until the returned stop.
     readonly onPush: <M extends ContractModule>(
       contract: M,
       key: PushKeys<M>,
@@ -62,30 +45,23 @@ export class PeerReach extends Context.Service<
       handler: (payload: unknown) => void,
     ) => () => void;
     readonly channels: (deviceId: string) => PeerChannels;
-    // Each peer as it comes to take this device's calls: its direct
-    // session up with both of its switches on.
     readonly admissions: Stream.Stream<string>;
-    // Whether the peer takes this device's calls now.
     readonly admits: (deviceId: string) => boolean;
   }
 >()("sm/host/PeerReach") {}
 
 export const make = (reach: {
-  // A call on the peer's cached session.
   readonly invoke: (
     deviceId: string,
     channel: string,
     input: unknown,
   ) => Effect.Effect<unknown, unknown>;
-  // One channel of the peer's pushes, until the returned stop.
   readonly onPush: (
     deviceId: string,
     channel: string,
     handler: (payload: unknown) => void,
   ) => () => void;
   readonly channelsFor: (deviceId: string) => PeerChannels;
-  // A check that doesn't exercise them has none, and every peer taking
-  // this device's calls.
   readonly admissions?: Stream.Stream<string>;
   readonly admits?: (deviceId: string) => boolean;
 }): PeerReach["Service"] =>
@@ -111,9 +87,6 @@ export const make = (reach: {
     channels: reach.channelsFor,
   });
 
-// The admissions, off the hub's status snapshots (host/process/wires.ts
-// notes each): a peer is admitted as it comes into the set of those
-// taking this device's calls, and again after it left it.
 export const makeAdmissions = Effect.map(
   PubSub.unbounded<string>(),
   (admissions) => {
@@ -143,7 +116,6 @@ export const makeAdmissions = Effect.map(
   },
 );
 
-// The same, for an effect that has the service to hand.
 export const peerEffects = <M extends ContractModule>(
   contract: M,
   deviceId: string,
@@ -180,7 +152,6 @@ export const peerWorktreesFor = (deviceId: string) =>
 export const peerWorktreeDataFor = (deviceId: string) =>
   peerEffects(worktreeDataContract, deviceId);
 
-// The byte channels of a peer's direct session.
 export const peerChannelsFor = (deviceId: string) =>
   Effect.flatMap(PeerReach, (reach) =>
     Effect.tryPromise({
@@ -189,10 +160,7 @@ export const peerChannelsFor = (deviceId: string) =>
     }),
   );
 
-// One of a peer's worktrees, read off its own list (which the peer's
-// client decoded): its root path flows into a session this device
-// persists, so the caller's say-so is never the source of it.
-// undefined when the peer no longer lists it.
+// Read the root path from the peer's own worktree list rather than trusting caller input.
 export const peerWorktree = (
   deviceId: string,
   projectId: string,

@@ -1,80 +1,3 @@
-// Moves the data dir to a new parent directory, or back to its default
-// place: the folder moves under the flavor's name (.sm / .smd, which
-// also renames a pre-2.0 ~/shigomori), and the pointer file (Paths)
-// records the new place for the app's and the CLI's next start, or goes
-// when that place is the default, so a pointer always means a moved
-// folder. The app asks for it (host/lib/dataDirMove.ts), with the checks
-// and holds only it can make as `hooks`, and relaunches right after: the
-// data dir is a boot-time constant every module has derived paths from.
-//
-// Two kinds of stored paths go stale and are carried along: worktree
-// ids are hashes of the worktree's absolute path, so everything the
-// engine keys by the id of every managed worktree under the data dir
-// (marks, the worktree's data, a pending dirty capture) is re-keyed
-// (Worktrees' rekey), and git's own worktree links are re-pointed by
-// `git worktree repair`.
-//
-// The move is the one change under way: it holds the data-folder lock
-// alone from its first step to its last (`DataDirLock`). A move a crash
-// cuts short is finished or undone at the next start: the move keeps a
-// journal in the data dir from before its re-key to its end, and a copy
-// (to another volume, and every move on Windows) goes into a sibling of
-// the destination, flushed to disk and renamed in only once whole.
-// While the journal is there the store refuses every write but the
-// move's own, and every engine graph but the doctor's settles it as it
-// comes up (`settleLayer`), or keeps refusing.
-//
-// The journal (`dataDirMoveJournal.ts`) holds an entry per worktree that
-// moves, marked `planned`, `rekeyed` or `returned`. A strict read takes
-// an error as an error, never as absence: a capture ref git can't open
-// or parse (`Git.readRef`), a journal that can't be read or decoded. The
-// steps, and what a crash after each leaves:
-//  0. The lock alone, waiting 30 s for the changes under way (one still
-//     running refuses the move), then an earlier journal settled. Until
-//     it is, the move is refused and the store keeps refusing writes.
-//  1. No project registered inside the data dir, the app's last checks,
-//     scripts killed (`ready`), the pointer staged and flushed. A staged
-//     pointer naming a folder that never came, which Paths ignores: its
-//     rescue needs a journal.
-//  2. The store refusing, the projects read again (none registered
-//     since is inside the data dir), then the journal, with no entries.
-//     Before the journal, a refusing store with none, which the next
-//     settle lets write; after it, an undo with nothing to reverse.
-//  3. The plan: git's listing of each project's worktrees, made holding
-//     the lock alone, so no create, adopt or move can change it. A
-//     listing that fails refuses the move, unless the project's folder
-//     is gone. As 2.
-//  4. The preflight: nothing kept under any entry's new id (marks,
-//     sessions, shelf, data rows, a capture read strictly), or the move
-//     is refused. As 2.
-//  5. The snapshot: each entry's capture, read strictly, and every entry
-//     `planned`. An undo with nothing to reverse.
-//  6. Each entry re-keyed (its rows in one transaction, the capture only
-//     if it is the snapshot's, else the move fails), then marked
-//     `rekeyed`. One re-keyed but still `planned` is reversed by the
-//     undo, since only its re-key can have put anything under its new id
-//     (2 and 4).
-//  7. What holds the folder let go (`releasing`): the store's watcher,
-//     the updater's bridge, the loopback's address file. As 6.
-//  8. The folder moved and flushed: a rename, one step with its mark that
-//     a cancel can't cut, or a copy, `partial` set first, holding the
-//     store's write lock, every file and folder flushed past the drive's
-//     cache, then renamed in. Before it, an undo at the source; after
-//     it, the journal is at the destination with the pointer unmoved,
-//     which Paths' rescue commits (a rename) or the source's journal
-//     undoes (a copy).
-//  9. The pointer committed, renamed in (or removed, for the default
-//     place) and its folder flushed. Finished at the destination.
-// 10. The finish (`finishMove`), here for git's links only, then in full
-//     in the first engine graph to come up at the new place. A crash
-//     leaves it to the next one there, and a copy's old tree takes its
-//     space until then.
-//
-// Not covered: `SHIGOMORI_DATA_DIR` naming the folder a move moved still
-// names the old place; a write from outside sm into a copy's old tree
-// before the relaunch goes with the old tree; a copy can take a mirrored
-// file mid-write (the peer's next cycle sends it again); under reftable
-// a capture ref git can't open reads as absent.
 import { isSameOrInside } from "@shigomori/contracts/projectPaths";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -105,12 +28,9 @@ import * as Registry from "./Registry.ts";
 import { worktreeIdFromPath } from "./worktreeLayout.ts";
 import * as Worktrees from "./Worktrees.ts";
 
-// A journal entry, its mark set as the move goes.
 type Entry = Types.Mutable<Journal["moved"][number]>;
 
-// A write of the move's while its journal refuses everyone else's: one
-// write transaction lets the store write, writes, and makes it refuse
-// again, so no other connection ever finds it writable.
+// Temporarily revives the store inside one transaction so other connections never see it writable.
 const asMoveOwner = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.flatMap(SqlClient.SqlClient, (sql) =>
     sql.withTransaction(
@@ -128,10 +48,6 @@ const projectOf = (projectId: string) =>
     ),
   );
 
-// Carries what the engine keys by a moved worktree's id from its old id
-// to the one its new path hashes to, or back, as the move's own write.
-// The capture follows only if it is the one the journal names. Forward,
-// another fails the move (`changed`). Back, another stays where it is.
 export const rekeyForward = (entry: Entry) =>
   Effect.gen(function* () {
     const project = yield* projectOf(entry.projectId);
@@ -158,9 +74,6 @@ const rekeyBack = (entry: Entry) =>
     );
   });
 
-// Whether anything is kept under an entry's new id, the capture read
-// strictly: what the preflight requires absent, and what an undo reads
-// as its own re-key's.
 export const keptUnderNewId = (entry: {
   readonly projectId: string;
   readonly newPath: string;
@@ -173,9 +86,6 @@ export const keptUnderNewId = (entry: {
     );
   });
 
-// Whether the folder at `dir` is this move's copy, by the journal it
-// carries. A folder made there since, or one a removal already took,
-// holds none. One that can't be read, or doesn't decode, can't be told.
 const ownJournalAt = (dir: string, journal: Journal) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -196,8 +106,7 @@ const ownJournalAt = (dir: string, journal: Journal) =>
     );
   });
 
-// A folder that is this move's copy removed with its journal last, so a
-// removal cut short still reads as the move's when tried again.
+// Remove the journal last so an interrupted delete still identifies this copy on retry.
 const removeOwnCopy = (dir: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -212,8 +121,6 @@ const removeOwnCopy = (dir: string) =>
     yield* fs.remove(dir, { recursive: true, force: true });
   });
 
-// A step of a finish or an undo that failed keeps the journal, for the
-// next engine graph to come up (not the doctor's) to carry on.
 const settled = <A, E, R>(
   step: Effect.Effect<A, E, R>,
   what: string,
@@ -232,20 +139,7 @@ const settled = <A, E, R>(
     ),
   );
 
-// The end of a move that landed at `at`, its journal in it. In the
-// moving process (`settle` false) only git's links are re-pointed: its
-// store is the old place's. The first engine graph to come up at the
-// new place (`settle` true, and not the doctor's) then:
-//  1. removes the old tree a copy left (its own copy only, its journal
-//     last), which waited till then so a power loss before the copy
-//     reached the disk still had it.
-//  2. re-points every link again, the journal's entries and any worktree
-//     git lists under the old folder.
-//  3. carries each entry's port-pool lease.
-//  4. removes the journal.
-//  5. lets the store write.
-// Each step is idempotent, so a process that finds the journal runs it
-// again.
+// When settle is false, only repair git links because the caller's store still points at the old folder.
 export const finishMove = (
   journal: Journal,
   at: string,
@@ -276,8 +170,6 @@ export const finishMove = (
             "finishing",
           )));
     }
-    // What moved: the journal's entries, and any worktree git lists under
-    // the old folder. A project whose folder is gone has nothing to repair.
     const repairs = new Map<string, Set<string>>();
     for (const m of journal.moved) {
       repairs.set(
@@ -301,19 +193,14 @@ export const finishMove = (
               paths.add(path.join(at, path.relative(journal.from, one.path)));
             }
           }
-          // git lists a worktree whose folder was deleted by hand until
-          // it is pruned, and fails the whole repair on its path.
+          // git lists manually deleted worktrees until pruned and fails the whole repair on them.
           const there = yield* Effect.filter(paths, present);
           if (there.length === 0) return;
           yield* git.run(project.path, ["worktree", "repair", ...there]);
         }),
       { discard: true },
     ).pipe((repair) => settled(repair, "a moved worktree's link", "finishing"));
-    // Only at the new place does the layout count a moved worktree as
-    // managed, which is what port-pool's lease there hangs on. What moved
-    // is the journal's entries and whatever git lists inside the folder
-    // now, its old place where the folder was. The moving process may have
-    // repaired the latter's links already.
+    // Port-pool leases require the new layout to treat moved worktrees as managed.
     if (options.settle && repaired) {
       yield* Effect.forEach(
         listed,
@@ -351,8 +238,7 @@ export const finishMove = (
     yield* letGo(path.join(at, JOURNAL), "finishing");
   });
 
-// The journal gone, then the store writing again: a crash between leaves
-// a store refusing with no journal, which the next settle lets write.
+// Remove the journal first. A crash before reviving leaves a retired store that the next settle fixes.
 const letGo = (file: string, doing: "undoing" | "finishing") =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -367,11 +253,6 @@ const letGo = (file: string, doing: "undoing" | "finishing") =>
     }
   });
 
-// A move that never landed, undone where the data still is (`at`), its
-// journal in it, by the journal's marks. Each entry is re-keyed back,
-// last first, and marked before the next. A copy's partial or landed
-// folder is removed (its own, its journal last). Then the journal goes,
-// and the store writes again, last of all.
 const undoMove = (journal: Journal, at: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -383,9 +264,7 @@ const undoMove = (journal: Journal, at: string) =>
       const state = entry.state;
       if (state === "returned") continue;
       const back = Effect.gen(function* () {
-        // A `planned` entry's re-key may have run before a crash took its
-        // mark: anything under its new id is its re-key's, since a move
-        // starts only with nothing there and holds the lock alone after.
+        // A planned entry may have been re-keyed before a crash wrote its mark. Anything under its new id is ours because preflight verified it empty.
         if (state === "planned" && !(yield* keptUnderNewId(entry))) return;
         yield* rekeyBack(entry);
         entry.state = "returned";
@@ -400,8 +279,6 @@ const undoMove = (journal: Journal, at: string) =>
         "removing the partial copy",
         "undoing",
       );
-      // A copy renamed in before the pointer moved: this move's own, as
-      // the journal it carries says, and never the data the pointer names.
       const landed =
         path.resolve(journal.to) === path.resolve(at)
           ? ("not" as const)
@@ -423,20 +300,11 @@ const undoMove = (journal: Journal, at: string) =>
     if (rekeyed && removed) yield* letGo(file, "undoing");
   });
 
-// What a move left in the data dir `at` settled, by a process holding
-// the data-folder lock alone, so no move is under way but this process's
-// own, and only while the data dir is still found at `at`: what one this
-// process found before a move took it elsewhere is left for the process
-// the pointer leads to. A journal is finished when the pointer leads to
-// its destination and undone when it still leads to its source. One that
-// can't be read is kept, and the store keeps refusing. With no journal,
-// a store a move left refusing writes again.
 export const resumeDataDirMove = (at: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const file = path.join(at, JOURNAL);
-    // The pointer may name the folder with a trailing slash.
     const now = path.resolve(yield* (yield* Paths.Paths).current);
     if (now !== path.resolve(at)) {
       return yield* Effect.logWarning(
@@ -455,7 +323,7 @@ export const resumeDataDirMove = (at: string) =>
       return;
     }
     const journal = Schema.decodeOption(JournalJson)(text.value);
-    // Kept: it may be the only record of what a move left half done.
+    // Keep an unreadable journal because it may be the only record of a partial move.
     if (Option.isNone(journal)) {
       return yield* Effect.logWarning(
         `[data] a move journal at ${file} can't be read, kept for a look`,
@@ -471,7 +339,6 @@ export const resumeDataDirMove = (at: string) =>
     yield* undoMove(journal.value, at);
   });
 
-// A move refused before anything moved: an earlier move still owed.
 class EarlierMoveUnfinished extends Schema.TaggedError<EarlierMoveUnfinished>()(
   "EarlierMoveUnfinished",
   {},
@@ -484,8 +351,6 @@ class EarlierMoveUnfinished extends Schema.TaggedError<EarlierMoveUnfinished>()(
   }
 }
 
-// A move refused before anything moved: a project registered inside the
-// data dir, which would go with it and leave its recorded path behind.
 class ProjectInsideDataDir extends Schema.TaggedError<ProjectInsideDataDir>()(
   "ProjectInsideDataDir",
   { project: Schema.String, from: Schema.String },
@@ -495,8 +360,6 @@ class ProjectInsideDataDir extends Schema.TaggedError<ProjectInsideDataDir>()(
   }
 }
 
-// A move refused before anything moved: a project whose folder is there
-// that git can't list.
 class ProjectUnlisted extends Schema.TaggedError<ProjectUnlisted>()(
   "ProjectUnlisted",
   { project: Schema.String, cause: Schema.Defect() },
@@ -506,8 +369,6 @@ class ProjectUnlisted extends Schema.TaggedError<ProjectUnlisted>()(
   }
 }
 
-// A move refused before anything moved: something kept under the id the
-// worktree at `oldPath` would take.
 class KeptUnderNewId extends Schema.TaggedError<KeptUnderNewId>()(
   "KeptUnderNewId",
   { oldPath: Schema.String, newPath: Schema.String },
@@ -517,11 +378,7 @@ class KeptUnderNewId extends Schema.TaggedError<KeptUnderNewId>()(
   }
 }
 
-// The store held still while a copy reads it: a write transaction open
-// for the copy's length (an UPDATE that changes nothing still takes the
-// write lock), so a write from the terminal or a hook waits rather than
-// tearing the copy, and the store left behind retired in the same
-// transaction (`retireStore`).
+// No-op UPDATE acquires SQLite's write lock for the copy so concurrent writers cannot tear it.
 export const holdingStore = <A, E, R>(copy: Effect.Effect<A, E, R>) =>
   Effect.flatMap(SqlClient.SqlClient, (sql) =>
     sql.withTransaction(
@@ -534,41 +391,28 @@ export const holdingStore = <A, E, R>(copy: Effect.Effect<A, E, R>) =>
     ),
   );
 
-// A rename refused because the two paths are on different volumes.
 const crossesVolumes = (error: PlatformError.PlatformError) =>
   (error.reason.cause as { readonly code?: unknown } | undefined)?.code ===
   "EXDEV";
 
-// The data dir `from` moved to `to`, by the steps above.
 export const moveDataDir = Effect.fnUntraced(function* <E, R>(
   move: {
     readonly from: string;
-    // `from` by each spelling git may name a path under it with: git
-    // spells one under a folder reached through a link by its target.
+    // Git may report worktrees via symlink targets rather than from.
     readonly spellings: ReadonlyArray<string>;
     readonly to: string;
-    // `to` by its parent's real path, which git will name the moved
-    // worktrees by and their new ids hash.
+    // Real path of to, which git will report and worktree ids hash.
     readonly toReal: string;
-    // The pointer that will lead to `to`, none for the default place
-    // (`toDefault`), and the pre-2.0 one that goes either way.
     readonly pointerFile: string;
     readonly legacyPointerFile: string | null;
     readonly toDefault: boolean;
   },
   hooks: {
-    // Once an earlier move is settled: the app's last checks, and its
-    // scripts stopped (step 1).
     readonly ready: Effect.Effect<void, E, R>;
-    // The worktrees that move, held from the app's scripts until the
-    // move ends (step 4).
     readonly holding: (
       worktreeIds: ReadonlyArray<string>,
     ) => Effect.Effect<void, E, R | Scope.Scope>;
-    // What holds the folder let go (step 7).
     readonly releasing: Effect.Effect<void, E, R>;
-    // The tree at `from` copied into `to` and flushed whole, holding the
-    // store with `holdingStore` (step 8). It is renamed to `landsAt` after.
     readonly copy: (
       from: string,
       to: string,
@@ -582,13 +426,7 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
   const registry = yield* Registry.Registry;
   const worktrees = yield* Worktrees.Worktrees;
   const { from, to, pointerFile, legacyPointerFile } = move;
-  // A file or folder flushed to disk (on macOS, past the drive's cache).
-  // Windows flushes a file only through a handle that may write it, and
-  // never a folder: a new name there reaches the disk when NTFS writes
-  // its journal, soon after but not on demand. That journal keeps its
-  // order, so a power loss takes the last names made, never one without
-  // those before it, and the move is undone or finished as after a crash
-  // between two steps.
+  // Windows requires a writable handle ("r+") to fsync a file and cannot fsync directories.
   const synced = (at: string, flag: "r" | "r+") =>
     Effect.scoped(
       Effect.flatMap(fs.open(at, { flag }), (handle) => handle.sync),
@@ -602,7 +440,6 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     });
   const underFrom = (at: string) =>
     move.spellings.find((dir) => isSameOrInside(at, dir));
-  // The registered projects, none of them inside the data dir.
   const projectsOutside = Effect.gen(function* () {
     const projects = yield* registry.listed;
     const inside = projects.find((project) => underFrom(project.path));
@@ -612,8 +449,6 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     return projects;
   });
   const suffix = (yield* Random.nextInt).toString(36);
-  // The pointer is written beside itself under a name of its own, then
-  // renamed in.
   const pointerTmp = `${pointerFile}.tmp.${suffix}`;
   const journal: Omit<Types.Mutable<Journal>, "moved"> & {
     moved: Array<Entry>;
@@ -625,21 +460,14 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
   let journaled = false;
   let renamed = false;
   const moving = Effect.gen(function* () {
-    // An earlier move's journal is the only record of what it still owes:
-    // settled first, as a start settles it, and a move waits while it
-    // can't be, rather than write its own over it.
+    // Settle any earlier move first rather than overwriting its journal.
     yield* resumeDataDirMove(from).pipe(Effect.ignoreCause({ log: "Warn" }));
     if (yield* fs.exists(journalFile).pipe(Effect.orElseSucceed(() => true))) {
       return yield* new EarlierMoveUnfinished();
     }
-    // Asked before the app's last checks stop its scripts, and again
-    // below on the list a new registration can no longer join.
     yield* projectsOutside;
     yield* hooks.ready;
-    // Staged before anything moves: a move that succeeds but leaves the
-    // pointer unwritable would strand the data where no boot can find
-    // it. Staged last of the preconditions so a failure above can't
-    // orphan the temp file. The default location needs no pointer.
+    // Stage before moving so an unwritable pointer fails early instead of stranding the moved folder.
     if (!move.toDefault) {
       yield* fs.makeDirectory(path.dirname(pointerFile), { recursive: true });
       yield* fs.writeFileString(pointerTmp, `${to}\n`);
@@ -648,20 +476,16 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     }
     yield* retireStore;
     storeRetired = true;
-    // Read once the store refuses every write but the move's, so no
-    // project is registered after.
+    // Re-check after retiring the store so no project registration raced in.
     const projects = yield* projectsOutside;
     yield* journalHere;
     journaled = true;
 
-    // The managed worktrees whose checkout sits under the data dir. The
-    // listing's own writes (an idle worktree shelved) are the move's.
+    // identityList may shelve idle worktrees, which writes to the store.
     const { rows, skipped } = yield* asMoveOwner(
       worktrees.identityList(projects, { primaryRef: false }),
     );
-    // A project whose folder is gone has nothing to carry. One that is
-    // there but can't be listed would have its worktrees land with what
-    // they keep left under their old ids.
+    // Missing project folders have nothing to carry, but an existing unlistable project would strand its worktree ids.
     for (const { project, error } of skipped) {
       if (
         yield* fs.exists(project.path).pipe(Effect.orElseSucceed(() => true))
@@ -689,8 +513,7 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
         },
       ];
     });
-    // Nothing may be kept under an id a worktree is about to take: the
-    // undo reads anything there as its own re-key's.
+    // Preflight that new ids are empty so undo can treat anything there as our own re-key.
     for (const entry of entries) {
       const held = yield* keptUnderNewId(entry).pipe(
         Effect.orElseSucceed(() => true),
@@ -712,7 +535,6 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     );
     yield* journalHere;
 
-    // Re-keyed while the engine still reads the old location.
     for (const entry of journal.moved) {
       yield* rekeyForward(entry);
       entry.state = "rekeyed";
@@ -721,17 +543,11 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
 
     yield* hooks.releasing;
 
-    // rename() can't cross volumes. Then the tree is copied into a
-    // sibling of the destination and renamed in. Either way the folders
-    // the rename changed are flushed before the pointer commits, so no
-    // power loss leaves a pointer naming a folder that isn't on disk.
-    // A rename and its mark are one step: one a cancel cut short after
-    // the folder left would be undone where the data no longer is.
+    // Keep rename and setting renamed uninterruptible so cancellation cannot undo after the folder moved.
     const landed = Effect.sync(() => {
       renamed = true;
     });
-    // Windows won't rename a folder while a file in it is open, and this
-    // process holds the store in it open throughout: there it is copied.
+    // Windows refuses to rename a directory containing our open store file, so always copy there.
     const rename = fs.rename(from, to).pipe(
       Effect.andThen(landed),
       Effect.as(true),
@@ -754,11 +570,7 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     yield* flushedFolder(path.dirname(to));
     if (sameVolume) yield* flushedFolder(path.dirname(from));
 
-    // Renamed in, so no reader sees a half-written path, and committed
-    // before the old copy goes. Moving to the default removes the pointer
-    // instead, and the pre-2.0 pointer goes either way: exactly one file
-    // may ever redirect a boot. A start that found the folder gone may
-    // have committed it first (Paths' rescue).
+    // A concurrent startup rescue may have already committed the staged pointer.
     yield* move.toDefault
       ? fs.remove(pointerFile, { force: true })
       : fs
@@ -777,23 +589,18 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
       yield* fs.remove(legacyPointerFile, { force: true });
     }
     yield* flushedFolder(path.dirname(pointerFile));
-    // The store this process holds is the old place's: the first engine
-    // graph to come up at the new place (not the doctor's) removes the old
-    // tree, the journal, and lets it write.
     yield* finishMove(journal, to, { settle: false });
   }).pipe(
     Effect.onError(() =>
       Effect.gen(function* () {
-        // A rename that failed may still have moved the folder (a network
-        // volume's lost answer): the folder gone counts as landed.
+        // A failed rename on a network volume may still have moved the folder.
         if (
           !renamed &&
           !(yield* fs.exists(from).pipe(Effect.orElseSucceed(() => true)))
         ) {
           renamed = true;
         }
-        // Once the folder landed, the staged pointer is how a start finds
-        // it (Paths' rescue).
+        // Keep pointerTmp if the folder landed so the next startup can rescue it.
         if (pointerStaged && !renamed) {
           yield* Effect.ignore(fs.remove(pointerTmp, { force: true }));
         }
@@ -810,11 +617,6 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
   yield* lock.alone(moving, "30 seconds");
 });
 
-// Every engine graph built on `engineServices` (all but the doctor's,
-// `doctorLayer`) settles what a move left in its data dir as it comes
-// up, before anything reads a worktree by its id. A failure, or a
-// move under way that keeps the lock, is a log line: the store keeps
-// refusing writes, and the next process tries again.
 export const settleLayer = Layer.effectDiscard(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

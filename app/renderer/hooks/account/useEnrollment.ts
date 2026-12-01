@@ -1,19 +1,3 @@
-// Getting this device enrolled, the one place it is decided: where the
-// Clerk session lives that is one call (account:enroll under a fresh
-// token), and where it lapsed a sign-in first, which ClerkAccountSync
-// turns into the enrollment.
-//
-// The sign-in button runs it. Mount it under the ClerkProvider
-// (ClerkGate), like every Clerk hook.
-//
-// The sign-in is one click where it can be: an instance whose only way
-// in is one social provider (GitHub, today) starts its OAuth at once,
-// through the Electron bridge on the desktop and by redirect in the web
-// client, which finishes the sign-in on the way back
-// (useFinishRedirectSignIn). Clerk's modal opens only when there is a
-// choice to make. A window no one sits at (SHIGOMORI_CODE_SIGN_IN, the
-// lab's on a server's virtual display) signs in with a code instead,
-// approved on another device (signInWithCode).
 import { useAuth, useClerk } from "@clerk/react";
 import { useIsMutating } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -30,28 +14,16 @@ import type { LoginCode } from "@shigomori/contracts/modules/login";
 import { createExternalStore } from "@shigomori/ui/lib/externalStore.ts";
 import { type Outside, useOutside } from "@shigomori/ui/outside.tsx";
 
-export type EnrollmentStep =
-  // Enrolled, with a key.
-  | "done"
-  // An enrollment is running, here or in ClerkAccountSync.
-  | "enrolling"
-  // The session lives: `run` enrolls now.
-  | "enroll"
-  // The session lapsed: `run` opens the sign-in, and the enrollment
-  // follows it.
-  | "sign-in";
+export type EnrollmentStep = "done" | "enrolling" | "enroll" | "sign-in";
 
 type Clerk = ReturnType<typeof useClerk>;
 type OAuthStrategy = Parameters<
   NonNullable<Clerk["client"]>["signIn"]["authenticateWithRedirect"]
 >[0]["strategy"];
 
-// The marker on the web client's return from a provider, which tells
-// the page to finish the sign-in.
 const REDIRECT_RETURN_PARAM = "sm-sign-in";
 
-// What Clerk knows of the instance's sign-in settings, the part read
-// here. Clerk exposes it only through an internal getter.
+// Clerk only exposes instance sign-in settings on this internal getter.
 const ENVIRONMENT = "__internal_environment";
 type UserSettings = {
   readonly authenticatableSocialStrategies?: OAuthStrategy[];
@@ -61,8 +33,6 @@ type UserSettings = {
   readonly enterpriseSSO?: { readonly enabled?: boolean };
 };
 
-// The provider to start at once when it is the instance's only way in,
-// else null.
 function onlyProvider(clerk: Clerk): OAuthStrategy | null {
   const environment = Reflect.get(clerk, ENVIRONMENT) as
     | { readonly userSettings?: UserSettings }
@@ -80,19 +50,11 @@ function onlyProvider(clerk: Clerk): OAuthStrategy | null {
     : null;
 }
 
-// The desktop's sign-in in the browser until it comes back or fails.
-// The bridge takes one at a time and throws at a second, after
-// clerk-js has already replaced the attempt the first one's tab
-// belongs to, so a press while one is out opens that tab's page again.
+// Electron's Clerk bridge throws on concurrent sign-ins after clobbering the first attempt, so reopen its URL instead.
 let signingIn = false;
 
-// The sign-in with a code that waits on its approval, which
-// CodeSignInDialog shows. Dropped, it's null.
 export const codeSignIn = createExternalStore<LoginCode | null>(null);
 
-// Clerk's device grant, approved from any device: the host's shell
-// trades it with the hub for a sign-in token (account:finishCodeSignIn),
-// which becomes this window's session, and ClerkAccountSync enrolls.
 async function signInWithCode(clerk: Clerk, api: RendererApi): Promise<void> {
   if (codeSignIn.get() !== null) return;
   let code: LoginCode | undefined;
@@ -123,7 +85,6 @@ function startSignIn(
   const strategy = onlyProvider(clerk);
   const signIn = clerk.client?.signIn;
   if (signingIn) {
-    // The provider's page clerk-js handed the bridge, unchanged.
     const url = signIn?.firstFactorVerification.externalVerificationRedirectURL;
     if (url) openUrl(url.href, "Couldn't open the sign-in");
     return;
@@ -134,9 +95,6 @@ function startSignIn(
     );
     return;
   }
-  // On the desktop the bridge's transport takes both URLs over and
-  // finishes in place. In a browser the provider sends the page back
-  // here, marked.
   const back = new URL(location.href);
   back.searchParams.set(REDIRECT_RETURN_PARAM, "1");
   if (hasLocalHost) signingIn = true;
@@ -156,8 +114,6 @@ function startSignIn(
     });
 }
 
-// Finishes a web client's sign-in on its return from the provider, and
-// takes the marker off the address. Mounted once, by ClerkAccountSync.
 export function useFinishRedirectSignIn(): void {
   const hasLocalHost = useHasLocalHost();
   const clerk = useClerk();
@@ -181,7 +137,6 @@ export function useFinishRedirectSignIn(): void {
   }, [clerk, isLoaded, hasLocalHost]);
 }
 
-// Where this device's enrollment stands.
 function enrollmentStep(facts: {
   readonly enrolled: boolean;
   readonly enrolling: boolean;
@@ -193,12 +148,8 @@ function enrollmentStep(facts: {
   return facts.sessionLives ? "enroll" : "sign-in";
 }
 
-// `again`: decided on the Clerk session alone, for a device that reads
-// enrolled and still needs one of the two (the account page's banners:
-// its session lapsed, or the hub refused its credential).
 export function useEnrollment({ again = false } = {}): {
   step: EnrollmentStep;
-  // The last enrollment's failure here, cleared by the next run.
   error: Error | null;
   run: () => void;
 } {

@@ -1,4 +1,3 @@
-// Git's remote: fetching, pulling and pushing, and the syncs with the upstream and the primary branch.
 import { SyncConflictsError } from "@shigomori/contracts/errors";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -28,13 +27,9 @@ export const makeRemote = ({
 }) =>
   Effect.gen(function* () {
     const { run, withIndexLock } = running;
-    // A sync is cancelled by interrupting it, which ends the git under
-    // way. The network steps can end anywhere, but a merge, a rebase or
-    // a reset ended partway leaves the working tree half changed, so
-    // those run uninterruptible and the cancel lands after them.
+    // Run working-tree mutations uninterruptible so cancellation only stops network steps.
     const { listRemotes } = worktreeVerbs;
-    // Overlapping callers share the one in flight, and nothing is kept
-    // after it.
+    // Coalesce concurrent fetchAll calls without caching the result.
     const fetches = yield* keptAnswers(
       (repo: string) => run(repo, ["fetch", "--all", "--quiet", "--prune"]),
       0,
@@ -53,9 +48,7 @@ export const makeRemote = ({
       yield* run(worktree, ["push", "--force-with-lease"]);
     });
 
-    // Left to itself a merge replaces an ignored file the upstream now
-    // tracks, and nothing keeps what it held. Told not to, git refuses
-    // and names the file, as it does for an untracked one.
+    // --no-overwrite-ignore prevents silently clobbering ignored files that upstream now tracks.
     const fastForward = (worktree: string) =>
       run(worktree, ["merge", "--ff-only", "--no-overwrite-ignore", "@{u}"]);
 
@@ -72,10 +65,6 @@ export const makeRemote = ({
       },
     );
 
-    // Whether a rebase onto `ref` only replays commits that exist nowhere
-    // else, in one line: none of them a merge (a rebase would flatten it)
-    // or on a remote already (replayed, the branch would split from its
-    // pushed copy).
     const rebaseIsSafe = (worktree: string, ref: string) =>
       refs
         .ownCommitCounts(worktree, ref)
@@ -85,22 +74,13 @@ export const makeRemote = ({
           ),
         );
 
-    // The upstream by its name ("origin/feature"), for a merge to say it
-    // by in its message and its conflict markers rather than as "@{u}".
+    // Resolve explicit upstream name so merge messages and conflict markers do not say "@{u}".
     const upstreamRef = (worktree: string) =>
       refs
         .upstreamName(worktree)
         .pipe(Effect.map(Option.getOrElse(() => "@{u}")));
 
-    // A rebase for linear history where that is safe (rebaseIsSafe), and
-    // a whole-tree merge otherwise or on a per-commit conflict. Each
-    // merge passes `--ff`, git's own default, over a `merge.ff` setting
-    // that would refuse it. An operation already under way is refused
-    // here, after the callers' fetch, so a stop left by another program
-    // meanwhile isn't undone as this one's. A merge that conflicts fails
-    // with SyncConflictsError, which the page offers the merge kept on
-    // its conflicts for. Neither command takes a trailing `--`, which it
-    // would read as a second revision.
+    // Passes --ff to override user merge.ff config. Do not add trailing "--" because git reads it as a second ref.
     const rebaseOrMerge = (worktree: string, ref: string) =>
       withIndexLock(
         worktree,
@@ -131,7 +111,7 @@ export const makeRemote = ({
             ]).pipe(
               Effect.catch((error) =>
                 Effect.gen(function* () {
-                  // Git reports conflicts on stdout, so the files say it.
+                  // Git reports conflicts on stdout, so inspect conflicted paths to distinguish conflict from other errors.
                   const conflicted =
                     (yield* operation.conflictedPaths(worktree)).length > 0;
                   yield* operation.undoStopped(worktree, "merge");
@@ -145,9 +125,6 @@ export const makeRemote = ({
         ),
       );
 
-    // The diverged-but-mergeable resolution: fetch, rebase or merge onto
-    // the upstream, push. The merge-tree probe that offers this already
-    // found the whole-tree merge clean.
     const pullRebaseOrMergeAndPush = Effect.fn("Git.pullRebaseOrMergeAndPush")(
       function* (worktree: string) {
         yield* run(worktree, ["fetch"]);
@@ -156,10 +133,7 @@ export const makeRemote = ({
       },
     );
 
-    // Every remote is fetched from the project, not the worktree's
-    // tracked upstream: the primary can live on another remote than the
-    // branch tracks, and `git fetch` from the worktree would leave it
-    // stale.
+    // Fetch all remotes on the repo because the primary branch may live on a different remote than the worktree's upstream.
     const syncWithPrimary = Effect.fn("Git.syncWithPrimary")(function* (input: {
       readonly worktree: string;
       readonly repo: string;
@@ -169,11 +143,6 @@ export const makeRemote = ({
       yield* rebaseOrMerge(input.worktree, input.primaryRef);
     });
 
-    // The ways on from a sync that conflicts, from the upstream or from
-    // the primary branch: the merge, left stopped on its conflicts for
-    // the Changes tab to settle and the banner to continue or abort. Any
-    // other refusal (local edits in the way) still fails. Whether it
-    // stopped.
     const mergeUpstreamKeepingConflicts = Effect.fn(
       "Git.mergeUpstreamKeepingConflicts",
     )(function* (worktree: string) {
@@ -196,9 +165,7 @@ export const makeRemote = ({
       );
     });
 
-    // Uncommitted changes, untracked files included whatever the user's
-    // `status.showUntrackedFiles` says: what a reset or a fast-forward
-    // would land on.
+    // Explicit --untracked-files=normal overrides user status.showUntrackedFiles config.
     const hasUncommittedOrUntracked = Effect.fn(
       "Git.hasUncommittedOrUntracked",
     )(function* (worktree: string) {
@@ -211,12 +178,6 @@ export const makeRemote = ({
       );
     });
 
-    // Throws away the local divergence and snaps to the upstream: fetch
-    // first, so `@{u}` is the remote's tip, then look at the tree again
-    // right before the reset. The page offers this on a clean worktree,
-    // but decides that from a count another process can make stale, and
-    // a `reset --hard` past uncommitted work leaves nothing to recover.
-    // An ignored file the upstream tracks is resetHard's to refuse.
     const overwriteFromUpstream = Effect.fn("Git.overwriteFromUpstream")(
       function* (worktree: string) {
         yield* run(worktree, ["fetch"]);
@@ -226,8 +187,7 @@ export const makeRemote = ({
               "This worktree has uncommitted or untracked changes. Commit, stash, or discard them before overwriting from upstream.",
           });
         }
-        // By its full name: a branch or tag called "origin/feature" would
-        // shadow the short one.
+        // Use full ref name so a local branch or tag named like the remote ref cannot shadow it.
         const upstream = (yield* run(worktree, [
           "rev-parse",
           "--symbolic-full-name",

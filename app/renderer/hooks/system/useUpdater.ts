@@ -19,9 +19,6 @@ import { hostStateAtom } from "@/lib/runtime/atoms";
 import { useApi } from "@/lib/runtime/pageApi";
 import { useView, useViews, viewsOf } from "@/lib/runtime/viewHooks";
 
-// One device's updater state, as its host pushes it on every change,
-// seeded by its read (pushedState). A peer's starts again on each new
-// session to it, which covers its restart into the new build.
 const updaterStateAtom = Atom.family((deviceId: string) =>
   hostStateAtom(deviceId, (api) => ({
     read: api.updater.get(),
@@ -34,9 +31,6 @@ const updaterStatesAtom = viewsOf(updaterStateAtom);
 const useUpdaterStates = (deviceIds: readonly string[]) =>
   useViews(updaterStatesAtom, deviceIds).map((state) => state.data);
 
-// The updater of the device the host scope names: this window's own updater with no
-// provider mounted, or a peer's over its direct session inside one,
-// so the same Settings card answers for whichever device is selected.
 export function useUpdater() {
   const { deviceId, api } = useHostScope();
   const view = useView(updaterStateAtom(deviceId));
@@ -61,9 +55,6 @@ export function useUpdater() {
   };
 }
 
-// This machine's last install's failure, when its installer failed (the
-// swap, or the relaunch): the reason the relaunched app's updater holds
-// until its first check.
 export function useInstallFailure(): string | null {
   const page = useApi();
   const { data } = useView(
@@ -72,13 +63,6 @@ export function useInstallFailure(): string | null {
   return data?.kind === "error" && data.install === true ? data.message : null;
 }
 
-// The devices this window could update right now: itself, plus every
-// peer that is reachable and lets this device command it (a staged
-// update behind a refused switch has no button to lead to). A peer is
-// asked only once its verdict has landed, not on the optimistic
-// in-flight reading the forms use: a dot that lights and then goes out
-// is worse than one that lights a moment later. Each with its name and
-// the build it runs ("" while unknown).
 interface UpdateTarget {
   deviceId: string;
   label: string;
@@ -94,12 +78,11 @@ function useUpdateTargets(): UpdateTarget[] {
     (peer) => peer.hostsProjects && deviceStatusView(peer.status).reachable,
   );
   return [
-    // This machine's updater, absent on a hostless client.
     ...(hasLocalHost
       ? [
           {
             deviceId: localDeviceId,
-            // Mid-sentence in every line that names it.
+            // Lowercase because it appears mid-sentence.
             label: "this device",
             api: page,
             running: __APP_VERSION__,
@@ -121,11 +104,6 @@ function useUpdateTargets(): UpdateTarget[] {
   ];
 }
 
-// One device's update, from a place that names the device (the banner
-// over an outdated peer's pages): it is told to fetch the newest
-// release and restart into it, as Update all tells it, and `updating`
-// holds until it has. Only for a device whose updater this build can
-// call.
 export function useUpdateDevice(deviceId: string) {
   const page = useApi();
   const state = useView(updaterStateAtom(deviceId)).data;
@@ -140,9 +118,6 @@ export function useUpdateDevice(deviceId: string) {
   };
 }
 
-// The updates this window could install right now, as deviceId to the
-// staged version, the local machine's first. What the sidebar's
-// Settings dot, Settings' General row and its device tabs flag.
 export function useStagedUpdates(): Readonly<Record<string, string>> {
   const targets = useUpdateTargets();
   const states = useUpdaterStates(targets.map((target) => target.deviceId));
@@ -154,9 +129,6 @@ export function useStagedUpdates(): Readonly<Record<string, string>> {
   return staged;
 }
 
-// Every device this window could update that is behind the newest
-// release any of them has found (findOutdated). What the update toast
-// offers and Settings' Update all acts on (useUpdateAll).
 export function useOutdatedDevices(): KnownUpdates {
   const targets = useUpdateTargets();
   const states = useUpdaterStates(targets.map((target) => target.deviceId));
@@ -169,20 +141,7 @@ export function useOutdatedDevices(): KnownUpdates {
   );
 }
 
-// Update every device in `outdated` (useOutdatedDevices) not already on
-// its way, from one button: Settings' Update all and the update toast.
-// Each is told to fetch the newest release and restart into it (the
-// host's updater:update), which answers right away and leaves the rest
-// to the device, so the button never waits on a download and a device
-// finishes whatever becomes of this window. The peers go first and
-// together: each answers before it starts (updater.ts), so a busy
-// one's refusal comes back here. This machine goes last, and only once
-// every peer took its update, since restarting this window would end
-// the page that reports a refusal and hold the retry. Its own install
-// is attended, so a busy machine still gets the usual dialog.
-// `updating` holds from the press until no device behind is left to
-// ask: each one's state says it is on its way (`updating`) before its
-// answer lands, and it drops out of `outdated` as it restarts.
+// Update peers before this device so a peer refusal is still reported before this window restarts.
 export function useUpdateAll(
   outdated: Readonly<Record<string, OutdatedDevice>>,
 ) {

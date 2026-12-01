@@ -56,8 +56,6 @@ export class StoreOpenError extends Schema.TaggedError<StoreOpenError>()(
   }
 }
 
-// The open makes the store's file before SQLite opens it, in a data
-// folder that may not let it.
 const deniedFolder = (cause: unknown): StoreError | undefined =>
   Predicate.isTagged(cause, "PlatformError") &&
   Predicate.hasProperty(cause, "reason") &&
@@ -65,10 +63,7 @@ const deniedFolder = (cause: unknown): StoreError | undefined =>
     ? new StoreError({ category: "read-only", cause })
     : undefined;
 
-// Opens a database file, in WAL mode unless `disableWAL`, with the
-// driver of the process's runtime: `@effect/sql-sqlite-node` in the host,
-// `@effect/sql-sqlite-bun` in the terminal binary (Bun's SQLite can't
-// load extensions, which the node driver asks for).
+// Runtime-specific opener because Bun's SQLite cannot load extensions required by the Node driver.
 export type OpenDatabase = (
   filename: string,
   options?: {
@@ -87,19 +82,13 @@ type Platform = Context.Context<
   Paths.Paths | FileSystem.FileSystem | Path.Path
 >;
 
-// The services the migrations that read files run on, and nothing else
-// of where the store is opened: a process may open it under another
-// store's SqlClient (a proof's engine), which a migration must not
-// write to.
+// Strip ambient SqlClient so file-reading migrations cannot accidentally write to an outer store.
 const platformOnly = Effect.map(
   Effect.context<Paths.Paths | FileSystem.FileSystem | Path.Path>(),
   Context.pick(Paths.Paths, FileSystem.FileSystem, Path.Path),
 );
 
-// The schema's history, in order, its imports of a 2.x data dir's files
-// `lenient` or not (importJson.ts). A store records only which steps it
-// ran, so a released migration never changes the tables it makes: a
-// change is a new one.
+// Never edit released migrations in place because the store only records applied migration ids.
 const history = (platform: Platform, lenient: boolean) => ({
   "1_tables": tables,
   "2_import_json": Effect.provideContext(importFiles(lenient), platform),
@@ -120,10 +109,6 @@ const history = (platform: Platform, lenient: boolean) => ({
   "18_wt_move_rescan": wtMoveRescan,
 });
 
-// Whether the store holds what a 2.x data dir's files said: the files
-// imported again, into memory, skip nothing, and give every table the
-// rows the store has. What the import couldn't read, or anything else
-// it can't tell, is a doubt.
 const importVerified = (open: OpenDatabase, platform: Platform) =>
   Effect.gen(function* () {
     const store = yield* SqlClient.SqlClient;
@@ -158,19 +143,14 @@ const importVerified = (open: OpenDatabase, platform: Platform) =>
     return true;
   }).pipe(Effect.scoped);
 
-// After an import, the 2.x files it read deleted, once the store is
-// verified to hold what they said. On any doubt every one stays, and the
-// doctor reports them.
 const removeImported = (open: OpenDatabase, platform: Platform) =>
   Effect.gen(function* () {
     const files = yield* v2Files;
-    // The files as they are on either side of the verification: one a
-    // v2 build wrote meanwhile isn't the one verified.
+    // Re-hash after verifying to catch any v2 build writing to the files mid-check.
     const before = yield* hashesOf(files);
     const verified = yield* importVerified(open, platform);
     const after = yield* hashesOf(yield* v2Files);
-    // Every file hashed on both sides: one that couldn't be read is a
-    // doubt too.
+    // Missing hashes mean a file could not be read, so refuse to delete.
     const read = Object.keys(before).length === files.length;
     if (!verified || !read || !sameHashes(before, after)) {
       return yield* Effect.logWarning(
@@ -186,7 +166,6 @@ const removeImported = (open: OpenDatabase, platform: Platform) =>
     ),
   );
 
-// The newest migration a store applied, 0 for a new one.
 const latestApplied = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const [table] = yield* sql`SELECT name FROM sqlite_master
@@ -197,12 +176,8 @@ const latestApplied = Effect.gen(function* () {
   return row?.latest ?? 0;
 });
 
-// The files a 2.x data dir keeps its state in, which the import takes.
 const V2_FILES = ["registry.json", "config.json", "state.json"];
 
-// Whether the store has yet to import a 2.x data dir's files: one of
-// them is there, and the import hasn't run (the migrations commit
-// together, so one cut short by a crash runs again).
 const owesImport = (dataDir: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -220,19 +195,12 @@ const owesImport = (dataDir: string) =>
     return imported === undefined;
   });
 
-// A store that failed to open. The migrator wraps a migration's failure
-// in its own error: an import that refused a file comes back out as
-// itself, and anything else as a store that can't open.
 const openFailure = (path: string) => (cause: unknown) =>
   cause instanceof Migrator.MigrationError &&
   cause.cause instanceof StoreImportError
     ? cause.cause
     : new StoreOpenError({ path, cause });
 
-// The data dir's database, migrated to this build's schema before
-// anything reads it. Every engine service reaches the store through the
-// SqlClient this provides. An import of a 2.x data dir is reported to
-// the migration as it runs, and with it the move into `wt/` it brings.
 export const layer = (
   open: OpenDatabase,
 ): Layer.Layer<
@@ -251,9 +219,6 @@ export const layer = (
         migration.update((current) =>
           current.import === null ? current : { ...current, import: { state } },
         );
-      // A store that failed to open or import, stuck with why. One that
-      // failed before it could tell an import was owed (a driver that
-      // won't load) owes one all the same when the 2.x files are there.
       const stuck = (reason: string) =>
         Effect.gen(function* () {
           const v2 = yield* Effect.forEach(V2_FILES, (file) =>
@@ -272,22 +237,14 @@ export const layer = (
           );
         });
       const sql = yield* Effect.gen(function* () {
-        // A fresh device has no data dir until its first command. It is
-        // the user's alone, as what it holds (managed worktrees, script
-        // output, staged PR attachments) is no other account's to read.
-        // A filesystem with no modes keeps it as it is.
+        // Restrict dataDir and store to the owner because they hold worktrees, script output, and terminal history.
         yield* fs.makeDirectory(dataDir, { recursive: true });
         yield* Effect.ignore(fs.chmod(dataDir, 0o700));
-        // The store holds what the machine's other accounts must not
-        // read, a terminal's saved history among it, so it is the
-        // owner's alone. SQLite gives the journal files it makes the
-        // database's mode.
+        // Pre-create with 0o600 because SQLite inherits the database file's mode for its journal files.
         yield* fs.writeFile(store, new Uint8Array(), {
           flag: "a",
           mode: 0o600,
         });
-        // While a data-folder move's journal is here the store refuses
-        // writes, until the engine graph settles it (dataDirMove.ts).
         const client = yield* open(store);
         const owed = yield* owesImport(dataDir).pipe(
           Effect.provideService(SqlClient.SqlClient, client),
@@ -299,9 +256,7 @@ export const layer = (
             worktrees: Migration.WAITING_MOVE,
           }));
         }
-        // The schema's history, applied in order. Run only when one is
-        // due, since the migrator takes the write lock: a start that only
-        // reads must not wait on the app's writes, or fail behind them.
+        // Skip running the migrator when up to date because it takes a write lock that blocks read-only callers.
         const migrations = history(platform, false);
         const newest = Math.max(
           ...Object.keys(migrations).map((key) => Number.parseInt(key, 10)),
@@ -309,9 +264,6 @@ export const layer = (
         const latest = yield* latestApplied.pipe(
           Effect.provideService(SqlClient.SqlClient, client),
         );
-        // A schema this build doesn't know, which it would read wrong and
-        // could write wrong: the updater never offers a lower version, and
-        // the store refuses one too.
         if (latest > newest) {
           return yield* new StoreError({ category: "newer", cause: latest });
         }
@@ -321,8 +273,7 @@ export const layer = (
               Effect.provideService(SqlClient.SqlClient, client),
             )
           : [];
-        // This process's import, not one another process made as this
-        // one waited for the lock.
+        // Only clean up v2 files if this process ran migration 2, not a concurrent one.
         if (ran.some(([id]) => id === 2)) {
           yield* removeImported(open, platform).pipe(
             Effect.provideService(SqlClient.SqlClient, client),
@@ -338,12 +289,7 @@ export const layer = (
     }),
   ).pipe(Layer.provide(Reactivity.layer));
 
-// The data dir's 2.x files in a database in memory, `lenient` or not
-// (importJson.ts): leniently, what the store would refuse is skipped.
-// Every write is refused (UNMIGRATED), since it would go nowhere. The
-// doctor reads them this way while the store can't import them or the
-// app has yet to, and the terminal while the app has yet to migrate
-// them (`unmigrated`).
+// Read-only in-memory import of v2 files. Triggers abort any write with UNMIGRATED.
 export const fromFiles = (
   open: OpenDatabase,
   lenient: boolean,
@@ -382,9 +328,6 @@ export const fromFiles = (
     ),
   ).pipe(Layer.provide(Reactivity.layer));
 
-// Whether the data dir is a 2.x one still to be migrated: its files are
-// there, and the store has yet to import them. Read without making or
-// migrating the store.
 export const importOwed = (
   open: OpenDatabase,
 ): Effect.Effect<

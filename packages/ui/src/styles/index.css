@@ -2,58 +2,32 @@
 @import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 @import "tw-animate-css";
-/* This package's sources, named because auto-detection scans under the
-   Vite root only, which is the app's. A stylesheet that imports this
-   one names its own the same way (app/renderer/app.css). */
+/* Needed because Vite auto-detection only scans under the app root. */
 @source "../";
-/* xterm's stylesheet (the script console) goes under the base layer so
-   any utility on the console's own elements outranks it without
-   fighting its specificity. */
+/* Layered under base so utility classes on the console override xterm. */
 @import "@xterm/xterm/css/xterm.css" layer(base);
-/* Default-on Animal Crossing overlay (opt-out in Settings). Self-
-   contained: the CONTRACT header in the file lists the hooks it
-   depends on (token blocks in it
-   use [data-theme-scope].doubutsu so this early import position can't
-   lose to the [data-theme-scope]/.dark blocks below). */
 @import "./doubutsu.css";
-/* The other doubutsu palettes, picked by data-palette on the theme root.
-   After doubutsu.css: a light pick ties its default block on
-   specificity and wins on order. */
+/* Must stay after doubutsu.css so light palettes win on order. */
 @import "./palettes.css";
-/* Everything the phone layout resizes: see the file's header. */
 @import "./phone.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* The phone layout (the web app's root under 48rem wide, phone.css):
-   `phone:` utilities restyle for a thumb instead of a cursor, the way
-   `dark:` follows the theme class. */
 @custom-variant phone {
   @container web (width < 48rem) {
     @slot;
   }
 }
 
-/* The desktop window (index.html marks the theme root with
-   data-shell="desktop"): `desktop:` utilities place what sits on the title bar's line, beside
-   the traffic lights, which a browser tab has none of. */
 @custom-variant desktop (&:is([data-shell="desktop"] *));
 
-/* A window with its sidebar on the right (lib/platform.ts): `sidebar-right:`
-   utilities lay out from that side and keep clear of the window's caption
-   buttons at its top right, which take --caption-room. */
 @custom-variant sidebar-right (&:is([data-sidebar-side="right"] *));
 
-/* A title-bar row's right padding, clear of the caption buttons. */
 @utility pr-caption {
   padding-right: calc(var(--caption-room) + --spacing(2));
 }
 
-/* Disabled controls keep pointer events so the not-allowed cursor and
-   title tooltips work (see the base-layer cursor rule below). In turn,
-   `hover:` must never style a disabled element, or dead controls light
-   up on hover. Guarding it here covers every call site instead of
-   requiring `not-disabled:` prefixes everywhere. */
+/* Keep hover off disabled controls since pointer-events stay enabled for not-allowed cursors and tooltips. */
 @custom-variant hover {
   @media (hover: hover) {
     &:hover:not(:disabled, [aria-disabled="true"], [data-disabled]) {
@@ -62,10 +36,7 @@
   }
 }
 
-/* Every theme root starts from these: the window's (the app's #root, a
-   scene's frame), and each swatch the Settings picker paints, where a
-   light swatch inside a dark window has to start from these, not from
-   the dark tokens it would inherit. */
+/* Applied on every theme root so light swatches inside a dark window do not inherit dark tokens. */
 [data-theme-scope] {
   --background: var(--color-white);
   --foreground: var(--color-neutral-950);
@@ -89,9 +60,6 @@
 }
 
 .dark {
-  /* Canvas is lifted one step above neutral-950, which reads less
-     heavy. Card/popover then sit a step above the canvas so dropdowns
-     and modal overlays still elevate cleanly. */
   --background: var(--color-neutral-900);
   --foreground: var(--color-neutral-50);
   --card: oklch(0.245 0 0);
@@ -112,8 +80,7 @@
   --ring: var(--color-neutral-500);
 }
 
-/* From the nerd-fonts v3.5.1 NerdFontsSymbolsOnly release, its TTF
-   compressed to woff2 (license beside it). */
+/* NerdFontsSymbolsOnly v3.5.1 (license alongside font file). */
 @font-face {
   font-family: "Symbols Nerd Font Mono";
   font-style: normal;
@@ -122,15 +89,7 @@
   src: url("./fonts/SymbolsNerdFontMono-Regular.woff2") format("woff2");
 }
 
-/* Outside the inline block below on purpose: inlined values leave no
-   variable to remap. The type steps under Tailwind's text-xs are named
-   tokens so they sit on the scale the phone layout remaps (phone.css):
-   a `text-[11px]` literal would stay 11px on a phone. Like such a
-   literal, they carry no line-height. The sans stack is doubutsu's to
-   swap for Zen Maru, so `font-sans` and the body read the variable
-   rather than a Geist stack baked in. The terminal's stack falls back
-   to the Nerd Font symbols, for the icons a prompt like Starship
-   draws. */
+/* Kept outside @theme inline so phone.css and doubutsu.css can remap these variables. */
 @theme {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
@@ -174,11 +133,6 @@
   :where([data-theme-scope], [data-theme-scope] *) {
     @apply border-border outline-ring/50;
   }
-  /* A window's root is a container, so a view's `@min-*` widths and
-     `cqh` heights read the window, whatever box draws it, rather than
-     the viewport. Its height is the box's, never its content's. The
-     web app's is named for the phone layout's query (phone.css). Its
-     background is the one the page's canvas wears (AppShell). */
   [data-shell] {
     background-color: var(--background);
     container-type: size;
@@ -186,9 +140,6 @@
   [data-shell="web"] {
     container-name: web;
   }
-  /* The width the caption buttons take, from the title-bar overlay
-     Electron reports, or the 138px Windows draws them at in a picture
-     of the window, which has no overlay. */
   [data-sidebar-side="right"] {
     --caption-room: calc(
       100vw - env(titlebar-area-x, 0px) -
@@ -203,22 +154,12 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
-  /* Code reads as typed: the mono face's ligatures (`=>` as an arrow)
-     stay off, as in the terminal, which draws none. */
   .font-mono,
   :where([data-theme-scope]) :is(code, kbd, pre, samp) {
     font-variant-ligatures: none;
   }
 
-  /* Native scrollbars stay the platform's: macOS's overlay bars show
-     while scrolling and take no width, which a ::-webkit-scrollbar
-     pill can't match. Only their track goes, which the overlay bar
-     paints light under the pointer whatever the theme. A pointer
-     device only: touch keeps its bars untouched. scrollbar-color
-     inherits, into shadow DOM too, and Chromium drops every
-     ::-webkit-scrollbar rule on an element that has it. That is how
-     the diff viewer's code blocks get the native bar in place of
-     their library's own, so nothing may set it back to auto. */
+  /* Inherits into shadow DOM and disables ::-webkit-scrollbar rules (including @pierre/diffs). Do not reset to auto. */
   @media (pointer: fine) {
     [data-theme-scope] {
       scrollbar-color: color-mix(in oklab, var(--foreground) 40%, transparent)
@@ -226,25 +167,17 @@
     }
   }
 
-  /* The script console's terminal draws its own scrollbar, so its
-     viewport's native one would only add a second bar. */
   .xterm .xterm-viewport {
     scrollbar-width: none;
   }
-  /* xterm's own bar is a square block as wide as its track. It takes
-     the native overlay bar's shape instead: a thin pill, its color the
-     terminal theme's (terminalTheme.ts). The clip is important because
-     xterm injects its colors as unlayered `background` shorthands,
-     which would reset it. */
+  /* !important keeps xterm's unlayered background shorthand from resetting background-clip. */
   .xterm .xterm-scrollable-element > .scrollbar > .slider {
     border: 4px solid transparent;
     border-radius: 9999px;
     background-clip: padding-box !important;
   }
 
-  /* Disabled controls show the not-allowed cursor. Only reaches elements
-     that keep pointer events, so components must not pair disabled state
-     with pointer-events-none (see button.tsx / dropdown-menu.tsx). */
+  /* Requires disabled controls to keep pointer events (do not add pointer-events-none). */
   :disabled,
   [data-disabled],
   [aria-disabled="true"] {
@@ -252,15 +185,7 @@
   }
 }
 
-/*
- * Nobody is looking (boot.tsx keeps `.unfocused` on the theme root): freeze
- * the infinite utilities, which sit on long-lived state (a running
- * script's badge, the status dot) for as long as the operation does.
- * One-shot enter/exit animations are left alone so a toast that fires
- * into a blurred window doesn't stall mid-fade. Unlayered on purpose:
- * the utilities layer sets the `animation` shorthand, which resets
- * play-state, and a layered rule would lose to it.
- */
+/* Unlayered so it outranks Tailwind's animation shorthand. Leaves one-shot transitions alone. */
 .unfocused .animate-spin,
 .unfocused .animate-pulse,
 .unfocused .animate-bounce,
@@ -268,17 +193,6 @@
   animation-play-state: paused;
 }
 
-/*
- * ANSI 16-color palette for the terminals. xterm reads these (and the
- * --card / --foreground tokens it draws on) through
- * terminal/terminalTheme.ts whenever the theme root's classes or
- * palette change, so a theme can restyle the terminals by overriding
- * them. Black and white are the theme's own ink and paper, so text a
- * program draws on a colored background (a prompt's segments) reads in
- * every palette, and bright black, the dim text of autosuggestions and
- * hints, is the muted foreground. The hues are set per appearance, dark
- * enough to read on a light card and light enough on a dark one.
- */
 [data-theme-scope] {
   --ansi-black: var(--foreground);
   --ansi-red: oklch(0.55 0.2 25);
@@ -316,17 +230,6 @@
   --ansi-bright-white: var(--foreground);
 }
 
-/*
- * The tile a project without a logo wears
- * (views/shared/ProjectIconView.tsx): an initial in --project-tile-ink
- * on a cheerful shape (a rounded square, or doubutsu's leaf), which
- * paints in currentColor. The component sets only --project-hue, drawn
- * from the name. The fill's lightness and chroma are tokens here, so a
- * theme can move them. The color is set on every shape, outside any
- * layer, on purpose: menus recolor every descendant on focus
- * (dropdown-menu's `focus:**:text-accent-foreground`), and that utility
- * would otherwise repaint the tile.
- */
 [data-theme-scope] {
   --project-tile-fill: 0.72 0.13;
   --project-tile-ink: var(--color-white);
@@ -334,12 +237,7 @@
 .dark {
   --project-tile-fill: 0.66 0.12;
 }
-/*
- * The find's highlights (a diff's or a file's find bar), painted
- * through the CSS Custom Highlight API: every match, and the one the
- * bar is on. The code's shadow roots repeat these two rules
- * (codeTheme.ts).
- */
+/* Shadow roots in codeTheme.ts mirror these highlight rules. */
 [data-theme-scope] {
   --find-match: color-mix(in oklab, var(--color-amber-300) 45%, transparent);
   --find-current: color-mix(in oklab, var(--color-amber-500) 75%, transparent);
@@ -355,6 +253,7 @@
   background-color: var(--find-current);
 }
 
+/* Unlayered so menu focus utilities (focus:**:text-accent-foreground) do not recolor the tile. */
 [data-slot="project-tile"] {
   &,
   & * {
@@ -365,15 +264,6 @@
   }
 }
 
-/*
- * The villager moments' motion (views/villagers). A rare one's
- * dialogue box bobs its arrow once the line is out. A legendary one's
- * letter arrives as a scene, once the toast has slid in: the flap opens
- * (.4s), the stamp drops (.6s), the letter rises (.7s), the postmark
- * presses and the sparkles pop (1.05s), then the words write and the
- * name signs itself, over stationery drifting a tile at a time. Every
- * part rests in its final state, so reduced motion just skips to it.
- */
 @keyframes villager-bob {
   0%,
   100% {
@@ -387,8 +277,6 @@
   animation: villager-bob 0.9s ease-in-out infinite;
 }
 
-/* Moving out: the box slides up around the villager, and the tape
-   presses onto the farewell letter's photo once it has landed. */
 @keyframes villager-pack {
   from {
     transform: translateY(10px);
@@ -402,9 +290,6 @@
   animation: villager-wipe 0.3s ease-out 1.05s both;
 }
 
-/* Village news a later move joins
-   (app/renderer/lib/villagers/moves.ts): the newcomer's face pops in at
-   the front of the group, and the title ticks over to name them. */
 @keyframes villager-join {
   from {
     opacity: 0;
@@ -502,7 +387,6 @@
   animation: villager-sparkle 0.8s ease-out both;
 }
 
-/* Written on from the left: a signature, a strip of tape. */
 @keyframes villager-wipe {
   from {
     clip-path: inset(0 100% 0 0);
@@ -533,16 +417,11 @@
 .villager-paper-drift {
   animation: villager-paper-drift 20s linear infinite;
 }
-/* Nobody is looking, or the machine is on battery: hold what loops. */
 :is(.unfocused, .battery-pause)
   :is(.villager-paper-drift, .villager-bob, .villager-balloon) {
   animation-play-state: paused;
 }
 
-/* A villager's birthday (villagers/BirthdayPartyView.tsx): the bunting
-   drops in once, the confetti arcs up and away once (each bit reads its
-   arc off --confetti-*), and a legend's balloons drift up past the
-   header, swaying. */
 @keyframes villager-bunting {
   from {
     transform: translateY(-100%) rotate(-12deg);
@@ -599,10 +478,6 @@
     villager-balloon-sway 2.4s ease-in-out infinite;
 }
 
-/* The Visitors album (views/visitors): each sticker pops into its
-   slot with a little overshoot, the progress fills from empty, the best
-   friend's stamp drops onto the guest book and the totals press on
-   after it, like the letter's postmark. */
 @keyframes visitor-pop {
   from {
     opacity: 0;
@@ -679,8 +554,6 @@
   }
 }
 
-/* What the guide points at shows, even a control that waits for its
-   row's hover (main/core/guide/Guide.ts marks it). */
 [data-guide-target] {
   opacity: 1 !important;
 }

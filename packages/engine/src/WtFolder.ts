@@ -1,14 +1,4 @@
-// The one-time move of v2's worktrees into `wt/` that the store's
-// `wtFolder` migration owes (migrations/wtFolder.ts). The first start
-// looks through the v2 roots of every listed project, terrier's
-// included, and records each worktree there under the project whose git
-// lists it. Each is then moved as `worktrees move` moves one, whose own
-// record keeps two processes starting together from both taking it and
-// lets a start finish one a crash cut short (worktrees/moving.ts). One
-// that can't be moved keeps its folder and records why, for the doctor
-// to report and retry. The first start's moves are reported to the
-// migration as they go (Migration.ts), and a start that resumes them
-// counts the ones made before.
+// One-time migration of v2 worktrees into wt/.
 import { WORKTREES_DIR } from "@shigomori/contracts/git/worktreeLayout";
 import { listed, plural } from "@shigomori/contracts/words";
 import type { WorktreeMoveStep } from "@shigomori/contracts/schemas/migration";
@@ -34,7 +24,6 @@ import * as Registry from "./Registry.ts";
 import { working, type Working } from "./processes.ts";
 import * as Worktrees from "./Worktrees.ts";
 
-// A worktree still in its v2 folder, and why when a move failed.
 export type Unmoved = {
   readonly fromPath: string;
   readonly toPath: string;
@@ -45,15 +34,9 @@ export type Unmoved = {
 export class WtFolder extends Context.Service<
   WtFolder,
   {
-    // Every recorded move not made yet.
     readonly drain: Effect.Effect<void>;
     readonly unmoved: Effect.Effect<ReadonlyArray<Unmoved>>;
-    // The migration's stuck moves tried again, reported as the first
-    // start's were: one moved comes off the stuck list, one that still
-    // can't move goes back on it with why.
     readonly retryStuck: Effect.Effect<void>;
-    // Tries the moves of one project again. Answers the ones still
-    // unmade.
     readonly retry: (
       projectId: string,
     ) => Effect.Effect<ReadonlyArray<Unmoved>>;
@@ -74,14 +57,11 @@ const unmovedOf = (row: Row): Unmoved => ({
   error: row.error,
 });
 
-// What a failure says, git's own words for a git that failed.
 const why = (error: { readonly message: string }) =>
   error instanceof Git.GitCommandError
     ? Git.stderrOf(error).trim() || error.message
     : error.message;
 
-// What to close before a worktree can move: each program running in
-// it, with its pids. None when nothing runs there.
 const closeFirst = (inside: ReadonlyArray<Working>) => {
   if (inside.length === 0) return undefined;
   const pids = new Map<string, number[]>();
@@ -94,7 +74,6 @@ const closeFirst = (inside: ReadonlyArray<Working>) => {
   return `close ${listed(named)}, which ${plural(inside.length, "runs", "run")} in it`;
 };
 
-// git's first line, without its "fatal:" and trailing punctuation.
 const oneLine = (error: string) =>
   (
     error
@@ -116,18 +95,10 @@ const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const migration = yield* Migration.Migration;
 
-  // Why a move couldn't be made, on its row. A store that refuses even
-  // that (busy, or read-only) leaves the row as it was, tried again by
-  // the next start.
   const failed = (fromPath: string, error: string) =>
     sql`UPDATE wt_moves SET error = ${error}
       WHERE from_path = ${fromPath} AND moved = 0`.pipe(Effect.ignore);
 
-  // One recorded move, made or failed. A worktree something runs in (a
-  // shell, a dev server, an agent) stays, since the move would take its
-  // folder from under it. The move's own record keeps a second process
-  // starting together from taking it too (worktrees/moving.ts), so no
-  // write lock is held across git's move.
   const moveOne = (
     project: Registry.RegisteredProject,
     fromPath: string,
@@ -145,17 +116,13 @@ const make = Effect.gen(function* () {
       if (Result.isFailure(known)) {
         return yield* failed(fromPath, why(known.failure));
       }
-      // git spells a path with its symlinks resolved.
       const at = (p: string) =>
         Effect.map(fs.realPath(p).pipe(Effect.orElseSucceed(() => p)), (real) =>
           known.success.find((id) => id.path === p || id.path === real),
         );
       const from = yield* at(row.from_path);
       if (from === undefined) {
-        // Listed at its wt/ path with no `moving` record to say it is this
-        // one: it stays stuck, never carried by path alone. Listed nowhere,
-        // it is a stray folder, which stays where it is, unless another
-        // process has made the move meanwhile.
+        // Already in wt/ without a moving record stays stuck instead of carrying state by path alone.
         if ((yield* at(row.to_path)) !== undefined) {
           return yield* failed(
             fromPath,
@@ -166,7 +133,7 @@ const make = Effect.gen(function* () {
           WHERE from_path = ${fromPath} AND moved = 0
           AND NOT EXISTS (SELECT 1 FROM moving WHERE from_path = ${fromPath})`;
       }
-      // Not knowing what runs in it is no leave to move it.
+      // Refuse to move if we cannot check running processes.
       const busy = Result.isFailure(running)
         ? running.failure.message
         : closeFirst(
@@ -175,13 +142,12 @@ const make = Effect.gen(function* () {
             ),
           );
       if (busy !== undefined) return yield* failed(fromPath, busy);
-      // A move records itself as made (worktrees/moving.ts, carry).
+      // Worktrees.move marks the wt_moves row moved inside its carry transaction.
       const outcome = yield* Effect.result(
         worktrees.move({ project, worktree: from }, row.to_path),
       );
       if (
         Result.isFailure(outcome) &&
-        // Another process is making this very move.
         !(
           outcome.failure instanceof Worktrees.WorktreeRefused &&
           outcome.failure.reason === "move-in-progress"
@@ -197,8 +163,7 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  // Only an empty folder. Finder's .DS_Store, which a v2 root it was
-  // opened in holds when nothing else is left there, counts as nothing.
+  // Treat a directory containing only .DS_Store as empty.
   const removeEmpty = (dir: string) =>
     Effect.gen(function* () {
       const entries = yield* fs
@@ -210,8 +175,6 @@ const make = Effect.gen(function* () {
       return yield* removeEmptyFolder(spawner, dir);
     });
 
-  // The emptied v2 roots of `rows`' moves, and the `worktrees` folder
-  // above one.
   const sweepRoots = (rows: ReadonlyArray<{ readonly from_path: string }>) =>
     Effect.gen(function* () {
       const roots = new Set(rows.map((row) => path.dirname(row.from_path)));
@@ -225,15 +188,12 @@ const make = Effect.gen(function* () {
       }
     });
 
-  // The project's moves, the failed ones too with `again`. `report`
-  // hears each move before and after it is tried.
   const moveProject = (
     projectId: string,
     again: boolean,
     report?: (fromPath: string, tried: boolean) => Effect.Effect<void>,
   ) =>
     Effect.gen(function* () {
-      // Its moves a crash cut short, before any is tried again.
       yield* worktrees.resumeMoves;
       const project = (yield* registry.listed).find(
         ({ id }) => id === projectId,
@@ -268,9 +228,6 @@ const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  // Each v2 root of a project, beside the `wt/` one its worktrees go to:
-  // the managed root under the data dir, the in-project folder, and the
-  // drive's when the project is on one.
   const rootsOf = (projectPath: string) => {
     const name = path.basename(projectPath);
     const volume = externalVolumeRoot(projectPath);
@@ -294,11 +251,7 @@ const make = Effect.gen(function* () {
     ] as const;
   };
 
-  // The moves of the folders under a project's v2 roots, and whether its
-  // git listed them. Two projects of one folder name share v2's managed
-  // root, so where its git lists its worktrees only those are its own.
-  // Where it can't (its folder away, say), each is recorded under it, so
-  // its move is tried and fails with why.
+  // Two projects with the same basename share a v2 managed root, so filter by git's list when readable.
   const v2MovesOf = Effect.fnUntraced(function* (
     project: Registry.ListedProject,
   ) {
@@ -308,8 +261,7 @@ const make = Effect.gen(function* () {
         .readDirectory(from)
         .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
       for (const child of children) {
-        // As git spells it (symlinks resolved), which the id it has now
-        // is a hash of.
+        // Match git's resolved path spelling used to hash worktree ids.
         const at = path.join(from, child);
         moves.push({
           from_path: yield* fs
@@ -330,11 +282,7 @@ const make = Effect.gen(function* () {
     };
   });
 
-  // The moves under every project's v2 roots, recorded at a start that
-  // owes the scan. One an earlier scan left unmoved under a namesake is
-  // handed to the project whose git lists it.
-  // Read before the write transaction, which takes the lock: almost
-  // every start has nothing owed.
+  // Check outside a write transaction because most startups have no scan pending.
   const scanOwed = sql`SELECT id FROM wt_move_scan LIMIT 1`.pipe(
     Effect.map((rows) => rows.length > 0),
   );
@@ -362,8 +310,6 @@ const make = Effect.gen(function* () {
     owed ? scanNow : Effect.void,
   );
 
-  // A row's outcome as the step counts it: moved, stuck with git's
-  // first line, or gone (a stray folder git doesn't list).
   const outcomeOf = (fromPath: string) =>
     sql<{ moved: number; error: string | null }>`
       SELECT moved, error FROM wt_moves WHERE from_path = ${fromPath}`.pipe(
@@ -375,8 +321,6 @@ const make = Effect.gen(function* () {
     reason: oneLine(error),
   });
 
-  // The migration's moves: the rows the scan recorded under a v2 root,
-  // made or not, as git spells the root.
   const migrationRows = Effect.gen(function* () {
     const roots = new Set<string>();
     for (const project of yield* registry.listed) {
@@ -420,15 +364,11 @@ const make = Effect.gen(function* () {
       );
     });
 
-  // A step the store's own failure stopped (busy, read-only): stuck with
-  // why, for its Retry, rather than a start that can't go on.
   const stopped = (cause: Cause.Cause<unknown>) =>
     Effect.gen(function* () {
       if (Cause.hasInterruptsOnly(cause)) return yield* Effect.interrupt;
       yield* Effect.logWarning("The move into wt/ stopped", cause);
       const reason = { name: "", reason: errorMessageOf(Cause.squash(cause)) };
-      // A start that owes no migration goes on, and the next one tries
-      // again.
       yield* migration.update((current) =>
         current.import === null && current.worktrees === null
           ? { ...current, planned: true }
@@ -446,16 +386,12 @@ const make = Effect.gen(function* () {
     });
 
   const drain = Effect.gen(function* () {
-    // A move of any worktree a crash cut short, before the migration's
-    // own: one of them may be the one cut short.
     yield* worktrees.resumeMoves;
     yield* scan;
     const rows = yield* migrationRows;
     const pending = rows.filter((row) => row.moved === 0 && row.error === null);
     const begun = yield* migration.current;
     if (pending.length > 0 || begun.worktrees !== null) {
-      // Owed by the import this start made, or resumed from a start
-      // that stopped partway.
       yield* migration.update((current) => ({
         planned: true,
         import: current.import ?? { state: "done" },
@@ -478,7 +414,6 @@ const make = Effect.gen(function* () {
     for (const { project_id } of owed) {
       yield* moveProject(project_id, false, report);
     }
-    // Those a start that stopped after its moves left.
     yield* sweepRoots(rows);
     yield* moving((step) => ({
       ...step,
@@ -487,8 +422,6 @@ const make = Effect.gen(function* () {
     }));
   }).pipe(Effect.catchCause(stopped), Effect.withSpan("WtFolder.drain"));
 
-  // The move's step as the store has it now: what another path (the
-  // doctor's fix) moved since is counted, and its stuck rows listed.
   const stepNow = (state: WorktreeMoveStep["state"]) =>
     Effect.gen(function* () {
       const rows = yield* migrationRows;
@@ -506,17 +439,14 @@ const make = Effect.gen(function* () {
       }));
     });
 
-  // One retry at a time: every window on the page has its own Retry.
+  // Serialize retries across multiple open windows.
   const retrying = yield* Semaphore.make(1);
   const retryStuck = retrying
     .withPermit(
       Effect.gen(function* () {
-        // A scan the store's failure stopped is made now, and the moves
-        // it left untried are tried with the stuck ones.
         yield* scan;
         const stuck = (yield* migrationRows).filter((row) => row.moved === 0);
-        // Nothing to move reads the store and ends, without a running
-        // step that would call every window back to the page.
+        // Skip transitioning to "running" when empty so open windows do not jump back to the migration page.
         if (stuck.length > 0) yield* stepNow("running");
         for (const projectId of new Set(stuck.map((row) => row.project_id))) {
           yield* moveProject(projectId, true, report);
@@ -525,7 +455,6 @@ const make = Effect.gen(function* () {
         Effect.catchCause((cause) =>
           Effect.logWarning("The retry of the move into wt/ failed", cause),
         ),
-        // A retry that failed still ends its step, read from the store.
         Effect.ensuring(stepNow("done").pipe(Effect.catchCause(stopped))),
       ),
     )
@@ -546,7 +475,6 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(WtFolder, make);
 
-// The moves made before anything else runs, for the engine's processes.
 export const drained = Layer.effectDiscard(
   Effect.flatMap(Effect.service(WtFolder), (folder) => folder.drain),
 );

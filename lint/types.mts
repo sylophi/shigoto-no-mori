@@ -1,5 +1,4 @@
-// oxlint's plugin types. oxlint exports only RuleTester, so the rule
-// type is read off its `run`, and the rest off the rule.
+// oxlint only exports RuleTester, so derive Rule and Node types from it.
 import type { RuleTester } from "oxlint/plugins-dev";
 
 export type Rule = Extract<

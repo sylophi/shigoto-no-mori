@@ -1,8 +1,3 @@
-// The Electron half of the Safe Storage reset (main/core/keychain/reset.ts
-// explains why it exists): names the item from app.name, keeps the
-// marker in userData, and deletes through `security`. Called from
-// main/index.ts for signed packaged builds on macOS, before anything
-// can reach safeStorage.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
@@ -25,7 +20,6 @@ export function resetSafeStorageItemOnce(): void {
     outcome = resetSafeStorageOnce({
       hasMarker: () => existsSync(marker),
       writeMarker: () => {
-        // First launch: userData may not exist yet.
         mkdirSync(userData, { recursive: true });
         writeFileSync(marker, "");
       },

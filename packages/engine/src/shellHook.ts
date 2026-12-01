@@ -1,22 +1,3 @@
-// Shell integration, so `cd` moves the calling shell instead of nesting
-// a subshell (a child process can never chdir its parent).
-//
-// `shell init <shell>` prints a wrapper function that shadows the
-// command. The wrapper makes a temp directive file, exports its path as
-// SHIGOMORI_CD_FILE, runs the real binary, then cd's to the path the
-// binary left in the file. The file carries a raw path and is never
-// parsed as shell, so nothing sm prints can inject into the caller.
-//
-// `shell install` adds one guarded eval line to the shell's config: a
-// marker-fenced block in the rc file for zsh and bash and in the
-// profile for PowerShell, a conf.d drop-in for fish. Only the block
-// changes: the rest of the file keeps its bytes, its encoding and its
-// line endings. The guard keeps the line inert when the binary is gone, and
-// the wrapper itself always comes fresh from `shell init`, so an upgrade
-// needs no reinstall. `shell uninstall` removes exactly what install
-// wrote, and a block whose content isn't recognizably ours is left
-// alone. The markers and the drop-in are named for the flavor's alias,
-// so the prod and dev builds install side by side.
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -30,7 +11,7 @@ import { byFamily, byPlatform } from "./platform.ts";
 import type { Paths } from "./Paths.ts";
 import { isNotFound } from "./platformErrors.ts";
 
-// powershell is PowerShell 7 and Windows PowerShell 5.1 alike.
+// Covers both PowerShell 7 and Windows PowerShell 5.1.
 export type ShellKind = "zsh" | "bash" | "fish" | "powershell";
 
 const UNIX_SHELLS: ReadonlyArray<ShellKind> = ["zsh", "bash", "fish"];
@@ -43,19 +24,12 @@ export const SHELL_KINDS: ReadonlyArray<ShellKind> = byFamily({
 export const isShellKind = (text: string): text is ShellKind =>
   SHELL_KINDS.some((kind) => kind === text);
 
-// What the hook and the wrapper are named for: the flavor's command and
-// alias.
 export type HookNames = { readonly binary: string; readonly alias: string };
 
-// Set by the wrapper for every invocation. A child sm starts (a script,
-// a subshell) never inherits it, or a nested `sm cd` would move the
-// user's shell somewhere they never asked for.
+// Never inherited by child processes so nested sm commands cannot chdir the user's shell.
 export const CD_FILE_ENV = "SHIGOMORI_CD_FILE";
 
-// What `cd` writes to the directive file: a raw path.
 export const cdDirective = (target: string) => `${target}\n`;
-
-// --- the wrapper (`shell init`) ---
 
 const wrapperHeader = (names: HookNames, kindNote: string) =>
   `# Shigoto no Mori shell integration (${names.binary} shell init${kindNote}). The wrapper
@@ -65,7 +39,7 @@ const wrapperHeader = (names: HookNames, kindNote: string) =>
 # shell code.
 `;
 
-// The helper's name is the alias's, so prod and dev wrappers coexist.
+// Keyed by alias so prod and dev wrappers coexist.
 const wrapHelper = ({ alias }: HookNames) =>
   `__${alias.replaceAll("-", "_")}_wrap`;
 
@@ -118,11 +92,8 @@ ${[names.binary, names.alias]
   .join("")}`;
 };
 
-// PowerShell has no environment per command, so the variable is removed
-// once the binary ends, or every later child of the shell would see it.
-// Piped input goes on to the binary only when there is some, since an
-// empty pipe would take its terminal away. Written for Windows
-// PowerShell 5.1 too.
+// PowerShell has no per-command env, so clear the var in finally.
+// Forward $input only when piped so an empty pipe does not steal the TTY. Targets 5.1 too.
 const powerShellWrapper = (names: HookNames) => {
   const helper = wrapHelper(names);
   return `${wrapperHeader(names, " powershell")}function ${helper} {
@@ -155,17 +126,13 @@ export const wrapperSnippet = (names: HookNames, kind: ShellKind) => {
   return posixWrapper(names);
 };
 
-// --- the hook in the shell's config ---
-
 const hookBeginMarker = ({ alias }: HookNames) =>
   `# >>> ${alias} shell integration >>>`;
 
 const hookEndMarker = ({ alias }: HookNames) =>
   `# <<< ${alias} shell integration <<<`;
 
-// The fenced block's lines in an rc file or a profile. The guard keeps
-// shell startup silent when the binary is gone (the app trashed, the
-// link removed).
+// Guard keeps shell startup silent if the binary is removed.
 const hookLines = (names: HookNames, kind: ShellKind) => [
   hookBeginMarker(names),
   kind === "powershell"
@@ -174,7 +141,6 @@ const hookLines = (names: HookNames, kind: ShellKind) => [
   hookEndMarker(names),
 ];
 
-// fish's conf.d drop-in, the whole hook.
 export const fishHookContent = (names: HookNames) =>
   `${hookBeginMarker(names)}
 # Managed by \`${names.binary} shell install\`. Edits here are overwritten.
@@ -184,8 +150,6 @@ end
 ${hookEndMarker(names)}
 `;
 
-// A line install would delete: blank, a comment, or one that runs our
-// own `shell init` (any guard-line vintage).
 const hookLineOurs = (names: HookNames, line: string) => {
   const trimmed = line.trim();
   return (
@@ -195,9 +159,7 @@ const hookLineOurs = (names: HookNames, line: string) => {
   );
 };
 
-// The fenced block in an rc file's lines: where it is and whether its
-// content is ours, `broken` for a begin marker with no end, where we
-// won't guess where the user's file resumes.
+// "broken" means a begin marker without an end marker, so we refuse to guess where user config resumes.
 type HookSpan =
   | { readonly kind: "none" }
   | { readonly kind: "broken" }
@@ -227,8 +189,6 @@ const findHookSpan = (
   return { kind: "broken" };
 };
 
-// Where the hook lives and what it's named for. `profile` is
-// PowerShell's, "" where there is none.
 export type HookPlace = {
   readonly names: HookNames;
   readonly home: string;
@@ -242,10 +202,6 @@ export const hookNames = (paths: Paths["Service"]): HookNames => ({
   alias: flavorNames(paths.flavor).alias,
 });
 
-// Where the hooks live for a terminal's shell, by its ZDOTDIR, its
-// XDG_CONFIG_HOME ("" for this process's) and its program (Shells'
-// interactive), and the execution policy that program gave if it is
-// PowerShell.
 export const hookPlace = (
   paths: Paths["Service"],
   shell: {
@@ -268,17 +224,12 @@ export const hookPlace = (
     }),
   );
 
-// What reloads a running shell's config, the hook with it.
 export const reloadCommand = (kind: ShellKind) =>
   kind === "powershell" ? ". $PROFILE.CurrentUserAllHosts" : `exec ${kind}`;
 
 const noPowerShell = { profile: "", policy: "" };
 
-// What the PowerShell a terminal runs on Windows says of itself: the
-// profile every host of it loads, asked rather than built since
-// Documents can be redirected (OneDrive), and the execution policy that
-// decides whether a profile loads at all. Both "" elsewhere, or when it
-// doesn't answer.
+// Ask PowerShell directly because Documents may be redirected (e.g. OneDrive).
 const askPowerShell = (program: string) =>
   byFamily({
     posix: Effect.succeed(noPowerShell),
@@ -301,11 +252,7 @@ const askPowerShell = (program: string) =>
     ),
   });
 
-// A config file's text, and how it is stored so a write keeps it so:
-// Windows PowerShell's profiles are often UTF-16. Any other file (UTF-8
-// with or without a BOM, the system's code page) is taken a byte to a
-// character, since the hook's lines are ASCII and nothing else in the
-// file needs decoding.
+// Preserve UTF-16LE (common for PowerShell profiles) and keep all other files as raw bytes to preserve unknown encodings.
 type Encoding = "utf-16le" | "bytes";
 
 export type ConfigText = {
@@ -326,7 +273,6 @@ export const encodeConfig = ({ text, encoding }: ConfigText): Uint8Array =>
     ? new Uint8Array([0xff, 0xfe, ...Buffer.from(text, "utf16le")])
     : new Uint8Array(Buffer.from(text, "latin1"));
 
-// The file each shell reads, where install writes the hook.
 const hookPath = (place: HookPlace, kind: ShellKind) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -338,9 +284,8 @@ const hookPath = (place: HookPlace, kind: ShellKind) =>
       );
     }
     if (kind === "bash") {
-      // macOS terminals and Git Bash start bash as a login shell, which
-      // never reads .bashrc, so the first login file that exists, never
-      // creating one that would shadow another.
+      // macOS terminals and Git Bash run bash as a login shell, which skips .bashrc.
+      // Reuse the first existing login file so we do not shadow another.
       const loginFile = (none: string) =>
         Effect.gen(function* () {
           for (const name of [".bash_profile", ".bash_login", ".profile"]) {
@@ -355,11 +300,8 @@ const hookPath = (place: HookPlace, kind: ShellKind) =>
         });
       return yield* byPlatform({
         darwin: loginFile(".bash_profile"),
-        // Linux reads .bashrc in every interactive shell, and its login
-        // files source it.
         linux: Effect.succeed(path.join(place.home, ".bashrc")),
-        // With no login file, Git Bash makes a .bash_profile that loads
-        // .bashrc.
+        // Without a login file, Git Bash creates .bash_profile to source .bashrc.
         win32: loginFile(".bashrc"),
       });
     }
@@ -372,28 +314,19 @@ const hookPath = (place: HookPlace, kind: ShellKind) =>
     );
   });
 
-// A shell's hook and the file it lives in. Install and uninstall leave
-// a modified or unreadable one alone.
-export type Hook = { readonly shell: ShellKind; readonly path: string } &
-  // No hook, in `file` or in no file at all.
-  (
-    | { readonly state: "missing"; readonly file: ConfigText | undefined }
-    // Markers around content we didn't write, or a fish drop-in that
-    // isn't ours.
-    | { readonly state: "modified" }
-    // A file that couldn't be read, or none when PowerShell didn't say
-    // where its profile is (no `error` then).
-    | {
-        readonly state: "unreadable";
-        readonly error: PlatformError.PlatformError | undefined;
-      }
-    // Ours, and `current` when it is what this build writes.
-    | {
-        readonly state: "installed";
-        readonly file: ConfigText;
-        readonly current: boolean;
-      }
-  );
+export type Hook = { readonly shell: ShellKind; readonly path: string } & (
+  | { readonly state: "missing"; readonly file: ConfigText | undefined }
+  | { readonly state: "modified" }
+  | {
+      readonly state: "unreadable";
+      readonly error: PlatformError.PlatformError | undefined;
+    }
+  | {
+      readonly state: "installed";
+      readonly file: ConfigText;
+      readonly current: boolean;
+    }
+);
 
 export const inspectHook = (place: HookPlace, kind: ShellKind) =>
   Effect.gen(function* () {
@@ -411,8 +344,7 @@ export const inspectHook = (place: HookPlace, kind: ShellKind) =>
     const file = decodeConfig(read.success);
     const { text } = file;
     if (kind === "fish") {
-      // The drop-in is wholly ours (a namespaced name, an "edits are
-      // overwritten" header), so our marker makes it ours, any vintage.
+      // The drop-in file is wholly ours, so the begin marker alone marks it installed.
       return text.includes(hookBeginMarker(place.names))
         ? ({
             ...at,
@@ -442,10 +374,7 @@ export const inspectHook = (place: HookPlace, kind: ShellKind) =>
     } satisfies Hook;
   });
 
-// The rc file with the hook in it: appended after a blank line, or the
-// block refreshed in place, since the guard line may have a new shape. A
-// PowerShell profile gets it in the file's own line endings. A POSIX
-// shell reads a `\r` as part of the line, so its rc file always gets LF.
+// POSIX shells treat \r as part of commands, so only PowerShell preserves CRLF.
 export const withHook = (
   names: HookNames,
   kind: ShellKind,
@@ -467,8 +396,6 @@ export const withHook = (
   ].join("\n");
 };
 
-// The rc file without the hook, and the blank line install put before
-// it.
 export const withoutHook = (names: HookNames, text: string) => {
   const lines = text.split("\n");
   const span = findHookSpan(names, lines);

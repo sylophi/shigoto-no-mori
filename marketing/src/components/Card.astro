@@ -1,13 +1,10 @@
 ---
-// A card with an icon chip, a title and a body (the default slot).
 import Icon from "./Icon.astro";
 
 interface Props {
   icon: string;
   title: string;
-  // The chip's colour. Without one it takes the card's own (a tile's tint).
   chip?: "mint" | "amber" | "sky" | "pink";
-  // Icon beside the text rather than above it.
   row?: boolean;
   class?: string;
 }

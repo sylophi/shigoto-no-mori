@@ -12,12 +12,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// A clone of src at dst as clonefile(2) makes one on macOS: a folder's
-// whole tree, each regular file's blocks shared with the source
-// (FICLONE) until either side writes, a symlink kept a symlink, and
-// each entry's mode and times kept. Linux clones file by file, so a
-// folder's entries share a pool of goroutines. Anything but a folder,
-// a regular file or a symlink can't be cloned.
 func cloneTree(src, dst string) error {
 	var st unix.Stat_t
 	if err := unix.Lstat(src, &st); err != nil {
@@ -67,14 +61,11 @@ func cloneFile(src, dst string, st *unix.Stat_t) error {
 	return err
 }
 
-// An entry gets a goroutine of its own while a slot is free, and is
-// cloned on the caller's otherwise, so a deep tree never waits on
-// itself. The slots are the process's, whichever trees it clones.
+// Non-blocking send falls back to the caller goroutine so deep recursion cannot deadlock.
 var cloneSlots = make(chan struct{}, runtime.NumCPU()*2)
 
 func cloneDir(src, dst string, st *unix.Stat_t) error {
-	// Writable until its entries are in, then the source's mode and times,
-	// which adding them would have moved.
+	// Create writable first, then apply source mode and timestamps after populating.
 	if err := unix.Mkdir(dst, 0o700); err != nil {
 		return err
 	}
@@ -97,8 +88,6 @@ func cloneDir(src, dst string, st *unix.Stat_t) error {
 		defer mu.Unlock()
 		return first != nil
 	}
-	// A filesystem that can't clone fails the first file, so the rest
-	// of the tree isn't tried.
 	for _, entry := range entries {
 		if failed() {
 			break
@@ -124,19 +113,14 @@ func cloneDir(src, dst string, st *unix.Stat_t) error {
 	return keepTimes(dst, st)
 }
 
-// p's access and modification times as st has them, a symlink's own.
 func keepTimes(p string, st *unix.Stat_t) error {
 	return unix.UtimesNanoAt(unix.AT_FDCWD, p, []unix.Timespec{st.Atim, st.Mtim}, unix.AT_SYMLINK_NOFOLLOW)
 }
 
-// a and b trade places in one step, so no reader ever finds either path
-// missing. Both must exist, on one filesystem.
 func exchange(a, b string) error {
 	return unix.Renameat2(unix.AT_FDCWD, a, unix.AT_FDCWD, b, unix.RENAME_EXCHANGE)
 }
 
-// btrfs clones, and XFS when it was made with reflink (mkfs.xfs's
-// default since xfsprogs 5.1). ext4, tmpfs and network mounts can't.
 func cloneable(p string) (bool, error) {
 	var st unix.Statfs_t
 	if err := unix.Statfs(p, &st); err != nil {
@@ -151,9 +135,7 @@ func cloneable(p string) (bool, error) {
 	return false, nil
 }
 
-// XFS_IOC_FSGEOMETRY_V4 from <xfs/xfs_fs.h>, which x/sys doesn't
-// define: _IOR('X', 124, struct xfs_fsop_geom_v4), 112 bytes, whose
-// flags word at 92 says whether the filesystem shares blocks.
+// XFS_IOC_FSGEOMETRY_V4 from <xfs/xfs_fs.h> (112 bytes, flags at offset 92), missing from x/sys/unix.
 const (
 	xfsIocFsgeometryV4  = 0x8070587c
 	xfsGeomFlagsReflink = 1 << 20
@@ -173,26 +155,21 @@ func xfsReflink(p string) (bool, error) {
 	return binary.NativeEndian.Uint32(geom[92:96])&xfsGeomFlagsReflink != 0, nil
 }
 
-// Linux has no flags a checkout's files could be left with (chattr's
-// immutable and append-only only root may set), so none are reported.
+// Only root can set Linux chattr flags, so checkouts never carry them.
 func statFlags(*unix.Stat_t) uint32 { return 0 }
 
-// Nothing to clear, so this only answers whether p is there.
+// Verify path exists since Linux has no user-clearable flags.
 func clearFlags(p string) error {
 	var st unix.Stat_t
 	return unix.Lstat(p, &st)
 }
 
-// The attribute SELinux labels whatever this process writes with, so
-// reads leave it out and stripping leaves it.
+// Stamped by SELinux on files we write, so ignore it when listing or stripping.
 const stampedXattr = "security.selinux"
 
 const errNoXattr = unix.ENODATA
 
-// FS_IOC_FIEMAP from <linux/fs.h>, and the layout of <linux/fiemap.h>'s
-// structs, which x/sys doesn't define: a 32-byte header (start, length,
-// flags, mapped count, extent count) and 56-byte extents (logical,
-// physical, length, reserved, flags).
+// FS_IOC_FIEMAP and struct fiemap/fiemap_extent layout from <linux/fs.h> and <linux/fiemap.h>.
 const (
 	fsIocFiemap        = 0xc020660b
 	fiemapExtentLast   = 0x1
@@ -202,11 +179,6 @@ const (
 	fiemapExtents      = 64
 )
 
-// A file's private size: its extents' bytes that FIEMAP doesn't mark
-// shared with a clone. A write to a shared extent counts as shared until
-// it is written back. ok is false where the filesystem can't map extents
-// (tmpfs, network mounts), and the caller falls back to the allocated
-// size.
 func privateSize(path string) (int64, bool) {
 	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if err != nil {

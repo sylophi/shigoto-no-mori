@@ -1,11 +1,3 @@
-// The window's accessibility tree (the DevTools protocol's
-// Accessibility.getFullAXTree) as the outline `look` answers: one line
-// per thing a person sees or uses, indented under what holds it, each
-// control with the ref the other actions take.
-//
-//   - heading "Settings" [ref=41] level=1
-//     - button "Save" [ref=57] disabled
-
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -29,7 +21,6 @@ const decodeTree = Schema.decodeUnknownOption(
   Schema.Struct({ nodes: Schema.Array(AxNodeSchema) }),
 );
 
-// Roles that only hold others: their children stand in their place.
 const HOLDERS = new Set(["generic", "none", "presentation", "LineBreak"]);
 const TEXT = new Set(["StaticText", "InlineTextBox"]);
 const STATES = new Set([
@@ -42,8 +33,6 @@ const STATES = new Set([
   "level",
 ]);
 
-// Past this many lines the outline is cut: a page that long is better
-// read a part at a time, after a scroll or a click.
 const MAX_LINES = 1500;
 
 const text = (value: AxValue | undefined) =>
@@ -65,8 +54,7 @@ export function axOutline(answer: unknown): string {
   );
   const lines: string[] = [];
 
-  // `heldBy` is the name of the nearest shown node above: text that only
-  // repeats it (a button's label) is left out.
+  // heldBy is the nearest shown ancestor name, used to skip redundant child text.
   const walk = (node: AxNode, depth: number, heldBy: string) => {
     if (lines.length > MAX_LINES) return;
     const role = text(node.role);

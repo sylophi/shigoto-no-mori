@@ -1,22 +1,4 @@
-// What makes a data-folder move the one change under way: a database of
-// its own beside the pointer file, where every process of the flavor
-// finds it wherever the data dir is. A change that writes holds it
-// shared for its run (`guard`), at the engine's entry points. A move,
-// and the recovery of one, holds it alone. SQLite's locks are the
-// kernel's, so a hold goes with its process, however that ends, and
-// nothing reads a pid to tell.
-//
-// The entry points: every call that changes code (what a peer needs the
-// `changeCode` grant for), a landing's create, capture and apply as one
-// change wherever it is asked from, the host's own runs of what changes
-// a worktree on disk (a create's whole run, a removal, a move, a
-// relocate, a capture, an unpack, the doctor's repairs) and of a
-// project added or removed (which writes terrier's registry too), the
-// auto-pull's fast-forward, and each terminal command that changes a
-// worktree on disk (`changing`, and `changingWithFix` for the doctor's
-// `--fix`). A write that only touches the store holds nothing: from
-// before the journal's first write until after it is gone, the store
-// refuses every write but the move's (`dataDirMoveJournal.ts`).
+// Cross-process SQLite lock coordinating data-folder moves with worktree mutations.
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -36,7 +18,6 @@ import { DATA_DIR_LOCK } from "./footprint.ts";
 import * as Paths from "./Paths.ts";
 import type { OpenDatabase } from "./Store.ts";
 
-// A lock held elsewhere asked for again every 50 ms up to `within`.
 const askedFor = (within: Duration.Input) => ({
   while: (error: unknown) =>
     error instanceof SqlError.SqlError &&
@@ -45,9 +26,7 @@ const askedFor = (within: Duration.Input) => ({
   times: Math.ceil(Duration.toMillis(Duration.fromInputUnsafe(within)) / 50),
 });
 
-// What SQLite said under a failure: node's driver carries `errcode`
-// and `errstr`, Bun's `code` and its message. Broken is a file that
-// isn't a database, or one SQLite reads as corrupt.
+// Node's SQLite exposes errcode/errstr while Bun exposes code/message. 26/11 are NOTADB/CORRUPT.
 const nativeOf = (error: unknown) => {
   const cause =
     error instanceof SqlError.SqlError &&
@@ -74,7 +53,6 @@ const nativeOf = (error: unknown) => {
   };
 };
 
-// A change refused while a move, or the recovery of one, is under way.
 export class DataDirMoving extends Schema.TaggedError<DataDirMoving>()(
   "DataDirMoving",
   {},
@@ -84,8 +62,6 @@ export class DataDirMoving extends Schema.TaggedError<DataDirMoving>()(
   }
 }
 
-// A change refused in a process that found the data dir before a move
-// took it elsewhere.
 export class DataDirMoved extends Schema.TaggedError<DataDirMoved>()(
   "DataDirMoved",
   { to: Schema.String },
@@ -95,7 +71,6 @@ export class DataDirMoved extends Schema.TaggedError<DataDirMoved>()(
   }
 }
 
-// A move refused while a change it would wait for still runs.
 export class ChangesRunning extends Schema.TaggedError<ChangesRunning>()(
   "ChangesRunning",
   {},
@@ -105,7 +80,6 @@ export class ChangesRunning extends Schema.TaggedError<ChangesRunning>()(
   }
 }
 
-// A change or a move refused because the lock can't be held.
 export class DataDirLockUnavailable extends Schema.TaggedError<DataDirLockUnavailable>()(
   "DataDirLockUnavailable",
   { file: Schema.String, reason: Schema.String },
@@ -115,11 +89,8 @@ export class DataDirLockUnavailable extends Schema.TaggedError<DataDirLockUnavai
   }
 }
 
-// What refuses a change the hold.
 export type TakeRefused = DataDirMoving | DataDirMoved | DataDirLockUnavailable;
 
-// Whether the running change already holds the lock, so a change
-// nested in it joins even while a move of this process's waits.
 const Holding = Context.Reference<boolean>("sm/engine/DataDirLock/Holding", {
   defaultValue: () => false,
 });
@@ -127,15 +98,10 @@ const Holding = Context.Reference<boolean>("sm/engine/DataDirLock/Holding", {
 export class DataDirLock extends Context.Service<
   DataDirLock,
   {
-    // The hold `guard` takes, kept until the scope it is taken in closes.
     readonly held: Effect.Effect<void, TakeRefused, Scope.Scope>;
-    // `effect` run while no move can start, in a process whose data dir
-    // is still where it is found.
     readonly guard: <A, E, R>(
       effect: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E | TakeRefused, R>;
-    // `effect` run as the one change under way, once those under way
-    // have ended, waiting for them up to `within`.
     readonly alone: <A, E, R>(
       effect: Effect.Effect<A, E, R>,
       within: Duration.Input,
@@ -153,12 +119,7 @@ export const layer = (open: OpenDatabase) =>
       const reactivity = yield* Reactivity.Reactivity;
       const dir = path.dirname(paths.pointerFile);
       const file = path.join(dir, DATA_DIR_LOCK);
-      // A connection in exclusive locking mode keeps the lock its first
-      // read (shared) or write (its own) takes until it closes, with the
-      // scope it was opened in. A lock held elsewhere is asked for again
-      // every 50 ms up to `within`, not waited for in SQLite, whose wait
-      // under node:sqlite stops the whole process, so a change of this
-      // process's own could never end while its move waits.
+      // Poll in JS with busyTimeout 0 because node:sqlite's busy wait blocks the event loop, deadlocking in-process moves.
       const connect = Effect.gen(function* () {
         yield* fs.makeDirectory(dir, { recursive: true });
         const sql = yield* open(file, { disableWAL: true, busyTimeout: 0 });
@@ -166,8 +127,6 @@ export const layer = (open: OpenDatabase) =>
         return sql;
       }).pipe(Effect.provideService(Reactivity.Reactivity, reactivity));
 
-      // Shared: a read, which a move holding the lock refuses with
-      // nothing held.
       const holdShared = Effect.gen(function* () {
         const sql = yield* connect;
         yield* sql`SELECT count(*) FROM sqlite_schema`.pipe(
@@ -175,20 +134,15 @@ export const layer = (open: OpenDatabase) =>
         );
       });
 
-      // Alone: the write reserved first, an attempt refused it dropping
-      // its connection, so two takers never hold each other off with the
-      // reads their attempts took. The one reserved waits at its commit
-      // for the reads under way, and refuses new ones meanwhile.
+      // Drop failed BEGIN IMMEDIATE connections so two exclusive waiters do not deadlock holding shared locks.
       const holdAlone = (within: Duration.Input) =>
         Effect.gen(function* () {
           const outer = yield* Effect.scope;
-          // One wait for both steps.
           const until =
             (yield* Clock.currentTimeMillis) +
             Duration.toMillis(Duration.fromInputUnsafe(within));
           const reserve = Effect.gen(function* () {
-            // A child of the hold's scope, so an interrupt at any point
-            // still closes its connection with the hold.
+            // Fork from outer scope so interruption at any point closes the connection.
             const scope = yield* Scope.fork(outer);
             const exit = yield* Effect.exit(
               Scope.provide(
@@ -211,7 +165,6 @@ export const layer = (open: OpenDatabase) =>
           );
         });
 
-      // Whether this user can write the lock, or the folder it goes in.
       const lockWritable = Effect.gen(function* () {
         const there = (at: string) =>
           fs.exists(at).pipe(Effect.orElseSucceed(() => false));
@@ -231,10 +184,7 @@ export const layer = (open: OpenDatabase) =>
           ),
           Effect.catch((error) =>
             Effect.gen(function* () {
-              // A lock this user can't write, or one that isn't a lock
-              // database at all, makes every move refuse too, so the
-              // change runs. Any other failure is this process's alone,
-              // and a move elsewhere may hold the lock.
+              // If the lock is corrupt or unwritable, moves will also fail, so allow the change instead of blocking all work.
               const native = nativeOf(error);
               if (!native.broken && (yield* lockWritable)) {
                 return yield* new DataDirLockUnavailable({
@@ -262,21 +212,12 @@ export const layer = (open: OpenDatabase) =>
         }
       });
 
-      // The process's one shared hold: taken and checked by the first
-      // change, joined by the others in the order they came, let go by
-      // the last to end. No move can commit while it is held, so the
-      // check stays true. A move of this process's own, waiting for the
-      // changes under way, refuses new ones, which would otherwise keep
-      // joining, but not one nested in a change already holding it,
-      // which would leave that change half done. A take refused by a move
-      // refuses the changes that queued while it was asked for or after,
-      // rather than each ask again in turn.
+      // Process-wide shared lock refcounted across concurrent changes.
+      // Pending moves block new non-nested changes, and a failed take fails all waiters queued behind it.
       const joining = yield* Semaphore.make(1);
       let holders = 0;
       let opened: Scope.Closeable | undefined;
       let moving = 0;
-      // Takes are numbered as they start. The first a change queued for
-      // is the one under way as it came, else the next.
       let takes = 0;
       let taking = false;
       let refused = 0;

@@ -1,9 +1,3 @@
-// The shell's end of each window's link (shared/ipc/shell.ts): Effect
-// RPC over a MessagePort, serving the client modules this process owns
-// (ipc/handlers.ts) to the window the port was handed to. Every window
-// that loads asks the preload for a port, the preload asks main
-// (register.ts installShellPorts), which attaches it here, and a page
-// that goes takes its port with it.
 import { channelOf, isInvoke, isPush } from "@shigomori/contracts/contract";
 import { callFailureOf, RemoteCallError } from "@shigomori/contracts/errors";
 import * as Context from "effect/Context";
@@ -40,8 +34,6 @@ export type ShellRegistrar = Served<HandlerContext> & {
 export class ShellLink extends Context.Service<
   ShellLink,
   {
-    // Serves the shell's calls on `port`, to the window `webContents`
-    // shows, until the port closes.
     readonly attach: (
       port: MessagePortMain,
       webContents: WebContents,
@@ -57,20 +49,16 @@ type Connection = {
   readonly socket: Socket.WebSocketLike;
   readonly parser: RpcSerialization.Parser;
   readonly webContents: WebContents | null;
-  // Its id, kept: a window's calls still settle as it is destroyed.
+  // Saved so calls still settle while the window is being destroyed.
   readonly windowId: number | null;
   readonly pushes: PubSub.PubSub<Push>;
   readonly closed: AbortController;
 };
 
-// A port's far end, as Electron's main process holds it.
 type MainPort = Pick<MessagePortMain, "postMessage" | "close" | "on" | "start">;
 
 type Group = RpcGroup.RpcGroup<Rpc.AnyWithProps>;
 
-// Serves `group`'s calls from `registrar` on every port attached, until
-// it closes: the windows' shell ports (ShellLink below), and the port
-// the shell hands its host (main/hostProcess.ts).
 export const makePortServer = (registrar: ShellRegistrar, group: Group) =>
   Effect.gen(function* () {
     const runFork = yield* FiberSet.makeRuntime<never>();
@@ -103,9 +91,6 @@ export const makePortServer = (registrar: ShellRegistrar, group: Group) =>
           : Effect.succeed(connection);
       });
 
-    // A call: the registered handler, its failure crossing as the
-    // contract error it is, or as RemoteCallError with its message and
-    // code.
     const serve =
       (fn: Invoke<HandlerContext>) =>
       (payload: unknown, { client }: Options) =>
@@ -125,7 +110,6 @@ export const makePortServer = (registrar: ShellRegistrar, group: Group) =>
           }),
         );
 
-    // A push: every window's, and this window's own.
     const push =
       (channel: string) =>
       (_: undefined, { client }: Options) =>
@@ -148,7 +132,6 @@ export const makePortServer = (registrar: ShellRegistrar, group: Group) =>
         handlers[channel] = push(channel);
         continue;
       }
-      // A view, failing as a call does.
       if (!isInvoke(call)) {
         const view = registrar.viewOf(call);
         handlers[channel] =
@@ -198,8 +181,7 @@ export const makePortServer = (registrar: ShellRegistrar, group: Group) =>
           for (const frame of yield* pull) {
             const messages = decodeMessage(frame);
             if (Result.isFailure(messages)) {
-              // A port keeps its messages whole, so the next one reads
-              // alone, and the calls in this one go unanswered.
+              // MessagePort frames stay delimited, so drop the bad message without closing the port.
               log.warn(
                 `[shell] dropped an unreadable frame on a ${connection.webContents === null ? "host" : "window"} port (${frameWords(frame, messages.failure)})`,
               );
@@ -229,9 +211,7 @@ export const makePortServer = (registrar: ShellRegistrar, group: Group) =>
           const clientId = nextClientId++;
           const connection: Connection = {
             socket: portSocket({
-              // A frame is a view into a buffer the encoder goes on
-              // writing, which a port would clone whole: only its own
-              // bytes go.
+              // Slice because data is a view into a reused encoder buffer that postMessage would clone whole.
               postMessage: (data) => port.postMessage(data.slice()),
               close: () => port.close(),
               listen: (onMessage, onClose) => {

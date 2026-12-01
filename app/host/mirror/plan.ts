@@ -1,6 +1,3 @@
-// The mirror's decisions before it acts (host/mirror/sessions.ts acts
-// on them): whether a worktree may start a mirror, what a session's
-// labels say, and how a session reads on the list. Pure.
 import * as Schema from "effect/Schema";
 import {
   MIRROR_LABEL_MODE,
@@ -21,11 +18,6 @@ import type { MirrorCreateInput } from "./MirrorEngine";
 
 const decodeMirrorSession = Schema.decodeUnknownSync(MirrorSessionSchema);
 
-// One mirror per worktree: a worktree that already runs a session is
-// mirrored, and one a peer mirrors into (it serves the stream) is a
-// copy, which a second mirror would chain off. Either start would only
-// fail later on the branch, or worse, land. Null when the worktree may
-// start one.
 export function mirrorStartRefusal(
   worktreeId: string,
   held: {
@@ -42,8 +34,6 @@ export function mirrorStartRefusal(
   return null;
 }
 
-// The labels a start writes: the original's project here, the rule, and
-// the mode (a primary checkout's copy sits on mirror/<branch>).
 export function startLabels(
   source: { projectId: string; id: string; isPrimary: boolean },
   ignoreMode: MirrorIgnoreMode,
@@ -55,8 +45,6 @@ export function startLabels(
   };
 }
 
-// The session an ignore change re-opens on the same pair: the old one's
-// labels carried over, with the new rule and the session it replaces.
 export function reopenInput(
   raw: MirrorSessionRaw,
   ignoreMode: MirrorIgnoreMode,
@@ -75,12 +63,6 @@ export function reopenInput(
   };
 }
 
-// The daemon's document with the project's label-borne id lifted to a
-// field, and our words for its status in place of the engine's (a
-// pause reads to the engine as a lost link). The daemon validates each
-// line on arrival (host/mirror/MirrorDaemon.ts). This checks the
-// annotated whole against the contract, a backstop for what the host
-// attaches and for an impl that is not the daemon (the proofs' fakes).
 export function annotateMirrorSession(
   raw: MirrorSessionRaw,
   git?: MirrorGitStatus,

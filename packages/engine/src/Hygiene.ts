@@ -1,8 +1,3 @@
-// What the tidy page shows of a project's worktrees: how stale each is,
-// whether its work already landed in the primary branch, and how much
-// disk it holds. The facts are all git and fast enough to wait for. Disk
-// usage walks the whole folder (node_modules and all) through the
-// filesystem helper and is asked per row, so a slow disk never holds the page up.
 import { isRealBranch } from "@shigomori/contracts/schemas/project";
 import type {
   WorktreeDiskUsage,
@@ -25,27 +20,16 @@ import {
 } from "@shigomori/contracts/projectPaths";
 import * as Worktrees from "./Worktrees.ts";
 
-// A folder's measure, the contract's for a worktree without its id,
-// `lastActivityAt` read outside ACTIVITY_EXCLUDED.
-// `bytes` is its footprint, what `du` reports (allocated blocks, each
-// inode once). `reclaimableBytes` is what removing it would free,
-// usually far less: pnpm imports packages as clones of its store (or
-// hard links), and carry-over clones from the primary, so most of a
-// node_modules shares its blocks with copies outside the worktree. A
-// hard-linked inode counts only when every link is inside, and each
-// inode only its private blocks.
+// bytes is du-style allocated blocks (each inode once).
+// reclaimableBytes excludes shared clones and hard links with external references.
 type DiskUsage = Omit<WorktreeDiskUsage, "worktreeId">;
 
 export class Hygiene extends Context.Service<
   Hygiene,
   {
-    // Each worktree's facts, from git alone.
     readonly facts: (
       project: RegisteredProject,
     ) => Effect.Effect<ReadonlyArray<WorktreeHygiene>, Git.GitError>;
-    // A worktree's disk usage, its nested worktrees left to their own
-    // rows. Kept for a minute, since a walk of a big checkout costs real
-    // IO and the page asks again on focus.
     readonly diskUsage: (
       project: RegisteredProject,
       worktreeId: string,
@@ -53,10 +37,7 @@ export class Hygiene extends Context.Service<
   }
 >()("sm/engine/Hygiene") {}
 
-// Names whose contents are disk usage but not evidence anyone touched the
-// worktree: a fresh `pnpm install` rewrites every mtime under
-// node_modules. Matched against files too, which matters for ".git": in
-// a linked worktree that is a pointer file stamped at creation.
+// Excluded from lastActivityAt (matched against files too so a linked worktree's .git file does not count).
 const ACTIVITY_EXCLUDED = new Set([
   ".git",
   ".shigomori",
@@ -77,25 +58,15 @@ const ACTIVITY_EXCLUDED = new Set([
   "__pycache__",
 ]);
 
-// A ref to compare against, as the facts name it and in full for git
-// (which reads a bare name as a tag first), and the tree it points at. A
-// null tree means it wouldn't resolve, which turns the containment probe
-// off for it.
 type PrimaryCandidate = {
   readonly ref: string;
   readonly full: string;
   readonly tree: string | null;
 };
 
-// Worktrees probed at once, across every project: the page asks for all
-// of them together, and a chain can include a merge-tree.
 const PROBE_SLOTS = 6;
-// Each walk is a helper streaming a whole tree, so a wider window mostly
-// makes the first size land later.
 const WALK_SLOTS = 3;
 
-// What deleting a file of `allocated` bytes would free: its private
-// blocks where the volume can tell (APFS, XFS, btrfs), else all of them.
 const ownBytes = (allocated: number, privateBytes: number | undefined) =>
   privateBytes === undefined ? allocated : Math.min(privateBytes, allocated);
 
@@ -106,10 +77,6 @@ const make = Effect.gen(function* () {
   const walks = yield* Semaphore.make(WALK_SLOTS);
   const probes = yield* Semaphore.make(PROBE_SLOTS);
 
-  // --- the facts ---
-
-  // The commit HEAD points at: epoch ms and abbreviated hash, both null
-  // for an empty repo.
   const headCommit = (worktree: string) =>
     git.run(worktree, ["log", "-1", "--format=%ct%n%h"]).pipe(
       Effect.map((stdout) => {
@@ -123,9 +90,7 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => ({ at: null, hash: null })),
     );
 
-  // Commits on HEAD that `ref` doesn't have, null when they can't be
-  // counted. The null matters: 0 is what makes the page tick a row, and
-  // a prunable worktree or a corrupt repo fails here.
+  // Return null on failure instead of 0 so unreadable repos are never marked clean.
   const uniqueCommits = (worktree: string, ref: string) =>
     git.run(worktree, ["rev-list", "--count", `${ref}..HEAD`]).pipe(
       Effect.map((stdout) => {
@@ -135,9 +100,7 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => null),
     );
 
-  // Untracked files whatever status.showUntrackedFiles says, asked only
-  // for a row whose branch is already in the primary. Unreadable cuts
-  // the same way as dirty.
+  // Treat read failures as dirty to avoid marking an unreadable worktree safe to delete.
   const hasUntracked = (worktree: string) =>
     git
       .run(worktree, ["ls-files", "--others", "--exclude-standard", "-z"])
@@ -146,12 +109,8 @@ const make = Effect.gen(function* () {
         Effect.orElseSucceed(() => true),
       );
 
-  // Whether merging the branch into the candidate changes nothing: the
-  // state a squash- or rebase-merged branch is left in, which counting
-  // commits can't see. Every failure reads as still carrying work, a
-  // conflict among them: git writes the candidate's side of a deleted or
-  // binary file into the tree it prints, which then equals the
-  // candidate's.
+  // Detects squash and rebase merges via merge-tree.
+  // Treat conflicts as unmerged because git writes the candidate side for binary or deleted conflicts.
   const contentAlreadyIn = (
     repo: string,
     candidate: PrimaryCandidate,
@@ -168,10 +127,7 @@ const make = Effect.gen(function* () {
             Effect.orElseSucceed(() => false),
           );
 
-  // Every ref that counts as the primary branch for containment: the
-  // remote one, and its local branch, since work merged locally isn't
-  // lost either. Canonical first, so the reported ref is the remote one
-  // whenever it holds the work.
+  // Check canonical remote ref before local branch so reported primaryRef prefers the remote.
   const candidatesOf = (repo: string, target: Worktrees.PrimaryTarget) =>
     Effect.gen(function* () {
       if (target.primaryRef === "") return [];
@@ -218,8 +174,6 @@ const make = Effect.gen(function* () {
           !identity.detached && identity.branch === primaryBranch,
         untracked: false,
       };
-      // Nothing to compare for the primary, a detached HEAD, or without a
-      // primary ref: the page reads those as "can't tell", never ticked.
       if (
         candidates.length === 0 ||
         identity.isPrimary ||
@@ -228,9 +182,7 @@ const make = Effect.gen(function* () {
       ) {
         return base;
       }
-      // The first candidate that contains the work wins, and the facts
-      // name it. Contained rows are checked for untracked files last. The
-      // branch by its full name, since git reads a bare one as a tag first.
+      // Pass full ref name so git does not match a same-named tag first.
       let fallback: WorktreeHygiene | null = null;
       for (const candidate of candidates) {
         const unique = yield* uniqueCommits(identity.path, candidate.full);
@@ -260,9 +212,6 @@ const make = Effect.gen(function* () {
       return fallback ?? base;
     });
 
-  // A project's identities, kept long enough to serve one page load: the
-  // page asks for every row's size at once. A failed listing isn't kept:
-  // the next ask tries again.
   const identities = yield* keptAnswers(
     (project: RegisteredProject) =>
       worktrees
@@ -277,7 +226,7 @@ const make = Effect.gen(function* () {
     "10 seconds",
   );
 
-  // A key compares by value: the project's own fields, nothing more.
+  // Pass only plain fields so keptAnswers hashes the key by value.
   const identitiesOf = (project: RegisteredProject) =>
     identities.get({
       id: project.id,
@@ -303,21 +252,14 @@ const make = Effect.gen(function* () {
     );
   });
 
-  // --- disk usage ---
-
-  // A folder measured, `exclude` (absolute paths) stepped over whole.
-  // Never fails: what can't be read makes the result partial.
   const measure = Effect.fn("Hygiene.measure")(function* (
     root: string,
     exclude: ReadonlyArray<string>,
   ) {
     const base = trimTrailingSlashes(root);
-    // Stepped over by the walk itself, never read.
     const skip = exclude.flatMap(
       (path) => relativeInside(trimTrailingSlashes(path), base) ?? [],
     );
-    // Whether a path's own name and every folder above it may date
-    // activity.
     const countsAsActivity = (rel: string) =>
       rel.split("/").every((part) => !ACTIVITY_EXCLUDED.has(part));
     const total = {
@@ -326,8 +268,7 @@ const make = Effect.gen(function* () {
       lastActivityAt: null as number | null,
       partial: false,
     };
-    // Multiply linked inodes: counted once, and toward reclaimable only
-    // when the walk met every link.
+    // Count multi-link inodes once, and reclaimable only if every link is inside this walk.
     const linked = new Map<
       string,
       { nlink: number; seen: number; allocated: number; own: number }
@@ -340,13 +281,10 @@ const make = Effect.gen(function* () {
       const kind = entry.mode & NativeFs.S_IFMT;
       const allocated = entry.blocks * 512;
       if (kind === NativeFs.S_IFDIR) {
-        // A folder's own blocks: 0 on APFS, a block or more on ext4.
         total.bytes += allocated;
         total.reclaimableBytes += allocated;
         return;
       }
-      // Symlinks count as themselves, never their target, and never as
-      // activity. Anything else (a fifo, a socket) is skipped.
       if (kind !== NativeFs.S_IFREG && kind !== NativeFs.S_IFLNK) return;
       if (kind === NativeFs.S_IFREG) {
         const mtime =
@@ -378,7 +316,6 @@ const make = Effect.gen(function* () {
     yield* walks.withPermit(
       nativeFs.lstat({ root: base, private: true, skip }).pipe(
         Stream.runForEach((entry) => Effect.sync(() => add(entry))),
-        // The helper failing outright is a measure that couldn't finish.
         Effect.catch(() => Effect.sync(() => void (total.partial = true))),
       ),
     );
@@ -389,8 +326,7 @@ const make = Effect.gen(function* () {
     return total satisfies DiskUsage;
   });
 
-  // Kept for a minute by the folder and what was carved out of it, so a
-  // walk isn't reused after a nested worktree came or went.
+  // Key cache by exclude list too so adding or removing nested worktrees invalidates it.
   const measured = yield* keptAnswers(
     ({
       root,
@@ -411,9 +347,7 @@ const make = Effect.gen(function* () {
     if (worktree === undefined) {
       return yield* new UnknownWorktreeError({ worktreeId });
     }
-    // Under the in-project layout a project's worktrees live inside its
-    // primary. Each is measured as its own row, so the enclosing walk
-    // steps over them.
+    // Exclude nested in-project worktrees because each is measured in its own row.
     const nested = listed
       .map((identity) => identity.path)
       .filter(

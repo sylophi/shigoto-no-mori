@@ -13,8 +13,6 @@ export const fsHandlers = {
 
   listVolumes: () => listVolumes,
 
-  // `git rev-parse --git-dir` validates a real working repo: catches
-  // missing/corrupted .git, bare repos, and linked worktrees alike.
   isGitRepo: ({ path }) =>
     Effect.flatMap(Git.Git, (git) => git.isRepo(toAbsolute(path))),
 

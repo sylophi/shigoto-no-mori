@@ -1,8 +1,3 @@
-// The host's process as the Electron shell runs it: a utility process
-// the shell forks (main/hostProcess.ts) with its facts on the command
-// line and a port in its first message, over which it calls the shell
-// back (packages/contracts/src/modules/shellCalls.ts). The run itself
-// is run.ts's, until the shell asks it to stop (session:quit) or goes.
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { ShellCallsGroup } from "@shigomori/contracts/link";
@@ -16,9 +11,7 @@ import { openPortLink } from "@shared/remote/portLink";
 import * as ShellLayer from "./shell";
 import { runHost } from "./run";
 
-// The utility process's port to its parent, and the port the shell
-// hands over on it, as much of Electron's types as the host reads
-// (host/ never imports electron, its types included).
+// Minimal Electron port types so host/ never imports electron.
 type HostPort = {
   postMessage(data: unknown): void;
   close(): void;
@@ -43,12 +36,8 @@ if (factsArg === undefined) {
 const facts = Schema.decodeSync(Schema.fromJsonString(HostFactsSchema))(
   factsArg.slice(HOST_FACTS_FLAG.length),
 );
-// Electron adds parentPort to a utility process, and its types are Electron's
 const parentPort = (process as { parentPort: ParentPort }).parentPort;
 
-// The loop's beat, which the shell reads (main/hostProcess.ts): a loop
-// stuck before the host is up stops it, and the spans open at the last
-// beat name what a stuck host was doing.
 const BEAT_EVERY_MS = 5_000;
 const openSpans: Observability.OpenSpans = new Map();
 const beat = () => {
@@ -69,8 +58,7 @@ async function main(): Promise<void> {
     shellCallsContract,
     await openPortLink(
       {
-        // A frame is a view into a buffer the encoder goes on writing,
-        // which a port would clone whole: only its own bytes go.
+        // Slice because data is a view into a reused encoder buffer that postMessage would clone whole.
         postMessage: (data) => port.postMessage(data.slice()),
         close: () => port.close(),
         listen: (onMessage, onClose) => {

@@ -1,7 +1,3 @@
-// Handing the terminal to another program, as `sm run` does with a
-// script and `sm cd` with a subshell: the program runs as a child, sm
-// passes signals on to it without being ended by them, and ends as it
-// ended, killed by its signal included.
 import { spawn } from "node:child_process";
 import { startable, startOnWindows } from "@shigomori/engine/batchFiles";
 import { findOn } from "@shigomori/engine/executables";
@@ -14,8 +10,6 @@ import * as Schema from "effect/Schema";
 import { ExitCode, Killed } from "./errors.ts";
 import { releaseStdin } from "./stdinFd.ts";
 
-// A program sm couldn't start: a script's manager (`exec`) or a
-// subshell. `reason` is the errno's words.
 class StartFailed extends Schema.TaggedError<StartFailed>()("StartFailed", {
   kind: Schema.Literals(["exec", "shell"]),
   program: Schema.String,
@@ -29,7 +23,6 @@ class StartFailed extends Schema.TaggedError<StartFailed>()("StartFailed", {
   }
 }
 
-// What sm passes on.
 const PASSED = [
   "SIGINT",
   "SIGQUIT",
@@ -41,15 +34,8 @@ const PASSED = [
   "SIGCONT",
 ] as const;
 
-// At a terminal, these already reached the whole foreground group, the
-// program included: the keyboard's from the terminal, SIGHUP from the
-// kernel and the shell, SIGCONT from the shell's `fg`. Sending them
-// again would deliver each twice (a second Ctrl-C is a forced quit to
-// many dev servers). Node can't tell the keyboard's signal from one a
-// process sent sm alone with kill(1), so at a terminal that one never
-// reaches the program. Whether sm leads the foreground group doesn't
-// help: it does in both cases. The app stops a run by its process
-// tree, so it isn't affected.
+// On a TTY, the kernel already delivers these to the entire foreground process group.
+// Re-sending would deliver them twice (for example, triggering a forced quit on dev servers).
 const FROM_TERMINAL = new Set<NodeJS.Signals>([
   "SIGINT",
   "SIGQUIT",
@@ -58,15 +44,9 @@ const FROM_TERMINAL = new Set<NodeJS.Signals>([
   "SIGCONT",
 ]);
 
-// On Windows the console's Ctrl-C, Ctrl-Break and close reach every
-// process attached to it, the program included, so sm only holds them
-// off, and no other signal comes to pass on.
+// Windows delivers console signals to all attached processes, so hold them without relaying.
 const CONSOLE: ReadonlyArray<NodeJS.Signals> = ["SIGINT", "SIGBREAK", "SIGHUP"];
 
-// Runs `program` with the terminal handed to it, and ends as it ended.
-// Until it exits, the runtime's own handlers are set aside, so a signal
-// sm gets goes to the program and never interrupts sm. SIGTSTP stops sm
-// along with it, so the shell's job control sees the stop.
 export const handOver = (
   kind: StartFailed["kind"],
   program: string,
@@ -82,9 +62,6 @@ type Options = {
   readonly env: Readonly<Record<string, string | undefined>>;
 };
 
-// How `program` starts: as named, and on Windows a bare name as cmd
-// finds it on `searched` (Node's spawn finds no batch file), a batch
-// file through cmd.
 const startOf = (
   program: string,
   args: ReadonlyArray<string>,
@@ -119,13 +96,13 @@ const handedOver = (
       stdio: "inherit",
       shell: start.shell,
     });
-    // Settles once the child is gone, or never started.
     const gone = new Promise<void>((resolve) => {
       child.once("exit", () => resolve());
       child.once("error", () => resolve());
     });
     const relay = (signal: NodeJS.Signals) => {
       if (!(atTerminal && FROM_TERMINAL.has(signal))) child.kill(signal);
+      // Stop ourselves too so shell job control sees the suspend.
       if (signal === "SIGTSTP") process.kill(process.pid, "SIGSTOP");
     };
     const { held, pass } = byFamily({
@@ -168,7 +145,6 @@ const handedOver = (
         Effect.succeed(signal === null ? { code: code ?? 1 } : { signal }),
       );
     });
-    // Interrupted: the program never outlives sm.
     return Effect.gen(function* () {
       if (!settle()) return;
       child.kill("SIGTERM");

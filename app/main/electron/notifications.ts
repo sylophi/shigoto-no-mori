@@ -1,6 +1,3 @@
-// System notifications, for the renderer's agent notices
-// (renderer/lib/agentWatch.ts), one for all the windows. A click opens the notification's
-// page the way a deep link does, so main/index.ts hands in its opener.
 import { BrowserWindow, Notification } from "electron";
 
 let open: (route: string) => void = () => {};
@@ -9,10 +6,7 @@ export function setNotificationOpener(opener: (route: string) => void): void {
   open = opener;
 }
 
-// One per worktree (its route), held until clicked, closed or replaced:
-// a notification the garbage collector takes loses its click handler
-// while it still sits in the Notification Center, and a worktree's
-// newer news supersedes its older one there.
+// Hold references until clicked or closed so GC does not drop click handlers in Notification Center.
 const live = new Map<
   string,
   { readonly notification: Notification; readonly at: number }
@@ -25,11 +19,8 @@ export function showNotification(input: {
   route: string;
 }): void {
   if (!Notification.isSupported()) return;
-  // A window asks only while it is not focused, but another may be: the
-  // user is looking at the app.
   if (BrowserWindow.getFocusedWindow() !== null) return;
-  // Every window watches the same agents, so each asks for the same
-  // notice at about the same time: the first one shows it.
+  // Deduplicate notices sent by multiple open windows for the same event.
   const shown = live.get(input.route);
   if (
     shown !== undefined &&

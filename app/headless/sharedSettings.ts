@@ -1,8 +1,3 @@
-// What a window does for this device's copy of the shared settings
-// (renderer/lib/remote/sharedSettingsSync.ts), for a host with none: a
-// peer's copy that moved is merged here, and a peer whose session lands
-// is read and offered what it lacks. Without it the copy here moves
-// only when a peer offers, which takes the command grant.
 import { hubContract } from "@shigomori/contracts/modules/hub";
 import {
   type SharedSettingsDoc,
@@ -21,7 +16,6 @@ import { hubHandlers } from "@host/process/wires";
 
 const decodeDoc = Schema.decodeUnknownPromise(SharedSettingsDocSchema);
 
-// A peer's copy, as one of its calls answers it.
 const peerDoc = (deviceId: string, channel: string, input?: unknown) =>
   Effect.runPromise(hubHandlers().invokeOnPeer(deviceId, channel, input)).then(
     decodeDoc,
@@ -47,7 +41,7 @@ export const followSharedSettings = Layer.effectDiscard(
       Effect.forkScoped,
     );
 
-    // A key in peerAppVersions is a session up.
+    // Keys in peerAppVersions represent peers with an active session.
     let landed = new Set<string>();
     const statuses = yield* HostPushes.payloads(hubContract, "statusChanged");
     yield* statuses.pipe(

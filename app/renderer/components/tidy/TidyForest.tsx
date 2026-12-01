@@ -51,33 +51,16 @@ import { withToggled } from "@shigomori/ui/lib/toggleSet.ts";
 import { cleanupFailedNote } from "@shigomori/ui/lib/scriptRun.ts";
 import { useApi } from "@/lib/runtime/pageApi";
 
-// One shared object for every un-started row: a fresh literal per render
-// would give all 40 rows a new `status` prop each time a disk walk
-// lands, defeating the memoization that keeps the list cheap.
+// Shared sentinel so unstarted rows keep a stable status prop across disk-walk updates.
 const IDLE: RowStatus = { kind: "idle" };
 
-// The whole forest at once: every worktree of every registered project,
-// what it costs on disk, how stale it is, and whether its work already
-// landed. Scoped to a machine rather than to one project because that
-// is the question being asked. Disk fills up per machine, and the
-// worktree worth removing first is rarely in the repo you happen to
-// have open. One tab per machine on the account (this one first, the
-// pick shared with the Settings host sections beside it), each
-// with its own forest under it: every read and every removal below
-// rides the host scope the tab mounts.
 export function TidyForest() {
   const page = useApi();
   const localDeviceId = page.deviceId;
   const tabs = useDeviceTabs();
-  // The device the Settings host sections show, which opens on this
-  // device: one pick for Tidy and those sections, so stepping between
-  // them stays on the same machine. A hostless client, which has no
-  // device of its own, opens on its first peer.
   const picked = useHostDevicePick(tabs);
   const tabbed = tabs.length > 1 && picked !== undefined;
-  // One tree position for the body whether or not the registry has
-  // answered yet (a hostless client's list starts empty): this device,
-  // the default scope, until there is a pick.
+  // Keep DeviceTabPanel mounted in one tree position before the device roster resolves.
   const shown: DeviceTab = picked ?? {
     deviceId: localDeviceId,
     label: "",
@@ -106,15 +89,11 @@ export function TidyForest() {
   );
 }
 
-// The forest of whichever device the surrounding scope names.
 function TidyBody() {
   const queryClient = useQueryClient();
   const { keys } = useHostScope();
   const { data: allProjects = [], isLoading: projectsLoading } = useProjects();
-  // A project whose folder has moved or been deleted answers every git
-  // call with ENOENT. The sidebar already flags those, so here they are
-  // simply left out and one broken entry can't fill the page with rows
-  // that can't be judged.
+  // Skip projects with missing paths because their git calls fail with ENOENT.
   const projects = allProjects.filter(
     (project) => project.pathExists !== false,
   );
@@ -122,12 +101,7 @@ function TidyBody() {
   const hygiene = useAllProjectHygiene(projects);
   const { data: globalConfig } = useGlobalConfig();
 
-  // Primary checkouts are left out everywhere on this page, not just
-  // from the list: they can never be removed, so counting the biggest
-  // directory each project owns towards a headline total sitting next to
-  // a Delete button would promise back disk that tidying can't return.
-  // Filtered once here, so the stats, the disk walks and the rows all
-  // describe the same set.
+  // Exclude primary checkouts everywhere since they cannot be removed or reclaimed.
   const worktreesByProject = new Map<string, readonly Worktree[]>(
     projects.map((project, index) => [
       project.id,
@@ -140,13 +114,11 @@ function TidyBody() {
   const disk = useWorktreeDiskUsage(allWorktrees);
 
   const [sort, setSort] = useState<TidySort>("recommended");
-  // null means "the user hasn't touched the selection", so the safe-only
-  // default keeps tracking the data as hygiene facts arrive. The first
-  // toggle materializes it and from then on the user is in charge.
+  // Null means untouched, tracking safeIds as hygiene arrives until the first toggle.
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [confirming, setConfirming] = useState(false);
   const { status, batchRunning, runBatch } = useSequentialBatch();
-  // Once a batch has run, the page behind may be one it removed.
+  // Go home after any removal since the previous page may have been deleted.
   const goBack = useGoBack({ home: status.size > 0 });
   const deleteWorktree = useDeleteWorktree();
 
@@ -172,14 +144,11 @@ function TidyBody() {
   const statusOf = (worktreeId: string) => status.get(worktreeId) ?? IDLE;
 
   const toggle = (worktreeId: string) => {
-    // Null picked means "everything safe is selected", so seed from
-    // that before flipping the one the user clicked.
     setPicked((prev) => withToggled(worktreeId)(prev ?? safeIds));
   };
 
   const runRemovals = async (acknowledged: Acknowledged) => {
     setConfirming(false);
-    // Snapshot the selection so toggles during the run can't drift it.
     const queue = summary.selected;
     await runBatch(
       queue,
@@ -190,20 +159,12 @@ function TidyBody() {
           worktreeId: entry.worktree.id,
           force: forcedRemoval(entry, acknowledged),
         });
-        // Deletion resolves either way: `ok: false` means a teardown
-        // script or a port release failed and the worktree is still on
-        // disk. Raising it here is what marks the row failed instead of
-        // "Deleted", and keeps its bytes out of the freed total.
+        // Delete resolves with ok: false on cleanup failure. Throw so the batch marks the row failed.
         if (!result.ok) {
           throw new Error(cleanupFailedNote(result.cleanupError));
         }
       },
     );
-    // Removing a worktree doesn't change any *other* worktree's facts,
-    // but the primary-ref comparison is per project and the row is gone
-    // either way. Refetching the projects we touched keeps the counts
-    // and the "safe to remove" tally honest without re-probing repos the
-    // run never went near.
     for (const projectId of new Set(queue.map((entry) => entry.project.id))) {
       void queryClient.invalidateQueries({
         queryKey: keys.worktreeHygiene(projectId),
@@ -245,8 +206,6 @@ function TidyBody() {
       onSort={setSort}
       selectedCount={selected.size}
       batchRunning={batchRunning}
-      // Clearing is available whenever something is ticked, even where
-      // nothing was safe enough to offer in the first place.
       onToggleSelection={() =>
         setPicked(selected.size > 0 ? new Set() : safeIds)
       }
@@ -275,7 +234,6 @@ function TidyBody() {
   );
 }
 
-// One project's block of rows, under its heading with the project's icon.
 function TidyGroup({
   group,
   children,

@@ -1,21 +1,3 @@
-// The host's interactive shells. Each terminal is this device's
-// interactive shell (Shells) under a PTY (../scripts/ScriptRuns.ts), a
-// resource in a scope of its own under the layer's: closing it is
-// closing that scope, whose release is the kill chain. A terminal
-// belongs to a worktree, which it starts in with the environment the
-// worktree's scripts get and closes with, until it is moved to another
-// of its project's. Its main screen and folder are saved
-// (SavedTerminals) a moment after its output changes and again as it
-// closes, so after a quit or a crash the next start opens a fresh shell
-// there under that screen.
-//
-// Its output goes out in chunks, numbered by `seq`, to every client
-// attached, through a bounded PubSub: a client that falls behind holds
-// the shell's output back rather than pile it up here, and the PTY is
-// paused while the backlog is large. One that stops taking is cut
-// loose after a moment, and catches up from the history, a ring of the
-// latest chunks (./history.ts), while it still holds the client's last
-// one. Any other attach is sent the screen as it is (./screen.ts).
 import * as Shells from "@shigomori/engine/Shells";
 import {
   UnknownProjectError,
@@ -56,7 +38,6 @@ import { type PtyHandle, PtySpawnError, spawn } from "../scripts/ScriptRuns";
 import { type History, makeHistory } from "./history";
 import { makeScreen, type Screen } from "./screen";
 
-// `words` random 32-bit words as hex.
 const mintHex = (words: number) =>
   Effect.map(
     Effect.all(
@@ -65,18 +46,13 @@ const mintHex = (words: number) =>
     (parts) => parts.map((part) => part.toString(16).padStart(8, "0")).join(""),
   );
 
-// The worktree a terminal belongs to.
 type Owner = Pick<Terminal, "projectId" | "worktreeId">;
 
-// A terminal to open: its worktree, the grid the opener has room for,
-// and a command line typed into its shell (a launched terminal tool).
 type OpenInput = Owner & {
   readonly size?: GridSize | undefined;
   readonly command?: string;
 };
 
-// Where a terminal's shell starts (its worktree's folder) and what it is
-// given.
 export type Start = {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -84,8 +60,6 @@ export type Start = {
 
 const DEFAULT_SIZE: GridSize = { cols: 120, rows: 40 };
 
-// `data` in chunks of at most CHUNK_MAX, never between the two halves
-// of a surrogate pair.
 function pieces(data: string): string[] {
   const out: string[] = [];
   let at = 0;
@@ -98,72 +72,37 @@ function pieces(data: string): string[] {
   }
   return out;
 }
-// The reads a write comes in go out as one chunk once they pause for
-// QUIET, a BATCH after the last chunk at the soonest, or a BATCH after
-// they began while they keep coming (a flood). A program's redraw
-// arrives as many small reads over a millisecond or two, and sent in
-// pieces it would show half drawn. One that marks its frames
-// (synchronized output) has each go out as soon as it ends, so a
-// fullscreen TUI's scroll reaches the screen at the rate it draws.
+// Coalesce small reads into frames, flushing immediately on synchronized output end (DEC 2026).
 const QUIET = Duration.millis(2);
 const BATCH = Duration.millis(16);
 const FRAME_END = "\x1b[?2026l";
-// Chunks a client may fall behind by before the shell's output waits
-// for it, and how long it waits for a client that takes none.
 const CLIENT_BACKLOG = 64;
 const CLIENT_STALL = Duration.seconds(2);
-// The longest the list and lookups wait for the restore, which one
-// project on a hung volume could hold up for every terminal.
 const RESTORE_WAIT = Duration.seconds(5);
-// The most one chunk holds, in UTF-16 code units: at most 768 KiB as
-// UTF-8, so a chunk fits a message of the stream it goes out on
-// (host/socket/boundedMessages.ts). A batch past it goes as several.
+// UTF-16 code units: at most 768 KiB as UTF-8 so one chunk fits a framed message.
 const CHUNK_MAX = 256 * 1024;
-// Output read from the PTY and not yet sent, past which the PTY is
-// paused, and below which it reads again.
 const PAUSE_AT = 1024 * 1024;
 const RESUME_AT = 256 * 1024;
-// Output the screen may have yet to parse before the next read waits
-// for it. Frames don't wait, and a flood goes at the pace it is parsed.
 const SCREEN_BEHIND = 1024 * 1024;
-// A terminal's changed screen is saved once its output has been quiet
-// this long, and at least this often while it keeps changing (a flood,
-// an agent CLI's spinner): what a crash may lose, against one write of
-// the whole screen each time. Both count awake time, so a clock step moves
-// no save and a sleep spends none of the minute.
 const SAVE_QUIET = Duration.seconds(2);
 const SAVE_AT_MOST = Duration.minutes(1);
-// A shell is hung up on, as when its window closes, and ended a moment
-// later if it is still there.
 const STOPPING = { graceMs: 1_000, wait: true, how: "hangup" } as const;
-// How often the shells are asked whether a command holds them.
 const BUSY_EVERY = Duration.seconds(2);
-// A private mode set or reset (CSI in seven or eight bits), its modes as
-// they come (`1049;25`), a kitty keyboard set, push or pop (`=`, `>`,
-// `<`) with its numbers, or a full reset, which leaves the alternate
-// screen too.
-// A control character inside one is carried out and skipped, as a
-// terminal does, but CAN and SUB end it.
+// Tracks DEC private modes, kitty keyboard ops, and RIS (\x1bc), skipping embedded controls except CAN/SUB.
 const SCREEN_MODES = new RegExp(
   String.raw`(?:\x1b\[|\x9b)\?([\d;\x00-\x17\x19\x1c-\x1f]+)([hl])|(?:\x1b\[|\x9b)([=><])([\d;]*)u|\x1bc`,
   "g",
 );
-// The start of a sequence the output so far hasn't finished: a CSI, or
-// a string (OSC, DCS, APC, PM, SOS) not yet ended by BEL or ST.
+// Trailing incomplete CSI or control string carried over to the next chunk.
 const UNFINISHED = new RegExp(
   String.raw`(?:\x1b\[|\x9b)[\x00-\x17\x19\x1c-\x3f]*$|(?:\x1b[\]P_^X]|[\x90\x98\x9d-\x9f])[^\x07\x1b\x9c]*\x1b?$|\x1b$`,
 );
 const ALTERNATE = new Set([1049, 1047, 47]);
-// SGR mouse coordinates, which a snapshot of the screen doesn't carry.
+// Mode 1006 is not preserved by screen snapshots.
 const SGR_MOUSE = 1006;
 
-// What a restored history ends with, so the fresh shell's prompt lands
-// on its own line in the default colors.
 const RESTORED_TAIL = "\x1b[0m\r\n";
 
-// The kitty keyboard flags a program asked for, kept as xterm keeps
-// them: the shown screen's flags and stack, and the other screen's put
-// by until it is shown again.
 type Kitty = {
   readonly flags: number;
   readonly stack: readonly number[];
@@ -171,7 +110,7 @@ type Kitty = {
   readonly otherStack: readonly number[];
 };
 const KITTY_OFF: Kitty = { flags: 0, stack: [], other: 0, otherStack: [] };
-// xterm keeps the 16 latest pushes.
+// Matches xterm's stack cap.
 const KITTY_STACK_MAX = 16;
 
 const otherScreen = (kitty: Kitty): Kitty => ({
@@ -206,9 +145,6 @@ const kittyAfter = (kitty: Kitty, op: string, numbers: string): Kitty => {
       };
 };
 
-// Whether a read leaves the terminal on the alternate screen, and the
-// kitty keyboard flags and SGR mouse it leaves, from where the last one
-// left them, with what of this one the next has to finish.
 type Followed = {
   readonly alternate: boolean;
   readonly kitty: Kitty;
@@ -247,45 +183,31 @@ const followScreen = (before: Followed, data: string): Followed => {
   };
 };
 
-// Where a terminal's output is up to, as the screen shows it.
 type Shown = Followed & { readonly seq: number };
 
 interface Session {
-  // Replaced as its busy changes.
   terminal: Terminal;
-  // The folder its shell started in, or was last sent to.
   cwd: string;
   readonly pty: PtyHandle;
   readonly history: History;
   readonly screen: Screen<Shown>;
   readonly events: PubSub.PubSub<TerminalEvent>;
   readonly scope: Scope.Closeable;
-  // This shell's, minted as it starts: a client's seq means something
-  // only in the incarnation it read.
   readonly incarnation: string;
-  // Opened by output the store doesn't have yet, the last at
-  // `changedAt` (elapsedMillis).
   readonly changed: Latch.Latch;
   changedAt: number;
   seq: number;
   size: GridSize;
   exited: Option.Option<number | null>;
-  // Followed as output comes in, for what a snapshot of the screen
-  // doesn't carry.
   followed: Followed;
-  // The clients subscribed to its events: output none of them takes has
-  // its queries answered by the screen.
+  // When zero, the headless screen answers terminal queries itself.
   viewers: number;
-  // Closed by its user or with its worktree, or its shell ended, so not
-  // saved for the next start.
   forget: boolean;
 }
 
 export class Terminals extends Context.Service<
   Terminals,
   {
-    // Every open terminal, oldest first, and again on each open and
-    // close and as one's busy changes.
     readonly list: Stream.Stream<ReadonlyArray<Terminal>>;
     readonly open: (
       input: OpenInput,
@@ -296,9 +218,6 @@ export class Terminals extends Context.Service<
     readonly close: (
       terminalId: string,
     ) => Effect.Effect<void, UnknownTerminalError>;
-    // Hands the terminal to another worktree of its project. Its shell
-    // is sent to the worktree's folder unless a command holds it, and
-    // keeps the environment it started with.
     readonly move: (
       terminalId: string,
       worktreeId: string,
@@ -306,9 +225,6 @@ export class Terminals extends Context.Service<
       void,
       UnknownTerminalError | UnknownProjectError | UnknownWorktreeError
     >;
-    // The size and the history after `after` (the screen when that is
-    // gone), then the output and the size as they change, then the
-    // exit.
     readonly attach: (
       terminalId: string,
       after?: { readonly incarnation: string; readonly seq: number },
@@ -317,43 +233,28 @@ export class Terminals extends Context.Service<
       terminalId: string,
       data: string,
     ) => Effect.Effect<void, UnknownTerminalError>;
-    // The size every attached client draws at.
     readonly resize: (
       terminalId: string,
       size: GridSize,
     ) => Effect.Effect<void, UnknownTerminalError>;
-    // How many live terminals are the worktree's.
     readonly openIn: (worktreeId: string) => number;
-    // Closes the terminals whose worktree, or its project, is gone, a
-    // project the list doesn't name counting as gone only where `gone`
-    // says. A project whose worktrees can't be read keeps its terminals.
     readonly closeMissing: (
       gone: (projectId: string) => boolean,
     ) => Effect.Effect<void>;
-    // Closes the terminals of a worktree, or of every worktree of a
-    // project, none saved for the next start: on Windows, what its
-    // delete or its move takes. `spare` is the one an `sm` asking for it
-    // runs in, kept.
     readonly closeOf: (owner: {
       readonly projectId: string;
       readonly worktreeId?: string;
       readonly spare?: string;
     }) => Effect.Effect<void>;
-    // Closes every terminal, none saved for the next start (a nuke).
     readonly closeEvery: Effect.Effect<void>;
-    // How many terminals run something in the foreground: what a quit
-    // asks about.
     readonly busy: Effect.Effect<number>;
   }
 >()("sm/host/Terminals") {}
 
 const make = <R, E>(options: {
-  // The folder and environment a terminal starts with: its worktree's
-  // scripts'.
   readonly start: (
     owner: Owner,
   ) => Effect.Effect<Start, UnknownProjectError | UnknownWorktreeError, R>;
-  // The worktrees a project has now, where their terminals may stay.
   readonly worktrees: (
     projectId: string,
   ) => Effect.Effect<
@@ -363,16 +264,10 @@ const make = <R, E>(options: {
   >;
 }) =>
   Effect.gen(function* () {
-    // What the start reads, as the layer finds it.
     const startContext = yield* Effect.context<R>();
     const startOf = (owner: Owner) =>
       options.start(owner).pipe(Effect.provide(startContext));
-    // The folder of each of the project's worktrees, none for a project
-    // that is gone, or null when that can't be told: git lists at least
-    // the primary checkout of a project it can read, so an empty
-    // listing is a read that went missing too, and a project the list
-    // doesn't name is gone only where `gone` says (a list terrier
-    // couldn't answer for names none of terrier's).
+    // Return null on empty listing or uncertain errors so transient failures don't close live terminals.
     const presentIn = (
       projectId: string,
       gone: (projectId: string) => boolean,
@@ -405,14 +300,9 @@ const make = <R, E>(options: {
       ),
     );
 
-    // Opens once the last run's terminals are back (restore), or
-    // RESTORE_WAIT on. Until then neither the list nor a lookup
-    // answers: a window attached across a restart would read its
-    // terminal as closed.
+    // Gate list/lookups until restore finishes (or times out) so reconnecting clients don't see restored terminals as closed.
     const back = yield* Latch.make(false);
 
-    // A listed terminal, a dead one on its way out included (`live`
-    // leaves it out).
     const listedSession = (terminalId: string, live = false) =>
       Latch.whenOpen(
         back,
@@ -428,16 +318,12 @@ const make = <R, E>(options: {
     const living = () =>
       [...sessions.values()].filter((session) => Option.isNone(session.exited));
 
-    // The shells among `among` that a command holds. Fails when the
-    // process table can't be read.
     const held = (among: readonly Session[]) =>
       processTable.held(among.map((session) => session.pty.pid));
 
     const exists = (path: string) =>
       fs.exists(path).pipe(Effect.orElseSucceed(() => false));
 
-    // Whether a terminal's worktree is gone, by its project's folders
-    // (presentIn).
     const missingFrom = Effect.fnUntraced(function* (
       folders: ReadonlyMap<string, string> | null,
       worktreeId: string,
@@ -447,8 +333,6 @@ const make = <R, E>(options: {
       return path === undefined || !(yield* exists(path));
     });
 
-    // Takes the PTY's reads in frames, keeps them, and sends each frame
-    // as a chunk, then the exit once the shell is gone.
     const pump = (
       session: Session,
       reads: Queue.Queue<string | number>,
@@ -493,8 +377,7 @@ const make = <R, E>(options: {
           }
           session.followed = followScreen(session.followed, data);
           const chunks = pieces(data);
-          // Queued before any goes out, so an attach's snapshot has all
-          // the chunks it missed.
+          // Queue into screen before publishing so an attaching client's snapshot includes these chunks.
           session.screen.write(
             data,
             { ...session.followed, seq: session.seq + chunks.length },
@@ -521,17 +404,13 @@ const make = <R, E>(options: {
               kind: "exit",
               code: ended.value,
             });
-            // A shell that ended goes with its tab, whatever its status
-            // or signal. It ends from outside this fiber, which is in its
-            // scope.
+            // Fork in layerScope because this fiber lives inside session.scope.
             yield* Effect.forkIn(end(session), layerScope);
             return;
           }
         }
       });
 
-    // Gone from the list, its clients told, and its scope closed: saved
-    // first unless forgotten, then the kill chain.
     const end = (session: Session) =>
       Effect.gen(function* () {
         if (sessions.get(session.terminal.terminalId) !== session) return;
@@ -539,8 +418,6 @@ const make = <R, E>(options: {
         yield* announce;
         if (Option.isNone(session.exited)) {
           session.exited = Option.some(null);
-          // A client too far behind to take it is cut off as the scope
-          // shuts the PubSub down.
           yield* PubSub.publish(session.events, {
             kind: "exit",
             code: null,
@@ -549,9 +426,6 @@ const make = <R, E>(options: {
         yield* Scope.close(session.scope, Exit.void);
       });
 
-    // The terminal as it is now, in the store: its folder and its
-    // history. One row, written at once, so a crash leaves the last one
-    // whole.
     const persist = Effect.fnUntraced(function* (session: Session) {
       const folder = yield* processTable.cwdOf(session.pty.pid);
       yield* saved.save({
@@ -562,9 +436,6 @@ const make = <R, E>(options: {
       });
     });
 
-    // Saves the terminal once its output settles, or a minute after it
-    // started changing, all that came in meanwhile in one write. A save
-    // the store refuses is left to the next.
     const keepSaved = (session: Session) =>
       Effect.forever(
         Effect.gen(function* () {
@@ -580,7 +451,6 @@ const make = <R, E>(options: {
             yield* Effect.sleep(due - now);
           }
           session.changed.closeUnsafe();
-          // Gone with its shell, so its row goes as it closes.
           if (session.forget) return;
           yield* persist(session).pipe(
             Effect.catchDefect((defect) =>
@@ -614,8 +484,7 @@ const make = <R, E>(options: {
           Effect.provideService(ProcessTrees.ProcessTrees, trees),
           Effect.provideService(FileSystem.FileSystem, fs),
         );
-        // A restored history is a chunk of its own in a new incarnation,
-        // so a client that saw the shell before the restart starts over.
+        // Bump seq in a new incarnation so pre-restart clients perform a full reset.
         const first = restored === undefined ? 0 : restored.seq + 1;
         const followed: Followed = {
           alternate: false,
@@ -649,7 +518,6 @@ const make = <R, E>(options: {
           forget: false,
         };
         yield* Scope.addFinalizer(scope, PubSub.shutdown(session.events));
-        // Its output, then its exit status.
         const reads = yield* Queue.unbounded<string | number>();
         const backlog = { bytes: 0, paused: false };
         pty.onData((data) => {
@@ -660,19 +528,15 @@ const make = <R, E>(options: {
             pty.pause();
           }
         });
-        // Heard so node-pty doesn't rethrow a read error on the PTY,
-        // which took the whole host down: the exit follows it.
+        // Catch read errors so node-pty does not crash the host before the exit event arrives.
         pty.onError((error) => {
           log.warn(`[terminals] a terminal's PTY failed: ${error.message}`);
         });
-        // A shell that dies of a signal reads 128 + its number, as a
-        // shell tells a child's.
         pty.onExit(({ exitCode, signal }) => {
           Queue.offerUnsafe(reads, signal ? 128 + signal : exitCode);
         });
         yield* Effect.forkIn(pump(session, reads, backlog), scope);
-        // Runs as the scope closes, while the shell is still there to be
-        // asked where it is, after the saver (forked below) has stopped.
+        // Registered before keepSaved so this finalizer runs after the saver stops and while the shell is still alive.
         yield* Scope.addFinalizer(
           scope,
           Effect.gen(function* () {
@@ -681,7 +545,7 @@ const make = <R, E>(options: {
           }),
         );
         yield* Effect.forkIn(keepSaved(session), scope);
-        // Listed once its pid is real, which the busy checks read.
+        // Wait for real pid before listing so busy checks can inspect it.
         yield* pty.started;
         sessions.set(terminal.terminalId, session);
         yield* announce;
@@ -702,8 +566,6 @@ const make = <R, E>(options: {
       };
       yield* Effect.annotateCurrentSpan({ terminalId: terminal.terminalId });
       const session = yield* begin(terminal, start, input.size ?? DEFAULT_SIZE);
-      // Typed before the shell is up, as a terminal app's launch is: the
-      // shell reads it as its first line, and stays after it exits.
       if (input.command !== undefined) session.pty.write(`${input.command}\r`);
       return session.terminal;
     });
@@ -718,17 +580,10 @@ const make = <R, E>(options: {
         { concurrency: "unbounded", discard: true },
       );
 
-    // What the last run left, each in a fresh shell where it was, its
-    // row kept until the shell saves over it. One whose project can't be
-    // read (its repository on a drive not mounted yet, or terrier's while
-    // terrier doesn't answer) waits for the next start. One whose
-    // worktree is gone, or whose folder is missing, is dropped.
     const restore = Effect.gen(function* () {
       for (const { cwd, seq, history, ...terminal } of yield* saved.list) {
         const start = yield* Effect.option(startOf(terminal));
         if (Option.isNone(start)) {
-          // With no list before this run's to say where a project came
-          // from, one the list doesn't name is gone once terrier answered.
           const { trouble } = yield* terrier.listing;
           const folders = yield* presentIn(terminal.projectId, () =>
             Option.isNone(trouble),
@@ -765,8 +620,6 @@ const make = <R, E>(options: {
       Effect.forkIn(layerScope),
     );
 
-    // Whether each shell is busy, sent with the list when one changes. A
-    // look that fails leaves them as they were.
     yield* Effect.gen(function* () {
       const shells = living();
       const pids = yield* held(shells);
@@ -784,11 +637,6 @@ const make = <R, E>(options: {
       Effect.forkIn(layerScope),
     );
 
-    // A client's events from `after`: the size, the history after it
-    // (which xterm parses at the size it has when the history arrives),
-    // then the events as they come. A client that takes nothing for a
-    // while is unsubscribed, so it holds no one else's output back, and
-    // starts again after the last chunk it took once it takes again.
     const attached = (
       session: Session,
       after: { readonly incarnation: string; readonly seq: number } | undefined,
@@ -816,10 +664,6 @@ const make = <R, E>(options: {
             if (since !== undefined) {
               return opening(session.size, { ...since, reset: false });
             }
-            // A client starting over gets the screen, then the kitty
-            // keyboard flags and the SGR mouse, which the screen doesn't
-            // carry, then the sequence its last output left unfinished
-            // for the next to finish.
             const { data, size, at } = yield* session.screen.snapshot;
             const mouse = at.sgrMouse ? `\x1b[?${SGR_MOUSE}h` : "";
             return opening(size, {
@@ -828,8 +672,6 @@ const make = <R, E>(options: {
               reset: true,
             });
           });
-          // A dead one, on its way out, gets its exit from here, not
-          // from its events.
           if (Option.isSome(session.exited)) {
             return Stream.fromIterable([
               ...(yield* headOf).head,
@@ -849,8 +691,7 @@ const make = <R, E>(options: {
                 session.viewers -= 1;
               }),
           ).pipe(Scope.provide(subscribed));
-          // A chunk sent between the subscription and this read is in
-          // both, and the seq tells which.
+          // Read snapshot after subscribing and dedupe by seq so no chunk is missed.
           const { past, head } = yield* headOf;
           from = { incarnation: session.incarnation, seq: past.seq };
           const taken = yield* Queue.bounded<TerminalEvent, Cause.Done>(
@@ -894,7 +735,6 @@ const make = <R, E>(options: {
           );
         }),
       );
-      // Each round's scope closes before the next starts.
       return round.pipe(
         Stream.repeat(Schedule.forever.pipe(Schedule.while(() => stalled))),
       );
@@ -931,7 +771,6 @@ const make = <R, E>(options: {
         }
         session.terminal = { ...session.terminal, worktreeId };
         yield* announce;
-        // Saved under its new worktree.
         session.changedAt = yield* elapsedMillis;
         session.changed.openUnsafe();
       }),
@@ -946,8 +785,6 @@ const make = <R, E>(options: {
         data: string,
       ) {
         const session = yield* find(terminalId);
-        // A PTY on its way out refuses the write, which is not worth
-        // telling: its exit follows.
         yield* Effect.sync(() => session.pty.write(data)).pipe(Effect.ignore);
       }),
       resize: Effect.fn("Terminals.resize")(function* (

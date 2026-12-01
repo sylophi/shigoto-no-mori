@@ -19,15 +19,11 @@ export const globalConfigViews: ViewHandlers<
 };
 
 export const globalConfigHandlers = {
-  // The device's settings as stored (`sm config read`).
   read: () =>
     Effect.flatMap(EngineConfig.Config, (config) => config.readDevice),
-  // The patch schema is strict, so only the settings the form manages
-  // arrive.
   writeDeviceSettings: ({ patch }) =>
     Effect.flatMap(EngineConfig.Config, (config) => config.patch(patch)).pipe(
-      // At once as well as on the store's tick (followDeviceSettings), so
-      // the form's next readiness read after a terrier toggle reads anew.
+      // Invalidate immediately (before the store-change tick) so the next readiness read sees the toggle.
       Effect.andThen(Effect.flatMap(Terrier.Terrier, (it) => it.invalidate)),
     ),
 } satisfies EffectHandlers<

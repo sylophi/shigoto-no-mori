@@ -1,5 +1,3 @@
-// Worktrees' creating: a new worktree's name and folder, its checkout,
-// and the setup that runs in it (carry-over, the setup script, ports).
 import { lifecycleCommand } from "@shigomori/contracts/lifecycleScripts";
 import { isValidWorktreeDirName } from "@shigomori/contracts/predicates/worktreeDirName";
 import type { LifecycleSlot } from "@shigomori/contracts/schemas/scripts";
@@ -81,8 +79,7 @@ export const makeCreating = ({
       row,
     } = listing;
     const { readOptional } = statusCard;
-    // A fresh folder name. It doubles as the branch name, so names a kept
-    // local branch holds (a removed worktree's) are skipped too.
+    // Exclude existing local branch names because the folder name doubles as the branch name.
     const pickName = (project: RegisteredProject, used: ReadonlySet<string>) =>
       Effect.gen(function* () {
         const taken = new Set(used);
@@ -101,8 +98,7 @@ export const makeCreating = ({
 
     const occupied = (file: string) => entryExists(fs, file);
 
-    // Refused while a move under way names the path: what is kept under
-    // its id, a capture among it, is that move's until it ends.
+    // Refuse paths involved in an active move so its metadata and dirty capture stay intact.
     const unreserved = (place: string) =>
       Effect.gen(function* () {
         const [moving] = yield* sql<{ from_path: string }>`
@@ -131,8 +127,6 @@ export const makeCreating = ({
       return { name: picked, path: place, taken };
     });
 
-    // What a script is told about the worktree it runs in.
-    // `found` is the project's checkouts, when the caller has them.
     const scriptContextOf = (
       project: RegisteredProject,
       worktree: WorktreeIdentity,
@@ -184,10 +178,6 @@ export const makeCreating = ({
         report: reporter.report,
       });
 
-    // Whether port-pool provisions and releases this worktree: the device
-    // setting is on, port-pool is installed, the worktree is configured for
-    // it, and the app made the worktree (no provision ever ran for an
-    // external one, so none is released either).
     const portPoolActive = Effect.fn("Worktrees.portPoolActive")(function* (
       worktree: Pick<WorktreeIdentity, "path" | "isExternal">,
       installedNow: Effect.Effect<boolean> = findExecutable("port-pool").pipe(
@@ -205,9 +195,6 @@ export const makeCreating = ({
       );
     });
 
-    // The setup script, then port-pool's provision (never for an external
-    // worktree, whose release never runs). Answers the failures and the
-    // steps that ran. The caller reports the closing idle phase.
     const provision = (
       project: RegisteredProject,
       worktree: WorktreeIdentity,
@@ -251,11 +238,6 @@ export const makeCreating = ({
         return { failures, ran };
       });
 
-    // What a new worktree goes through once git made it: its row reported
-    // created (after how its files were cloned), carry-over, then the setup
-    // script and port-pool's provision. `baseBranch` reads the local branch
-    // its base lands on ("" for none), which decides where carry-over looks
-    // first.
     const createLifecycle = (
       project: RegisteredProject,
       added: {
@@ -298,12 +280,6 @@ export const makeCreating = ({
         return { worktree, failures };
       });
 
-    // The one way a worktree is made: the name checked or picked, the
-    // layout's place, the base's remote ref refreshed, `git worktree add`,
-    // and the identity git settled on. `checkout` puts the existing branch
-    // `base` there (adopt's way) instead of making a new one. `clone`
-    // clones the tracked files from an existing checkout where it can,
-    // instead of having git write them all.
     const addWorktree = (
       project: RegisteredProject,
       input: {
@@ -312,11 +288,7 @@ export const makeCreating = ({
         readonly base: string;
         readonly checkout: boolean;
         readonly clone: boolean;
-        // The worktree this one replaces (an adopt's), which still holds
-        // its name and branch until it goes.
         readonly replacing?: string | undefined;
-        // How its checkout reads and writes its files, over the
-        // repository's (a mirror's copy takes its original's).
         readonly checkoutConfig?: CheckoutConfig | undefined;
       },
     ) =>
@@ -340,9 +312,6 @@ export const makeCreating = ({
         const name =
           input.name === "" ? yield* pickName(project, used) : input.name;
         const place = path.join(yield* layout.worktreeBase(project), name);
-        // The remote-tracking ref the worktree sits on, refreshed, so the
-        // base isn't whatever the last fetch left, unless the remote is
-        // too slow to wait for.
         let remotes: ReadonlyArray<string> | undefined;
         if (
           input.base !== "" &&
@@ -360,8 +329,7 @@ export const makeCreating = ({
               .pipe(Effect.ignore);
           }
         }
-        // Projects that share a folder name share a base, so a sibling's
-        // worktree can sit at the path.
+        // Projects sharing a folder name share a base dir, so a sibling worktree may occupy the path.
         if (yield* occupied(place)) {
           return yield* new WorktreeRefused({
             reason: "destination-taken",
@@ -372,17 +340,12 @@ export const makeCreating = ({
         yield* fs
           .makeDirectory(path.dirname(place), { recursive: true })
           .pipe(Effect.orDie);
-        // The base read once, when something asks: the local branch it
-        // lands on (`origin/feat` is local `feat` where that exists), and
-        // the one a checkout tracks it with.
         const resolved = yield* Effect.cached(
           input.base === ""
             ? Effect.succeed(undefined)
             : git.resolveCheckoutRef(project.path, input.base, remotes),
         );
         const baseBranch = Effect.map(resolved, (base) => base?.target ?? "");
-        // The checkout on the base branch, else the primary, else another:
-        // where carry-over looks too.
         const source = input.clone
           ? yield* cloneCheckout.pickSource({
               repo: project.path,
@@ -396,8 +359,6 @@ export const makeCreating = ({
           input.checkoutConfig === undefined
             ? undefined
             : checkoutConfigEntries(input.checkoutConfig);
-        // The branch the add makes: a new one, or in checkout mode the local
-        // branch it tracks a remote base with.
         const branch = input.checkout
           ? Option.getOrElse(
               (yield* resolved)?.track ?? Option.none<string>(),
@@ -426,8 +387,6 @@ export const makeCreating = ({
             config: checkoutConfig,
           });
         }
-        // The add goes again, and the branch it made, as git undoes its
-        // own failed checkout.
         const undo = git
           .run(project.path, ["worktree", "remove", "--force", place])
           .pipe(
@@ -438,8 +397,7 @@ export const makeCreating = ({
             ),
             Effect.ignore,
           );
-        // Kept for as long as the worktree is, since its files are in
-        // that form. Set before a clone, which reads it.
+        // Must run before cloneCheckout.finish, which reads the worktree config.
         if (checkoutConfig !== undefined) {
           yield* git
             .setWorktreeConfig(place, checkoutConfig)
@@ -447,9 +405,7 @@ export const makeCreating = ({
         }
         let cloned: Cloned | undefined;
         if (Option.isSome(source)) {
-          // Nothing checked out (the clone and git's own checkout both
-          // failed, or the run was interrupted midway) undoes the add. A
-          // failed hook leaves the worktree, as git leaves it.
+          // Undo the worktree only if checkout never finished. A failed post-checkout hook leaves it, matching git.
           const outcome = yield* cloneCheckout
             .finish({ source: source.value.path, worktree: place })
             .pipe(
@@ -468,7 +424,6 @@ export const makeCreating = ({
             );
           cloned = { from: source.value, outcome };
         }
-        // git spells a path with its symlinks resolved.
         const real = yield* fs
           .realPath(place)
           .pipe(Effect.orElseSucceed(() => place));
@@ -480,11 +435,7 @@ export const makeCreating = ({
             subject: place,
           });
         }
-        // The id is the path's, so what a worktree removed from here left
-        // under it (a removal a crash cut short) isn't this one's, nor is
-        // the move of one that left it. All but a dirty capture, as the
-        // doctor's prune leaves one: it may hold the only copy of some
-        // work, and apply puts it only onto the commit it was taken on.
+        // Clear stale metadata from any prior worktree at this path, but keep any dirty capture so work is not lost.
         yield* kept.forgetRows(project, made.id, [
           ...new Set([place, made.path]),
         ]);
@@ -510,7 +461,7 @@ export const makeCreating = ({
     ) {
       const name = input.name ?? "";
       yield* checkName(name);
-      // A ref git would read as an option.
+      // Reject refs starting with "-" so git cannot parse them as options.
       for (const [reason, ref] of [
         ["invalid-branch", input.branch],
         ["invalid-base", input.base],
@@ -527,7 +478,6 @@ export const makeCreating = ({
         clone: input.clone ?? true,
         checkoutConfig: input.checkoutConfig,
       });
-      // Only a worktree that is new takes the autoPullNew setting's mark.
       const [autoPullNew, primaryOnly] = yield* Effect.all([
         deviceFlag("autoPullNew"),
         deviceFlag("autoPullPrimaryOnly"),
@@ -538,8 +488,6 @@ export const makeCreating = ({
       if (input.agentSession !== undefined) {
         yield* registry.bindAgentSession(input.agentSession, added.made.id);
       }
-      // A branch made from another branch has it for its base. A base
-      // that names no branch (a commit, a tag) leaves it without one.
       if (!input.checkout && input.base) {
         yield* describing
           .setBase({ project, worktree: added.made }, input.base)

@@ -1,15 +1,3 @@
-// The one owner of every test run's temp files. Each runner here (the
-// vitest configs, the smoke, the scene comparison, and the Go checks,
-// goChecks.mts) takes a run folder,
-// `<temp>/sm-test/<family>/<id>/`, and points the temp dir and
-// XDG_CONFIG_HOME at it before any test starts, so whatever a test, the
-// code under it or a process it spawns puts in the temp dir or the
-// config folder lands there. A run removes its folder as
-// it exits, and `sm-test` with it once no other run is left. One that
-// never gets to (killed, a crash proof's SIGKILL, an interrupted
-// `pnpm test`) leaves a folder whose pid file names only dead
-// processes, and the next run of any family sweeps it, at its start
-// and at its end.
 import {
   appendFileSync,
   chmodSync,
@@ -30,17 +18,11 @@ import { join } from "node:path";
 
 const RUN = "SM_TEST_RUN";
 const ROOT = "SM_TEST_ROOT";
-// How long a run folder with no pid in its file yet counts as one being
-// made.
+// Grace window for a newly created run folder before its pid file is written.
 const UNCLAIMED_MS = 2 * 60 * 60_000;
 
-// The run this process took, which it leaves as it exits.
 let owned: { root: string; run: string } | undefined;
 
-// Takes a run folder for `family` and points this process's temp dir
-// and XDG_CONFIG_HOME at it. Inside a run already (a runner that spawns
-// another that calls this too), joins that run instead, so the run is
-// held while either process lives. Returns the run folder.
 export function ownTestTemp(family: string): string {
   const inherited = process.env[RUN];
   if (inherited !== undefined && joinRun(inherited)) {
@@ -53,12 +35,8 @@ export function ownTestTemp(family: string): string {
   const userConfig = process.env["XDG_CONFIG_HOME"];
   process.env[ROOT] = root;
   process.env[RUN] = run;
-  // Windows reads TEMP and TMP.
   for (const name of ["TMPDIR", "TEMP", "TMP"]) process.env[name] = run;
-  // The config folder too, where the engine keeps the data dir's pointer
-  // and the data-folder lock beside it (Paths, DataDirLock): the
-  // machine's own would be one lock for every run here and the plain
-  // dev app, so one run's move or settle would stall another's changes.
+  // Isolate XDG_CONFIG_HOME so test runs do not contend on the machine's data-dir lock.
   const config = join(run, "config");
   mkdirSync(config, { recursive: true });
   copyPackageManagers(config, userConfig);
@@ -68,20 +46,13 @@ export function ownTestTemp(family: string): string {
   return run;
 }
 
-// Removes the run's folder unless another process still holds it, then
-// sweeps: what a run does as it exits, for a process a signal ends,
-// which runs no exit handler (testProcesses.mts ends it with the
-// signal it got).
 export function leaveTestTemp(): void {
   if (owned === undefined) return;
   if (!heldByOthers(owned.run)) remove(owned.run);
   sweep(owned.root);
 }
 
-// pnpm and Bun read their global settings (the release cooldown,
-// ignore-scripts) from XDG_CONFIG_HOME once it is set, so the run's
-// folder holds a copy of the user's own, or an install inside a run
-// would go without them.
+// Preserve pnpm/Bun global security settings (cooldown, ignore-scripts) under the isolated XDG_CONFIG_HOME.
 function copyPackageManagers(config: string, userConfig?: string): void {
   const home = homedir();
   const sources: Record<string, string> = {
@@ -105,7 +76,6 @@ function copyPackageManagers(config: string, userConfig?: string): void {
   }
 }
 
-// False when the run is gone: swept after its runner was killed.
 function joinRun(run: string): boolean {
   try {
     appendFileSync(join(run, "pid"), `\n${process.pid}`);
@@ -116,7 +86,7 @@ function joinRun(run: string): boolean {
 }
 
 function claim(root: string, family: string): string {
-  // Another run's sweep may remove the family folder between the two.
+  // Retry if another run's sweep removes the family folder before mkdtemp.
   for (;;) {
     mkdirSync(join(root, family), { recursive: true });
     try {
@@ -129,8 +99,6 @@ function claim(root: string, family: string): string {
   }
 }
 
-// Removes every run folder whose processes are gone, then the family
-// folders and `root` left empty.
 function sweep(root: string): void {
   const now = Date.now();
   for (const family of entries(root)) {
@@ -148,7 +116,6 @@ function pids(run: string): number[] {
   try {
     text = readFileSync(join(run, "pid"), "utf8");
   } catch {}
-  // 0 would signal this process's group.
   return text
     .split("\n")
     .map(Number)
@@ -174,15 +141,10 @@ function alive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    // Another user's live process.
     return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
 
-// Never throws: two runs may sweep the same folder at once, and a
-// process the run left may still be writing into it. A folder a test
-// left without write permission can't be emptied, so a removal that
-// fails opens every folder up and tries once more.
 function remove(path: string): void {
   try {
     rmSync(path, { recursive: true, force: true });

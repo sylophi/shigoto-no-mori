@@ -1,12 +1,3 @@
-// What this host keeps about its mirrors while it works on them, and the
-// sweeps and ends that read it, one module per area under ledger/: the
-// marks they share (marks.ts), how a session ends (ends.ts), what a
-// delete or a move here does to its mirrors (tombstones.ts, moves.ts),
-// what every snapshot is checked against (sweep.ts), what a peer coming,
-// going or deleting its side does (peers.ts), the transfers and served
-// streams running, and the picture all of it makes (listing.ts). Every
-// sweep and every end of a session goes through here, so each reads what
-// the others are doing.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -38,7 +29,6 @@ type Daemon = MirrorEngine["Service"];
 export class MirrorLedger extends Context.Service<
   MirrorLedger,
   {
-    // ledger/transfers.ts
     readonly beginTransfer: (target: TransferTarget) => string;
     readonly endTransfer: (token: string) => void;
     readonly transferInto: (
@@ -47,8 +37,6 @@ export class MirrorLedger extends Context.Service<
     ) => "in" | "out" | undefined;
     readonly isOrphanedTransfer: (raw: MirrorSessionRaw) => boolean;
 
-    // ledger/streams.ts. The streams served into these worktrees end,
-    // and none opens until the release.
     readonly holdServing: (worktreeIds: readonly string[]) => () => void;
     readonly servingHeld: (worktreeId: string) => boolean;
     readonly listServing: () => MirrorServing[];
@@ -63,8 +51,6 @@ export class MirrorLedger extends Context.Service<
     ) => void;
     readonly forgetServing: (key: string) => void;
 
-    // ledger/listing.ts
-    // Something the picture shows may have moved.
     readonly changed: () => void;
     readonly list: () => Effect.Effect<MirrorListResult, never, MirrorEngine>;
     readonly watch: Stream.Stream<
@@ -74,14 +60,12 @@ export class MirrorLedger extends Context.Service<
     >;
     readonly noteStarting: (entry: MirrorStarting) => void;
     readonly forgetStarting: (localWorktreeId: string) => void;
-    // `shown` listed in the session's place while `run` removes its copy.
     readonly whileStopping: <A, E, R>(
       session: string,
       shown: MirrorSession,
       run: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E, R>;
 
-    // ledger/tombstones.ts
     readonly stopMirrorsForWorktree: (id: string) => Effect.Effect<void>;
     readonly lookAtCopiesOf: (
       id: string,
@@ -93,7 +77,6 @@ export class MirrorLedger extends Context.Service<
       branch: string,
       tip: string,
     ) => Effect.Effect<MovedSource | undefined>;
-    // Answers the sessions it paused.
     readonly pauseMirrorsOn: (
       ids: readonly string[],
     ) => Effect.Effect<readonly string[], MirrorError>;
@@ -105,19 +88,15 @@ export class MirrorLedger extends Context.Service<
       id: string,
       looks: ReadonlyMap<string, MovedSource>,
     ) => Effect.Effect<void>;
-    // The original's root vanishing is this delete or move's, not one
-    // behind the app's back, until the release.
     readonly holdRootChecks: (worktreeIds: readonly string[]) => () => void;
     readonly keepTerminalStop: (worktreeId: string, stopped: Stopped) => void;
     readonly takeTerminalStop: (worktreeId: string) => Stopped | undefined;
 
-    // ledger/moves.ts
     readonly moveMirrorsOfWorktree: (
       oldId: string,
       moved: { id: string; path: string },
     ) => Effect.Effect<void>;
 
-    // ledger/ends.ts
     readonly endThenDeleteCopy: (
       daemon: Daemon,
       raw: MirrorSessionRaw,
@@ -129,7 +108,6 @@ export class MirrorLedger extends Context.Service<
       detail: string,
     ) => Effect.Effect<void, MirrorError>;
 
-    // ledger/marks.ts
     readonly isWaitingOnPeer: (session: string) => boolean;
     readonly isRecreating: (session: string) => boolean;
     readonly whileRecreating: <A, E, R>(
@@ -137,21 +115,17 @@ export class MirrorLedger extends Context.Service<
       run: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E, R>;
 
-    // ledger/sweep.ts
     readonly settleMirrorBookkeeping: Effect.Effect<
       void,
       never,
       EngineWorktrees.Worktrees
     >;
 
-    // ledger/peers.ts
     readonly endMirrorIfCopyGone: (copy: Copy) => Effect.Effect<boolean>;
     readonly endMirrorsWithPeers: (
       stillOnAccount: (deviceId: string) => boolean,
       detail: string,
     ) => Effect.Effect<void>;
-    // A peer's worktrees:removal, answering the originals here a delete
-    // of both sides takes too.
     readonly endMirrorsOnPeerRemoval: (
       deviceId: string,
       payload: unknown,

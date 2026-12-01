@@ -1,11 +1,3 @@
-// The material icons the file pickers show, at the URL they ask for
-// (/material-icons/<name>.svg, @shigomori/ui's materialIcons.ts),
-// for every build of the renderer tree (the desktop window, the web
-// client, the fake host) and the marketing site's live frames: served
-// from material-icon-theme in dev, written into the output by a build.
-// A file each, fetched only when a picker shows it. The manifest names
-// some icons whose only file is the package's `<name>.clone.svg`, so
-// each of those answers to its bare name too.
 import {
   copyFileSync,
   createReadStream,
@@ -20,10 +12,10 @@ const iconsDir = fileURLToPath(
   new URL("node_modules/material-icon-theme/icons", import.meta.url),
 );
 
-// Each icon's file name under /material-icons and the package's file.
 function iconFiles(): Map<string, string> {
   const svgs = readdirSync(iconsDir).filter((name) => name.endsWith(".svg"));
   const files = new Map(svgs.map((name) => [name, join(iconsDir, name)]));
+  // Some manifest icons only exist as <name>.clone.svg in the package.
   for (const name of svgs) {
     if (!name.endsWith(".clone.svg")) continue;
     const bare = `${name.slice(0, -".clone.svg".length)}.svg`;

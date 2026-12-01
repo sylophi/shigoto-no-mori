@@ -1,8 +1,4 @@
-// One private 0700 directory for every scratch copy of a worktree's
-// index (gitState.ts), minted on first use and removed as the host's
-// graph closes. Directly under a shared /tmp the copies' names are
-// guessable, so another account could read one or pre-plant it as a
-// symlink for the copy to write through.
+// Private 0700 temp dir for scratch index copies, preventing predictable /tmp symlink attacks.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -17,8 +13,7 @@ export class ScratchIndex extends Context.Service<
   ScratchIndex,
   {
     readonly dir: Effect.Effect<string, PlatformError>;
-    // A new directory in place of the one the OS reaped: it does so on
-    // its own schedule, and a long-running app can outlive the one it had.
+    // Re-creates the dir if the OS temp cleaner reaped it during a long run.
     readonly remint: Effect.Effect<string, PlatformError>;
   }
 >()("sm/host/ScratchIndex") {}
@@ -28,8 +23,6 @@ const make = Effect.gen(function* () {
   const scope = yield* Effect.scope;
   const current = yield* Ref.make(Option.none<string>());
   const minting = yield* Semaphore.make(1);
-  // A failed mint is not kept, or one transient temp-dir error would
-  // poison every recompute for the rest of the run.
   const mint = Effect.acquireRelease(
     fs.makeTempDirectory({ prefix: "sm-index-" }),
     (dir) => Effect.ignore(fs.remove(dir, { recursive: true, force: true })),

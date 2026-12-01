@@ -1,62 +1,3 @@
-// Watches every registered project's git directory so a commit, a
-// checkout, a branch created or deleted, a rebase or a fetch made by
-// any tool (an agent in a terminal, an editor, plain git) shows up in
-// the app within a debounce, on this machine and on every device
-// viewing it, instead of on the next focus or the minute sweep. The
-// store's changes (engine StoreChanges) cover sm's own bookkeeping.
-// The git facts a worktree row shows (branch, tip, ahead/behind) live
-// in the project's git directory, and a linked worktree's metadata
-// lives under its `worktrees/<name>/` there too, so one recursive watch
-// per project covers every worktree of it. On a machine that watches a
-// folder at a time (watchTree.ts), that watch is of the folders those
-// paths are in.
-//
-// What counts as a change is an allowlist of git-dir paths (`RELEVANT`,
-// below), not "anything under .git": objects/ churns on every commit,
-// logs/ mirrors every ref update, FETCH_HEAD is rewritten by the app's
-// own minute sweep, and `index` is rewritten by every stage and by
-// another program's `git status` or `git diff` (a person's, a prompt's
-// dirty check), while a stage moves no ref (its own signal, below).
-// refs/shigomori/ holds the app's own bookkeeping, which no view reads.
-// Uncommitted file edits are not seen in the git directory: they live
-// in the working trees.
-//
-// So each worktree's working tree is watched too, its own `.git` left
-// out, and a change there is a second, quieter signal
-// (worktrees:filesChanged): the project's rows are read again (each
-// worktree's changed files), and nothing else moves. Which working
-// trees a project has is read off its git directory (the main checkout,
-// and each `worktrees/<name>/gitdir`), again whenever that changes.
-// An edit git ignores (a build's output, dependencies, a running app's
-// logs and databases) moves nothing a row shows and is no signal: a
-// tree that never stops writing one would otherwise have its project's
-// rows read again, on every device viewing it, once a second for good.
-// Where a tree is watched a folder at a time, the folders git ignores
-// aren't watched at all, but for one on the way to another checkout of
-// the project, whose edits are that watch's.
-//
-// A checkout's `index` written (the main checkout's or a worktree's)
-// is a third, host only (indexWritten), for the views of what it holds:
-// the changes page's list, staged or not, and an operation's conflicts
-// and squash. A burst of writes (an agent's `git status`, `git add` and
-// `git diff` in a row) is one, after the debounce. The app's own reads
-// never write the index (the engine's git runner), so a read it brings
-// brings no other. A mirror watches its worktree's index itself
-// (mirror/gitState.ts).
-//
-// The signal is project scoped (git:projectChanged) rather than the
-// broad externalChange sweep: a commit in one repo says nothing about
-// another project's rows. The app's own git operations ping like any
-// other tool's, so every view of the project follows them too, and so
-// does the mirror's git follower (a commit or checkout here must reach
-// the peer).
-//
-// The events are a fast hint, not the record: a platform watch can drop
-// one, or end. So every BACKSTOP the watcher reconciles anyway (as the
-// store's changes do, engine StoreChanges): it starts again any watch
-// that ended, signals a project whose git state or index moved since it
-// last looked (gitStateOf, read with no git), and a project whose
-// working tree's watch had ended, whose edits meanwhile went unseen.
 import { gitContract } from "@shigomori/contracts/modules/git";
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import * as Context from "effect/Context";
@@ -85,13 +26,8 @@ const DEBOUNCE_MS = 300;
 const EDIT_WINDOW = "1 second";
 const VERDICTS_KEPT = 10_000;
 const BACKSTOP = Duration.seconds(10);
-// A project's reconcile that takes longer is a volume that stalls.
 const STEP_TIMEOUT = Duration.seconds(5);
 
-// A merge, rebase, cherry-pick, revert, squash or bisect starting or
-// ending, in the main checkout or a worktree's own git dir, for the
-// banner that offers to continue or abort it. The rebase dirs count by
-// their own appearing and going, not their contents' churn.
 const OPERATION_MARKERS = [
   "MERGE_HEAD",
   "CHERRY_PICK_HEAD",
@@ -103,37 +39,27 @@ const OPERATION_MARKERS = [
   "rebase-apply",
 ];
 
-// Git-dir relative paths whose change means the project's git state
-// moved.
+// Allowlist prevents watch loops from objects/, logs/, FETCH_HEAD, and .lock files.
 const RELEVANT = [
   /^(HEAD|ORIG_HEAD|packed-refs)$/,
-  // A branch's upstream or base set.
   /^config$/,
   /^refs(\/|$)/,
   /^worktrees\/[^/]+(\/(HEAD|ORIG_HEAD))?$/,
-  // A reftable repository's refs, a worktree's own among them: HEAD and
-  // refs/ there are stubs that never move.
+  // Reftable repos keep HEAD and refs/ as unchanging stubs.
   /^(worktrees\/[^/]+\/)?reftable\/tables\.list$/,
   new RegExp(
     String.raw`^(worktrees\/[^/]+\/)?(${OPERATION_MARKERS.join("|")})$`,
   ),
 ];
-// The folders of a git directory the allowlist's paths are in: refs/
-// and all below it, each linked worktree's own, and the reftables.
 const RELEVANT_FOLDER =
   /^(refs(\/.*)?|worktrees(\/[^/]+)?|(worktrees\/[^/]+\/)?reftable)$/;
 const outsideRelevant: TreeWatch.LeaveOut = (folders) =>
   Effect.succeed(
     new Set(folders.filter((folder) => !RELEVANT_FOLDER.test(folder))),
   );
-// The app's own refs: under refs/, yet none of them counts.
 const OWN_REFS = /^refs\/shigomori(\/|$)/;
-// A checkout's index, the main checkout's or a worktree's.
 const INDEX = /^(worktrees\/[^/]+\/)?index$/;
 
-// Any `.git` in a working tree (the main checkout's directory, a linked
-// worktree's file, a submodule's) churns with every git command the
-// app runs, its own reads of the rows included.
 const GIT_SEGMENT = /(^|\/)\.git(\/|$)/;
 
 function isWorkingTreeChange(file: string): boolean {
@@ -143,11 +69,7 @@ function isWorkingTreeChange(file: string): boolean {
 const isGitignore = (file: string) =>
   file === ".gitignore" || file.endsWith("/.gitignore");
 
-// The allowlist: the loop-safety of this watcher rests on it.
 function isRelevantGitPath(file: string): boolean {
-  // Every ref write goes through a `.lock` sibling that is renamed
-  // into place. The rename lands as an event for the final name, so
-  // the lock itself is noise.
   if (file.endsWith(".lock")) return false;
   if (OWN_REFS.test(file)) return false;
   return RELEVANT.some((pattern) => pattern.test(file));
@@ -157,10 +79,6 @@ function isIndexPath(file: string): boolean {
   return INDEX.test(file);
 }
 
-// The working trees of a project: its own folder when it is a checkout,
-// and every linked worktree its git directory lists, by the `.git` path
-// each `worktrees/<name>/gitdir` names. Read off the files, with no git.
-// By real path.
 const workingTreesOf = (projectPath: string, gitDir: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -171,7 +89,6 @@ const workingTreesOf = (projectPath: string, gitDir: string) =>
         Effect.map((real) => {
           found.add(real);
         }),
-        // Gone since git listed it.
         Effect.ignore,
       );
     if (
@@ -200,28 +117,16 @@ const workingTreesOf = (projectPath: string, gitDir: string) =>
     return found;
   });
 
-// What a project's git directory says about the state its rows show,
-// read with no git: each path the allowlist counts (a ref is written by
-// a rename into place, so a new inode; a stopped operation's directory
-// counts by being there). Two equal readings mean nothing the allowlist
-// cares about moved between them. And apart, each checkout's index by
-// its stamp (written by a rename into place too), for the index's own
-// signal. A file that isn't there reads as absent; any other failure
-// (a directory git removed mid-walk, a volume that stalls) fails the
-// reading, which the caller skips rather than read as a change.
 type GitState = { readonly refs: string; readonly indexes: string };
 
 const gitStateOf = (gitDir: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    // Undefined for a file that isn't there.
     const stampIfThere = (relative: string) =>
       fs.stat(path.join(gitDir, relative)).pipe(
         Effect.map((info) => {
-          // A directory counts by being there: its mtime moves with any
-          // lock file made and removed inside it, as a fetch that moves
-          // nothing does in refs/remotes/<remote>.
+          // Directory mtime moves on transient .lock files, so only presence counts.
           if (info.type === "Directory") return `${relative}@dir`;
           const ino = Option.getOrElse(info.ino, () => 0);
           const mtime = Option.match(info.mtime, {
@@ -238,8 +143,7 @@ const gitStateOf = (gitDir: string) =>
       fs
         .readFileString(path.join(gitDir, relative))
         .pipe(Effect.catchIf(isNotFound, () => Effect.succeed("")));
-    // A recursive listing fails NotFound for a directory gone below it
-    // as well as for its own.
+    // Recursive readDirectory also fails NotFound if a nested dir disappears mid-walk.
     const listed = (relative: string, recursive: boolean) => {
       const dir = path.join(gitDir, relative);
       return fs
@@ -271,7 +175,6 @@ const gitStateOf = (gitDir: string) =>
     for (const ref of (yield* listed("refs", true)).toSorted()) {
       const relative = path.join("refs", ref);
       if (!isRelevantGitPath(relative)) continue;
-      // One gone since the listing reads as the next listing will.
       const seen = yield* stampIfThere(relative);
       if (seen !== undefined) parts.push(seen);
     }
@@ -286,18 +189,7 @@ const treeKey = (projectId: string, tree: string) => `${projectId}\0${tree}`;
 export class GitWatcher extends Context.Service<
   GitWatcher,
   {
-    // Bring the watched set in line with the registry: one watch per
-    // project whose git directory resolves, dropped when the project
-    // leaves the registry or its git directory moves, and a change no
-    // event said signalled. Runs at boot and on every store change, the
-    // terminal's or the app's own (storeChanges.ts), which together
-    // cover every way a project is added, removed or relocated. Every
-    // BACKSTOP the projects it last listed are read again.
     readonly reconcile: Effect.Effect<void>;
-    // The projects whose index git wrote (a stage, an unstage, another
-    // program's refresh of it), from the moment this returns and for
-    // the scope's length: a view subscribes before it reads, so a write
-    // in between isn't lost. Host only, never a push.
     readonly indexWritten: Effect.Effect<
       Stream.Stream<string>,
       never,
@@ -306,8 +198,6 @@ export class GitWatcher extends Context.Service<
   }
 >()("sm/host/GitWatcher") {}
 
-// One project's index writes, for a view's `also` (Views.view): none
-// where the watcher didn't start.
 export const indexWrittenIn = (projectId: string) =>
   Effect.flatMap(
     Effect.serviceOption(GitWatcher),
@@ -321,28 +211,20 @@ export const indexWrittenIn = (projectId: string) =>
     }),
   );
 
-// What a project's reading found moved since the last: its git state
-// (or its git directory), or only an index.
 type Moved = "git" | "index" | undefined;
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const pushes = yield* HostPushes.HostPushes;
-  // A file changed in one of the project's working trees.
   const filesChanged = (projectId: string) =>
     pushes.publish(worktreesContract, "filesChanged", { projectId });
   const paths = yield* Path.Path;
   const git = yield* Git.Git;
   const engine = yield* Effect.context<Registry.Registry>();
   const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
-  // Each watched project's git directory and the fiber watching it.
   const watches = yield* FiberMap.make<string>();
-  // Each watched working tree, by project and path, and its fiber.
   const treeWatches = yield* FiberMap.make<string>();
   const trees = new Map<string, ReadonlySet<string>>();
-  // What each running watch watches. Written only under `serial`, so
-  // two reconciles fired at once (an external change and a settled
-  // mutation) cannot interleave their reads of the registry.
   const gitDirs = new Map<
     string,
     { readonly gitDir: string; readonly projectPath: string }
@@ -352,14 +234,6 @@ const make = Effect.gen(function* () {
     PubSub.unbounded<string>(),
     PubSub.shutdown,
   );
-  // Each watched project's git state as last seen. The projects whose
-  // watch has heard a change not yet signalled (its debounce running),
-  // by the beat it first heard one in, which the backstop leaves to it
-  // for a beat, and those of them owed a git signal: their watch heard
-  // more than an index, or a beat found the git state moved while it
-  // left them be. And the projects whose files didn't answer in time
-  // (a volume that hangs an open), skipped until a later beat on a
-  // doubling wait.
   const states = new Map<string, GitState>();
   const hearing = new Map<string, number>();
   const hearingGit = new Set<string>();
@@ -368,18 +242,10 @@ const make = Effect.gen(function* () {
     { readonly until: number; readonly tries: number }
   >();
   let beats = 0;
-  // The working trees whose watch ended as it started, signalled once
-  // until one hears an event.
   const failing = new Set<string>();
-  // Each project's read of its files in flight. A read that hangs is
-  // left to finish rather than abandoned and asked again, so a project
-  // never holds more than one stuck open on the thread pool, and no
-  // lock is held while one is out.
+  // Keep at most one in-flight read per project so a hung volume doesn't exhaust the thread pool.
   const reads = yield* FiberMap.make<string>();
 
-  // What a project's files say, read with no lock held: its git
-  // directory, its working trees and its git state (none for a reading
-  // that failed, which says nothing about a change).
   const readProject = (projectPath: string) =>
     Effect.gen(function* () {
       const gitDir = yield* Git.commonDirOf(projectPath);
@@ -390,13 +256,9 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.provide(platform));
   type ProjectRead = Effect.Success<ReturnType<typeof readProject>>;
 
-  // The project's read, waited on for STEP_TIMEOUT at most: "busy" while
-  // an earlier one is still out (a stuck volume), "late" when this one
-  // ran past the deadline.
   const readOf = (projectId: string, projectPath: string) =>
     Effect.gen(function* () {
       if (yield* FiberMap.has(reads, projectId)) return "busy" as const;
-      // Never a second read in place of one already out.
       const fiber = yield* FiberMap.run(
         reads,
         projectId,
@@ -407,8 +269,7 @@ const make = Effect.gen(function* () {
         Effect.timeoutOption(STEP_TIMEOUT),
         Effect.exit,
       );
-      // A read that failed says nothing, and one a racing ask started
-      // first comes back interrupted: neither is a stall.
+      // A failed read or racing interrupt is not a volume stall.
       if (Exit.isFailure(read)) return "busy" as const;
       return Option.isSome(read.value) ? read.value.value : ("late" as const);
     });
@@ -421,16 +282,10 @@ const make = Effect.gen(function* () {
     });
   };
 
-  // Each project's checkouts, every one, inside another or not.
   const checkoutsOf = new Map<string, ReadonlySet<string>>();
-  // Each project's verdicts on what git ignores, by checkout and path
-  // (a folder's with a trailing `/`, so one already deleted still
-  // matches a `node_modules/` rule). Its git or an index moving drops
-  // them, as a `git add -f` changes what counts.
+  // Trailing / on folders ensures deleted folders still match dir-only .gitignore rules.
   const verdictsOf = new Map<string, Map<string, boolean>>();
 
-  // The paths of `asked` git ignores in `checkout`, one spawn for them
-  // all.
   const ignoredOf = (checkout: string, asked: ReadonlySet<string>) =>
     asked.size === 0
       ? Effect.succeed(new Set<string>())
@@ -444,8 +299,6 @@ const make = Effect.gen(function* () {
             Effect.map((out) => new Set(splitZ(out))),
           );
 
-  // The paths of `asked` git ignores in `checkout`, as the verdicts
-  // hold them, git asked of the rest and its verdicts kept.
   const ignoredAmong = (
     checkout: string,
     verdicts: Map<string, boolean>,
@@ -466,10 +319,6 @@ const make = Effect.gen(function* () {
       return ignored;
     });
 
-  // Whether one of a checkout's `files` (checkout-relative,
-  // `/`-separated) is one git doesn't ignore. Asked a folder level at a
-  // time, so a burst under one ignored folder (an install) is one short
-  // question.
   const unignoredAmong = (
     checkout: string,
     verdicts: Map<string, boolean>,
@@ -500,8 +349,7 @@ const make = Effect.gen(function* () {
       return false;
     });
 
-  // The project's verdicts, started over past a cap, since an editor's
-  // saves name a fresh temp file each time.
+  // Reset past cap because editor atomic saves generate fresh temp names.
   const verdictsFor = (projectId: string) => {
     let verdicts = verdictsOf.get(projectId);
     if (verdicts === undefined || verdicts.size > VERDICTS_KEPT) {
@@ -511,8 +359,6 @@ const make = Effect.gen(function* () {
     return verdicts;
   };
 
-  // Where a path of `tree` (tree-relative) is: the innermost checkout
-  // of the project it is in, and its path there, `/`-separated.
   const placeOf = (projectId: string, tree: string, relative: string) => {
     const file = paths.join(tree, relative);
     let checkout = tree;
@@ -528,10 +374,6 @@ const make = Effect.gen(function* () {
     return { file, checkout, inCheckout: inCheckout.join("/") };
   };
 
-  // What a window's edits in `tree` hold that git doesn't ignore, each
-  // asked of the innermost checkout it is in, by that checkout's rules:
-  // a .gitignore git reads, which changes the rules, else an edit, else
-  // nothing. A failed question counts as an edit.
   const anyUnignored = (
     projectId: string,
     tree: string,
@@ -561,10 +403,6 @@ const make = Effect.gen(function* () {
       return null;
     }).pipe(Effect.orElseSucceed(() => "edit" as const));
 
-  // The folders of `tree` its watch leaves out where a tree is watched
-  // a folder at a time: any `.git`, and each one git ignores, asked of
-  // the innermost checkout it is in, but for one on the way to another
-  // checkout of the project. A failed question leaves out none.
   const ignoredFolders =
     (projectId: string, tree: string): TreeWatch.LeaveOut =>
     (folders) =>
@@ -610,11 +448,6 @@ const make = Effect.gen(function* () {
         return out;
       }).pipe(Effect.orElseSucceed(() => new Set<string>()));
 
-  // One working tree's edits: a burst's first change opens a window,
-  // and the window's end is one signal, so a tree that never goes
-  // quiet (a build writing its output) still reports, at most once a
-  // window. A tree that goes away drops its watch, which the next read
-  // of the project's trees starts again if the tree is back.
   const watchTree = (projectId: string, tree: string): Effect.Effect<void> =>
     TreeWatch.watchTree(fs, tree, ignoredFolders(projectId, tree)).pipe(
       Stream.tap(() =>
@@ -631,9 +464,7 @@ const make = Effect.gen(function* () {
           Effect.flatMap((seen) =>
             Effect.andThen(
               seen === null ? Effect.void : filesChanged(projectId),
-              // A watch a folder at a time left out the folders the old
-              // rules ignored, so it starts over by the new ones, from a
-              // fiber of its own, since starting it stops this one.
+              // Forked so restarting the tree watch doesn't interrupt this fiber.
               seen === "rules"
                 ? Effect.forkDetach(
                     FiberMap.run(
@@ -650,9 +481,7 @@ const make = Effect.gen(function* () {
       Effect.ignore,
     );
 
-  // The project's checkouts followed: each watched, but one inside
-  // another (a worktree kept under the main checkout) left to the outer
-  // one's watch, so no edit counts twice.
+  // Skip checkouts nested inside another watched checkout to avoid double-counting.
   const followTrees = (projectId: string, checkouts: ReadonlySet<string>) =>
     Effect.gen(function* () {
       checkoutsOf.set(projectId, checkouts);
@@ -673,7 +502,6 @@ const make = Effect.gen(function* () {
       for (const tree of wanted) {
         const key = treeKey(projectId, tree);
         if (yield* FiberMap.has(treeWatches, key)) continue;
-        // Held, but its watch ended: edits since went unseen.
         if (held.has(tree) && !failing.has(key)) {
           ended = true;
           failing.add(key);
@@ -695,8 +523,6 @@ const make = Effect.gen(function* () {
       verdictsOf.delete(projectId);
     });
 
-  // What moved, said: the git state on every wire, an index to the
-  // views that read it.
   const signal = (projectId: string, moved: Moved) => {
     if (moved !== undefined) verdictsOf.delete(projectId);
     if (moved === "git") {
@@ -706,11 +532,6 @@ const make = Effect.gen(function* () {
     return Effect.void;
   };
 
-  // One project's pings: its git directory's relevant changes and its
-  // indexes written, debounced, its state and working trees read again
-  // with each. A burst that wrote nothing but an index says so alone,
-  // unless the git state moved too, by its read or a beat's (an event
-  // lost).
   const watch = (
     projectId: string,
     entry: { readonly gitDir: string; readonly projectPath: string },
@@ -728,15 +549,12 @@ const make = Effect.gen(function* () {
       Stream.debounce(DEBOUNCE_MS),
       Stream.runForEach(() =>
         Effect.gen(function* () {
-          // Taken now: one heard while this reads is the next burst's.
+          // Consume before reading so events arriving during the read start the next burst.
           const heardGit = hearingGit.delete(projectId);
-          // A stalled project's files wait for its beat.
           const read = stalled.has(projectId)
             ? ("busy" as const)
             : yield* readOf(projectId, entry.projectPath);
           if (read === "late") stall(projectId);
-          // A moved or missing git directory is the reconcile's: its
-          // apply ends this very watch.
           const moved =
             typeof read !== "string" && read.gitDir === entry.gitDir
               ? yield* apply(projectId, entry.projectPath, read)
@@ -748,12 +566,8 @@ const make = Effect.gen(function* () {
           );
         }),
       ),
-      // The repository went away (deleted, unmounted), or is not
-      // watchable right now: the watch drops, and a later reconcile
-      // re-adds it if it comes back.
       Effect.ignore,
-      // Only its own entry: a reconcile may have replaced it already. A
-      // git signal still owed is the next beat's to say.
+      // Guard against deleting an entry already replaced by reconcile.
       Effect.ensuring(
         Effect.sync(() => {
           hearing.delete(projectId);
@@ -762,12 +576,6 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  // A project brought in line with what its files said, under `serial`
-  // and with no file read of its own: its git directory watched (a new
-  // one, or one that moved or whose watch ended), its working trees
-  // followed. Says what moved since the last reading, for the caller
-  // to signal what no event did (a watch that dropped an event, or
-  // ended).
   function apply(
     projectId: string,
     projectPath: string,
@@ -780,14 +588,12 @@ const make = Effect.gen(function* () {
         gitDirs.delete(projectId);
         states.delete(projectId);
         yield* FiberMap.remove(watches, projectId);
-        // The repository moved or went: its rows say otherwise.
         moved = "git";
       }
       if (read.gitDir === null) {
         yield* dropTrees(projectId);
         return moved;
       }
-      // A worktree moved by `sm` writes the store, which reconciles.
       yield* followTrees(projectId, read.trees);
       if (!gitDirs.has(projectId)) {
         const entry = { gitDir: read.gitDir, projectPath };
@@ -815,15 +621,8 @@ const make = Effect.gen(function* () {
       yield* dropTrees(projectId);
     }).pipe(serial.withPermits(1));
 
-  // The projects as the last reconcile listed them. A store change
-  // reconciles (storeChanges.ts), so the beat reads only their files,
-  // not the list again.
   let projects: ReadonlyArray<Registry.ListedProject> = [];
 
-  // Each project's files read with no lock held and at most one read
-  // out per project, so one on a volume that hangs holds up nothing
-  // but itself, and is skipped after on a doubling wait. One pass at a
-  // time, so two (the beat's and a store change's) don't read alike.
   const passes = yield* Semaphore.make(1);
   const pass = (relist: boolean) =>
     Effect.gen(function* () {
@@ -831,7 +630,6 @@ const make = Effect.gen(function* () {
         const listed = yield* Effect.exit(
           listedProjects.pipe(Effect.provide(engine)),
         );
-        // The registry is unreadable right now, so keep what is watched.
         if (Exit.isFailure(listed)) return;
         projects = listed.value;
       }
@@ -848,7 +646,6 @@ const make = Effect.gen(function* () {
       for (const project of projects) {
         if ((stalled.get(project.id)?.until ?? -1) > beats) continue;
         const read = yield* readOf(project.id, project.path);
-        // A read still out is left to finish, a stuck one stalls.
         if (read === "busy") continue;
         if (read === "late") {
           stall(project.id);
@@ -857,7 +654,7 @@ const make = Effect.gen(function* () {
         stalled.delete(project.id);
         const quiet = (hearing.get(project.id) ?? -2) < beats - 1;
         const moved = yield* apply(project.id, project.path, read);
-        // Owed even while the watch is heard: its fire reads past it.
+        // Record git move even while debouncing so the pending watch fire promotes to git.
         if (moved === "git") hearingGit.add(project.id);
         if (quiet) {
           yield* signal(
@@ -870,8 +667,7 @@ const make = Effect.gen(function* () {
   const reconcile = pass(true).pipe(Effect.withSpan("GitWatcher.reconcile"));
 
   yield* reconcile;
-  // Without a span: one every beat would crowd out the spans a restart's
-  // log reads back.
+  // Unspanned to avoid flooding startup trace logs.
   yield* Effect.forkScoped(
     Effect.sleep(BACKSTOP).pipe(
       Effect.andThen(

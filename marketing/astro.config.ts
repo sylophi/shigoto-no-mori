@@ -19,10 +19,7 @@ import { reactCompiler } from "shigoto-no-mori/vite.reactCompiler.ts";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "../app");
 
-// The modules the app shares with the ui package (React, Base UI,
-// effect, ...) resolve once, from the app, as in every build of the
-// renderer tree (app/vite.dedupe.ts). Vite's own dedupe would resolve
-// them from this package instead, which holds none of them but React.
+// Resolve shared packages from app/ because marketing/ only installs React.
 function resolveSharedFromApp(): Plugin {
   const shared = new Set(dedupe);
   const from = resolve(app, "package.json");
@@ -41,12 +38,7 @@ function resolveSharedFromApp(): Plugin {
   };
 }
 
-// The stylesheets the app's boot loads for itself, which the page already
-// has: the app's (the page links it, for the frames drawn at build time)
-// and Zen Maru Gothic's (the page has its own faces, and the rest falls
-// back to Hiragino Maru Gothic as the page's text does). Astro links
-// every stylesheet in a script's graph into the head, a lazy import's
-// too, so left in they would hold up the first paint.
+// Stub app stylesheets already provided by the page so Astro does not block first paint with them.
 function pageHasAppStylesheets(): Plugin {
   const boot = resolve(app, "renderer/boot.tsx");
   const empty = "\0page-has-it";
@@ -65,8 +57,6 @@ function pageHasAppStylesheets(): Plugin {
   };
 }
 
-// The file icons the live frames' file lists draw, as the app's builds
-// serve and write them (app/vite.materialIcons.ts).
 function materialIcons(): AstroIntegration {
   return {
     name: "material-icons",
@@ -84,21 +74,15 @@ function materialIcons(): AstroIntegration {
 export default defineConfig({
   site: "https://shigomori.com",
   devToolbar: { enabled: false },
-  // Astro's default ("jsx") follows React's whitespace rules, which join
-  // "like\n<code>" into "like<code>". Plain collapsing keeps the space.
+  // Default "jsx" mode collapses "like\n<code>" into "like<code>".
   compressHTML: true,
-  // The frames draw the app's views at build time (src/frames). The page
-  // has no island for Fast Refresh to hook into in dev, so the app's
-  // modules go without it.
+  // Exclude app/ and packages/ from Fast Refresh since there are no dev islands for them.
   integrations: [react({ exclude: /\/(app|packages)\// }), materialIcons()],
   vite: {
-    // Keep every asset and script a real file. Inlined data: URLs and
-    // inline scripts would each need their own CSP exception, and files
-    // cache on their own.
+    // Keep assets as separate files so CSP needs no inline or data exceptions.
     build: { assetsInlineLimit: 0 },
     resolve: { alias: fixtureAliases },
     define: fixtureDefine,
-    // The app's stylesheet stops at the frames' roots.
     css: { postcss: { plugins: [insideTheRoot()] } },
     plugins: [
       resolveSharedFromApp(),

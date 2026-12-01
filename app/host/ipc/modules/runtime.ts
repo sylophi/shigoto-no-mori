@@ -41,8 +41,6 @@ class MoveRefusedError extends Schema.TaggedError<MoveRefusedError>()(
   }
 }
 
-// The host's half of "Nuke everything", for a window and for the
-// headless host's own (headless/nuke.ts).
 export const nukeHost = Effect.gen(function* () {
   const terminals = yield* Terminals.Terminals;
   return yield* nukeEverything({
@@ -57,8 +55,6 @@ export const nukeHost = Effect.gen(function* () {
           "The terminal command and its shell hooks",
           uninstallCliEverything,
         ),
-        // Every harness's hooks this flavor installed. A harness not set
-        // up here is skipped.
         leftIf(
           "The agent hooks",
           Effect.flatMap(Agents.Agents, (agents) => agents.setHooks([], false)),
@@ -71,9 +67,7 @@ export const nukeHost = Effect.gen(function* () {
 
 let moveInFlight = false;
 
-// What the moves have under way, the peers bringing from here by their
-// names on the account, read for a moment only: a refusal's words are
-// not worth holding the move's lock on an unreachable hub.
+// Cap device lookup at 2s so an unreachable hub cannot block the move lock.
 const underWayByName = (
   moves: Moves.Moves["Service"],
   account: AccountPeers.AccountPeers["Service"],
@@ -105,8 +99,7 @@ const underWayByName = (
   });
 
 export const runtimeHandlers = {
-  // Host facts only. isDev deliberately isn't here: it describes the
-  // client build and rides the preload bridge (api.isDev) instead.
+  // Host facts only. isDev is a client-build fact passed via preload argv.
   info: () =>
     Effect.sync(() => {
       const dir = dataDir();
@@ -114,7 +107,7 @@ export const runtimeHandlers = {
         dataDir: dir,
         dataDirReal: dataDirReal(),
         dataDirSource: dataDirSource(),
-        // resolve() drops the trailing slash a hand-edited pointer may carry.
+        // resolve() strips any trailing slash from a hand-edited pointer file.
         atDefaultDataDir: samePath(resolve(dir), defaultDataDir()),
         canonicalDataDirName: canonicalDataDirName(),
         homedir: home(),
@@ -127,15 +120,13 @@ export const runtimeHandlers = {
       const shell = yield* Shell.Shell;
       const holders = yield* DataDirHolders;
       const scripts = yield* Scripts.Scripts;
-      // One move at a time, whoever asks (a peer can too): two would
-      // share the staged pointer file and undo each other's re-key.
+      // Serialize moves so concurrent callers cannot clobber the staged pointer file.
       if (moveInFlight) {
         return yield* new MoveRefusedError({
           reason: "The data folder is already being moved.",
         });
       }
       if (unattended) {
-        // It reaps every running script, and nobody here was asked.
         const refusal = busyRemoteRefusal(yield* hostBusy, "move");
         if (refusal !== null) {
           return yield* new MoveRefusedError({ reason: refusal });
@@ -165,31 +156,18 @@ export const runtimeHandlers = {
       }).pipe(
         Effect.onError((cause) =>
           Effect.suspend(() => {
-            // A move that failed before the host let go of the folder
-            // leaves the app carrying on where it was.
             if (!watchersStopped) {
               moveInFlight = false;
-              // Only a hold this move took: a reset's, or none.
               return updaterHeld ? shell.resumeUpdater : Effect.void;
             }
-            // After, it runs without its loopback and store watch, so it
-            // restarts. A peer's move restarts at once, with nobody here
-            // to ask (the data dir and pointer are where they were). One
-            // asked here restarts once the user has read why (the shell's
-            // dialog, whose one button restarts and whose dismissal quits).
+            // After releasing watchers and loopback the process cannot continue cleanly, so relaunch or prompt.
             if (unattended) return shell.relaunch;
             return shell.moveFailed(messageOf(Cause.squash(cause)));
           }),
         ),
       );
-      // The latch stays set from here: the data dir is a boot-time
-      // constant (initDataDir's one-shot guard exists precisely so it
-      // can't change under live callers), so until the restart this
-      // process still names the old folder and must not move it again.
-      // The local renderer calls the window module's `relaunch` once
-      // this reply lands. A peer or the terminal has no window module on
-      // this machine to acknowledge with, so the host relaunches itself,
-      // after the reply has left (the shell owns that timing).
+      // Keep moveInFlight set until restart because initDataDir is a boot-time constant.
+      // Local windows call relaunch after receiving the reply. Remote or CLI callers rely on the host.
       if (ctx.windowId === undefined) yield* shell.relaunch;
     }),
 

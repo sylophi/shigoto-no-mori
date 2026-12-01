@@ -1,103 +1,11 @@
 /*
- * Doubutsu theme: the default Animal Crossing visual overlay. Opt out
- * via Settings -> Appearance (Boring mode), which restores plain mode.
- * Activated by adding `.doubutsu` to the theme root (via useLook).
- * Orthogonal to .dark:
- * .doubutsu and .doubutsu.dark each remap the shadcn-style tokens every
- * component reads, so components take the palette, radii and font with
- * no rule of their own.
+ * Installer artwork (scripts/dmg-background.html, scripts/installer-loading.html)
+ * links this file directly for wallpaper ::before, bands, and --doubutsu-* tokens.
+ * Keep rules on tokens rather than color literals so palettes.css can override them.
  *
- * The design language: no borders, no gradients, no soft shadows.
- * Color-blocking and fill contrast carry hierarchy.
- *
- * ============================= CONTRACT =============================
- * Everything this file hooks into: a refactor that drops one strips
- * the theme there.
- *
- * 1. Theme tokens (index.css / @theme): --background, --card, --popover,
- *    --primary, --secondary, --muted, --accent, --destructive, --input,
- *    --ring, --radius, and the --color-{emerald,green,rose,amber,sky,
- *    violet,indigo}-* vars
- *    Tailwind emits for raw palette utilities. This file also defines
- *    --doubutsu-* of its own, including the composed
- *    --doubutsu-sticker-shadow / --doubutsu-stripe-image recipes.
- *
- * 2. data-slot attributes set by our components (with data-variant,
- *    or an ARIA state the component sets, aria-pressed and
- *    aria-haspopup, beside some), the preferred hook. New UI that
- *    doubutsu must restyle gets a slot of its own, which the rules
- *    below select, rather than a rule on its utility classes.
- *
- * 3. App-level markers: data-doubutsu-zone="main|sidebar",
- *    data-doubutsu-page="settings|tidy|devices|forest|visitors"
- *    picking the canvas wallpaper, and the `doubutsu-only` / `plain-only`
- *    classes (per-theme markup shipped side by side).
- *
- * 4. Upstream library attributes (re-verify on upgrades): Base UI's
- *    data-highlighted / data-disabled / data-popup-open /
- *    data-unchecked, cmdk's [cmdk-item] + aria-selected, sonner's
- *    [data-sonner-toast] (+ data-styled, data-type),
- *    [data-sonner-toaster], [data-title], [data-description],
- *    [data-icon], [data-button], [data-close-button] and its
- *    --border-radius variable.
- *    Clerk's .cl-rootBox / .cl-modalBackdrop (the ambient-strip
- *    carve-outs below) are part of Clerk's documented appearance API
- *    and live in its runtime-loaded UI bundle -- re-verify by eye when
- *    the Clerk packages move.
- *
- * 5. The installer artwork links this file on its own:
- *    scripts/dmg-background.html for the dmg and
- *    scripts/installer-loading.html for the Windows installer, which
- *    render against the leaf-wallpaper ::before, the header/footer
- *    band rule and the --doubutsu-* tokens. Both are committed images,
- *    so a broken hook there is invisible until someone opens a
- *    release, and a palette edit means rendering them again
- *    (scripts/build-dmg-background.cts,
- *    scripts/build-installer-loading.cts).
- *
- * 6. Tailwind utility names (stable public API):
- *    .uppercase, .tracking-wide/-wider/-widest, .font-normal/-medium/
- *    -semibold/-bold/-black/-mono/-terminal, [class*="backdrop-blur"].
- *
- * Token blocks below use `[data-theme-scope].doubutsu` (not
- * `.doubutsu`) so they outrank index.css's `[data-theme-scope]` /
- * `.dark` blocks by specificity. This file is @imported before those
- * rules, so order can't be relied on. Every theme root carries
- * data-theme-scope: the window's (the app's #root, a scene's frame)
- * and each swatch the Settings picker paints a palette on
- * (settings/ThemePickerView.tsx), whatever the window wears.
- *
- * The two blocks here are the default palettes, cream and charcoal.
- * The other picks (palettes.css) override the same tokens
- * under `data-palette` on the same element. A rule elsewhere in this
- * file must reach a color through a token, never a literal, or the
- * picks can't move it.
- * ====================================================================
+ * [data-theme-scope].doubutsu outranks index.css rules imported after this file.
  */
 [data-theme-scope].doubutsu {
-  /*
-   * Palette designed as a layered system, not a swatch grab. Five
-   * distinct cream tints + one mint family carry every surface in the
-   * app, each with its own job. Each layer is calibrated against its
-   * neighbors so that adjacent elements (button on canvas, card on
-   * canvas, secondary button next to outline button) are visually
-   * distinct without anyone needing a border.
-   *
-   *   background  (0.974 c=0.011)  base canvas cream
-   *   card        (0.992 c=0.008)  lifted: panels float ABOVE canvas
-   *   popover     (pure white)     floats above even card. With shadows
-   *                                stripped the color step IS elevation
-   *   muted       (0.945 c=0.025)  recessed warm cream for chips, code,
-   *                                ghost-button hover, outline-button hover
-   *   secondary   (0.930 c=0.038)  sandier still, the secondary button fill
-   *
-   *   primary    (saturated leaf)  the rare loud CTA: Save, Add, Confirm
-   *   accent     (pastel mint)     the constant quiet pillow: selection
-   *   sidebar    (calm mint)       the rail, where accent reads "one notch darker"
-   *
-   * Foreground text is the same warm brown across everything: AC uses
-   * one text color, not a contrast cascade per surface.
-   */
   --background: oklch(0.974 0.011 84.6);
   --foreground: oklch(0.39 0.045 74.1);
   --card: oklch(0.992 0.008 88);
@@ -110,15 +18,12 @@
   --secondary-foreground: oklch(0.39 0.045 74.1);
   --muted: oklch(0.945 0.025 85);
   --muted-foreground: oklch(0.55 0.031 67.2);
-  /* The accent pillow is its own token so a palette (palettes.css) can
-     set it, and the rail's muted text beside it (see the zone tints). */
   --doubutsu-accent: oklch(0.88 0.07 155);
   --doubutsu-accent-foreground: oklch(0.39 0.045 74.1);
   --doubutsu-rail-muted-foreground: oklch(0.55 0.031 67.2);
   --accent: var(--doubutsu-accent);
   --accent-foreground: var(--doubutsu-accent-foreground);
   --destructive: oklch(0.6 0.16 30);
-  /* See the universal `border-color: transparent` rule below. */
   --border: transparent;
   --input: oklch(0.92 0.025 85);
   --ring: oklch(0.66 0.15 155);
@@ -131,27 +36,10 @@
   --doubutsu-stripe: oklch(1 0 0 / 0.3);
   --doubutsu-watermark: oklch(0.66 0.15 155);
   --doubutsu-pattern: oklch(0.66 0.15 155);
-  /* Milk-tea brown for outline buttons: on the foreground's warm-brown
-     axis (hue ~70) and a step darker than secondary's sand (0.93/82),
-     so outline + secondary read as different button TYPES without
-     drifting orange. */
   --doubutsu-button-outline: oklch(0.9 0.04 70);
-  /* Chunky sticker edge for floating surfaces (see the elevation rule
-     below): a hard blur-less drop stands in for the soft shadow/ring
-     stack that doubutsu strips. */
   --doubutsu-edge: oklch(0.39 0.045 74.1 / 0.14);
 
-  /* Two recipes that are geometry as much as color, so they travel as
-     whole tokens rather than being retyped at each use: the sticker
-     elevation above, and the sliding stripe pattern below. Both resolve
-     their var()s on the element, so the dark block's edge/stripe values
-     flow through without a second definition. The installer artwork
-     (scripts/dmg-background.html, scripts/installer-loading.html)
-     renders against these too, which is what keeps its arrow, its bar
-     and its cards on the same recipe as the app's hover stripes and
-     floating surfaces. */
   --doubutsu-sticker-shadow: 0 5px 0 0 var(--doubutsu-edge);
-  /* The small one, for a piece standing off a floating surface. */
   --doubutsu-sticker-shadow-sm: 0 2px 0 0 var(--doubutsu-edge);
   --doubutsu-stripe-image: linear-gradient(
     45deg,
@@ -163,36 +51,12 @@
     var(--doubutsu-stripe) 75%
   );
 
-  /* Semantic status colors that components use as raw Tailwind palette
-     utilities (text-emerald-500, bg-amber-500/10, text-sky-500, ...)
-     across status pills, diff stats, badges, sync buttons, and warning
-     callouts. Tailwind v4 emits those utilities as var(--color-*)
-     references, so remapping the handful of families the app uses pulls
-     every status accent into the doubutsu palette without touching any
-     component. Greens sit on the leaf hue (155), reds on the destructive
-     hue (30), ambers become warm honey, sky calms toward the palette.
-     If a NEW raw color family enters the app, add its remap here.
-
-     Emerald is the positive status (online, connected, passed), and it
-     wears the palette's accent: these are the cream steps, and each
-     other palette declares its own beside its --primary. -600 is the
-     status word's step in light (TONE_TEXT in
-     primitives/status-dot.tsx), -400 its step in dark. What is
-     literally green (a diff's additions, Nook's leaf) rides green
-     instead, which no palette moves: -500 is the leaf, matching the
-     diff viewer's own addition hue, and the decorative steps are stock
-     emerald's. */
   --color-emerald-500: oklch(0.6 0.15 155);
   --color-emerald-600: oklch(0.53 0.14 155);
   --color-green-300: oklch(0.845 0.143 165);
   --color-green-400: oklch(0.765 0.177 163);
   --color-green-500: oklch(0.6 0.15 155);
   --color-green-700: oklch(0.508 0.118 165.6);
-  /* Rose rides the destructive hue at every step the app uses, so a
-     status word and the button beside it are one red: -600 is the
-     word's step in light and -400 its step in dark (TONE_TEXT), with
-     -700 and -300 a banner's. The dark steps are reached through dark:
-     prefixes, like the amber pairs. */
   --color-rose-300: oklch(0.8 0.12 32);
   --color-rose-400: oklch(0.74 0.15 32);
   --color-rose-500: oklch(0.58 0.18 30);
@@ -204,16 +68,9 @@
   --color-amber-600: oklch(0.58 0.12 68);
   --color-amber-700: oklch(0.5 0.1 62);
   --color-sky-500: oklch(0.6 0.11 235);
-  /* Violet is the merged-PR purple (a GitHub convention worth keeping
-     legible) and indigo the pull-and-push action. Both calm toward the
-     palette the way sky does rather than sitting at stock saturation. */
   --color-violet-500: oklch(0.58 0.13 300);
   --color-indigo-500: oklch(0.56 0.12 268);
 
-  /* @pierre/diffs theme vars. The diff viewer lives in shadow DOM but
-     CSS custom props cascade in. Wiring these to the doubutsu palette
-     makes the diff feel like part of the app instead of a foreign blue
-     panel pasted in. */
   --diffs-bg: var(--background);
   --diffs-fg: var(--foreground);
   --diffs-bg-context: var(--background);
@@ -225,22 +82,11 @@
   --diffs-bg-deletion-emphasis: oklch(0.88 0.13 30);
   --diffs-deletion-color: oklch(0.5 0.18 30);
   --diffs-bg-separator: var(--muted);
-  /* The sticker lip under a project's leaf tile: lightness and chroma,
-     the tile's own hue added where it's drawn. */
+  /* Lightness and chroma only. Hue comes from --project-hue at use. */
   --doubutsu-project-tile-edge: 0.55 0.12;
 }
 
 [data-theme-scope].doubutsu.dark {
-  /* Same system, night. Not the cream tints darkened: warm brown at
-     low lightness reads as khaki, and the leaf on top of it as olive.
-     Night is a near-neutral charcoal instead (a touch cool, hue 250 at
-     almost no chroma), and the colour moves to the rail: the sidebar
-     is a deep mossy teal a step lighter than the canvas, the way
-     light's mint rail sits a step under its cream canvas. The layers
-     stack the same way as light's, with wider steps: a lightness
-     step reads smaller on charcoal than on cream. Primary lifts to a
-     brighter leaf so the CTA sings against the dark, and the accent
-     pillow stays leaf. Text is cream, not white. */
   --background: oklch(0.215 0.006 250);
   --foreground: oklch(0.95 0.008 90);
   --card: oklch(0.275 0.007 250);
@@ -267,32 +113,11 @@
   --doubutsu-stripe: oklch(1 0 0 / 0.1);
   --doubutsu-watermark: oklch(0.72 0.14 155);
   --doubutsu-pattern: oklch(0.72 0.14 155);
-  /* Graphite for outline buttons. Dark inverts the light relationship
-     (the chip sits ABOVE --card in lightness rather than below it),
-     but it has to travel just as far, or it lands a few percent off
-     the card band and reads as a failed match instead of a second
-     material. So: 0.11 above --card, a touch more than the light
-     pair's 0.09 (0.9 vs 0.992) since charcoal steps read smaller than
-     cream ones, which also keeps it off secondary (0.345). Lightness
-     carries that separation on its own, so the chroma stays as low as
-     the surfaces' (0.012). Dark surfaces read as saturated far sooner
-     than their light counterparts, and any push here turns the chip
-     blue. */
   --doubutsu-button-outline: oklch(0.385 0.012 250);
   --doubutsu-edge: oklch(0 0 0 / 0.45);
-  /* Surfaces inside a modal. Dark's card (0.275) sits a hair under
-     the popover (0.29) and muted (0.305) a hair over it: fine for
-     panels on the canvas, but a card or a muted row INSIDE a dialog
-     vanishes into it. The modal remaps the two tokens (below) to
-     these: the card a real step above the popover, the muted band
-     high enough that its usual 40% wash still lands a step above
-     whichever it sits on. */
   --doubutsu-modal-card: oklch(0.315 0.008 250);
   --doubutsu-modal-muted: oklch(0.39 0.01 250);
 
-  /* Status families, night variants (the amber pairs are theme-split
-     in component code via dark: prefixes, so the light-block values
-     already cover both). */
   --color-emerald-400: oklch(0.78 0.15 155);
   --color-emerald-500: oklch(0.74 0.16 155);
   --color-green-500: oklch(0.74 0.16 155);
@@ -316,17 +141,8 @@
   --doubutsu-project-tile-edge: 0.42 0.1;
 }
 
-/* --- Strip ambient depth ---
-   AC differentiates surfaces by stacked colored fills, not by hairlines,
-   shadows, or rings. The :not(:focus-visible) carve-out preserves
-   keyboard focus indication, which targets the focused element with
-   higher specificity via Tailwind's focus-visible:* utilities. The
-   Clerk carve-out (.cl-rootBox embeds, .cl-modalBackdrop portals)
-   keeps these rules off Clerk's runtime-loaded UI, whose edges and
-   shadows come from clerkAppearance tokens instead of data-slot rules
-   -- stripped, its card and buttons lose every affordance. :where()
-   keeps the carve-out at zero specificity so both rules still lose to
-   the data-slot rules. */
+/* Exclude Clerk's runtime UI so its appearance tokens keep working.
+   :where() keeps specificity at zero so data-slot rules win. */
 .doubutsu
   *:not(
     :where(.cl-rootBox, .cl-rootBox *, .cl-modalBackdrop, .cl-modalBackdrop *)
@@ -355,9 +171,6 @@
   -webkit-backdrop-filter: none;
 }
 
-/* --- Sentence case, no tracking ---
-   AC never uses all-caps or wide tracking. Section headings and the
-   like still read as headings via size + weight + color. */
 .doubutsu .uppercase {
   text-transform: none;
 }
@@ -367,13 +180,6 @@
   letter-spacing: normal;
 }
 
-/* --- Outline button fill ---
-   In plain mode, the outline variant relies on its 1px border to read as a
-   button against the canvas. In doubutsu the border is gone, so we
-   give it a peach pastel fill, a distinct hue from secondary's sand
-   and clearly different from canvas, so outline / secondary read as
-   different button TYPES. (Unlayered, so it also outranks the
-   variant's hover:bg-muted. The stripe overlay is the hover signal.) */
 .doubutsu
   [data-slot="button"]:is(
     [data-variant="outline"],
@@ -381,9 +187,6 @@
   ) {
   background-color: var(--doubutsu-button-outline);
 }
-/* The fill above also outranks the wash an armed two-step delete rests
-   on (aria-pressed:bg-destructive/10), which would leave only its label
-   to say the next click deletes. The wash goes over the fill instead. */
 .doubutsu
   [data-slot="button"][data-variant="outline-destructive"][aria-pressed="true"] {
   background-color: color-mix(
@@ -393,33 +196,14 @@
   );
 }
 
-/* --- Lists and placeholders framed by a border alone ---
-   Plain mode draws a list of rows, or an empty state's panel, as a box from its
-   border. With the border gone its rows would float on the wallpaper,
-   so the box (data-slot="frame") becomes a tray: the card's fill, thin
-   enough for the wallpaper to show through. */
 .doubutsu [data-slot="frame"] {
   background-color: color-mix(in oklab, var(--card) 70%, transparent);
 }
 
-/* --- Dropdown / menu separator ---
-   doubutsu zeroes --border, which leaves the Tailwind `bg-border`
-   separator transparent. AC's equivalent is a chunky tinted bar, not
-   a hairline, so bump to --muted as a soft 1px-tall band. Same fix for
-   the diff hunk separator which lives in pierre's shadow DOM but
-   inherits the var. */
 .doubutsu [data-slot="dropdown-menu-separator"] {
   background-color: var(--muted);
 }
 
-/* --- Floating surfaces: sticker elevation ---
-   Popovers, menus, modals, sheets, and toasts lost their soft shadow +
-   hairline ring to the ambient-depth strip above, and the popover white
-   alone can't define an edge against the card cream. Every floating
-   surface gets the AC sticker treatment instead: a hard, blur-less
-   drop, and no outline. Only the toasts sonner draws: a custom one (a
-   villager's dialogue box or letter, views/villagers) draws its own
-   card, listed here by its slots. */
 .doubutsu
   :is(
     [data-slot="dropdown-menu-content"],
@@ -435,29 +219,21 @@
   box-shadow: var(--doubutsu-sticker-shadow) !important;
 }
 
-/* The guide's ring around what it points at is the other: a pointer,
-   like focus, not an edge. */
 .doubutsu [data-slot="guide-ring"] {
   box-shadow:
     0 0 0 3px var(--color-sky-500),
     0 0 0 8px color-mix(in oklab, var(--color-sky-500) 22%, transparent) !important;
 }
 
-/* Keyboard focus keeps its ring, the one outline doubutsu draws. A
-   toast's is sonner's box-shadow, which the drop above replaces, so it
-   comes back beside the drop, in the app's ring. */
 .doubutsu [data-sonner-toast][data-styled="true"]:focus-visible {
   box-shadow:
     0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent),
     var(--doubutsu-sticker-shadow) !important;
 }
 
-/* sonner sets a font, weights and a radius of its own, so its toasts
-   take the theme's, the way the rest of the app does. */
 .doubutsu [data-sonner-toaster] {
   --border-radius: var(--radius);
   font-family: inherit;
-  /* The card's own fill, for a toast's wash to mix from (below). */
   --doubutsu-toast-card: var(--popover);
 }
 .doubutsu
@@ -466,23 +242,9 @@
   font-weight: inherit;
 }
 
-/* --- Toasts speak doubutsu ---
-   sonner's own pieces are plain-mode ones (a small glyph in the text color, a
-   black action chip, a hairline close button) and sit outside our
-   component tree, so they are restyled here by sonner's attributes.
-   The kind of a toast wears its tone the way the rest of the app does,
-   through the status families, so a palette moves the success one:
-   the card takes a wash of it, and its glyph sits on a pastel tile of
-   the same hue, like an app on the phone's home screen. Only sonner's
-   glyph: a villager's faces take the icon slot too
-   (app/renderer/components/villagers/toasts.tsx), and keep their own
-   look.
-
-   The toaster in the selector outranks sonner's own rules, which tie
-   with these otherwise (its close button's hover) and come later. */
+/* Include [data-sonner-toaster] to outrank sonner's own later rules. */
 .doubutsu [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
   gap: calc(var(--spacing) * 2.5);
-  /* A toast with no tone (a plain one) mixes its card with itself. */
   --popover: color-mix(
     in oklab,
     var(--doubutsu-toast-tone, var(--doubutsu-toast-card)) 7%,
@@ -519,8 +281,6 @@
     }
   }
 
-  /* The action (Undo, Redo) is the app's own loud button: the primary
-     fill at the small button's size (primitives/button.tsx's sm). */
   & [data-button] {
     height: calc(var(--spacing) * 7);
     padding-inline: calc(var(--spacing) * 2.5);
@@ -531,12 +291,7 @@
     font-weight: inherit;
   }
 
-  /* The close button hangs off the card's corner, so it is a floating
-     surface of its own: a sand disc on the small sticker drop, where plain mode
-     draws a hairline ring. Its fill and ink are the toaster's important
-     utilities (AppChrome.tsx), which outrank any rule here, so the
-     tokens they read are moved instead, its hover ones too: the stripes
-     are the hover signal, as on every other button. */
+  /* Remap tokens because the toaster's important utilities outrank rules here. */
   & [data-close-button] {
     --popover: var(--secondary);
     --accent: var(--secondary);
@@ -550,10 +305,7 @@
     }
   }
 
-  /* The pointer rule below stripes neither: sonner paints both with
-     the `background` shorthand, which wipes its stripes, and marks the
-     close button data-disabled="false", which it skips. A loading
-     toast's close button is the dead one, data-disabled="true". */
+  /* Sonner sets the background shorthand and data-disabled="false", so the shared stripe rule misses these. */
   & :is([data-button], [data-close-button]):not([data-disabled="true"]) {
     &:active {
       background-image: var(--doubutsu-stripe-image);
@@ -570,9 +322,6 @@
   }
 }
 
-/* A rare villager's name plate and a legendary one's photo stand on a
-   small drop of their own, and so do the Visitors album's stickers.
-   The guest book they sit under is a floating surface of its own. */
 .doubutsu
   :is(
     [data-slot="villager-nameplate"],
@@ -585,11 +334,6 @@
   box-shadow: var(--doubutsu-sticker-shadow);
 }
 
-/* --- Text fields read as inset trays ---
-   Plain-mode fields are border-input + bg-background: with borders gone they'd
-   melt into the canvas. Filling the field slots (and the segmented-
-   control tracks) with the --input tray tint keeps them legible
-   without hairlines. */
 .doubutsu
   :is(
     [data-slot="input"],
@@ -598,8 +342,6 @@
   ) {
   background-color: var(--input);
 }
-/* A field under the pointer deepens its tray, where plain mode tints its
-   border (primitives/input.tsx). Not once focused: the focus ring says more. */
 @media (hover: hover) {
   .doubutsu
     :is([data-slot="input"], [data-slot="textarea"]):hover:not(
@@ -610,11 +352,7 @@
   }
 }
 
-/* In a dialog, the trays are the dialog's own muted wash instead:
-   --input is set to stand off the canvas, and on a popover it reads
-   muddy (the search strip below makes the same trade). Set per tray
-   rather than by remapping --input, which a switch's track also wears
-   and needs to stand off the dialog. */
+/* Styled per tray instead of remapping --input, which switch tracks also read. */
 .doubutsu
   [data-slot="modal-shell"]
   :is(
@@ -635,13 +373,6 @@
   }
 }
 
-/* --- Search strips and popup footers, without rules ---
-   Plain mode rules a search strip off from the list under it, and a popup's
-   footer off from its body. Here the strip becomes the field tray
-   every text field is, inset as far as the list's rows. In a popup it
-   and the footer (a band) wear the palette's verbs pane's wash
-   (bg-muted/30), so a popup's chrome is one material: --input is set
-   to stand off the canvas, and on a popover it reads muddy. */
 .doubutsu [data-slot="search-row"] {
   margin: calc(var(--spacing) * 2) calc(var(--spacing) * 2) 0;
   border-radius: 9999px;
@@ -659,42 +390,25 @@
   ) {
   background-color: color-mix(in oklab, var(--muted) 30%, transparent);
 }
-/* These two pad their lists by one step, not two. */
 .doubutsu
   :is([data-slot="combobox-popup"], [data-slot="diff-index"])
   [data-slot="search-row"] {
   margin: var(--spacing) var(--spacing) 0;
 }
 
-/* The palette's verbs pane, a column edge to edge between the search
-   strip and the footer in plain mode, would butt into the round tray and the
-   band as a seam. It floats as a panel of its own instead. */
 .doubutsu [data-slot="palette-verbs"] {
   margin: calc(var(--spacing) * 2);
   border-radius: var(--radius-lg);
 }
 
-/* Quiet action chips built on an inset ring alone in plain mode. The muted
-   pill fill makes them read as controls with the rings gone. */
 .doubutsu [data-slot="chip"] {
   background-color: var(--muted);
 }
 
-/* --- Surfaces inside a modal, night ---
-   See --doubutsu-modal-card. A scoped token remap, the way the
-   sidebar zone retints itself: every bg-card / bg-muted utility in
-   the dialog (the cards the transplant and mirror dialogs are built
-   on, the muted rows, stat tiles and bands on them) resolves to the
-   lifted pair at whatever alpha it wears, the search tray and the
-   palette's verbs pane included. Chips and segmented tracks climb to
-   the outline-button graphite so they stand off either. Dark only:
-   light's cream steps already separate. */
 .doubutsu.dark [data-slot="modal-shell"] {
   --card: var(--doubutsu-modal-card);
   --muted: var(--doubutsu-modal-muted);
 }
-/* A combobox's popup (primitives/combobox.tsx) is a popover too, and
-   its search tray the one muted thing in it. */
 .doubutsu.dark [data-slot="combobox-popup"] {
   --muted: var(--doubutsu-modal-muted);
 }
@@ -704,17 +418,9 @@
   background-color: var(--doubutsu-button-outline);
 }
 
-/* An unticked checkbox is a hairline box on the surface colour in plain mode,
-   and hairlines are exactly what the reset above strips. Left alone it
-   would be a control you cannot see, on a list that removes things. It
-   gets a fill of its own instead, which is how every other surface here
-   is told apart. */
 .doubutsu [data-slot="checkbox"][data-unchecked] {
   background-color: var(--muted-foreground);
 }
-/* An off switch is the same in light: a cream thumb on a cream track,
-   its shadow stripped. The track darkens until the thumb reads. Dark's
-   cream thumb on charcoal already does. */
 .doubutsu:not(.dark) [data-slot="switch"][data-unchecked] {
   background-color: color-mix(
     in oklab,
@@ -723,14 +429,7 @@
   );
 }
 
-/* --- Open popups keep their trigger lit ---
-   Plain mode marks an open trigger with border-input + a ring, both stripped.
-   The accent pillow is doubutsu's "active" signal everywhere else, so
-   use it here too. aria-haspopup scopes this to menu/combobox triggers:
-   tooltip triggers also carry data-popup-open but no haspopup, and the
-   combobox's search <input> carries both, so keep it a plain field. A
-   destructive sub trigger (the project menu's Remove) keeps the red
-   tint its component gives it instead. */
+/* aria-haspopup excludes tooltips, and :not(input) excludes combobox search fields. */
 .doubutsu
   [aria-haspopup][data-popup-open]:not(input):not(
     [data-slot="dropdown-menu-sub-trigger"][data-variant="destructive"]
@@ -738,44 +437,6 @@
   background-color: var(--accent);
 }
 
-/* --- Detail page zones get lifted, translucent bands ---
-   Header + footer of the main detail surfaces in plain mode are bounded by
-   border-b / border-t hairlines. With borders gone, they would bleed
-   into content. Lift them to bg-card so each reads as its own panel
-   stacked on the cream canvas.
-
-   The card fill is held back to 70% so the canvas (and specifically
-   its drifting leaves) carries on THROUGH the band instead of being
-   walled off by it. That works because the leaf layer is main's
-   ::before at z-index -1: above main's background paint, below every
-   in-flow child, so a band that lets light through reveals the pattern
-   still moving underneath. Flat alpha, no backdrop blur: frosted glass
-   is a plain-mode idiom, and doubutsu color-blocks.
-
-   Alpha (--doubutsu-band-fill) is the whole knob here, and it trades
-   against the lift. Light mode has only 0.018 of lightness between
-   --card and --background, so the band leans on that thin margin:
-   much below 70% and it stops reading as a panel at all. Dark has 0.09
-   to spend and takes dilution far more happily.
-
-   Descendant selectors on purpose: views nest their <header> at varying
-   depths (Settings at the route root, WorktreeDetailInner one level
-   down), and the band is the intended pattern for all of them. The
-   footer sets bg-card in component code. This rule is unlayered, so it
-   outranks that utility and the pair stays in sync.
-
-   The diff file index (and the files page's tree, the same kind of
-   list) joins them rather than restating the recipe where the phone
-   layout draws it, in a bottom sheet or as the page itself: there it
-   wants the same band to read as its own panel. Keeping it on this
-   selector list means the alpha above stays the single knob. On a wide
-   viewport it is the app sidebar's list instead (SidebarTakeover), on
-   the mint like the tree it stands in for.
-
-   The Live page's cards wear it too. A page of them, each holding
-   blocks of its own, read as hard slabs on the wallpaper, louder than
-   the header over them. Their own title rows are not <header>s, so the
-   band does not stack inside them. */
 .doubutsu {
   --doubutsu-band-fill: 70%;
 }
@@ -790,9 +451,6 @@
     transparent
   );
 }
-/* The strip Safari tints its status bar from (AppShellView's
-   statusBarEdge) continues a page header's band, solid, as the band
-   reads over the canvas. */
 .doubutsu:has([data-doubutsu-zone="main"] [data-slot="page-header"])
   [data-slot="phone-top-edge"] {
   background-color: color-mix(
@@ -802,13 +460,6 @@
   );
 }
 
-/* --- Typography: AC chunky-by-default ---
-   The face is the --font-sans token above. Body lifts to 700 (the AC
-   base weight). Tailwind's explicit weight
-   utilities are re-pinned so anything labeled font-medium is still at
-   least as bold as the body, preserving hierarchy. Mono sits at 550:
-   500 looks anemic next to Zen Maru's chunky strokes and 600 reads too
-   loud. */
 [data-theme-scope].doubutsu {
   font-weight: 700;
 }
@@ -819,33 +470,19 @@
 .doubutsu kbd {
   font-weight: 550;
 }
-/* A terminal's selection wears the accent, as every selection here
-   does. */
 [data-theme-scope].doubutsu {
   --terminal-selection: color-mix(in oklab, var(--accent) 85%, transparent);
 }
-/* A mono input's placeholder reads as prose (placeholder:font-sans),
-   but it inherits the mono treatment above. It takes the body's weight
-   back. */
 .doubutsu .placeholder\:font-sans::placeholder {
   font-weight: 700;
 }
-/* The pierre diff viewer renders inside shadow DOM, where the class
-   selectors above can't reach, but the body's 700 still gets in via
-   inheritance, so diff code would render at 700. The mono treatment is
-   pinned on the wrapper, and since font-weight is inherited, it carries
-   across the shadow boundary. */
+/* Inherited into @pierre/diffs shadow DOM, which class selectors cannot reach. */
 .doubutsu :is([data-slot="diff-view"], [data-slot="file-view"]) {
   font-weight: 550;
 }
-/* A step under the body: the contrast a muted prefix or suffix beside
-   a title wants. */
 .doubutsu .font-normal {
   font-weight: 500;
 }
-/* A whole button at 500 read as a second, lighter font next to every
-   other control, so a button carrying font-normal holds the body's
-   700. */
 .doubutsu [data-slot="button"].font-normal {
   font-weight: 700;
 }
@@ -864,41 +501,21 @@
   letter-spacing: -0.01em;
 }
 
-/* --- Zone tints ---
-   AC menus separate regions by stacking flat colored panels. The
-   sidebar gets a calm mint, the main canvas keeps the cream --background
-   plus a low-opacity leaf wallpaper. No borders between them. The
-   color shift is the boundary. The rail takes its own muted text. */
 .doubutsu [data-doubutsu-zone="sidebar"] {
   background-color: var(--doubutsu-sidebar);
   --muted-foreground: var(--doubutsu-rail-muted-foreground);
   --dot-cutout: var(--doubutsu-sidebar);
 }
 
-/* The Live button's stacked dots keep a 1px cutout in the button's
-   surface (--cutout, which SidebarFooterView sets) so they separate. */
 .doubutsu [data-slot="live-dot"] {
   box-shadow: 0 0 0 1px var(--cutout);
 }
 
-/* The inbox's create buttons (New worktree, Add project) are filled
-   surfaces sitting just under the banner card, and doubutsu's card
-   is inset at mx-3. At the px-2 the rows use, their fill visibly
-   overhangs the card above it. Two stacked blocks that nearly line up read worse than two that
-   either match or clearly don't. The rows underneath are text with only
-   a hover fill, so they can run full width without the same clash.
-   Plain mode has no card, so it keeps the px-2. The device filter's pills are
-   filled surfaces too, in both views, and line up with the same edge. */
 .doubutsu
   :is([data-slot="sidebar-inbox-create"], [data-slot="sidebar-device-filter"]) {
   padding-inline: calc(var(--spacing) * 3);
 }
 
-/* The phone layout's tab bar: a cream tray along the bottom edge,
-   set off by its fill alone rather than the border plain mode draws, with the
-   current tab a leaf-green sticker slapped on at a tilt like the brand
-   header's corner pills. The tray is a card, not the rail's mint, so
-   it stays its own surface on the mint forest page too. */
 .doubutsu [data-slot="phone-tab-bar"] {
   background-color: var(--card);
 }
@@ -917,64 +534,21 @@
   transform: rotate(-4deg);
 }
 
-/* The device pill (the worktree header's chip, a project page's
-   device tabs): the picked tab keeps the accent fill every selection
-   here wears. Every other pill lost its hairline with the rest and
-   takes the chip's muted fill instead, so it reads as a pill on the
-   band. */
 .doubutsu [data-slot="device-chip"]:not([aria-selected="true"]) {
   background-color: var(--muted);
 }
 
-/* The sidebar's New worktree and Add project buttons and the device
-   filter's row of outline buttons above them skip the peach outline
-   fill above, so they read as one set of controls on the mint rail.
-   They fall back to their own fills: the variant's plain --background,
-   muted on hover, and the picked pill's accent. Unlayered, like the
-   outline fill they outrank. */
 .doubutsu
   :is([data-slot="sidebar-inbox-create"], [data-slot="sidebar-device-filter"])
   [data-slot="button"][data-variant="outline"] {
   background-color: revert-layer;
 }
 
-/* The 1px sidebar resize handle is bg-border, which doubutsu zeroes,
-   leaving a transparent slit that lets the window material show
-   through as a hairline "border" between the rails. Paint it as an
-   extension of the sidebar so the mint meets the canvas seamlessly. */
 .doubutsu :has(> [data-doubutsu-zone="sidebar"]) + [role="separator"] {
   background-color: var(--doubutsu-sidebar);
 }
 
-/* --- Wallpaper ---
-   The main canvas (not the sidebar) wears a repeating AC pattern that
-   drifts forever. Pattern color comes from the CSS variable via
-   mask-image so OKLCH stays in charge of hue.
-
-   Stacking: each host isolates its own context so the ::before can sit
-   at z-index -1, above the host's background paint and below every
-   in-flow child. This deliberately avoids touching the children's
-   `position` (`> * { position: relative }` would turn the
-   absolutely-positioned title-bar drag strip into a 28px flex row and
-   push every page down).
-
-   One recipe, six wallpapers. A host declares six --doubutsu-wallpaper
-   / -drift values and nothing else. The shared ::before below turns
-   them into a layer. Canvas pages pick their set by marking themselves
-   with data-doubutsu-page and letting :has() match, so a page carries a
-   name rather than a stylesheet, and a page with no marker keeps the
-   leaves. Keeping the mechanics in one rule is what makes the
-   reduced-motion, unfocused and battery opt-outs at the bottom of this
-   file work: they only have to out-rank one `animation`, not one per
-   page.
-
-   Two constraints on the numbers. Travel must be a whole multiple of
-   the tile on each axis or the loop visibly jumps. As written, every
-   last frame is pixel-identical to its first. And none of them can go
-   much slower: these all sit under 13% opacity, where below a few px/s
-   the eye has nothing to lock onto and the pattern just looks static.
-   All six drift at the same ~7px/s along six different vectors:
-   related rooms, not copies. */
+/* Drift distance must be a whole multiple of the tile size on each axis or the loop jumps. */
 @keyframes ac-wallpaper-drift {
   from {
     transform: translate3d(0, 0, 0);
@@ -984,11 +558,8 @@
   }
 }
 
-/* Default: solid leaves, veins cut out as gaps, falling down-left along
-   the 45 degree axis they lie on, so they travel tip-first on a breeze
-   rather than sliding sideways across their own grain. Solid shapes
-   carry more ink than outlines, so the opacity sits a notch lower. The
-   1:1 diagonal costs one tile across for two down, the tile being 80x40. */
+/* isolation: isolate keeps ::before at z-index -1 without setting position: relative on children,
+   which would break absolutely-positioned title-bar drag strips. */
 .doubutsu [data-doubutsu-zone="main"] {
   isolation: isolate;
   --doubutsu-wallpaper: url("./wallpapers/leaf.svg");
@@ -999,12 +570,6 @@
   --doubutsu-drift-time: 16s;
 }
 
-/* Devices: apples, falling straight down. Built like the leaves: a
-   chunky solid with its detail knocked out (a shine on the fruit, a vein
-   on the leaf), one stamp at one size and one angle on a diagonal
-   checker. An orchard of identical fruit for the page about the
-   account's machines, which all run the same app somewhere else. Sparser
-   than the leaves, so it sits a hair over them. */
 .doubutsu [data-doubutsu-zone="main"]:has([data-doubutsu-page="devices"]) {
   --doubutsu-wallpaper: url("./wallpapers/apple.svg");
   --doubutsu-wallpaper-size: 78px 78px;
@@ -1014,11 +579,6 @@
   --doubutsu-drift-time: 11s;
 }
 
-/* Settings: boxes, sliding left. The one square-cornered shape in an
-   otherwise round set, so it reads as its own room, scattered over a
-   wide scale range with rotations spread around the circle rather than
-   a uniform tilt. Big solid fills, so it sits a notch under the
-   blossoms. */
 .doubutsu [data-doubutsu-zone="main"]:has([data-doubutsu-page="settings"]) {
   --doubutsu-wallpaper: url("./wallpapers/square.svg");
   --doubutsu-wallpaper-size: 140px 140px;
@@ -1028,9 +588,6 @@
   --doubutsu-drift-time: 20s;
 }
 
-/* Tidy the forest: five-petal blossoms drifting down-right, the mirror
-   of the leaves. Clearing a forest is what lets it grow back, so the
-   page wears what comes after the work rather than the work. */
 .doubutsu [data-doubutsu-zone="main"]:has([data-doubutsu-page="tidy"]) {
   --doubutsu-wallpaper: url("./wallpapers/flower.svg");
   --doubutsu-wallpaper-size: 120px 120px;
@@ -1040,9 +597,6 @@
   --doubutsu-drift-time: 24s;
 }
 
-/* Visitors: paw prints, built like the apples: one print at one size
-   and one angle on a diagonal checker, solid pads with the toes apart,
-   walking up the page the way they point, at the same ~7px/s. */
 .doubutsu [data-doubutsu-zone="main"]:has([data-doubutsu-page="visitors"]) {
   --doubutsu-wallpaper: url("./wallpapers/paw.svg");
   --doubutsu-wallpaper-size: 84px 84px;
@@ -1052,23 +606,11 @@
   --doubutsu-drift-time: 12s;
 }
 
-/* The forest as a page (the phone layout's home, ForestPage): the
-   same cream canvas and falling leaves as the worktree pages, so the
-   home tab is one more room rather than the rail stretched to fill
-   the screen. The sidebar zone inside goes clear, so the rows sit on
-   the wallpaper rather than on a mint panel covering it. Its token
-   remaps (accent, muted) still apply, and read fine on cream. */
 .doubutsu [data-doubutsu-page="forest"] [data-doubutsu-zone="sidebar"] {
   background-color: transparent;
 }
 
-/* The layer itself, declared once for every wallpaper. Bleed follows
-   the drift: the layer grows only on the two edges the travel uncovers,
-   which the four max() terms read straight off the drift vector, so a
-   new wallpaper can't pad the wrong side or forget to pad at all. Hosts
-   are overflow-hidden, so the bleed is clipped. Transform (not
-   mask-position) keeps the drift on the compositor, so there is no
-   full-surface repaint every frame. */
+/* Bleed only the edges uncovered by drift. Transform stays on the compositor, unlike mask-position. */
 .doubutsu [data-doubutsu-zone="main"]::before {
   content: "";
   position: absolute;
@@ -1090,8 +632,6 @@
   z-index: -1;
 }
 
-/* `doubutsu-only` lets components ship the AC-specific overlay/markup
-   inline. Hidden in plain mode, visible when `.doubutsu` lights up. */
 .doubutsu-only {
   display: none;
 }
@@ -1099,36 +639,10 @@
   display: block;
 }
 
-/* The mirror: `plain-only` markup keeps its natural display in plain mode and
-   drops out under doubutsu. Together the two let a component ship both
-   themes' markup side by side rather than branching on the theme in
-   JS. */
 .doubutsu .plain-only {
   display: none;
 }
 
-/* AC signature: diagonal stripes that slide vertically while you hover.
-   Applied universally to interactive elements. In AC, hovering ANY
-   button brings it to life with sliding stripes. The pattern goes in as
-   a background-image so it layers on top of whatever fill the element
-   already has, no markup changes required.
-
-   Coverage comes in two kinds. Pointer things: buttons, links,
-   switches and checkboxes (but one in a label, which stripes as the
-   label),
-   radio/checkbox option cards, the file-picker rows. They stripe under
-   a hovering pointer and while held. Composite widgets (Base UI
-   menus/comboboxes, cmdk lists) move a highlight themselves instead of
-   relying on :hover. There the stripes ride the highlighted item,
-   which also animates keyboard navigation.
-
-   :hover is gated on (hover: hover), as index.css gates the `hover:`
-   variant: a tap on a touch screen leaves :hover stuck on whatever it
-   landed on, so there only the press stripes, under the finger.
-
-   The stripes take over the control's own animation while they show,
-   and handing it back plays it again: an entrance animation goes on a
-   wrapper, not the control (the Visitors album's slots). */
 @keyframes ac-stripe-slide {
   from {
     background-position: 0 0;
@@ -1142,10 +656,7 @@
   --doubutsu-stripe-animation: ac-stripe-slide 0.6s linear infinite;
 }
 
-/* The pointer list sits in :where() so the rule stays at one class and
-   one pseudo-class whatever the list holds. A dead control gets no
-   stripes, by the same three marks index.css's hover variant checks.
-   An option card's dead mark is on the input inside it. */
+/* :where() keeps specificity low so opt-out rules below can override it. */
 .doubutsu
   :where(
     :is(
@@ -1181,13 +692,6 @@
   animation: var(--doubutsu-stripe-animation);
 }
 
-/* A diff file list row is hovered as one pill but built from two controls,
-   and the second one (the jump button) is a <button>, so the rule
-   above would stripe a band across the row instead of the row itself.
-   The row is on the list above. The jump button sits this one out, and
-   the two ride together (both are hooks in the CONTRACT). The tick
-   keeps its own stripes: it is a control you aim at, not the row's own
-   click target. */
 .doubutsu [data-slot="diff-index-jump"] {
   &:active {
     background-image: none;
@@ -1201,11 +705,6 @@
   }
 }
 
-/* A project on the sidebar's list is one pill as well, picked by the
-   name's button inside it. The row is on the list above and that
-   button sits it out (both are hooks in the CONTRACT). The `+` and `…`
-   beside it keep their own stripes, like the diff row's tick and
-   discard. */
 .doubutsu [data-slot="sidebar-project-pick"] {
   &:active {
     background-image: none;
@@ -1219,8 +718,6 @@
   }
 }
 
-/* A terminal tab is one pill as well, picked by the tab inside it,
-   which sits it out. Its close keeps its own stripes. */
 .doubutsu [data-slot="terminal-tab-pick"] {
   &:active {
     background-image: none;
@@ -1234,9 +731,6 @@
   }
 }
 
-/* A Visitors album sticker answers a pointer itself: it straightens
-   and lifts on hover, and flips when pressed. Its stripes would only
-   show mid-flip, as a striped card behind the turning one. */
 .doubutsu [data-slot="visitor-sticker-button"] {
   &:active {
     background-image: none;
@@ -1250,22 +744,12 @@
   }
 }
 
-/* The tile a project without a logo wears is a leaf here (its own
-   markup, picked by doubutsu-only), standing on a sticker lip in a
-   darker shade of its own hue. A drop-shadow rather than a box-shadow,
-   so the lip follows the leaf. */
 .doubutsu [data-slot="project-tile"] {
   filter: drop-shadow(
     0 1.5px 0 oklch(var(--doubutsu-project-tile-edge) var(--project-hue))
   );
 }
 
-/* The Allow control switch governs everything in its panel, which
-   spells out what the grant covers, so hovering or holding the switch
-   row stripes the whole panel instead of the row alone. The click
-   target stays the row: a stray click in the list shouldn't flip the
-   app's most sensitive switch. The row drops its own hover fill too,
-   or it would sit as a block inside the striped panel. */
 .doubutsu [data-slot="accept-commands-panel"] {
   & label:active {
     background-color: transparent;
@@ -1296,29 +780,17 @@
     --doubutsu-stripe-animation: none;
   }
 
-  /* Nothing is drifting any more, so stop paying for the promoted
-     layer the wallpaper asks for. */
   .doubutsu [data-doubutsu-zone="main"]::before {
     animation: none;
     will-change: auto;
   }
 }
 
-/* Nobody is looking (boot.tsx keeps `.unfocused` on the theme root), or the
-   machine is on battery (usePauseAnimationsOnBattery keeps
-   `.battery-pause`): pause the drift rather than remove it, so it
-   resumes where it was instead of snapping to frame one. The layer
-   stays promoted, since dropping it would repaint the whole surface on
-   every flip. (The spinners' unfocused pause is in index.css, and
-   stays off battery: a frozen spinner in view reads as a hang.) */
+/* Pause instead of removing animation so drift resumes in place without repainting the layer. */
 .doubutsu:is(.unfocused, .battery-pause) [data-doubutsu-zone="main"]::before {
   animation-play-state: paused;
 }
 
-/* The stripes stop too where nobody is looking, a pointer resting on an
-   unfocused window included (a 0.6 s loop starting over is invisible).
-   On battery they run: they only run under a pointer or a finger, and
-   a highlight's are one control's worth. */
 .doubutsu.unfocused {
   --doubutsu-stripe-animation: none;
 }

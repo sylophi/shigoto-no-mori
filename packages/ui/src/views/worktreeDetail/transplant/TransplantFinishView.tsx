@@ -1,14 +1,3 @@
-// Step 3 of the transplant, drawn (TransplantFinish.tsx binds it):
-// proof it landed, then the one decision left to the user, what
-// happens to the copy still on the source device. Keep leaves it,
-// shelve hides it (the peer's ordinary setShelved, files kept), tear
-// down runs the guarded teardown (sync:teardownSource). Tear down is
-// preselected: the work is here now, and a transplant is a move, not
-// a copy.
-// A transplant to a peer ends on the same step with the two machines
-// swapped: the copy landed there and the source is this device's own
-// worktree, so its words say "there" and its teardown is the local one
-// the dialog hands in.
 import { ArrowRight, Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { RadioGroup } from "@base-ui/react/radio-group";
@@ -31,22 +20,9 @@ import { DialogBody, DialogFooter } from "../../../primitives/dialog.tsx";
 import type { Landing } from "../flow/pullSteps.ts";
 import { SimpleTooltip } from "../../../primitives/tooltip.tsx";
 
-// The three fates of the source copy, in card order. Tear down is
-// preselected when the work landed whole: the worktree moved, and a
-// copy left behind is what the move was meant not to leave. With the
-// changes stranded on the source, tear down is off and keep is the
-// default instead. With ignored files the files step could not bring,
-// keep is the default too, and tear down stays on offer.
-// The teardown card also counts the ignored files that die with the
-// source (the review step listed them): they never travelled, and
-// nothing in the teardown itself refuses over them, so this is the
-// last place the user hears it before the confirm.
 const CHOICES: {
   key: SyncSourceFate;
   title: string;
-  // ignored: the count still only on the source (0 once the pull's
-  // files step brought them here). null: the read has not landed or
-  // was refused, which is not the same as none.
   body: (source: string, ignored: number | null) => string;
 }[] = [
   {
@@ -73,10 +49,6 @@ const CHOICES: {
   },
 ];
 
-// The same choice made ahead, on the review of a transplant queued for
-// a device that is offline: nobody is there when it lands. The
-// guarded teardown still refuses a source that changed since, or
-// whose changes didn't make it across, and keeps it.
 export function SourceFateView({
   sourceDeviceLabel,
   choice,
@@ -134,31 +106,23 @@ export function TransplantFinishView({
   onFinish,
 }: {
   result: SyncPullWorktreeResult;
-  // Where it landed (LandedPath).
   path: ReactNode;
   sourceDeviceLabel: string;
-  // The device it landed on, and the words for that (pullSteps.ts).
   thisDeviceLabel: string;
   landing: Landing;
   choice: SyncSourceFate;
   onChoose: (choice: SyncSourceFate) => void;
-  // The ignored files a teardown would take with the source, null
-  // when that is not known.
   staying: number | null;
   error: Error | null;
-  // Why a teardown left the source, or null.
   kept: string | null;
   pending: boolean;
   armed: boolean;
   onClose: () => void;
-  // Leave for the landed worktree's own page.
   onOpen: () => void;
   onFinish: () => void;
 }) {
   const { here } = landing;
   const filesCrossed = result.files?.crossed === true;
-  // An unapplied capture means the uncommitted work exists only on the
-  // source, so tearing it down is off the table.
   const stranded = result.captured && !result.dirtyApplied;
   const branch = result.worktree.branch;
   return (

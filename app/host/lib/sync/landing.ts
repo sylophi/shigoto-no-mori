@@ -1,8 +1,3 @@
-// The landing: the copy a move makes on the destination, one function
-// run there whichever device started the move. A pull runs it here
-// against a link to the source (move.ts), a send asks the peer to run
-// it (sync:receiveWorktree, landForSender below) against a link the
-// sender answers on. The source's side is sourceLink.ts.
 import { callFailureOf } from "@shigomori/contracts/errors";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -53,7 +48,6 @@ import { markMirrorMade } from "@host/mirror/gitState";
 import type { EffectHandlers } from "@shigomori/contracts/types";
 import type { HostServices } from "@host/process/services";
 
-// The branch the landing asked for is gone from the source.
 class SourceBranchGoneError extends Schema.TaggedError<SourceBranchGoneError>()(
   "SourceBranchGoneError",
   { branch: Schema.String },
@@ -63,8 +57,6 @@ class SourceBranchGoneError extends Schema.TaggedError<SourceBranchGoneError>()(
   }
 }
 
-// Where a landing would refuse. Updating an existing branch is out of
-// scope, so a held one refuses with the state the user can act on.
 class LandingCollisionError extends Schema.TaggedError<LandingCollisionError>()(
   "LandingCollisionError",
   { reason: Schema.String },
@@ -94,25 +86,17 @@ const refuseLandingCollision = Effect.fnUntraced(function* (
     { concurrency: 2 },
   );
   if (local.includes(branch)) {
-    // Name the worktree holding it when one does: that is the thing
-    // the user has to delete or unshelve.
     const holder = existing.find((w) => w.branch === branch);
     return yield* new LandingCollisionError({
       reason: pullBranchCollision(branch, holder),
     });
   }
-  // Refused here, before the transfer, rather than by the create.
   const inTheWay = branchInTheWay(branch, local);
   if (inTheWay !== undefined) {
     return yield* new LandingCollisionError({
       reason: pullBranchInTheWay(branch, inTheWay),
     });
   }
-  // The copy keeps the source's folder name, and the engine's create
-  // refuses a taken one (a worktree of this project by that name,
-  // case-insensitively, or anything at the path). That refusal lands at
-  // the create, after the bundle crossed. The engine's destination read
-  // makes the same two checks here, before a byte moves.
   if (worktreeName !== undefined) {
     const registered = yield* findProject(project.id);
     const { path, taken } = yield* asCall(
@@ -128,63 +112,24 @@ const refuseLandingCollision = Effect.fnUntraced(function* (
   }
 });
 
-// A move's span attributes. The peer's half of a move continues the
-// same trace over the device link, so nothing else ties the two.
 export const moveAttributes = (
   direction: "pull" | "send",
   peer: string | undefined,
 ) => ({ direction, peer });
 
-// What a landing is told: which repo (by identity, re-resolved here),
-// which branch the commits arrive under and which one the copy is
-// created on (they differ for a primary's mirror, contracts' git/
-// branches.ts), the folder name, the setup switch, where to clone the
-// repo when this device has none, and the source worktree's id (the
-// key its capture ref arrives under).
 export type Landing = {
   identity: string;
   branch: string;
   landBranch: string;
   worktreeName?: string;
   runSetup?: boolean;
-  // The move's leave-out rule, whose files step brings the source's
-  // ignored files after the create.
   ignoreMode?: MirrorIgnoreMode;
   ignores?: readonly string[];
   cloneInto?: SyncCloneInto;
   sourceWorktreeId: string;
-  // A mirror's: how the original reads and writes its files, which the
-  // copy's checkout takes.
   checkout?: SyncCheckout;
 };
 
-// The landing, on the destination, whichever device started the move.
-// Sequenced: the landing project (made first by a clone from the
-// source when this device has none and was told where) -> the
-// refusals, before a byte moves -> the tip, then the capture of the
-// source's dirty state -> the branch and the capture fetched under
-// refs/shigomori/ -> the worktree created through the engine's ordinary
-// create (carry-over and setup ride along) -> the capture re-keyed and
-// applied -> the incoming ref swept. The sweep is a finalizer that
-// opens BEFORE the fetch: the engine's bundle unpack runs one non-atomic
-// git fetch over several refspecs, so a partial fetch can land the
-// incoming ref and then fail, and a survivor is NOT harmless -- a stale
-// refs/shigomori/incoming/foo blocks any later ref named
-// incoming/foo/bar at git's directory/file boundary. A failure before
-// the create leaves no ref behind: the capture's, fetched under the
-// source's id, is swept on failure the same way. After the create, an
-// apply failure resolves with dirtyApplied:false rather than failing:
-// the worktree and branch are real and useful, and the dirty state is
-// still safe on the source device.
-//
-// The landing commits when it answers: the create is held in `move`
-// (Worktrees.createHeld) until the caller runs the `keep` it answers
-// with, once nothing of its own is left to fail, so a failure of any
-// step after the create (the capture's ref) removes the copy, and so does
-// an interrupt (the move's cancel) at any step of the move, which
-// stops whichever step is waiting (the link's question, the engine's
-// create). The destination is then as it was, bar a clone that got
-// registered (which stays, a checkout at the place the user named).
 export const landWorktree = (
   source: WorktreeSource,
   landing: Landing,
@@ -195,13 +140,6 @@ export const landWorktree = (
   Effect.gen(function* () {
     const { branch, landBranch, sourceWorktreeId } = landing;
 
-    // 1. The landing project, re-resolved by identity from disk, or made
-    // now: with none, and a place named for one, the repo is cloned from
-    // the source first (cloneFromPeer.ts), or the checkout of it already
-    // there is registered, and the copy lands in that. A
-    // checkout this device has wins over the place named: the dialog
-    // that named it was reading a stale list, and a second clone of a
-    // repo already here is not what anyone asked for.
     let cloned: Project | undefined;
     let project: Project;
     const { cloneInto } = landing;
@@ -221,8 +159,6 @@ export const landWorktree = (
         ).pipe(Effect.withSpan("Landing.clone")));
     }
 
-    // 2. Refuse up front what the create would refuse after the bundle
-    // crossed, and a mirror's copy whose links this device can't make.
     yield* refuseLandingCollision(
       project,
       landBranch,
@@ -232,11 +168,7 @@ export const landWorktree = (
       Effect.withSpan("Landing.symlinks"),
     );
 
-    // 3. The tip, then the capture. The tip decides whether the branch
-    // needs transferring at all: `git bundle create` silently drops a
-    // ref covered by a have, so requesting a branch whose tip we already
-    // hold would corrupt the transfer, not thin it. Both answers are
-    // re-parsed by the link: their hashes flow into LOCAL git argv.
+    // Check tip first because git bundle create silently drops a ref covered by a have.
     const branchTip = yield* source
       .tip(branch)
       .pipe(Effect.withSpan("Landing.tip"));
@@ -251,8 +183,6 @@ export const landWorktree = (
     const captured = captureCommit !== undefined;
     yield* Effect.annotateCurrentSpan("captured", captured);
 
-    // 4. Fetch what's missing. Tip already here + clean worktree means
-    // nothing crosses at all.
     const git = yield* Git.Git;
     const tipIsLocal = yield* git.hasCommit(project.path, branchTip);
     const wantRefs = [
@@ -262,19 +192,9 @@ export const landWorktree = (
     const incomingRef = incomingRefFor(branch);
     return yield* Effect.gen(function* () {
       if (wantRefs.length > 0) {
-        // With the tip local the only novel commit is the capture, so
-        // the tip itself is the perfect (and safe) have. Otherwise
-        // every local branch tip thins the bundle, and none can cover
-        // the branch tip: covering it would mean we already hold it.
-        // The exception is a shallow clone, where a have can cover a
-        // tip hasCommit said we lack, and that surfaces as a loud
-        // bundle error before anything is mutated, never as silent
-        // corruption.
         const haves = tipIsLocal
           ? [branchTip]
           : yield* git.localBranchTips(project.path);
-        // The fetch opens the transfer step itself with its (0, total)
-        // frame, so only the nothing-to-fetch case needs a bare tick.
         yield* source
           .fetch({
             refs: wantRefs,
@@ -299,8 +219,7 @@ export const landWorktree = (
         });
       }
 
-      // Read before the create, so nothing after it but the capture's
-      // ref steps can fail the landing.
+      // Read before create so any failure happens before creating the worktree.
       const captureTree =
         captureCommit !== undefined
           ? yield* git.treeOf(project.path, captureCommit)
@@ -310,8 +229,6 @@ export const landWorktree = (
         landing.checkout,
       );
 
-      // 5 and 6. The create on the incoming ref, then the capture
-      // re-applied in it.
       const { worktree, dirtyApplied, keep } = yield* landIncoming(
         project,
         {
@@ -350,10 +267,8 @@ export const landWorktree = (
         } satisfies SyncReceipt,
       };
     }).pipe(
-      // Swept success or fail.
+      // Always sweep because a stale incoming/foo ref blocks incoming/foo/bar.
       Effect.ensuring(Effect.ignore(git.deleteRef(project.path, incomingRef))),
-      // The capture as it arrived, which only the create's re-key
-      // consumes.
       Effect.onError(() =>
         captureCommit === undefined
           ? Effect.void
@@ -368,16 +283,6 @@ export const landWorktree = (
     );
   });
 
-// A send's landing: the source opened the link and answers on it,
-// and the landing runs here exactly as a pull's does, its progress
-// relayed back over the link. The identity is re-resolved from disk,
-// the same wall the pull stands behind, so a send structurally
-// cannot land in a repo that is not the sender's. Its cancel is the
-// link: a sender that gives up (its own cancel, or its caller gone)
-// tears the link down, and the landing is interrupted by that as well
-// as by this call's, so the create here dies with its setup script and
-// the copy goes. Cut short by the link, it fails with the cancel,
-// whatever the step it was on said.
 export const landForSender: EffectHandlers<
   typeof syncContract,
   HandlerContext,
@@ -422,7 +327,6 @@ type IncomingInput = {
   runSetup: boolean | undefined;
   ignoredFilesFollow: readonly string[] | undefined;
   checkoutConfig: SyncCheckout | undefined;
-  // The capture commit, and the worktree id its ref arrived under.
   capture: { sourceWorktreeId: string; commit: string } | undefined;
 };
 
@@ -430,10 +334,6 @@ type IncomingProgress = (
   frame: Pick<SyncPullProgress, "step" | "createPhase" | "worktreeId">,
 ) => void;
 
-// The landing proper: the worktree created on the incoming ref, then
-// the capture re-applied in it. The caller owns the incoming ref and
-// its sweep. `branch` is the one the copy is created on, which the
-// incoming ref need not be named after.
 const landIncoming = (
   project: Project,
   input: IncomingInput,
@@ -441,9 +341,7 @@ const landIncoming = (
   progress: IncomingProgress,
   move: Scope.Scope,
 ) =>
-  // The create, the capture's ref and its apply, held as one change
-  // while no data-folder move can start: a move between them would
-  // carry the worktree to its new id and leave the ref under the old.
+  // Hold as one change so a data-dir move cannot re-key the worktree before the capture ref moves.
   changing(
     landWhole(project, input, ctx, progress, move),
     { projectId: project.id },
@@ -455,7 +353,6 @@ const landIncoming = (
     ),
   );
 
-// The create on the incoming ref, then the capture re-applied in it.
 const landWhole = (
   project: Project,
   input: IncomingInput,
@@ -464,13 +361,7 @@ const landWhole = (
   move: Scope.Scope,
 ) =>
   Effect.gen(function* () {
-    // The ordinary create, on a new branch at the incoming ref.
-    // checkout stays UNSET: checkout:true would leave the worktree ON
-    // the incoming ref instead of the new branch. Its run is waited out
-    // whole, so the dirty apply below never races the setup scripts.
-    // The new worktree's own lifecycle phases still reach its detail
-    // page as usual. They are mirrored into the move's progress because
-    // the caller cannot subscribe by an id that does not exist yet.
+    // Leave checkout unset so the worktree creates branch instead of detaching on incomingRef.
     progress({ step: "create" });
     const notify = worktreeNotifiers(ctx);
     const { worktree, keep } = yield* (yield* Worktrees.Worktrees)
@@ -486,8 +377,6 @@ const landWhole = (
         },
         {
           ...notify,
-          // The copy's id goes out as soon as it exists, ahead of its
-          // carry-over and setup: a mirror start folds the pair by it.
           notifyCreated: (made) =>
             progress({ step: "create", worktreeId: made.id }),
           notifyPhase: (payload) => {
@@ -500,21 +389,6 @@ const landWhole = (
       )
       .pipe(Effect.withSpan("Landing.create"), Scope.provide(move));
 
-    // Capture refs are keyed by worktree id, and ids are derived
-    // from paths (sha256(path)[:12]), so the source's id names the
-    // worktree just created only when both devices minted the SAME
-    // managed path (root/wt/<project>/<name> with the name from
-    // a shared pool) -- rare, but real across same-username machines.
-    // Re-key the ref to the local id, then apply and let the engine
-    // consume it. On that collision the re-key is a no-op and the
-    // delete below is skipped, or it would discard the capture it just
-    // parked. An apply refusal (a setup script left an untracked file,
-    // say) does NOT throw away the successful create: the worktree is
-    // real, the capture stays parked under the local id for sm dirty
-    // apply, and the caller learns via dirtyApplied:false.
-    // The frame is emitted either way, so the last step reads as
-    // reached on a clean source too (and a mirror's session open,
-    // which follows, is not mistaken for a stuck create).
     progress({ step: "apply" });
     let dirtyApplied = false;
     const { capture } = input;
@@ -527,9 +401,11 @@ const landWhole = (
         ref: localDirtyRef,
         commit: capture.commit,
       });
+      // Skip delete if both devices derived the same path-based worktree id.
       if (localDirtyRef !== sourceDirtyRef) {
         yield* git.deleteRef(project.path, sourceDirtyRef);
       }
+      // Keep the worktree if apply fails. The capture stays parked under localDirtyRef.
       dirtyApplied = yield* Effect.flatMap(Dirty.Dirty, (dirty) =>
         dirty.apply(
           {

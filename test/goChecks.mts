@@ -1,5 +1,3 @@
-// `pnpm check:go`: each Go module vetted whole and its tests run, in a
-// test run's temp folder (testTemp.mts), up to the first that fails.
 import { spawnSync } from "node:child_process";
 import { isolateGit } from "./gitIsolation.ts";
 import { ownTestTemp } from "./testTemp.mts";
@@ -12,7 +10,7 @@ for (const module of ["file-sync", "nativefs", "cli-launcher"]) {
     ["test", "-C", module, "-vet=all", "./..."],
     {
       stdio: "inherit",
-      // Mutagen's macOS watcher's deprecation warnings (app/scripts/build-go.mts).
+      // Mutagen's macOS watcher triggers deprecation warnings.
       env: { ...process.env, CGO_CFLAGS: "-Wno-deprecated-declarations" },
     },
   );

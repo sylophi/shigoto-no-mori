@@ -1,6 +1,3 @@
-// Each entry is a last-writer-wins register. Merging is commutative,
-// associative and idempotent, so copies may exchange entries in any
-// order, any number of times, over any path, and still agree.
 import { isSafeRelPath } from "./predicates/relPath.ts";
 import {
   PatchShigomoriPayloadSchema,
@@ -28,39 +25,22 @@ const PROJECT_FOLDER_PREFIX = "projectFolder/";
 const PROJECT_SETTING_PREFIX = "projectSetting/";
 const PROJECT_SETTINGS_SYNC_PREFIX = "projectSettingsSync/";
 
-// The keys this build reads. Copies hold and forward any key, so a
-// name here is a promise to every build that ever synced it: reuse one
-// for a different meaning and older copies hand the old values back.
-
+// Keys are synced across versions and forwarded verbatim, so never repurpose an existing key.
 export const sharedSettingKeys = {
-  // A device id.
   quickCreateDevice: (identity: string) => `quickCreateDevice/${identity}`,
-  // The whole rule as one JSON string, so its paths never spend the
-  // document's entry budget.
+  // Stored as one JSON string to stay within the entry count limit.
   leaveOutPreset: (identity: string) => `leaveOutPreset/${identity}`,
-  // A WorktreeSortMode.
   worktreeSort: (groupKey: string) => `${WORKTREE_SORT_PREFIX}${groupKey}`,
-  // true, or null once unpinned.
   pinnedProject: (groupKey: string) => `${PINNED_PROJECT_PREFIX}${groupKey}`,
-  // The name of the folder the project is in, or null once taken out.
   projectFolder: (groupKey: string) => `${PROJECT_FOLDER_PREFIX}${groupKey}`,
-  // true while every device holding the repo keeps its synced settings
-  // level, or null once turned off.
   projectSettingsSync: (identity: string) =>
     `${PROJECT_SETTINGS_SYNC_PREFIX}${identity}`,
-  // syncedProjectSettingValue's answer, for every device holding the
-  // repo.
   projectSetting: (identity: string, setting: SyncedProjectSetting) =>
     `${PROJECT_SETTING_PREFIX}${identity}/${setting}`,
-  // Prefixes, one per line.
   hiddenWorktreePrefixes: "hiddenWorktreePrefixes",
-  // Prefixes, one per line.
   groupedWorktreePrefixes: "groupedWorktreePrefixes",
 };
 
-// The project settings that follow a repo to every device holding it
-// while its sync is on, by their names in a ProjectSettingsPatch. The port base, the merge
-// method and a custom worktree folder are each device's own.
 export const SYNCED_PROJECT_SETTINGS = [
   "defaultBranch",
   "scripts.setup",
@@ -80,10 +60,6 @@ const decodeJson = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Unknown),
 );
 
-// A synced setting's stored value (undefined while unset) as its entry
-// holds it: JSON, or null once cleared. Undefined for a value that stays
-// this device's: the custom layout, whose folder is a path here, and
-// one too long for an entry. The default branch is never cleared.
 export function syncedProjectSettingValue(
   setting: SyncedProjectSetting,
   value: unknown,
@@ -91,8 +67,7 @@ export function syncedProjectSettingValue(
   if (value === undefined)
     return setting === "defaultBranch" ? undefined : null;
   if (setting === "worktreeLayout" && value === "custom") return undefined;
-  // In the schema's key order, so one value encodes alike wherever it
-  // was written.
+  // Normalize through the schema so identical values serialize identically across devices.
   const encoded = JSON.stringify(
     Option.match(decodePatch({ [setting]: value }), {
       onNone: () => value,
@@ -106,7 +81,6 @@ export type SyncedProjectValues = Readonly<
   Record<SyncedProjectSetting, SharedSettingValue | undefined>
 >;
 
-// The repo's sync switch while it is on, its stamp saying since when.
 export function projectSettingsSync(
   doc: SharedSettingsDoc,
   identity: string,
@@ -115,18 +89,12 @@ export function projectSettingsSync(
   return entry?.value === true ? entry : undefined;
 }
 
-// Whether any repo's sync is on, which spares the work of finding out
-// which repo a project is when none is.
 export function anyProjectSettingsSync(doc: SharedSettingsDoc): boolean {
   return entriesUnder(doc, PROJECT_SETTINGS_SYNC_PREFIX).some(
     ([, value]) => value === true,
   );
 }
 
-// What a project with these values takes from its repo's entries while
-// the sync is on. Entries from before it was turned on are passed over,
-// as are the values that stay this device's and entries this build
-// can't read.
 export function syncedProjectSettingsPatch(
   doc: SharedSettingsDoc,
   identity: string,
@@ -152,8 +120,6 @@ export function syncedProjectSettingsPatch(
   return patch;
 }
 
-// A project's values stamped as the sync switch just turned on, which
-// the repo's other devices take.
 export function projectSettingsSnapshot(
   identity: string,
   local: SyncedProjectValues,
@@ -171,7 +137,6 @@ export function projectSettingsSnapshot(
   return { entries };
 }
 
-// So the same list is the same value.
 export function normalizeWorktreePrefixes(
   prefixes: readonly string[],
 ): string[] {
@@ -185,7 +150,6 @@ export function parseWorktreePrefixes(value: string | undefined): string[] {
     : normalizeWorktreePrefixes(value.split("\n"));
 }
 
-// Null when they outgrow what a value holds.
 export function worktreePrefixesValue(
   prefixes: readonly string[],
 ): string | null {
@@ -193,7 +157,6 @@ export function worktreePrefixesValue(
   return isSharedSettingValue(value) ? value : null;
 }
 
-// A primary is never matched. A detached worktree's branch is a hash.
 type PrefixedWorktree = {
   name: string;
   branch: string;
@@ -216,7 +179,6 @@ export function isHiddenByPrefix(
   return prefixes.some((prefix) => startsWithPrefix(worktree, prefix));
 }
 
-// The longest match wins, so `v3/` and `v3/ui/` can both be groups.
 export function groupPrefixOf(
   worktree: PrefixedWorktree,
   prefixes: readonly string[],
@@ -233,10 +195,7 @@ export function groupPrefixOf(
   return best;
 }
 
-// Both bases' exceptions are kept, so a switch of base and back loses
-// nothing. A path this build wouldn't hand the engine is dropped and the
-// rest still holds: it came off another device, and would otherwise fail
-// every pull of the repo.
+// Drop invalid paths instead of rejecting so one bad entry from another device does not break pulls.
 const isPresetPath = (path: unknown): path is string =>
   typeof path === "string" &&
   path.length > 0 &&
@@ -277,9 +236,7 @@ export function parseLeaveOutPreset(value: string | undefined): LeaveOutPreset {
   );
 }
 
-// Sorted, so re-picking the same rule isn't a write. The other base's
-// exceptions ride only while there is room: they must never be why a
-// rule is refused.
+// Drop the inactive base's exceptions if needed to fit within the value size limit.
 export function leaveOutPresetValue(preset: LeaveOutPreset): string | null {
   const inForce = preset.base === "everything" ? "leftOut" : "brought";
   const encode = (kept: ReadonlyArray<"leftOut" | "brought">) =>
@@ -298,14 +255,12 @@ export function leaveOutPresetValue(preset: LeaveOutPreset): string | null {
   );
 }
 
-// The later stamp, then the device id: arbitrary, but the same on every
-// copy.
+// Tie-break by deviceId for deterministic convergence across copies.
 function outranks(a: SharedSettingEntry, b: SharedSettingEntry): boolean {
   return a.at !== b.at ? a.at > b.at : a.by > b.by;
 }
 
-// Never at or below anything the copy has seen: a device whose clock
-// runs behind would otherwise make picks that silently lose.
+// Stay above all seen stamps so a lagging clock still wins.
 export function nextSharedSettingStamp(
   doc: SharedSettingsDoc,
   now: number,
@@ -317,8 +272,7 @@ export function nextSharedSettingStamp(
   return Math.max(Math.floor(now), highest + 1);
 }
 
-// Answers `base` itself when nothing changed, which is what stops two
-// copies announcing the same state at each other forever.
+// Return base by reference when unchanged to terminate peer sync loops.
 export function mergeSharedSettings(
   base: SharedSettingsDoc,
   incoming: SharedSettingsDoc,
@@ -328,7 +282,7 @@ export function mergeSharedSettings(
   for (const [key, entry] of Object.entries(incoming.entries)) {
     const held = base.entries[key];
     if (held !== undefined && !outranks(entry, held)) continue;
-    // A full copy takes no new keys, or the schema wouldn't read it back.
+    // Reject new keys at capacity so the stored doc stays valid under the schema.
     if (held === undefined) {
       if (count >= MAX_SHARED_SETTING_ENTRIES) continue;
       count += 1;
@@ -351,8 +305,7 @@ function sharedSettingsAhead(
   return { entries };
 }
 
-// Re-picking the held value is not a write: a fresh stamp would outrank
-// a different pick made elsewhere meanwhile.
+// Skip no-op writes so a fresh stamp does not clobber a concurrent peer change.
 export function withSharedSetting(
   doc: SharedSettingsDoc,
   key: string,
@@ -397,7 +350,6 @@ const stringEntriesUnder = (doc: SharedSettingsDoc, prefix: string) =>
     (entry): entry is [string, string] => typeof entry[1] === "string",
   );
 
-// The folder each project is in, by group key.
 export function projectFolders(doc: SharedSettingsDoc): [string, string][] {
   return stringEntriesUnder(doc, PROJECT_FOLDER_PREFIX).toSorted(([a], [b]) =>
     a.localeCompare(b),
@@ -408,7 +360,6 @@ export function worktreeSortValues(doc: SharedSettingsDoc): [string, string][] {
   return stringEntriesUnder(doc, WORKTREE_SORT_PREFIX);
 }
 
-// `transact` stores `next`'s answer atomically unless it is undefined.
 export type SharedSettingsStorage = {
   read(): SharedSettingsDoc;
   transact(
@@ -420,13 +371,10 @@ export type SharedSettingsCopy = {
   read(): SharedSettingsDoc;
   set(key: string, value: SharedSettingValue): SharedSettingsDoc;
   merge(incoming: SharedSettingsDoc): SharedSettingsDoc;
-  // For a device leaving the account. Not tombstones: those would
-  // outrank the peers' entries and clear the picks everywhere.
+  // Wipes local state on sign-out without writing tombstones that would propagate to peers.
   clear(): SharedSettingsDoc;
 };
 
-// A write or merge that changes nothing stores and announces nothing,
-// which is what ends an exchange.
 export function createSharedSettingsCopy(
   storage: SharedSettingsStorage,
   opts: {
@@ -437,8 +385,6 @@ export function createSharedSettingsCopy(
   function update(
     next: (current: SharedSettingsDoc) => SharedSettingsDoc,
   ): SharedSettingsDoc {
-    // Most merges are echoes, settled off a plain read without a
-    // transaction.
     const seen = storage.read();
     if (next(seen) === seen) return seen;
     let result = seen;
@@ -462,7 +408,7 @@ export function createSharedSettingsCopy(
           : EMPTY_SHARED_SETTINGS,
       ),
     set: (key, value) => {
-      // Up front, so `next` stays pure: it runs twice.
+      // Read before update so next stays pure across its pre-check and transaction calls.
       const deviceId = opts.deviceId();
       // oxlint-disable-next-line shigomori/no-wall-clock -- a stamp for last-writer order, kept above every stamp seen, so a clock step back cannot reorder
       const now = Date.now();
@@ -482,7 +428,6 @@ export type SharedSettingsEndpoint = {
   merge(input: { doc: SharedSettingsDoc }): Promise<SharedSettingsDoc>;
 };
 
-// Take what the peer holds, then offer back what it lacks.
 export async function exchangeSharedSettings(
   mine: Pick<SharedSettingsEndpoint, "merge">,
   theirs: SharedSettingsEndpoint,

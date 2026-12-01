@@ -1,25 +1,3 @@
-// Villagers moving in and out, whoever moved them. A worktree named
-// after a character appearing is them moving in, and one going is them
-// moving out, and the app says so (toastVillagerMove) however it
-// happened: from this app, from `sm` in a terminal, or from another
-// device. It watches what every one of those ends in: a device's
-// worktree list changing as its host streams it (lib/viewFeed.ts), the
-// same list the sidebar shows, so the news comes with the row.
-//
-// Only the host's list counts, never a row laid over it ahead of the
-// host (useWorktreeMutations.ts), so a move is told once the host has
-// made or removed the worktree. A re-key (a convert, a relocate) nets
-// out by name. A list seen for the first time, or again after its
-// stream stopped, starts over without news: nothing moved that this
-// window saw.
-//
-// Moves wait a moment before they are told, so several at once come
-// out together, and a hold (holdVillagerMoves) keeps them waiting for
-// as long as a batch runs. Moves made one at a time join the news
-// still showing about the same kind of move, until it closes. A flow
-// that tells of a worktree coming or going itself (a transplant, a
-// mirror) quiets its moves (quietVillagerMoves), so one action is one
-// piece of news.
 import { clientSetting } from "@shigomori/contracts/schemas/config";
 import type { QueryClient } from "@tanstack/react-query";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -43,28 +21,19 @@ import { speakersFor } from "./speakers";
 import { recordVisits } from "./visitLog";
 import { type Deadline, deadlineIn, deadlinePassed } from "@/lib/deadline";
 
-// Short enough not to read as late.
 const SETTLE_MS = 150;
-// How long a quieted worktree stays quiet: a transplant's whole dialog.
+// Covers the duration of a transplant dialog.
 const QUIET_MS = 5 * 60_000;
 
-// The last list seen for each project, by its list's key.
 const lastSeen = new Map<string, readonly Worktree[]>();
-// Moves not yet told, by device.
 const pending = new Map<string, { in: Worktree[]; out: Worktree[] }>();
 let holds = 0;
-// News still showing, by device, kind and group (moveGroup), with the
-// worktrees it tells of and their speakers by worktree id, until it
-// closes.
 const showing = new Map<
   string,
   { id: string; worktrees: Worktree[]; speakers: Map<string, Speaker> }
 >();
-// Worktrees whose moves are someone else's news, by id or name, until
-// when.
 const quiet = new Map<string, Deadline>();
 let timer: ReturnType<typeof setTimeout> | undefined;
-// The page's api and query client, from the boot.
 let started:
   | {
       api: RendererApi;
@@ -73,7 +42,6 @@ let started:
     }
   | undefined;
 
-// Boot wiring, once per window, like the other boot subscriptions.
 export function startVillagerMoves(
   api: RendererApi,
   queryClient: QueryClient,
@@ -89,8 +57,6 @@ export function startVillagerMoves(
     const before = lastSeen.get(key);
     if (list === before) return;
     lastSeen.set(key, list);
-    // The album counts every villager it sees, a list's first reading
-    // included (visitLog.ts).
     void recordVisits(api, queryClient, deviceId, list, isQuiet);
     if (before === undefined) return;
     const { movedIn, movedOut } = worktreeMoves(before, list);
@@ -104,9 +70,6 @@ export function startVillagerMoves(
   signal.addEventListener("abort", stop, { once: true });
 }
 
-// Keeps moves from being told until the returned release is called,
-// then tells them all at once. For a batch that moves several villagers
-// one at a time (useSequentialBatch takes one for every run).
 export function holdVillagerMoves(): () => void {
   holds += 1;
   let released = false;
@@ -118,15 +81,11 @@ export function holdVillagerMoves(): () => void {
   };
 }
 
-// Leaves the moves of these worktrees (by id or by name, on any device)
-// untold for a while: the flow moving them tells of it itself.
 export function quietVillagerMoves(keys: readonly string[]): void {
   const until = deadlineIn(QUIET_MS);
   for (const key of keys) quiet.set(key, until);
 }
 
-// Whether a worktree's moves are someone else's news right now
-// (quietVillagerMoves). The visit log (visitLog.ts) reads it too.
 export function isQuiet(worktree: Worktree): boolean {
   return [worktree.id, worktree.name].some((key) => {
     const until = quiet.get(key);
@@ -149,8 +108,6 @@ function settled(moves: { in: Worktree[]; out: Worktree[] }) {
   };
 }
 
-// Forgets the news under `key` once its toast closes, unless a newer
-// one has taken its place.
 function forget(key: string, id: string): () => void {
   return () => {
     if (showing.get(key)?.id === id) showing.delete(key);
@@ -168,8 +125,6 @@ async function tell({
 }): Promise<void> {
   const batch = [...pending];
   pending.clear();
-  // Village news off, the moves go untold. The album still counts
-  // them (visitLog.ts).
   const config = await clientConfigOnce(registry);
   if (!config || !clientSetting(config, "villageNews")) return;
   await Promise.all(
@@ -217,8 +172,7 @@ async function tell({
             }),
           );
           const news = moveNews(kind, moved, voices, projects, device) ?? fresh;
-          // Told again under its id, a toast still showing changes in
-          // place.
+          // Reusing the toast id updates the visible toast in place.
           const id =
             shown?.id ?? `villagers:${kind}:${deviceId}:${[...ids].join(",")}`;
           const before = new Set(

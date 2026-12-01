@@ -1,13 +1,3 @@
-// The app's root layout, one for both shells: the sidebar beside the
-// routed page in a doubutsu "main" zone. The desktop window and the
-// browser tab draw the same frame. What differs is read off the
-// platform, never forked per shell. The sidebar edge resizes on both
-// (a browser has a mouse too), the title-bar drag strip only exists in
-// Electron, and a phone-width browser tab gets the phone layout: a
-// bottom tab bar (forest, devices, settings), the forest as a page of
-// its own (ForestPage), and the worktree pages stacked over it behind
-// a slim back bar. Built in plain-mode vocabulary (theme tokens only), per the
-// theming contract.
 import { useEffect } from "react";
 import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { AddProjectModal } from "@/components/AddProjectModal";
@@ -57,10 +47,7 @@ import { useApi } from "@/lib/runtime/pageApi";
 export function AppShell() {
   const api = useApi();
   const hasLocalHost = useHasLocalHost();
-  // The always-mounted account watch, keeping every staleTime-Infinity
-  // account read fresh across sign-in, sign-out and renames.
   useWatchAccountChanges();
-  // This machine's daily health check, for Settings' last-check line.
   useDoctorWatch();
   const phone = usePhoneLayout();
   const { pathname } = useLocation();
@@ -68,8 +55,6 @@ export function AppShell() {
   useKeymapListener();
   usePaletteVariantHotkey(!pathname.startsWith("/settings"));
   useEscapeGoesBack();
-  // Where a stacked page's back bar returns to on a phone: the forest
-  // tab, or the page a deeper one names.
   const forestTab = forestTabFor(useSidebarView());
   const back = usePageBack() ?? {
     label: forestTab.label,
@@ -79,8 +64,6 @@ export function AppShell() {
 
   usePageCanvas(phone);
 
-  // The app menu's Settings item (a client-scoped broadcast that only
-  // the desktop's menu ever sends).
   useEffect(
     () =>
       api.listen(api.pushes(navContract, "openSettings"), () => {
@@ -88,8 +71,6 @@ export function AppShell() {
       }),
     [navigate, api],
   );
-  // The v3 migration's page until the app opens past it, whatever the
-  // window showed: while a step isn't done.
   const migration = useMigration();
   const migrating = migration != null && migrationShows(migration);
   useEffect(() => {
@@ -100,7 +81,6 @@ export function AppShell() {
 
   useDeepLinks();
 
-  // A page in place of the app, with none of its ways elsewhere.
   if (pathname === MIGRATION_PATH || isTerminalsWindow(pathname)) {
     return (
       <AppShellView phone={phone} hasLocalHost={hasLocalHost} sidebar={null}>
@@ -116,8 +96,6 @@ export function AppShell() {
       sidebar={<Sidebar />}
       sidebarWidth={sidebarWidth}
       onResizeStart={startSidebarResize}
-      // Updates found on this machine or a peer, announced once each,
-      // and this machine's last install when it failed.
       toasts={
         <>
           <UpdateReadyToast />
@@ -141,10 +119,6 @@ export function AppShell() {
         )
       }
       overlays={
-        // The app-wide overlays. They live here, under the router, so
-        // their navigation is plain useNavigate. The ⌘K worktree palette
-        // spans every device, and add project picks its device, so a
-        // hostless client has both.
         <>
           {phone && <ForestKeepalive />}
           <WorktreePalette />
@@ -161,30 +135,13 @@ export function AppShell() {
   );
 }
 
-// The wide layout's sidebar is always mounted and keeps every peer's
-// views streaming. The phone layout's forest is a page that unmounts on
-// every tab switch. One reader here keeps them streaming, so coming
-// back to the forest paints at once instead of from "Loading forests…"
-// while every peer's views start again. It stands in for the forest's
-// other standing job too: opening the project of the page on screen
-// (openProject.ts), so the Projects tab comes back inside the project
-// just visited.
+// Keep forest queries subscribed and openProject synced on phone, where ForestPage unmounts between tabs.
 function ForestKeepalive() {
   useOpenProject(useForestSources().items);
   return null;
 }
 
-// The page's canvas is what shows past its edges: a trackpad's rubber
-// band, and on iOS the strips around Safari's toolbars, which Safari
-// tints from the body's colour. The stylesheets theme the root element,
-// not the page, so in a browser tab the page wears the root's
-// background, kept in step as the theme changes (the boot script paints
-// it first). A phone's bottom edge is the tab bar, so there the canvas
-// continues its card (Safari tints its top strip from that same colour
-// unless a fixed element covers the top edge: AppShellView's
-// statusBarEdge), and the rubber band at the top of a fixed shell,
-// which reads as a broken layout, is off. The desktop window shows its
-// own background there (main/electron/windows.ts).
+// Match html/body background to the theme root for web rubber-banding and iOS Safari toolbar tinting.
 function usePageCanvas(phone: boolean): void {
   const root = useWindowRoot();
   useEffect(() => {

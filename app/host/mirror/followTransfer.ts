@@ -1,11 +1,3 @@
-// The git follower's transfers (gitFollow.ts): carrying one side's
-// state to the other, commits first through a bundle, then a
-// compare-and-set apply on the side being written. And the one read the
-// planner cannot do itself: ancestry, for two sides that never agreed.
-//
-// A mirror-branch session's state is judged in this side's names
-// (followPlan.ts), but the transfers name each side's own branch: a
-// pull asks for the peer's own head, a push lands this side's.
 import type { Project } from "@shigomori/contracts/schemas";
 import * as Git from "@shigomori/engine/Git";
 import * as Effect from "effect/Effect";
@@ -94,13 +86,7 @@ export const pull = Effect.fnUntraced(function* (
   if ("kind" in carry) return carry;
   const { wantRefs, sweep } = carry;
   if (wantRefs.length > 0) {
-    // With the tip already here only the index carrier travels and
-    // the tip is the perfect have. Otherwise this side's tip and the
-    // agreed one come first, since the peer's new tip most likely
-    // grew from one of them, and the branch tips (alphabetical, and
-    // cut at the contract's 256) fill the rest. The agreed tip goes
-    // in only while it is still here: a have this side lacks would
-    // thin away objects the bundle has to carry.
+    // Only include agreedTip if present locally, or git bundle would omit objects we lack.
     const haves = tipIsLocal
       ? [peer.tip]
       : yield* pullHaves(project.path, local.tip, agreedTip);
@@ -125,7 +111,6 @@ export const pull = Effect.fnUntraced(function* (
 export const push = Effect.fnUntraced(function* (
   { project, localWorktree, session, local, peer }: Round,
   headThere: GitHead,
-  // The peer's HEAD as it read, in its own names.
   peerHeadThere: GitHead,
 ) {
   const probe = [
@@ -149,9 +134,6 @@ export const push = Effect.fnUntraced(function* (
   if ("kind" in carry) return carry;
   const { wantRefs, sweep } = carry;
   if (wantRefs.length > 0) {
-    // The peer asks this side for the bundle over a link this side
-    // opens (sync:receiveBundle, the peer's grant, the one the whole
-    // session rides).
     yield* offer(session.deviceId, project, localWorktree.id, (channelId) =>
       peerSync.receiveBundle({
         projectId: session.projectId,

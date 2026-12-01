@@ -1,5 +1,3 @@
-// The Shell service (lib/Shell.ts) over the shell's calls, which ride
-// the port the shell handed over as the host started (host.ts).
 import { callFailureOf } from "@shigomori/contracts/errors";
 import type { shellCallsContract } from "@shigomori/contracts/modules/shellCalls";
 import type { UpdaterState } from "@shigomori/contracts/schemas";
@@ -21,7 +19,6 @@ export const layer = (calls: EffectClient<typeof shellCallsContract>) =>
     Effect.gen(function* () {
       const state = yield* Ref.make<UpdaterState>({ kind: "idle" });
       const states = yield* PubSub.unbounded<UpdaterState>();
-      // What is asked without waiting, run for as long as the layer is.
       const runFork = yield* FiberSet.makeRuntime<never>();
       const tell = (call: Effect.Effect<void, unknown>) =>
         Effect.sync(() => void runFork(Effect.ignore(call)));

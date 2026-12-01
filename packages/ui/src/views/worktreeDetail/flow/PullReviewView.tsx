@@ -1,6 +1,3 @@
-// The review step's parts, drawn (PullReview.tsx binds them): the pair
-// card with its two ends, the setup switch, the landing and clone
-// lines, the pick of a peer, and the footer band.
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -34,33 +31,17 @@ import type { LandingTarget } from "./pullSteps.ts";
 import { DialogBody, DialogFooter } from "../../../primitives/dialog.tsx";
 import type { DeviceTarget } from "../../../lib/deviceRoster.ts";
 
-// A peer that could take the worktree, with its checkout of the repo
-// when it has one. Its `block` says why it cannot take the worktree
-// right now (asleep, which a flow to it waits out queued, or not
-// granting this device control).
 export type PeerTarget = DeviceTarget & {
   block: "offline" | "no-grant" | undefined;
-  // Whether a flow can start to it now: no block, and a session up.
   ready: boolean;
 };
 
-// The destination's pick, for a flow to a peer: the devices that could
-// take the worktree and the way to choose which one does (the
-// destination card's header). Until one is picked there is no landing
-// project, so the card asks for the pick and Start waits.
 export type DestinationPick = {
   targets: PeerTarget[];
   pickedId: string | null;
   onPick: (deviceId: string) => void;
 };
 
-// Step 1 of either flow, in two parts. The pair first, on a band of
-// its own: the source card and the destination card side by side,
-// joined by what the flow does between them (a move, or a mirror kept
-// in step both ways), both the same height, so the two ends read as
-// one thing. Then the options, on the page below the band: what stays
-// out and a flow's own sections (`details`: the transplant's changes
-// and carry-over), in a grid of their own.
 export function PullReviewStepView({
   link,
   source,
@@ -69,12 +50,10 @@ export function PullReviewStepView({
   details,
   footer,
 }: {
-  // What joins the two ends: a move one way, or a mirror both ways.
   link: "move" | "mirror";
   source: ReactNode;
   destination: ReactNode;
   leaveOut: ReactNode;
-  // A flow's own sections, beside what stays out under the pair.
   details?: ReactNode;
   footer: ReactNode;
 }) {
@@ -86,8 +65,6 @@ export function PullReviewStepView({
           <div className="relative grid overflow-hidden rounded-xl border border-border bg-card @min-[48rem]:grid-cols-2">
             {source}
             {destination}
-            {/* On the seam between the halves: what the flow does from
-                one to the other. */}
             <span className="pointer-events-none absolute top-1/2 left-1/2 hidden size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground @min-[48rem]:flex">
               <Link
                 aria-label={
@@ -116,11 +93,6 @@ export function PullReviewStepView({
   );
 }
 
-// The review step's footer band, the transplant's and the mirror's:
-// the collision refusal or the wait's reason when there is one, the
-// flow's own reassurance when there is not, and the start button held
-// until both clear. A flow to a peer with no destination picked yet
-// has nothing to check, and the band asks for the pick.
 export function PullReviewFooterView({
   refusal,
   unpicked,
@@ -131,13 +103,9 @@ export function PullReviewFooterView({
   onCancel,
   onStart,
 }: {
-  // The collision the landing would refuse on, or null.
   refusal: string | null;
   unpicked: boolean;
-  // Something Start waits on to land (the gitignored rule's ignored
-  // list, a clone's default folder).
   waiting: boolean;
-  // The wait's reason when it will not end on its own.
   blocked: string | null;
   idleNote: string;
   startLabel: string;
@@ -167,10 +135,6 @@ export function PullReviewFooterView({
   );
 }
 
-// One half of the pair's card: the flow's word for this end, the
-// device (and the project there), then the worktree, the body growing
-// so a last row sits at the bottom of either half alike. The second
-// half takes the seam (a rule beside it, or above it once stacked).
 function EndCard({
   heading,
   head,
@@ -203,9 +167,6 @@ function EndCard({
   );
 }
 
-// The card's title: what the work is called when it has a title, the
-// branch on a quieter line under it, and the branch alone when not.
-// The folder sits beside the branch.
 function BranchLine({
   title,
   branch,
@@ -247,7 +208,6 @@ function BranchLine({
   );
 }
 
-// One fact on the source's meta line: an icon and a few words.
 function Fact({
   icon: Icon,
   children,
@@ -282,12 +242,8 @@ export function SourceCardView({
   projectName: string;
   sourceDeviceLabel: string;
   icon: DeviceIcon;
-  // The source device's home, null while unknown: the path shows as
-  // it is.
   home: string | null;
 }) {
-  // Only what there is: a branch in step with its upstream, a clean
-  // tree and no PR say nothing, so they show nothing.
   const facts = [
     worktree.ahead > 0 && (
       <Fact key="ahead" icon={ArrowUp}>
@@ -357,11 +313,6 @@ export function SourceCardView({
   );
 }
 
-// The destination's card, the source card's twin: the landing device
-// and the project there in the header band (the pick of it, for a
-// flow to a peer), and the worktree it becomes in the body. With no
-// checkout of the repo there the body is the clone that makes one, its
-// folder changeable.
 export function DestinationCardView({
   heading,
   icon,
@@ -376,9 +327,7 @@ export function DestinationCardView({
   deviceLabel: string;
   target: LandingTarget | null;
   toPeer: DestinationPick | undefined;
-  // The setup switch, under a landing project.
   setup: ReactNode;
-  // The worktree it becomes, once a target is picked.
   lines: ReactNode;
 }) {
   return (
@@ -413,8 +362,6 @@ export function DestinationCardView({
   );
 }
 
-// What a landing with no project there yet comes to: the checkout of the
-// repo already at its folder, or a new one.
 const cloneAside = (clone: LandingTarget["clone"]) =>
   clone === undefined
     ? null
@@ -422,8 +369,6 @@ const cloneAside = (clone: LandingTarget["clone"]) =>
       ? clone.projectName
       : "new checkout";
 
-// The destination card's last row: whether its create runs the project's
-// setup script there. A project without one has no row.
 export function SetupRowView({
   command,
   checked,
@@ -457,11 +402,6 @@ export function SetupRowView({
   );
 }
 
-// The worktree it becomes in a checkout already there: its
-// branch (another name for a primary checkout's copy) and folder name,
-// then the whole path, as the source card lays out the original. A
-// branch or folder the landing would refuse tints the line, and the
-// footer says why.
 export function LandingLinesView({
   title,
   landingBranch,
@@ -473,8 +413,6 @@ export function LandingLinesView({
   landingBranch: string;
   folder: string | undefined;
   refused: boolean;
-  // Where the project's worktrees go there, ending in its separator,
-  // null while unknown.
   base: string | null;
 }) {
   const path = `${base}${folder ?? "‹new name›"}`;
@@ -499,10 +437,6 @@ export function LandingLinesView({
   );
 }
 
-// No checkout of the repo there: it lands in a clone made first,
-// whose folder can be changed, or in the checkout of it already at that
-// folder. A folder something else holds tints the path, and the footer
-// says why.
 export function CloneLinesView({
   clone,
   title,
@@ -514,10 +448,7 @@ export function CloneLinesView({
   clone: NonNullable<LandingTarget["clone"]>;
   title: string | null;
   worktree: Worktree;
-  // The destination is offline: what is at the folder is unknown until
-  // it is back.
   offline: boolean;
-  // Opens the folder picker, drawn in `picker` while it is up.
   onChange: () => void;
   picker: ReactNode;
 }) {
@@ -562,9 +493,6 @@ export function CloneLinesView({
   );
 }
 
-// A flow to a peer picks the peer in the destination card's header:
-// its name is the menu. A device that cannot take the worktree right
-// now is listed, held, with why.
 function DevicePickView({
   toPeer,
   name,
@@ -591,8 +519,6 @@ function DevicePickView({
           {toPeer.targets.map((candidate) => (
             <DropdownMenuRadioItem
               key={candidate.deviceId}
-              // Sized like the device names on the cards it picks for,
-              // not a step under them like other menus.
               className="pl-1.5 text-sm"
               value={candidate.deviceId}
               disabled={!candidate.ready && candidate.block !== "offline"}

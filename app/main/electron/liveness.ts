@@ -1,13 +1,3 @@
-// Host liveness. One switch, `keepReachable` in client config (on
-// unless switched off), keeps a machine the user hosts online for the
-// device hub:
-//   1. Launch-at-login, so the app starts when the user logs in.
-//   2. Best-effort recovery from a recoverable crash: a renderer that
-//      dies is recreated in-process, and a fatal main-process error does
-//      a rate-limited relaunch (core/liveness/rateLimit.ts).
-// A native hard crash of the main process (a segfault) cannot be caught
-// in-process and would need an OS supervisor (launchd KeepAlive), which
-// is out of scope.
 import { clientSetting } from "@shigomori/contracts/schemas/config";
 import { app, type BrowserWindow } from "electron";
 import { rmSync } from "node:fs";
@@ -37,30 +27,16 @@ import {
 import { log } from "@shared/log";
 import { names } from "../flavor";
 
-// Inert on a build with no account service: the setting exists so a
-// machine stays available to the account, and its UI is unreachable
-// without one.
 const keepReachableEnabled = (): boolean =>
   accountServiceConfigured() &&
   clientSetting(readClientConfigSync(), "keepReachable");
 
-// A dev build must not install a login item: it would point at the
-// Electron binary under node_modules and relaunch a throwaway dev
-// instance at every login. Register only from packaged builds, where
-// the login item points at the real installed app. A test flavor's
-// bundle is thrown away after its test, so it leaves no login item
-// behind either.
+// Only packaged non-debuggable builds touch login items, never dev or test bundles.
 export const setsLoginItem = (): boolean => app.isPackaged && !names.debuggable;
 
 const setLoginItem = (openAtLogin: boolean) =>
   app.setLoginItemSettings({ openAtLogin });
 
-// (1) Launch-at-login, registered or cleared to match keepReachable and
-// the account: the login item is for staying reachable to an account,
-// so a signed-out device has none (the crash relaunch below keeps the
-// plain setting: a relaunch is this machine's business whatever the
-// account). Never throws, since a liveness reconcile must not be able
-// to take the app down.
 function reconcileLaunchAtLogin(): void {
   const keepReachable = keepReachableEnabled() && accountSignedIn();
   if (!setsLoginItem()) {
@@ -78,9 +54,6 @@ function reconcileLaunchAtLogin(): void {
   }
 }
 
-// The login item, reconciled as the shell's graph comes up (clearing
-// one a previously configured build left), and again as keepReachable
-// or the account changes.
 export const loginItemLayer = Layer.effectDiscard(
   Effect.forkScoped(
     Effect.suspend(() =>
@@ -95,18 +68,15 @@ export const loginItemLayer = Layer.effectDiscard(
   ),
 );
 
-// (2a) Renderer crash recovery: when this process recreated a window,
-// kept across recreations so the loop guard sees the whole burst.
+// Shared across recreated windows so crash loops still trip the budget.
 let recentRendererCrashes: number[] = [];
 let lastGiveUp: number | undefined;
 
-// For every window, including the ones recreated after a crash.
 export function attachRenderProcessRecovery(
   window: BrowserWindow,
   deps: {
     isShuttingDown: () => boolean;
     recreateWindow: () => void;
-    // Whether to say so: once for every window one kill took.
     onGiveUp: (sayIt: boolean) => void;
   },
 ): void {
@@ -137,12 +107,10 @@ export function attachRenderProcessRecovery(
       );
       lastGiveUp = now;
       deps.onGiveUp(verdict === "give-up");
-      // Its dialog blocks, and the gone windows' events wait behind it:
-      // they are still the same kill once it is dismissed.
+      // Refresh after the blocking give-up dialog so queued events from the same kill stay suppressed.
       lastGiveUp = performance.now();
     }
   });
-  // Not a crash: the renderer is alive but wedged.
   webContents.on("unresponsive", () => {
     log.warn("[liveness] renderer is unresponsive");
   });
@@ -151,8 +119,6 @@ export function attachRenderProcessRecovery(
   });
 }
 
-// GPU and utility (child) processes. The app usually survives these and
-// Electron respawns the GPU process on its own, so this only logs.
 export function installChildProcessLogging(): void {
   app.on("child-process-gone", (_event, details) => {
     log.warn(
@@ -161,19 +127,12 @@ export function installChildProcessLogging(): void {
   });
 }
 
-// (2b) Fatal main-process recovery. The relaunch budget is persisted in
-// userData because a relaunch restarts the process: an in-memory counter
-// would reset on every respawn and could not stop a deterministic
-// startup crash from looping forever.
+// Persisted in userData so crash-loop counters survive process relaunches.
 function relaunchMarkerPath(): string {
   return join(app.getPath("userData"), "livenessRelaunch.json");
 }
 
-// Whether one more relaunch is allowed since the last stable run, the
-// count kept before it says so. The write is the exit path's (this runs
-// right before app.exit). A marker that can't be read counts none, and
-// one that can't be written vetoes the relaunch, so an unwritable
-// userData can never loop.
+// Unwritable userData vetoes relaunch so it cannot loop.
 const RelaunchMarkerSchema = Schema.Struct({ relaunches: Schema.Int });
 
 function consumeRelaunchBudget(): boolean {
@@ -201,10 +160,6 @@ function consumeRelaunchBudget(): boolean {
   return true;
 }
 
-// Whether a relaunch is scheduled, for the caller to exit into. A wrong
-// relaunch is worse than none: on a machine the user didn't ask to keep
-// reachable a stray uncaught error must not become a restart, and the
-// relaunches are rate-limited.
 export function tryFatalRelaunch(rememberWindows: () => void): boolean {
   if (!keepReachableEnabled()) return false;
   if (!consumeRelaunchBudget()) {
@@ -217,7 +172,7 @@ export function tryFatalRelaunch(rememberWindows: () => void): boolean {
     "[liveness] keepReachable is on, attempting a best-effort relaunch",
   );
   try {
-    // First, so a quit that somehow starts is a hurried one.
+    // First so any concurrent quit is treated as hurried.
     scheduleRelaunch();
     rememberWindows();
     rememberVisibilityForRestart();
@@ -229,14 +184,10 @@ export function tryFatalRelaunch(rememberWindows: () => void): boolean {
   return true;
 }
 
-// The last-resort handlers for an otherwise-fatal main-process error.
 export function installFatalRecovery(deps: {
   isShuttingDown: () => boolean;
-  // The windows to bring back, as a quit remembers them.
   rememberWindows: () => void;
 }): void {
-  // A run this long was no crash loop: the relaunches before it are
-  // forgotten.
   setTimeout(() => {
     try {
       rmSync(relaunchMarkerPath(), { force: true });
@@ -246,16 +197,12 @@ export function installFatalRecovery(deps: {
   }, FATAL_RELAUNCH.stableMs).unref();
   process.on("uncaughtException", (error) => {
     log.error("[liveness] uncaughtException:", error);
-    // The listener suppresses the default crash, so the app exits itself
-    // rather than limp on in an undefined state, unless a teardown is
-    // already taking it out. exit(1), not quit(): the graceful quit
-    // could itself be what threw.
+    // Use app.exit(1) instead of app.quit() because graceful quit itself may have thrown.
     if (deps.isShuttingDown()) return;
     tryFatalRelaunch(deps.rememberWindows);
     app.exit(1);
   });
-  // A stray rejection is usually non-fatal, so it is logged in place of
-  // the crash it would cause.
+  // Log rather than crash on stray promise rejections.
   process.on("unhandledRejection", (reason) => {
     log.error("[liveness] unhandledRejection:", reason);
   });

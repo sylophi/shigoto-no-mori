@@ -1,15 +1,3 @@
-// The bridge between coding agents' harnesses (Claude Code, Codex, any
-// other that calls in) and the worktrees they work in. A harness
-// session is bound to one worktree, and the harness's hooks report the
-// session's state through `sm agents event`. The app files a worktree on
-// its "Agent working" shelf while any session bound to it is working.
-//
-// A session binds itself: any command run inside a managed worktree
-// from a supported harness's shell (whose env names the session) binds
-// that session there (`autoBind`), `create` binds it to the new
-// worktree, and an event from an unbound session whose cwd is a managed
-// worktree binds it to that one. `bind` does it explicitly. The
-// bindings are the Registry's, kept by worktree id like the marks.
 import * as Clock from "effect/Clock";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
@@ -64,7 +52,6 @@ import * as Worktrees from "./Worktrees.ts";
 import { isDirectory } from "./entries.ts";
 import { windowsCliBinDir } from "./windowsInstall.ts";
 
-// A session as its harness and id name it.
 export type SessionRef = {
   readonly harness: string;
   readonly session: string;
@@ -83,7 +70,6 @@ export class UnknownHarness extends Schema.TaggedError<UnknownHarness>()(
   }
 }
 
-// An install for a harness whose config dir isn't on this machine.
 export class HarnessMissing extends Schema.TaggedError<HarnessMissing>()(
   "HarnessMissing",
   { label: Schema.String, dir: Schema.String },
@@ -93,8 +79,6 @@ export class HarnessMissing extends Schema.TaggedError<HarnessMissing>()(
   }
 }
 
-// A hooks file that isn't one (`problem` says how), or that couldn't be
-// written.
 export class HooksFileError extends Schema.TaggedError<HooksFileError>()(
   "HooksFileError",
   {
@@ -128,7 +112,6 @@ export class CantResume extends Schema.TaggedError<CantResume>()("CantResume", {
   }
 }
 
-// The guide's folder could not be laid out.
 export class GuideFolderFailed extends Schema.TaggedError<GuideFolderFailed>()(
   "GuideFolderFailed",
   { path: Schema.String, cause: Schema.Defect() },
@@ -138,7 +121,6 @@ export class GuideFolderFailed extends Schema.TaggedError<GuideFolderFailed>()(
   }
 }
 
-// The harness a guide asked for isn't installed here.
 export class GuideHarnessMissing extends Schema.TaggedError<GuideHarnessMissing>()(
   "GuideHarnessMissing",
   { label: Schema.String, command: Schema.String },
@@ -148,8 +130,6 @@ export class GuideHarnessMissing extends Schema.TaggedError<GuideHarnessMissing>
   }
 }
 
-// A guide to open: the harness and terminal, the session it drives the
-// window on, and the source it reads.
 export type GuideLaunch = GuideStart & {
   readonly session: string;
   readonly source: GuideSource;
@@ -158,66 +138,35 @@ export type GuideLaunch = GuideStart & {
 export class Agents extends Context.Service<
   Agents,
   {
-    // The session the calling process runs in, from its env. A harness
-    // run inside another one's shell carries both vars, and the inner
-    // one is unknowable, so the table order decides.
     readonly caller: Effect.Effect<Option.Option<SessionRef>>;
-    // A session bound outside a hook: working, since it binds from a
-    // command it runs mid-turn, but only when its harness has the hooks
-    // that will report the turn's end. Without them it would read
-    // working for good.
     readonly starting: (
       ref: SessionRef,
     ) => Effect.Effect<Pick<AgentSession, "harness" | "session" | "state">>;
-    // The binding a command makes before it runs: the caller's session
-    // run inside a managed worktree binds there. Checked against a plain
-    // read first, so the common case (already bound here) writes
-    // nothing. Best-effort: binding is never the command's point.
     readonly autoBind: (at: Worktrees.Here) => Effect.Effect<void>;
     readonly bind: (
       worktree: Worktrees.WorktreeIdentity,
       ref: SessionRef,
     ) => Effect.Effect<void, BindRefused>;
-    // Whether it was bound. It stays unbound until a command binds it
-    // again.
     readonly unbind: (ref: SessionRef) => Effect.Effect<boolean>;
-    // Every session bound to the worktree goes idle, for a turn whose
-    // end no hook reported (Claude Code fires none on an interrupt).
     readonly idle: (
       worktree: Worktrees.WorktreeIdentity,
     ) => Effect.Effect<void>;
-    // The session's own CLI picks it up again in the worktree, in the
-    // user's terminal. A harness finds a session by its id from any
-    // directory.
     readonly resume: (
       located: Worktrees.Located,
       ref: SessionRef,
     ) => Effect.Effect<void, CantResume | Open.LaunchFailed>;
-    // Opens the harness in the user's terminal on a guide session (the
-    // app's guide): in the guide folder, which holds the guide's
-    // instructions and `source`, with `sm guide mcp` as its tools.
     readonly guide: (
       input: GuideLaunch,
     ) => Effect.Effect<
       void,
       GuideHarnessMissing | GuideFolderFailed | Open.LaunchFailed
     >;
-    // One lifecycle event as the hooks send it (JSON), from a hook run
-    // in `cwd`. Never fails: a missed state change is no hook's
-    // business. Judged against a plain read first, so the common event
-    // that changes nothing (PostToolUse mid-turn) loads no projects.
     readonly event: (
       harness: string,
       raw: string,
       cwd: string,
     ) => Effect.Effect<void>;
-    // Every harness's hooks, the --json answer of status, install and
-    // uninstall alike.
     readonly statuses: Effect.Effect<ReadonlyArray<AgentHarnessStatus>>;
-    // Installs or removes the hooks of the harnesses `ids` names, every
-    // detected one without any, answering the status of each it acted
-    // on. An uninstall skips a harness that isn't set up here, where an
-    // install refuses it. Nothing to do writes nothing.
     readonly setHooks: (
       ids: ReadonlyArray<string>,
       install: boolean,
@@ -228,8 +177,7 @@ export class Agents extends Context.Service<
   }
 >()("sm/engine/Agents") {}
 
-// `binary` is the terminal `sm` the hooks run. Absolute, since a
-// GUI-launched harness may not have the user's PATH.
+// Absolute path to sm because GUI-launched harnesses may lack the user's PATH.
 const make = (binary: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -242,13 +190,8 @@ const make = (binary: string) =>
     const open = yield* Open.Open;
     const launchers = yield* Launchers.Launchers;
     const shells = yield* Shells.Shells;
-    // By its real path, so the app (its bundled copy) and a terminal
-    // (through the linked command) write the same entry and agree on
-    // whether it is current. One not built yet (a dev run) keeps the
-    // path given. An install's version folder is pruned by updates, so
-    // a Linux install's goes through `current`, which an update moves
-    // on, and a Windows install's through the CLI's launcher, which runs
-    // the installed one, while the CLI is on PATH.
+    // Resolve symlinks so app and CLI agree on hook currency.
+    // Use Linux's current symlink or Windows' CLI launcher so updates do not break installed hooks.
     const realBinary = yield* fs
       .realPath(binary)
       .pipe(Effect.orElseSucceed(() => binary));
@@ -267,8 +210,7 @@ const make = (binary: string) =>
         : launched
           ? launcher
           : realBinary;
-    // The provider the engine was built with, not the caller's: a fiber
-    // with none set reads a copy of the environment taken once.
+    // Capture the engine's ConfigProvider so fibers read it instead of a cached default.
     const configProvider = yield* ConfigProvider.ConfigProvider;
     const env = (name: string) =>
       envVar(name).pipe(
@@ -288,9 +230,7 @@ const make = (binary: string) =>
     const detected = (harness: Harness) =>
       Effect.flatMap(dirOf(harness), (dir) => isDirectory(fs, dir));
 
-    // The file a hooks path names: through a symlink (a dotfiles repo's)
-    // to the file itself, even one not created yet, so a write replaces
-    // the file and the link stays.
+    // Follow symlinks (including dangling ones) so writing replaces the target and keeps the symlink.
     const linkTarget = (file: string) =>
       Effect.gen(function* () {
         const target = yield* fs.readLink(file).pipe(Effect.option);
@@ -366,8 +306,7 @@ const make = (binary: string) =>
           .readFileString(path.join(yield* dirOf(harness), "config.toml"))
           .pipe(Effect.orElseSucceed(() => ""));
         const hashes = codexTrustedHashes(toml);
-        // Codex keys by its config dir's resolved path and the file's
-        // own name, a symlink's included.
+        // Codex keys trusted hashes by the resolved config dir plus the file's own basename.
         const keyPath = yield* fs.realPath(path.dirname(file)).pipe(
           Effect.map((dir) => path.join(dir, path.basename(file))),
           Effect.orElseSucceed(() => file),
@@ -389,8 +328,6 @@ const make = (binary: string) =>
       Effect.withSpan("Agents.statuses"),
     );
 
-    // Replaces the file whole, through a temp sibling, so a failed write
-    // never leaves it cut short. An existing file keeps its permissions.
     const writeFile = (file: string, text: string) =>
       Effect.gen(function* () {
         const mode = yield* fs.stat(file).pipe(
@@ -399,12 +336,11 @@ const make = (binary: string) =>
         );
         const temp = path.join(
           path.dirname(file),
-          // Unique to this write: the app and a terminal `sm` can both
-          // write in one millisecond, and a shared temp would interleave.
+          // Unique temp name so concurrent app and CLI writes do not collide.
           `.${path.basename(file)}.tmp-${yield* secureRandom.uuidV4()}`,
         );
         yield* fs.writeFileString(temp, text, { mode }).pipe(
-          // The mode given is masked by the umask on creation.
+          // Re-apply mode explicitly because umask masks writeFileString's mode.
           Effect.andThen(fs.chmod(temp, mode)),
           Effect.andThen(fs.rename(temp, file)),
           Effect.tapError(() => fs.remove(temp).pipe(Effect.ignore)),
@@ -421,7 +357,7 @@ const make = (binary: string) =>
         if (upToDate || !(removed || install)) return;
         if (install) addOurs(doc, harness, command(harness));
         const { text, empty } = hooksDocText(doc);
-        // A symlinked file is someone's dotfile: it stays, emptied.
+        // Keep symlinked dotfiles in place when empty rather than deleting the link.
         const symlink = Option.isSome(
           yield* fs.readLink(file).pipe(Effect.option),
         );
@@ -492,6 +428,7 @@ const make = (binary: string) =>
       return Option.none<SessionRef>();
     });
 
+    // Start "working" only when hooks are installed so sessions without hooks do not stay stuck working.
     const starting = Effect.fn("Agents.starting")(function* (ref: SessionRef) {
       const harness = harnessById(ref.harness);
       const hooked =
@@ -582,10 +519,7 @@ const make = (binary: string) =>
       });
     });
 
-    // One folder for every guide, so a harness asks to trust it once.
-    // Its `source` is the running version's: the checkout a dev build
-    // runs from, or a release's tag, cloned again once the app updates
-    // (`source-tag` names the tag it holds).
+    // Reuse one folder across guide launches so harnesses only ask to trust it once.
     const guide = Effect.fn("Agents.guide")(function* (input: GuideLaunch) {
       const label = harnessById(input.harness)?.label ?? input.harness;
       if (
@@ -607,8 +541,6 @@ const make = (binary: string) =>
           what: "the app's paths",
           program: input.harness,
           args: harnessLine.args,
-          // The folder is written once the line can be typed, with what
-          // the terminal runs first.
           line: () =>
             writeGuideFolder({
               folder,
@@ -639,14 +571,13 @@ const make = (binary: string) =>
         if (harness?.subagentIds === true && event.agentId !== "") {
           key = event.agentId;
         } else if (event.name === "SubagentStop") {
-          // The parent's session id: its subagent ending isn't its end.
+          // Ignore SubagentStop when keyed by the parent session id so a subagent ending does not stop the parent.
           return;
         }
         const ref = { harness: harnessId, session: key };
         const now = yield* Clock.currentTimeMillis;
         const found = Registry.findBound(yield* registry.agentSessions, ref);
         if (found === undefined) {
-          // An unbound session started in a managed worktree belongs to it.
           const next = applyAgentEvent(
             { ...ref, state: "", at: 0 },
             event,

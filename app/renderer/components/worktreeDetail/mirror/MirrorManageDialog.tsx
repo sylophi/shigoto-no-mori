@@ -1,15 +1,3 @@
-// A running mirror, from the footer button on either of its
-// worktrees: the pair it keeps in step, anything that needs acting on,
-// what it leaves out (editable in place), the thread of what happened,
-// and the controls. Stop confirms in place, in the footer, with the
-// dialog still behind it: it removes the copy, plainly when the copy is
-// known to hold nothing the original lacks, and otherwise as a discard
-// that says what is unconfirmed. Mounted under the scope of the device
-// RUNNING the session (mirror/MirrorAction.tsx), so every read and
-// control here goes to that device: the page it opened from may be that
-// device's own, a peer's viewed from here, or the far end's. The
-// controls need that device's command grant, like any mutation on a
-// peer. Without it the dialog is read-only and says whose switch it is.
 import { useState } from "react";
 import type { MirrorSession } from "@shigomori/contracts/modules/mirror";
 import {
@@ -58,14 +46,9 @@ export function MirrorManageDialog({
   names: MirrorNames;
   revealUnder: string | undefined;
   onClose: () => void;
-  // After a stop, and whether it removed the copy (it keeps it when the
-  // original is gone). The opener knows whether its page was that copy.
   onStopped: (removedCopy: boolean) => void;
 }) {
   const { canCommand: canControl } = useCommandAccess();
-  // The worktree the session runs on, on the runner: the original. Its
-  // .gitignore files are the tracked ones both copies hold, so the
-  // ignore rule reads off it, and the history thread is keyed by it.
   const worktree = {
     projectId: session.localProjectId,
     id: session.localWorktreeId,
@@ -77,16 +60,12 @@ export function MirrorManageDialog({
     onClose();
     onStopped(removedCopy);
   });
-  // A session the runner lists as stopping is past its controls: the
-  // engine has ended it and the copy is on its way out.
   const busy =
     session.stopping === true ||
     controls.pause.isPending ||
     controls.resume.isPending ||
     controls.stop.isPending ||
     setIgnores.isPending;
-  // A halted session takes a resume too: the engine starts its loop
-  // again, which is the way out of a halt whose cause was put right.
   const resumable = session.paused || isHaltedStatus(session.status);
   return (
     <ModalShell
@@ -122,20 +101,8 @@ export function MirrorManageDialog({
   );
 }
 
-// The stop's confirm, held in the footer. It removes the copy: plainly
-// when the copy is known to hold nothing the original lacks, and as a
-// discard, saying what is unconfirmed, when that is not known. The
-// verdict is read off the session live, so a mirror that catches up
-// while the confirm is up turns it back into the plain one (what clears
-// it, a conflict's files or a resume, is in the body and the header).
-// A refusal from the runner (it looked again at the stop and found the
-// copy not in step) stands in for the session's verdict until the
-// session moves on from where it was refused. A mirror the copy's
-// device turns away reads as paused here too, as it does above, rather
-// than as the session's lost link. A discard is sent as one only if one
-// was showing when the confirm came up, or the runner refused with
-// one: a confirm that came up plain goes to the runner's own look,
-// whatever the verdict turned to under the click.
+// Only force-stop if a warning was shown when confirming or after a host refusal.
+// Key refusals by cycle and status so they clear once the session advances.
 function useStopConfirm(
   controls: ReturnType<typeof useMirrorControls>,
   session: MirrorSession,
@@ -188,7 +155,6 @@ function useStopConfirm(
   };
 }
 
-// The pair's two devices, the runner's (this scope's) and the copy's.
 function PairStrip({
   session,
   names,
@@ -207,13 +173,6 @@ function PairStrip({
   );
 }
 
-// What stays out, editable in place: change the rule and an Apply
-// row appears, since the engine cannot re-configure a live session
-// (the host re-opens it). Read off the local copy: its .gitignore
-// files are the tracked ones both copies hold, and the picker browses
-// the folders that crossed. Only on a pair in step: the re-opened
-// session starts with no shared history, so the host refuses it
-// otherwise, and the picker says so up front.
 function Ignores({
   session,
   worktree,
@@ -228,13 +187,11 @@ function Ignores({
   const current = selectionOf(session);
   const [draft, setDraft] = useState<IgnoreSelection | null>(null);
   const selection = draft ?? current;
-  // Read only while the gitignored rule shows: it walks the checkout.
   const ignored = useWorktreeIgnoredPaths(worktree.projectId, worktree.id, {
     enabled: selection.base === "gitignored",
   });
   const settled = mirrorFilesSettled(session);
-  // A session whose patterns do not read back as its rule (another
-  // client's) still takes an Apply, which rewrites it as drawn.
+  // Also allow applying when the session's existing mode differs from the normalized selection.
   const dirty =
     draft !== null &&
     (!sameSelection(draft, current) || modeOf(draft) !== session.ignoreMode);

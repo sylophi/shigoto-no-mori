@@ -1,7 +1,3 @@
-// A service module (../serviceModule.mts) never runs an effect: no
-// `ManagedRuntime`, no `Effect.runPromise` or its kin. Running belongs at
-// the edges, a React hook, an Electron callback, the terminal
-// entrypoint, a Promise adapter (EFFECT.md, section 3).
 import { isServiceModule } from "../serviceModule.mts";
 import type { Rule } from "../types.mts";
 

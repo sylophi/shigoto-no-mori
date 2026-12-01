@@ -1,36 +1,3 @@
-// How commits cross between devices: a SOURCE LINK, one byte channel
-// (shared/remote/channels.ts) between the device holding a
-// worktree (the source) and the device that wants its commits (the
-// destination). Whichever of the two opened the channel, the
-// conversation on it is the same: the destination asks, the source
-// answers, one question at a time.
-//
-//   destination to source, one JSON line per message:
-//     {"ask":"tip","branch":b}      the branch's tip, or null
-//     {"ask":"capture"}             a fresh capture of the worktree's
-//                                   uncommitted state (sm dirty capture)
-//     {"ask":"clone"}               the repo's default branch and remote
-//     {"ask":"bundle","refs":[..],"haves":[..]}
-//     {"progress":{..}}             the landing's progress, unanswered
-//   source to destination:
-//     {"ok":answer} or {"error":"message"}
-//     {"bundle":{"bytes":n}}        then exactly n raw bytes
-//
-// Three calls open one, each on the device whose grant gates it
-// (packages/contracts/src/modules/sync.ts): openSource (a pull, and the git
-// follower fetching: the destination opens the source's link),
-// receiveWorktree (a send: the source opens a link on the destination,
-// which lands the worktree asking back over it) and receiveBundle (the
-// git follower pushing). So the device asked always holds the grant,
-// and neither end ever needs the other's.
-//
-// Bundles are built and unpacked by the engine's Bundle, refs landing
-// only under refs/shigomori/, in a temp dir (mkdtemp, 0700) of their own
-// that the ask removes whatever happens. The channel is the flow control end to
-// end: the sender waits once its queue is full, and the receiver takes
-// a piece only once the bytes are on disk. A link whose other end goes
-// away (a reset, a revoked grant, the device link dropping) fails
-// whatever is waiting on it.
 import { mkdtemp, open as openFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -76,22 +43,15 @@ import {
 import * as Moves from "@host/lib/sync/Moves";
 import { requireChannels } from "@host/socket/channelStreams";
 
-// What the source's answers reach: the engine (its captures and
-// bundles) and git.
 type SourceServices = Engine.Services | ChildProcessSpawner.ChildProcessSpawner;
-
-// ---- The link: JSON lines and raw bytes over one channel.
 
 const LINK_GONE = "the other device went away mid-transfer";
 const OUT_OF_TURN = "the other device answered out of turn";
 
-// A message is a line of JSON, and none is anywhere near this: a line
-// that is, is a broken peer.
 const MAX_LINE_BYTES = 1 << 20;
 const jsonLine = (message: unknown) =>
   Buffer.from(`${JSON.stringify(message)}\n`, "utf8");
 
-// What a link, or the other end over it, refused.
 class LinkError extends Schema.TaggedError<LinkError>()("LinkError", {
   reason: Schema.String,
 }) {
@@ -101,41 +61,24 @@ class LinkError extends Schema.TaggedError<LinkError>()("LinkError", {
 }
 
 export type Link = {
-  // The next message, or null once the other end ended cleanly.
   read: Effect.Effect<unknown, LinkError>;
-  // Exactly `bytes` raw bytes, each piece handed to `sink`. A piece is
-  // taken only once the sink is done with it, so a slow disk slows the
-  // sender.
   readBytes<E, R>(
     bytes: number,
     sink: (piece: Buffer) => Effect.Effect<void, E, R>,
   ): Effect.Effect<void, LinkError | E, R>;
   write(message: unknown): Effect.Effect<void, LinkError>;
   writeBytes(bytes: Uint8Array): Effect.Effect<void, LinkError>;
-  // Queues a message without waiting for the window, for what is
-  // presence rather than state (a progress frame): one the link can't
-  // take is dropped.
+  // Queues without backpressure, dropping frames if the channel is full.
   post(message: unknown): void;
-  // Ends this direction once what is queued has gone.
   end(): void;
-  // Tears the channel down now, failing whatever waits on it.
   reset(): void;
-  // Done once the OTHER end reset the link (a sender that gave up,
-  // its cancel or its caller gone), or it was gone before this end
-  // attached. A landing run over a link a peer opened runs under it,
-  // so the sender's cancel reaches it without a word of its own. A
-  // clean end leaves it alone, and so does this end's own reset: a
-  // landing that fails and tears the link down is reporting its own
-  // failure, not a cancel.
+  // Completes only on remote reset or an already-closed handle, not on clean end or local reset.
   closed: Deferred.Deferred<void>;
 };
 
 function attachLink(
   attach: (endpoint: ChannelEndpoint) => ChannelHandle,
 ): Link {
-  // Bytes the other end sent that nothing has read yet, each with the
-  // callback that takes it: at most a window's worth, since the other
-  // end waits on the ones not taken.
   const pending: { data: Buffer; consumed: () => void }[] = [];
   let ended = false;
   let failure: LinkError | null = null;
@@ -179,8 +122,6 @@ function attachLink(
     Deferred.doneUnsafe(closed, Exit.void);
     fail(gone());
   }
-  // Once something arrives, the other end ends, or the link fails.
-  // One reader at a time: each side of a link is one loop.
   const arrival = Effect.callback<void>((resume) => {
     const waiting = () => resume(Effect.void);
     arrived = waiting;
@@ -188,8 +129,6 @@ function attachLink(
       if (arrived === waiting) arrived = null;
     });
   });
-  // A false return queued the bytes past the window: they go as the far
-  // end takes what is ahead, and the next write waits for that.
   const writeBytes = (bytes: Uint8Array): Effect.Effect<void, LinkError> =>
     Effect.suspend(() => {
       if (failure !== null) return Effect.fail(failure);
@@ -270,7 +209,7 @@ function attachLink(
         const piece = head.data.subarray(0, take);
         if (whole) pending.shift();
         else head.data = head.data.subarray(take);
-        // One piece on disk before the next.
+        // Call consumed() after sink so slow disk I/O applies backpressure.
         yield* sink(piece);
         if (whole) head.consumed();
         left -= take;
@@ -295,17 +234,10 @@ function attachLink(
   };
 }
 
-// The host's end of a link a peer opened (the calls in the header),
-// attached before the handler does any work: the channel must be one
-// this connection can hold (requireChannels), and nothing is sent on it
-// until the peer's first question, or until the open resolved.
 export function attachLinkFarEnd(ctx: HandlerContext, channelId: string): Link {
   const channels = requireChannels(ctx, channelId);
   return attachLink((endpoint) => channels.attach(channelId, endpoint));
 }
-
-// ---- The messages, validated at both ends: what a peer sends flows
-// into git argv and into strict progress schemas here.
 
 const AskSchema = Schema.Union([
   strict(
@@ -371,12 +303,6 @@ const decodeTipAnswer = Schema.decodeUnknownSync(TipAnswerSchema);
 const decodeCapture = Schema.decodeUnknownSync(SyncCaptureSchema);
 const decodeCloneFacts = Schema.decodeUnknownSync(CloneFactsSchema);
 
-// Where a fetched ref lands: capture and index refs keep their name,
-// branch refs land under refs/shigomori/incoming/<branch>, and a
-// remote-tracking ref under refs/shigomori/incoming/remotes/<remote>/<branch>.
-// Never a local branch: the engine's Bundle.unpack enforces the
-// refs/shigomori/ destination fail-closed, this mapping just picks the
-// names.
 export function landingRefOf(ref: string): string {
   if (ref.startsWith("refs/shigomori/")) return ref;
   return Bundle.incomingRef(
@@ -386,9 +312,6 @@ export function landingRefOf(ref: string): string {
   );
 }
 
-// Byte progress for a caller that reports it, coalesced to about half
-// a percent or 100ms between reports (every frame is an IPC round trip
-// and a render), and always once more at the end.
 function coalescedProgress(
   totalBytes: number,
   onProgress: ((bytes: number, totalBytes: number) => void) | undefined,
@@ -407,12 +330,6 @@ function coalescedProgress(
   };
 }
 
-// ---- The source's side.
-
-// What a source knows about its own worktree, read locally: the
-// answers its end of a link gives, and what a send's teardown checks
-// the source against (it is this device's own worktree then). Asked
-// over a link, it needs nothing of this device's (R never).
 export type SourceFacts<R = SourceServices> = {
   tip(branch: string): Effect.Effect<string | null, unknown, R>;
   capture: Effect.Effect<SyncCapture, unknown, R>;
@@ -425,9 +342,6 @@ export function localSource(project: Project, worktreeId: string): SourceFacts {
         git.refTip(project.path, `refs/heads/${branch}`),
       ).pipe(Effect.map(Option.getOrNull)),
     capture: Effect.gen(function* () {
-      // The worktree's uncommitted changes as a commit under
-      // refs/shigomori/dirty/<id>, for the move to carry. A clean
-      // worktree captures nothing.
       const capture = yield* Engine.asCall(
         Engine.changing(
           Effect.gen(function* () {
@@ -454,8 +368,6 @@ export function localSource(project: Project, worktreeId: string): SourceFacts {
   };
 }
 
-// A link that died with a bundle half sent cannot carry an answer: its
-// failure ends the serving and resets the link.
 class BrokenLink extends Schema.TaggedError<BrokenLink>()("BrokenLink", {
   reason: Schema.String,
 }) {
@@ -464,16 +376,12 @@ class BrokenLink extends Schema.TaggedError<BrokenLink>()("BrokenLink", {
   }
 }
 
-// An errno the words don't know, by its code alone: the message would
-// carry this device's paths to the other.
+// Avoid forwarding error.message, which can leak local paths to the peer.
 const codeWords = (error: unknown) =>
   Predicate.hasProperty(error, "code")
     ? `error ${String(error.code)}`
     : "an unexpected file error";
 
-// A step on this device's files, its failure (a full disk, a folder
-// it may not write) in words the other device can be answered with, or
-// the user told.
 const onFiles = <A>(what: string, step: () => Promise<A>) =>
   Effect.tryPromise({
     try: step,
@@ -483,7 +391,6 @@ const onFiles = <A>(what: string, step: () => Promise<A>) =>
       }),
   });
 
-// A bundle's temp dir, removed whatever happens.
 const inTempDir = <A, E, R>(
   prefix: string,
   use: (dir: string) => Effect.Effect<A, E, R>,
@@ -522,8 +429,7 @@ const sendBundle = (
           Effect.gen(function* () {
             yield* link.write({ bundle: { bytes } });
             for (let offset = 0; offset < bytes;) {
-              // A buffer per piece: the channel holds on to what it could
-              // not send yet.
+              // Allocate per chunk because the channel retains unwritten buffers.
               const piece = Buffer.allocUnsafe(
                 Math.min(CHANNEL_MAX_WRITE_BYTES, bytes - offset),
               );
@@ -540,9 +446,7 @@ const sendBundle = (
               report(offset);
             }
           }).pipe(
-            // The header is out: whatever ends the bytes early, a failure
-            // or a defect, breaks the link, since an answer now would be
-            // read as bundle bytes.
+            // Header is already on the wire, so any mid-stream failure must break the link.
             Effect.catchCause((cause) =>
               Cause.hasInterruptsOnly(cause)
                 ? Effect.interrupt
@@ -561,7 +465,6 @@ const sendBundle = (
     }),
   );
 
-// One question, answered on the link.
 const answerAsk = (
   link: Link,
   project: Project,
@@ -587,18 +490,6 @@ const answerAsk = (
   }
 };
 
-// The source's end of a link: answers every question until the other
-// end is done, then ends its own direction. A question it cannot
-// answer is answered with the error (the first one is kept on
-// `failure`, so a caller whose run failed can tell its own trouble
-// from the other device's). A malformed message, or a bundle cut off
-// halfway, resets the link and fails. The capture's ref is there only
-// for a bundle to carry, so it goes as the serving ends, however it
-// ends, unless a capture of the user's own has replaced it.
-//
-// The other device's progress goes to `onProgress`, and so do a
-// bundle's bytes as they go, under the step that asked for it: the other
-// device's own count of them would only be read once they all went.
 const serveSource = (
   link: Link,
   project: Project,
@@ -626,7 +517,6 @@ const serveSource = (
             ),
       ),
     };
-    // One question at a time.
     for (;;) {
       const message = yield* link.read;
       if (message === null) {
@@ -650,20 +540,14 @@ const serveSource = (
         Effect.withSpan("SourceLink.answer", {
           attributes: { ask: request.ask },
         }),
-        // Every ask is answered: a failure in words, and a defect too (a
-        // file step that threw), which would otherwise end this serving
-        // silently and leave the other device waiting for good. Only an
-        // interruption (the link going) and a link broken mid-bundle
-        // end it.
+        // Reply to defects too so the peer does not hang waiting for an answer.
         Effect.catchCause(
           (cause): Effect.Effect<void, LinkError | BrokenLink> => {
             if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
             const error = Cause.squash(cause);
             if (error instanceof BrokenLink) return Effect.fail(error);
             if (opts.failure !== undefined) opts.failure.error ??= error;
-            // A defect's own words are this device's (its paths among
-            // them): the other device hears a fixed line, and the log
-            // here keeps the rest.
+            // Redact defect messages so local paths do not leak to the peer.
             return Option.isSome(Cause.findErrorOption(cause))
               ? link.write({ error: messageOf(error) })
               : Effect.logError("[sync] a source step failed", cause).pipe(
@@ -684,11 +568,6 @@ const serveSource = (
   );
 };
 
-// A link a peer opened to ask this host as its source (sync:openSource):
-// attached before the lookup, and reset when the worktree isn't here.
-// The serving runs on past the call's answer, its answers continuing
-// the trace of the peer's call, until the peer is done or the graph
-// closes, which resets the link.
 export const serveOpened = Effect.fn("SourceLink.serveOpened")(function* (
   ctx: HandlerContext,
   input: { projectId: string; worktreeId: string; channelId: string },
@@ -703,19 +582,11 @@ export const serveOpened = Effect.fn("SourceLink.serveOpened")(function* (
     Effect.ignore,
   );
   const moves = yield* Moves.Moves;
-  // A peer's bringing from here, counted under it; this machine's own
-  // caller has none.
   yield* ctx.callerDeviceId === undefined
     ? moves.fork(serving)
     : moves.serve(ctx.callerDeviceId, serving);
 });
 
-// The clone's questions: the default branch, as the local branch the
-// clone checks out and as the source's ref it is made of (what the
-// source's checkout is measured against: "refs/remotes/origin/main"
-// for a remote-tracking setting, whose local "main" may lag or be
-// missing), and where it was cloned from (the remote the clone gets, by
-// the clone payload's own rule, shared/cloneUrl.ts).
 const cloneFactsOf = (project: Project) =>
   Effect.map(
     Effect.all([defaultBranchOf(project), handedCloneUrl(project.path)], {
@@ -723,25 +594,12 @@ const cloneFactsOf = (project: Project) =>
     }),
     ([{ ref, branch }, remoteUrl]): CloneFacts => ({
       branch,
-      // The branch is the ref exactly when the ref is a local branch
-      // (the engine's worktrees/listing.ts).
+      // ref equals branch only when defaultBranchOf returned a local branch.
       ref: ref === branch ? `refs/heads/${branch}` : `refs/remotes/${ref}`,
       remoteUrl,
     }),
   );
 
-// A send's or a push's source end: this device opens a link on the
-// peer through `openOnPeer` (the call that makes the peer ask over it) and
-// answers the peer's questions until the call resolves. A run that
-// failed on this side's own answer fails with that, not the peer's echo
-// of it. The link ends with the answer, and is torn down when the call
-// fails or the move is interrupted, which fails the wait at once: the
-// peer's landing runs under the link (Link.closed) and stops with it.
-// The peer's answer itself is not cut short: an interrupt stops
-// waiting at once, and an answer already on its way when it came is a
-// landing that finished, which `onLate` gets to undo. The call and the
-// undo run on Moves, so they count as under way until they end, and the
-// graph's close ends them.
 export const offer = <T, E, R, R2 = never>(
   deviceId: string,
   project: Project,
@@ -757,17 +615,12 @@ export const offer = <T, E, R, R2 = never>(
       Effect.sync(() =>
         attachLink((endpoint) => mux.attach(channelId, endpoint)),
       ),
-      // The peer ends its side as its call resolves. Once this side's
-      // queue drains the channel is complete.
       (opened, exit) =>
         Effect.sync(() => {
           if (Exit.isFailure(exit)) opened.reset();
           opened.end();
         }),
     );
-    // Only this side's own answers count as its failure: a link the
-    // peer tore down as its run failed is that run's news, which the
-    // call brings.
     const failure: { error?: unknown } = {};
     yield* Effect.forkScoped(
       Effect.ignore(
@@ -795,16 +648,10 @@ export const offer = <T, E, R, R2 = never>(
     );
   }).pipe(Effect.scoped);
 
-// ---- The destination's side.
-
 type UnpackTarget = Project | { path: string };
 
 export type WorktreeSource = SourceFacts<never> & {
   cloneFacts: Effect.Effect<CloneFacts, unknown>;
-  // Asks for a bundle of `refs` thinned by `haves`, writes it to a temp
-  // file as it arrives and unpacks it into `into`, every ref under
-  // refs/shigomori/ (landingRefOf). Byte progress once with 0 when
-  // the size is known, then coalesced.
   fetch(input: {
     refs: readonly string[];
     haves: readonly string[];
@@ -815,15 +662,9 @@ export type WorktreeSource = SourceFacts<never> & {
     unknown,
     SourceServices
   >;
-  // A progress frame for the source's side to relay (a send's, over the
-  // link the source opened). Never awaited: progress is presence, and a
-  // lost frame changes nothing.
   report(frame: ProgressFrame): void;
 };
 
-// The destination's questions over a link: one a peer opened here (a
-// send's, a push's), or a pull's, opened on first use (its refusals are
-// this device's own and come before any question).
 function askSource(
   linkOf: Effect.Effect<Link, unknown>,
   relay: ((frame: ProgressFrame) => void) | null,
@@ -888,9 +729,6 @@ function askSource(
               },
               (file) => Effect.promise(() => file.close()),
             );
-            // Into a registered project, or into a repository by path:
-            // the clone from a peer (cloneFromPeer.ts) unpacks into a
-            // folder it registers only once it is a checkout.
             const fetched = yield* Engine.asCall(
               Engine.changing(
                 Effect.flatMap(Bundle.Bundle, (bundle) =>
@@ -907,19 +745,12 @@ function askSource(
           }),
         );
       }),
-    // Queued on the channel at once, so a frame reported just before
-    // the landing returns still goes ahead of the link's end. A pull's
-    // link has nothing to relay to: its progress is this device's own.
     report(frame) {
       relay?.(frame);
     },
   };
 }
 
-// A peer's source for the length of the scope: the link opens on the
-// first question (sync:openSource on the peer), ends with the scope,
-// and is torn down when the scope fails or is interrupted, so a source
-// still sending a bundle stops and the question waiting on it fails.
 export const peerSource = (
   deviceId: string,
   worktree: { projectId: string; worktreeId: string },
@@ -927,9 +758,7 @@ export const peerSource = (
   Effect.gen(function* () {
     const reach = yield* PeerReach;
     let attached: Link | undefined;
-    // This device's end of the link is attached BEFORE the call that
-    // opens the peer's end is sent, so the peer's first bytes always
-    // find it. The call's failure resets it.
+    // Attach before calling openSource so the peer's first bytes have a receiver.
     const open = Effect.gen(function* () {
       const channelId = mintHexId();
       const mux = yield* peerChannelsFor(deviceId);
@@ -941,8 +770,7 @@ export const peerSource = (
       return link;
     }).pipe(Effect.provideService(PeerReach, reach));
     const linkOf = yield* Effect.cached(open);
-    // A cancel must not wait on a peer that never answered the open,
-    // so the link goes as soon as it is attached.
+    // Reset via the captured handle so cancellation does not wait on openSource.
     yield* Effect.addFinalizer((exit) =>
       Effect.sync(() => {
         if (Exit.isSuccess(exit)) attached?.end();
@@ -952,14 +780,10 @@ export const peerSource = (
     return askSource(linkOf, null);
   });
 
-// A host handler's source over a link a peer opened, for the length of
-// the scope: it ends with the scope, and is torn down when the scope
-// fails or is interrupted.
 export const linkSource = (link: Link) =>
   Effect.acquireRelease(
     Effect.sync(() =>
-      // Bar a bundle's byte count, which the source makes itself as it
-      // sends (serveSource).
+      // Skip byte counts because serveSource emits them while sending.
       askSource(Effect.succeed(link), (frame) => {
         if (frame.bytes === undefined) link.post({ progress: frame });
       }),

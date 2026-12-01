@@ -16,31 +16,13 @@ import { pluralize } from "@shigomori/contracts/words";
 import { cn } from "../../lib/utils.ts";
 import type { ChangedFile } from "@shigomori/contracts/schemas";
 
-// The commit message being written for a worktree, persisted so leaving
-// the changes page (to check one more file in the editor, say) doesn't
-// cost it. Keyed per worktree: two branches in flight have two drafts.
 export interface CommitDraft {
   summary: string;
   description: string;
 }
 
-// Past this a summary is cut off in `git log --oneline`, on GitHub and
-// in most other tools. Shown as a count, never enforced.
 const SUMMARY_SOFT_LIMIT = 72;
 
-// The message box at the foot of the changes list. Summary is the
-// commit's first line. Description, when given, is its body. The draft
-// itself is a store of the page's (store/commitDraft), emptied once the
-// commit lands (useCommitChanges). Which branch it lands on is the
-// branch bar's to say, right above.
-//
-// The button reads what the commit will take: the ticked files.
-//
-// Amending: the button turns into "Amend with ...", the file rules stay
-// the same, and a message-only amend on a clean tree is allowed too.
-//
-// Before the button, while the last commit can be amended, a second one
-// adds the ticked files to it in one click, its message left as it is.
 export function CommitComposerView({
   files,
   included,
@@ -54,23 +36,17 @@ export function CommitComposerView({
   commitKeys,
 }: {
   files: readonly ChangedFile[];
-  // How many of them are ticked.
   included: number;
   draft: CommitDraft;
   onDraftChange: (next: CommitDraft) => void;
   pending: boolean;
   error: Error | null;
-  // The hash being rewritten, or null when this is a new commit.
   amend: { hash: string; onCancel: () => void } | null;
-  // The last commit's subject, when the ticked files can go into it.
   addToLast: { subject: string; onAdd: () => void } | null;
   onCommit: () => void;
-  // The keys that commit from either field (the keymap's).
   commitKeys: Binding;
 }) {
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
-  // The description sits one line tall, as tall as what it holds, until
-  // it is being written in: the sidebar's height goes to the files.
   const [writing, setWriting] = useState(false);
   const conflicted = files.filter((file) => file.conflicted).length;
   const summary = draft.summary.trim();
@@ -80,9 +56,6 @@ export function CommitComposerView({
     total: files.length,
     included,
   });
-  // Everything but the message is in place. When only the summary is
-  // missing, the button's tooltip says so: conflicts have their own
-  // line, and nothing ticked and a commit in flight say it on the button.
   const ready =
     !pending && conflicted === 0 && (included > 0 || amend !== null);
   const canCommit = ready && summary.length > 0;
@@ -92,9 +65,6 @@ export function CommitComposerView({
     if (canCommit) onCommit();
   };
 
-  // The commit chord works from either field. Plain Enter in the summary
-  // goes on to the description, the way a message is written in an
-  // editor, rather than committing: Enter there is usually a reflex.
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
     if (commitKeys.matches(e)) {
@@ -106,9 +76,6 @@ export function CommitComposerView({
     }
   };
 
-  // A whole message pasted into the summary (from a terminal, another
-  // commit, an agent) would lose its line breaks to the single-line
-  // field. Its first line becomes the summary and the rest the body.
   const onSummaryPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const text = e.clipboardData.getData("text/plain");
     if (!text.includes("\n")) return;
@@ -117,8 +84,7 @@ export function CommitComposerView({
     const after = draft.summary.slice(
       input.selectionEnd ?? draft.summary.length,
     );
-    // Leading blank lines (a terminal copy often starts with one) would
-    // otherwise make an empty summary.
+    // Strip a leading blank line (common in terminal copies) so it doesn't yield an empty summary.
     const [first = "", ...rest] = text
       .replace(/\r\n?/g, "\n")
       .replace(/^\s*\n/, "")
@@ -133,7 +99,6 @@ export function CommitComposerView({
     });
   };
 
-  // In characters, of what gets committed (the trimmed summary).
   const left = SUMMARY_SOFT_LIMIT - [...summary].length;
   const showCount = left < 10;
   const overLimit = left < 0;
@@ -142,10 +107,7 @@ export function CommitComposerView({
     <div
       data-slot="commit-composer"
       className="flex flex-col gap-1.5 px-3 pt-1.5"
-      // The description folds back once focus leaves the box, not when
-      // it leaves the field: a click on Commit takes focus to the
-      // button, and the box shrinking under the pointer mid-click would
-      // move the button out from under it.
+      // Collapse only when focus leaves the composer so clicking Commit doesn't shift the button mid-click.
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setWriting(false);
       }}
@@ -271,7 +233,6 @@ export function CommitComposerView({
   );
 }
 
-// What the button says it will do: which of the files go.
 function buttonLabel({
   pending,
   amending,
@@ -285,7 +246,6 @@ function buttonLabel({
 }): string {
   if (pending) return amending ? "Amending…" : "Committing…";
   const what = pluralize(included, "file");
-  // "all 1 file" reads wrong, and with one file there is no "all".
   const scope = included === total && total > 1 ? `all ${what}` : what;
   if (amending) {
     return included === 0 ? "Amend the message" : `Amend with ${scope}`;

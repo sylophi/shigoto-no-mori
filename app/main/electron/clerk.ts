@@ -1,17 +1,5 @@
-// The desktop half of Clerk auth: the main-process bridge the Clerk
-// renderer SDK talks to over IPC (token storage in userData encrypted
-// via safeStorage, and the system-browser OAuth transport with its
-// deep-link callback), plus the custom scheme that gives the renderer a
-// stable origin. Clerk needs that origin three times over: clerk-js
-// refuses the null origin of a file:// document, the OAuth redirect URL
-// the system browser calls back is `<scheme>://<host>/...` (routed to
-// the app through the scheme registration the bridge performs), and
-// the SDK authenticates FAPI calls with an Authorization header, which
-// Clerk's API refuses to combine with a browser-set Origin header (a
-// custom-scheme page sends no Origin, an http one always does). Both
-// modes therefore load the renderer over the scheme: packaged serves
-// the built bundle from disk, dev proxies to the vite server (whose
-// HMR socket the client dials directly, see vite.renderer.config.ts).
+// Both dev and packaged modes serve the renderer over a custom scheme: clerk-js rejects
+// file:// null origins, OAuth redirects target the scheme, and Clerk FAPI rejects http Origin with Authorization.
 import { flavor } from "../flavor";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -37,10 +25,7 @@ export function rendererSchemeUrl(): string {
   return `${rendererSchemeOrigin(flavor)}/`;
 }
 
-// The token store decrypts on every getItem, an OS keychain call on
-// each of clerk-js's periodic session refreshes. Reads after the first
-// are answered from memory: main is the sole writer, so the cache can
-// never be stale.
+// Cache in memory to avoid an OS keychain decrypt on every clerk-js session refresh.
 function memoizedTokenStorage(): TokenStorage {
   const cache = new Map<string, string | null>();
   return {
@@ -48,8 +33,7 @@ function memoizedTokenStorage(): TokenStorage {
       const cached = cache.get(key);
       if (cached !== undefined) return cached;
       const value = await clerkTokenStorage.getItem(key);
-      // A setItem that landed while the disk read was in flight is
-      // fresher than what was read, so never let the read overwrite it.
+      // Do not let an in-flight disk read overwrite a newer setItem.
       const raced = cache.get(key);
       if (raced !== undefined) return raced;
       cache.set(key, value);
@@ -66,10 +50,7 @@ function memoizedTokenStorage(): TokenStorage {
   };
 }
 
-// Must be called before app "ready" (createClerkBridge registers the
-// scheme's privileges, which Electron only accepts pre-ready) and after
-// the dev userData suffix is applied (token storage lives in userData).
-// Its open-url listener receives the OAuth deep links.
+// Must run before app ready (scheme privilege registration) and after dev userData setup.
 export function createDesktopClerkBridge(): { cleanup: () => void } {
   const bridge = createClerkBridge({
     storage: memoizedTokenStorage(),
@@ -81,8 +62,6 @@ export function createDesktopClerkBridge(): { cleanup: () => void } {
 
 type SchemeHandler = (request: Request) => Response | Promise<Response>;
 
-// Guards the host before delegating, so both handlers below serve only
-// the renderer origin.
 function forRendererHost(serve: (url: URL) => Response | Promise<Response>) {
   return (request: Request) => {
     const url = new URL(request.url);
@@ -95,10 +74,8 @@ function forRendererHost(serve: (url: URL) => Response | Promise<Response>) {
 
 function proxyHandler(devServerUrl: string): SchemeHandler {
   return forRendererHost((url) => {
-    // Assign path and query onto a URL built from the dev server, never
-    // resolve the request path AGAINST it: a protocol-relative pathname
-    // ("//evil.example/x") would re-target the whole fetch, and the
-    // response would land on the renderer's privileged origin.
+    // Mutate a URL built from devServerUrl instead of resolving url.pathname against it,
+    // so protocol-relative paths like //evil.example cannot redirect privileged fetches.
     const target = new URL(devServerUrl);
     target.pathname = url.pathname;
     target.search = url.search;
@@ -113,20 +90,17 @@ function fileHandler(rendererDir: string): SchemeHandler {
     try {
       pathname = decodeURIComponent(url.pathname);
     } catch {
-      // A malformed percent-escape is a bad request, not a crash.
       return new Response(null, { status: 404 });
     }
     const file = path.resolve(
       rootWithSep,
       pathname === "/" ? "index.html" : `.${pathname}`,
     );
-    // Containment: a crafted ../ path must not escape the bundle dir.
+    // Prevent ../ traversal outside the renderer bundle.
     if (!file.startsWith(rootWithSep)) {
       return new Response(null, { status: 404 });
     }
     try {
-      // net.fetch rejects on a missing file. That's a 404, not a
-      // protocol-handler failure.
       return await net.fetch(pathToFileURL(file).toString());
     } catch {
       return new Response(null, { status: 404 });
@@ -134,7 +108,6 @@ function fileHandler(rendererDir: string): SchemeHandler {
   });
 }
 
-// Every response under the window's policy (contentPolicy.ts).
 function underPolicy(serve: SchemeHandler, policy: string): SchemeHandler {
   return async (request) => {
     const response = await serve(request);
@@ -148,11 +121,6 @@ function underPolicy(serve: SchemeHandler, policy: string): SchemeHandler {
   };
 }
 
-// Serves the renderer over the scheme origin: the packaged bundle from
-// disk, or a proxy onto the vite dev server. Must run after "ready"
-// (protocol.handle) and before the window's loadURL. The mode is fixed
-// for the process lifetime, so the branch resolves here, not per
-// request.
 export function serveRendererOverScheme(
   target: { rendererDir: string } | { devServerUrl: string },
   clerkPublishableKey: string,

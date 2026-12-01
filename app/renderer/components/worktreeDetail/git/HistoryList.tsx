@@ -36,18 +36,11 @@ import {
 } from "@shigomori/ui/views/worktreeDetail/git/HistoryListView.tsx";
 import { useCommitActions } from "./useCommitActions";
 
-// The Git page's History tab (HistoryListView): a search field, the
-// branch's whole diff, then its commits, newest first, with the refs
-// that matter drawn as lines across the list where they point. The
-// remote's copy of the branch sits under the commits it doesn't have
-// yet, with the push, and the primary branch where the branch began,
-// with the sync. Under that, folded, the history before the branch.
 export function HistoryList({
   worktree,
   selected,
 }: {
   worktree: Worktree;
-  // `branch` or `commit:<hash>`: what the page shows.
   selected: string | null;
 }) {
   const actions = useCommitActions(worktree);
@@ -91,11 +84,7 @@ function BranchCommits({
   const base = history.base;
   const unpushed = new Set(history.unpushed);
 
-  // Past what the history read holds: past a branch longer than the
-  // read, from its oldest commit shown, else from where the branch left
-  // the primary branch. Without one (the primary checkout), only when
-  // there is more than the read held, and as the rest of HEAD's log:
-  // where history has merges, no one commit has all the rest behind it.
+  // Without a base, paginate by offset because merge history has no single cutoff commit.
   const earlier = base
     ? { from: (history.more && own.at(-1)?.hash) || base.hash }
     : history.more
@@ -144,9 +133,6 @@ type RowsProps = {
   actions: CommitActions;
 };
 
-// The remote's name where the upstream is a branch of the local
-// branch's own name (the usual case), as GitHub Desktop's "Push origin"
-// says it. The full name otherwise.
 function remoteName(worktree: Worktree, upstream: string | null): string {
   if (upstream?.endsWith(`/${worktree.branch}`)) {
     return upstream.slice(0, -worktree.branch.length - 1);
@@ -154,13 +140,6 @@ function remoteName(worktree: Worktree, upstream: string | null): string {
   return upstream ?? "remote";
 }
 
-// One straight line of history: the branch's commits with the remote's
-// line under the ones it lacks (the publish line over all of them for a
-// branch on no remote yet) and the primary branch's where the branch
-// began. Where the commits the remote lacks aren't the newest run (a
-// merge brought older ones in), the remote's line sits on top and those
-// rows carry a mark of their own. Without a base the list is HEAD's log,
-// where one of them can sit past what is shown.
 function LineRows({
   worktree,
   history,
@@ -234,14 +213,6 @@ function LineRows({
   return rows;
 }
 
-// The branch and its remote copy each hold commits the other lacks, so
-// no one line of history holds both. A "split" line leads, with the two
-// sides to pick between (this branch's own commits, or the remote's,
-// read only) and the move that brings them together. Under the side
-// shown, a line marks where the two last agreed, and everything under it
-// is on both. Where they last agreed further back than where the branch
-// began (it was rebased after it was pushed), that line sits under the
-// primary branch's.
 function SplitRows({
   worktree,
   history,
@@ -252,7 +223,6 @@ function SplitRows({
   const own = history.commits;
   const name = remoteName(worktree, history.upstream);
   const upstream = history.upstream ?? name;
-  // Opened on one of the remote's commits, the remote's side shows.
   const selected = use(HistorySelection);
   const [side, setSide] = useState<"here" | "remote">(() =>
     history.incoming.some((c) => selected === `commit:${c.hash}`)
@@ -345,9 +315,6 @@ function SplitRows({
   return rows;
 }
 
-// Where the branch left its base, under the branch's own commits, the
-// base changeable there, carrying the sync once the base has moved on
-// (held while there are uncommitted changes, and saying why).
 function BaseLine({ worktree, base }: { worktree: Worktree; base: string }) {
   const behind = worktree.behindPrimary;
   const canSetBase = useCanSetBase(worktree);
@@ -405,8 +372,6 @@ function BranchChangesRow({
   );
 }
 
-// The commits before what the branch's list shows, faded: the primary
-// branch's, which nothing here rewrites. Paged in on request.
 function EarlierCommits({
   worktree,
   page,
@@ -415,22 +380,13 @@ function EarlierCommits({
   actions,
 }: {
   worktree: Worktree;
-  // Where they start (useBranchCommits).
   page: { from: string } | { after: number };
-  // Already listed above, left out here.
   shown: readonly CommitSummary[];
-  // The ones the remote lacks, where they can be among these.
   unpushed: ReadonlySet<string> | undefined;
   actions: CommitActions;
 }) {
   const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useBranchCommits(
-      worktree.projectId,
-      worktree.id,
-      // The list's own HEAD, which the pages go on from.
-      shown[0]?.hash,
-      page,
-    );
+    useBranchCommits(worktree.projectId, worktree.id, shown[0]?.hash, page);
   if (isLoading) return <NoteView waiting>Loading…</NoteView>;
   const listed = new Set(shown.map((c) => c.hash));
   const commits = (data ? data.pages.flat() : []).filter(
@@ -486,8 +442,6 @@ function SearchResults({
   );
 }
 
-// Commits off the branch's own list (a search's, the history before
-// it), each with the moves that only add commits.
 function PastCommits({
   worktree,
   commits,

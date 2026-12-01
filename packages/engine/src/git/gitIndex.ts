@@ -1,4 +1,3 @@
-// Git's index: undoing commits, hard resets, and discarding changes into snapshots that put them back.
 import { pluralize } from "@shigomori/contracts/words";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -40,15 +39,6 @@ export const makeGitIndex = ({
     const { run, runChunked, withIndexLock, refreshIndex } = running;
     const { verifyRev, refTip, isAncestor, headAt, resolveCommit } = refs;
     const { status } = workingTree;
-    // `reset --soft`: HEAD moves and nothing else does, so the commits
-    // between come back as staged changes. Only along HEAD's own line:
-    // back to an ancestor for an undo, or forward to a descendant for
-    // that undo's redo, which pins where HEAD must still be. Refused
-    // across a merge, since soft-resetting past one stages its whole
-    // other side as edits. A merge on top, undone to its first parent,
-    // comes off whole instead (`reset --keep`, which refuses rather than
-    // lose a local edit), and its redo puts it back. Answers with where
-    // HEAD was, for the redo.
     const resetSoft = Effect.fn("Git.resetSoft")(function* (input: {
       readonly worktree: string;
       readonly target: string;
@@ -60,7 +50,6 @@ export const makeGitIndex = ({
         Effect.gen(function* () {
           yield* operation.refuseMidOperation(worktree);
           const head = yield* headAt(worktree, expectHead);
-          // A revision that doesn't resolve is off the line too.
           const onLine = (a: string, b: string) =>
             isAncestor(worktree, a, b).pipe(Effect.orElseSucceed(() => false));
           const backwards = yield* onLine(target, head);
@@ -72,8 +61,7 @@ export const makeGitIndex = ({
             return yield* new UndoRefusedError({ reason: "off-history" });
           }
           const [older, newer] = backwards ? [target, head] : [head, target];
-          // One merge, stepped over to its first parent and back: the
-          // merge comes off (or goes back on) whole.
+          // Undo or redo a single top-level merge whole with reset --keep so it does not stage the other parent.
           const firstParent = yield* verifyRev(worktree, `${newer}^1`).pipe(
             Effect.orElseSucceed(() => undefined),
           );
@@ -110,29 +98,21 @@ export const makeGitIndex = ({
       );
     });
 
-    // A commit of `paths` as they are on disk now, under
-    // DISCARD_REF_PREFIX, built in a scratch index so the real one is
-    // untouched. The ref keeps its objects through gc, and the newest
-    // DISCARD_SNAPSHOTS_KEPT, by number, are kept.
     const snapshotPaths = (worktree: string, paths: readonly string[]) =>
       Effect.scoped(
         Effect.gen(function* () {
-          // No temp dir means a broken machine, not a refusal to discard.
           const scratch = yield* fs
             .makeTempDirectoryScoped({ prefix: "shigomori-discard-" })
             .pipe(Effect.orDie);
           const env = {
             GIT_INDEX_FILE: path.join(scratch, "index"),
-            // The snapshot's own identity, so a repo without user.name can
-            // still discard safely.
+            // Explicit identity so repos without user.name can still snapshot.
             GIT_AUTHOR_NAME: "Shigoto no Mori",
             GIT_AUTHOR_EMAIL: "shigomori@localhost",
             GIT_COMMITTER_NAME: "Shigoto no Mori",
             GIT_COMMITTER_EMAIL: "shigomori@localhost",
           };
           const head = yield* refTip(worktree, "HEAD");
-          // An unborn branch has no tree to start from: the snapshot is a
-          // root commit of just the discarded files.
           yield* run(
             worktree,
             Option.isSome(head)
@@ -154,9 +134,7 @@ export const makeGitIndex = ({
             ],
             { env },
           )).trim();
-          // Named by a number one past the repository's highest and made
-          // only where no ref is yet, so no clock orders them. A snapshot
-          // from another worktree taking the number first fails this one.
+          // Compare-and-set on sequential numbers avoids clock ordering issues and cross-worktree collisions.
           const numbered = run(worktree, [
             "for-each-ref",
             "--format=%(refname)",
@@ -176,7 +154,6 @@ export const makeGitIndex = ({
             snapshot,
             ABSENT_REF,
           ]);
-          // Best effort: a failed prune leaves a ref.
           yield* numbered.pipe(
             Effect.flatMap((numbers) =>
               Effect.forEach(
@@ -203,8 +180,7 @@ export const makeGitIndex = ({
       return yield* withIndexLock(
         worktree,
         Effect.gen(function* () {
-          // `clean` walks past a nested repository, so the discard would
-          // stop after the rest had gone. Git lists one as its folder.
+          // git clean skips nested repos, which would leave a partial discard.
           const nested = (yield* runChunked(
             worktree,
             ["ls-files", "-z", "--others", "--exclude-standard"],
@@ -218,14 +194,8 @@ export const makeGitIndex = ({
               count: nested.length,
             });
           }
-          // Without its snapshot the discard is off: that would be the
-          // only copy of the work.
           const snapshot = yield* snapshotPaths(worktree, paths);
-          // Unstaged first (a staged addition becomes untracked, a staged
-          // deletion comes back), then whatever the index knows is
-          // restored and the rest, the untracked set, is cleaned. Two
-          // lists, since `restore` refuses paths git doesn't know and
-          // `clean` ignores paths it does.
+          // Split tracked and untracked because restore rejects untracked paths and clean ignores tracked ones.
           yield* runChunked(worktree, ["reset", "-q"], paths);
           const tracked = new Set(
             (yield* runChunked(worktree, ["ls-files", "-z"], paths)).flatMap(
@@ -239,7 +209,6 @@ export const makeGitIndex = ({
               ["restore", "--worktree"],
               [...tracked],
             );
-          // -d: an untracked path can be the last file in a new folder.
           if (untracked.length > 0)
             yield* runChunked(worktree, ["clean", "-fdq"], untracked);
           return snapshot;
@@ -247,10 +216,7 @@ export const makeGitIndex = ({
       );
     });
 
-    // Puts a snapshot back in the working tree only, so what comes back
-    // is unstaged, as if edited by hand. Its diff against its parent is
-    // exactly what went: --root diffs a parentless one (an unborn-branch
-    // discard) against the empty tree.
+    // --root diffs an orphan (unborn-branch) snapshot against the empty tree.
     const restoreSnapshot = (worktree: string, snapshot: string) =>
       Effect.gen(function* () {
         const fields = splitZ(
@@ -296,28 +262,6 @@ export const makeGitIndex = ({
       );
     });
 
-    // `reset --hard`: the branch, the index and the working tree all move
-    // to `ref`, wherever it is. What it throws away can come back: the
-    // commits through the previous HEAD it answers with, and the files it
-    // overwrites through a discard snapshot taken first, for
-    // restoreDiscard. Those are the uncommitted changes to tracked files,
-    // and the untracked files where `ref` tracks the same path. Every
-    // other untracked file stays. `expectHead` pins HEAD to where the
-    // page that asked last saw it.
-    //
-    // The only paths the reset can overwrite untracked are those `ref`
-    // tracks and HEAD doesn't, so one divergence-sized listing finds them.
-    // `--no-renames`, or a rename reads as R, not A, and its destination
-    // slips through. Git itself then says which of those are on disk
-    // (`ls-files -o` with them as pathspecs): an exists-check would
-    // false-positive on case-insensitive APFS after a case-only rename.
-    // An ignored file among them (a carried-over `.env` colliding with a
-    // committed one) never was in git, and a snapshot can't hold it, so
-    // that refuses.
-    //
-    // The undo resets back to the previous HEAD, pinned to where this one
-    // left it, and puts the snapshot back (`restore`). Anything changed
-    // since would be overwritten by it, so that refuses too.
     const resetHard = Effect.fn("Git.resetHard")(function* (input: {
       readonly worktree: string;
       readonly ref: string;
@@ -328,8 +272,7 @@ export const makeGitIndex = ({
       return yield* withIndexLock(
         worktree,
         Effect.gen(function* () {
-          // The refusals first, and only then the status: a refusal that
-          // cut a status short could leave its index.lock behind.
+          // Run refusals before status so an abort cannot leave status's index.lock behind.
           const [, previousHead, target] = yield* Effect.all(
             [
               operation.refuseMidOperation(worktree),
@@ -339,6 +282,7 @@ export const makeGitIndex = ({
             { concurrency: "unbounded" },
           );
           const changed = yield* status(worktree);
+          // --no-renames ensures rename targets appear as A, and ls-files -o avoids case-insensitive APFS false positives.
           const added = splitZ(
             yield* run(worktree, [
               "diff",
@@ -356,9 +300,7 @@ export const makeGitIndex = ({
               ["ls-files", "-z", "--others", "--exclude-standard", ...extra],
               added,
             ).pipe(Effect.map((out) => out.flatMap(splitZ)));
-          // A file added with `git add -N` reads as untracked in the
-          // status, but it is an index entry the target lacks, so the
-          // reset deletes it. Against the index, only those are new.
+          // git add -N files look untracked in status but are index entries that reset --hard deletes.
           const intentToAdd = run(worktree, [
             "diff",
             "--name-only",
@@ -390,8 +332,7 @@ export const makeGitIndex = ({
           }
           const snapshot =
             paths.length > 0 ? yield* snapshotPaths(worktree, paths) : null;
-          // Quiet: what it prints is never read, and a subject past the
-          // output cap would fail the reset with the snapshot unnamed.
+          // --quiet prevents huge commit subjects from tripping the stdout output cap.
           yield* run(worktree, [
             "reset",
             "--hard",

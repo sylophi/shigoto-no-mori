@@ -1,11 +1,3 @@
-// Worktrees' removing: the guards a removal passes, the teardown, and
-// the checkout and branch going.
-//
-// git's remove is its commit point. A git killed before the `.git` went
-// leaves a checkout that reads as dirty, which a forced removal takes,
-// or as clean if only ignored files went (`--skip-cleanup` gets past a
-// teardown that fails on what is left). One killed after leaves a
-// half-removed checkout (below).
 import { lifecycleCommand } from "@shigomori/contracts/lifecycleScripts";
 import type { LifecycleSlot } from "@shigomori/contracts/schemas/scripts";
 import type * as Duration from "effect/Duration";
@@ -58,8 +50,6 @@ const notPrimary = (worktree: WorktreeIdentity) =>
       )
     : Effect.void;
 
-// The worktree's mirror stopped before its files go
-// (MirrorsOnDelete.ts). One that can't be is a delete refused.
 const stopMirrors = (projectId: string, worktree: WorktreeIdentity) =>
   Effect.flatMap(
     Effect.serviceOption(MirrorsOnDelete),
@@ -98,8 +88,6 @@ export const makeRemoving = ({
     const { projectSettings, primaryRefOf } = listing;
     const { scriptContextOf, runScript, portPoolActive } = creating;
 
-    // Fails closed on a dirty or unreadable worktree, since the next
-    // step destroys the folder.
     const requireClean = (
       worktree: WorktreeIdentity,
       force: boolean,
@@ -136,8 +124,6 @@ export const makeRemoving = ({
             ),
           );
 
-    // An admin dir that is definitely gone: an unreadable one must not
-    // pass for a finished sweep.
     const gone = (dir: string) =>
       fs.stat(dir).pipe(
         Effect.as(false),
@@ -145,11 +131,7 @@ export const makeRemoving = ({
         Effect.orElseSucceed(() => false),
       );
 
-    // rm -rf, retried for a few seconds while a folder keeps refilling: the
-    // writer that defeated git's sweep may still be landing files. On
-    // Windows also while a file or folder is held, as an antivirus or the
-    // indexer holds one for a moment. A hold that outlasts the tries (a
-    // process working in the folder) fails the wipe with it.
+    // Retry while watchers refill the folder or Windows AV/indexer holds a handle.
     const wipe = (dir: string) =>
       fs.remove(dir, { recursive: true, force: true }).pipe(
         Effect.retry({
@@ -159,18 +141,13 @@ export const makeRemoving = ({
               posix: ["ENOTEMPTY"],
               windows: ["ENOTEMPTY", "EBUSY", "EPERM"],
             }).includes(String(error.cause.code)),
-          // Five seconds in tries, which no clock step shortens.
           schedule: Schedule.spaced("250 millis").pipe(
             Schedule.upTo({ times: 20 }),
           ),
         }),
       );
 
-    // `git worktree remove`, finishing the sweep when git couldn't. Git
-    // drops its admin entry whether or not the sweep finished, so a sweep
-    // a watcher outran leaves a folder no later remove can reach. The wipe
-    // takes only what git had agreed to delete: it runs when the admin
-    // entry was there before and is gone after.
+    // git drops its admin entry even if directory removal fails. Wipe the leftover only when git removed the admin dir.
     const removeCheckout = (
       repo: string,
       worktreePath: string,
@@ -200,12 +177,7 @@ export const makeRemoving = ({
         );
       });
 
-    // A managed checkout git still lists whose folder is there without
-    // its `.git`: what a removal leaves when its git is killed mid-delete
-    // (git deletes the folder first and its entry last), which git's
-    // remove refuses, forced or not. Not a folder that is gone, as one on
-    // a drive that isn't mounted is, nor a locked entry, which git keeps
-    // after the wipe and refuses with its reason.
+    // Detects a worktree whose git remove was killed mid-delete (folder remains without .git), which git refuses to remove.
     const halfRemoved = Effect.fnUntraced(function* (
       worktree: WorktreeIdentity,
     ) {
@@ -216,8 +188,6 @@ export const makeRemoving = ({
       return there && (yield* gone(path.join(worktree.path, ".git")));
     });
 
-    // What is left of a half-removed checkout, then git's entry, which a
-    // remove of a path that is gone drops alone.
     const finishCheckout = (repo: string, worktreePath: string) =>
       wipe(worktreePath).pipe(
         Effect.andThen(
@@ -225,7 +195,6 @@ export const makeRemoving = ({
         ),
       );
 
-    // Removes the folders a worktree leaves empty when they are ours.
     const pruneEmptyParents = (worktreePath: string, projectPath: string) =>
       Effect.gen(function* () {
         const parent = path.dirname(worktreePath);
@@ -233,9 +202,7 @@ export const makeRemoving = ({
           dataDir: paths.dataDir,
           canonicalDataDirName: paths.dataDirName,
         };
-        // git spells the worktree's path with links resolved, and the
-        // managed folder is named for the project as written, so each base
-        // is compared both as written and resolved.
+        // Compare both written and resolved paths because git resolves symlinks in worktree paths.
         const real = (at: string) =>
           fs.realPath(at).pipe(Effect.orElseSucceed(() => at));
         const projects = [projectPath, yield* real(projectPath)];
@@ -247,7 +214,6 @@ export const makeRemoving = ({
             ),
           ),
         );
-        // Each only when empty: something written there since keeps it.
         let dir = parent;
         for (let level = 0; level < levels; level++) {
           if (!(yield* removeEmptyFolder(spawner, dir))) return;
@@ -255,8 +221,6 @@ export const makeRemoving = ({
         }
       }).pipe(Effect.ignore);
 
-    // A half-removed checkout is refused unforced, as one whose status
-    // can't be read is: a `.git` deleted by mistake looks the same.
     const removable = Effect.fnUntraced(function* (
       worktree: WorktreeIdentity,
       force: boolean,
@@ -280,9 +244,6 @@ export const makeRemoving = ({
       yield* removable(located.worktree, force);
     });
 
-    // Whether removing `worktree` deletes its branch: never an external
-    // worktree's, a detached one's (it has none), one kept, or the
-    // project's primary branch, else as the device's setting says.
     const deletesBranch = Effect.fn("Worktrees.deletesBranch")(function* (
       { project, worktree }: Located,
       keepBranch: boolean,
@@ -316,10 +277,6 @@ export const makeRemoving = ({
         : undefined;
     });
 
-    // Refused unless the worktree still holds `expect`: HEAD on its
-    // branch, the branch at its tip and its uncommitted work the same
-    // tree, read on this device as `expect` was. What can't be read is
-    // no proof it does.
     const refuseChangedSince = Effect.fn("Worktrees.refuseChangedSince")(
       function* (located: Located, expect: MovedSource) {
         const { project, worktree } = located;
@@ -372,11 +329,7 @@ export const makeRemoving = ({
         readonly keepBranch: boolean;
         readonly skipCleanup: boolean;
         readonly preflighted?: boolean;
-        // A clock on each cleanup script: one that runs past it fails the
-        // cleanup, as a script that failed does.
         readonly cleanupWithin?: Duration.Input;
-        // A transplant's teardown or a mirror's other side: what the
-        // worktree must still hold at the delete.
         readonly expect?: MovedSource;
         readonly expectHead?: ExpectedHead;
       },
@@ -386,21 +339,15 @@ export const makeRemoving = ({
       yield* options.preflighted
         ? notPrimary(worktree)
         : removable(worktree, options.force);
-      // A half-removed checkout's cleanup ran before the delete that was
-      // cut short.
       const half = yield* halfRemoved(worktree);
       const deletingBranch = yield* deletesBranch(located, options.keepBranch);
-      // The worktree's mirror stops first, before the cleanup, so nothing
-      // a cleanup script writes crosses to the other device, and is told
-      // once the removal is done how it ended: the files gone once git's
-      // side went, whatever follows, kept by git's step, or never that
-      // far.
+      // Stop mirrors before cleanup so teardown writes do not sync to the remote device.
       let end: DeleteEnd = "short";
       yield* Effect.acquireRelease(
         stopMirrors(project.id, worktree),
         (stopped) => Effect.suspend(() => stopped(end)),
       );
-      // Never for an external worktree: no provision ever ran.
+      // Skip cleanup for external worktrees since setup never ran.
       let cleanupRan = false;
       if (!worktree.isExternal && !options.skipCleanup && !half) {
         const { settings } = yield* projectSettings(project);
@@ -417,7 +364,6 @@ export const makeRemoving = ({
             command: string,
             slot: LifecycleSlot,
           ) => {
-            // The run a clock stops is named by the run it started.
             let started = "";
             const watched: Reporter = {
               ...reporter,
@@ -468,23 +414,14 @@ export const makeRemoving = ({
           }
         }
       }
-      // Asked again after the cleanup (the app asks before it stops any
-      // script), right before the delete: a cleanup script or an editor
-      // can write to the worktree meanwhile, and a forced delete has no
-      // check of git's to stop it.
+      // Re-check after cleanup because scripts or editors may have modified the worktree.
       if (options.expect !== undefined) {
         yield* refuseChangedSince(located, options.expect);
       }
       if (options.expectHead !== undefined) {
         yield* refuseHeadMoved(located, options.expectHead);
       }
-      // Unforced, git checks the tree again at the delete, which covers
-      // what a cleanup script wrote since `removable`'s check. Once git's
-      // side is done (an orphaned checkout's too), the rest goes before
-      // anything can cut in: what is kept under the id, which a worktree
-      // made at the same path later would take over, and the branch, which
-      // nothing would remove after an interrupt (a Ctrl-C, a quit). On
-      // Windows what the app runs in it lets go first.
+      // Keep removal, metadata cleanup, and branch deletion atomic once git starts removing the checkout.
       const removed = yield* Effect.uninterruptible(
         Effect.gen(function* () {
           yield* releaseHolders({
@@ -511,8 +448,7 @@ export const makeRemoving = ({
             yield* pruneEmptyParents(worktree.path, project.path);
           }
           if (deletingBranch) {
-            // The branch may be shared, or the primary's: a failure is
-            // fine. One committed to while its checkout went stays.
+            // Skip deleting the branch if new commits landed while the worktree was being removed.
             const held = options.expectHead?.tip ?? options.expect?.branchTip;
             yield* Effect.gen(function* () {
               const tip = yield* git.refTip(

@@ -49,15 +49,10 @@ import {
 } from "./shared/packaging/dmgLayout.mts";
 import { runScript } from "./scripts/lib/runScript.mts";
 
-// app/.env's signing and notarization settings, for this file alone:
-// in process.env they would reach every terminal and script a dev
-// instance runs.
+// Keep app/.env out of process.env so dev terminals and scripts don't inherit signing credentials.
 const env = { ...process.env };
 loadEnv({ processEnv: env });
 
-// The flavor this build is made as (SM_FLAVOR, prod when unset), whose
-// row in the flavor table names the bundle, its id, its scheme and its
-// `sm`, so a test flavor installs beside the prod app.
 const flavor = buildFlavor(env);
 const names = flavorNames(flavor);
 
@@ -73,13 +68,9 @@ const osxNotarizeConfig = env.APPLE_NOTARY_KEYCHAIN_PROFILE
       }
     : undefined;
 
-// The same reading vite.node.config.ts bakes into main as
-// __SM_SIGNED_MAC_BUILD__: the two must agree on whether this bundle
-// carries a Developer ID signature (see shared/packaging/macSigning.mts).
+// Must match __SM_SIGNED_MAC_BUILD__ in vite.node.config.ts.
 const signingIdentity = macSigningIdentity(env);
 const shouldSignMac = signingIdentity !== null;
-// A test flavor takes a debugger (flavor.ts debuggable), which on a
-// Developer-ID build would act with that signature's keychain access.
 if (shouldSignMac && names.debuggable) {
   throw new Error(
     `The ${flavor} flavor takes a debugger, so it is never signed with a Developer ID: unset APPLE_SIGNING_IDENTITY.`,
@@ -87,26 +78,13 @@ if (shouldSignMac && names.debuggable) {
 }
 const shouldNotarizeMac = shouldSignMac && Boolean(osxNotarizeConfig);
 
-// The dmg's volume name is what Finder prints in the window's title bar
-// while someone installs. It carries the full version, prerelease tag
-// and all, but the name also goes into the alias record ds-store writes
-// into the image's .DS_Store, and that format stores it in a 27-byte
-// field: macos-alias asserts rather than truncating, so a long version
-// fails the release build outright (`Volume name is not longer than 27
-// chars`). Take the first spelling that fits: the product name, then
-// the short one the bundle id uses, then the bare version.
+// macos-alias asserts volume names are <= 27 bytes for .DS_Store instead of truncating.
 const DMG_VOLUME_NAME_MAX = 27;
 const dmgVolumeName =
   [`${names.appName} v${version}`, `Shigomori v${version}`].find(
     (name) => name.length <= DMG_VOLUME_NAME_MAX,
   ) ?? `v${version}`.slice(0, DMG_VOLUME_NAME_MAX);
 
-// What the package carries per OS. Of node-pty's Windows prebuild it
-// ships the ConPTY addon alone: the other files beside it serve options
-// and calls the host never makes (useConptyDll, the console process
-// list). Only Windows needs a launcher to put the terminal command on
-// PATH (host/lib/cli/launchers.ts). Linux is packaged by
-// scripts/package-linux.mts, not forge.
 const osPackage = byFamily({
   posix: {
     cliLauncher: false,
@@ -120,17 +98,8 @@ const osPackage = byFamily({
   },
 });
 
-// Forge's Vite plugin normally ships only the .vite/ bundles. node-pty
-// (the script console's PTY) is the one dependency Vite can't bundle:
-// its loader requires the native addon by path and, on a Mac,
-// posix_spawns the spawn-helper next to it, so the package has to exist
-// as real files: its manifest, the JS in lib/, and the OS's prebuilt
-// binaries. Everything else in the package (sources, typings, tests'
-// fixtures) stays out, as do the files of every other node_modules entry
-// (the packager's pruner still creates an empty directory per production
-// dependency, which is harmless). Paths always start with "/" and
-// directories are filtered too, so the node_modules parents have to
-// pass for their children to be visited.
+// node-pty loads its native addon and spawn-helper by path, so keep them unbundled.
+// Parent directories must match too so the packager visits their children.
 const NODE_PTY_SHIPPED = new RegExp(
   `^/node_modules(/node-pty(/(package\\.json|lib(/.*)?|prebuilds(/${osPackage.ptyPrebuilds})?))?)?$`,
 );
@@ -140,11 +109,7 @@ const packagerIgnore = (file: string): boolean => {
   return !NODE_PTY_SHIPPED.test(file);
 };
 
-// @electron/osx-sign's default.darwin.plist, which the app and its
-// plain helpers are signed with, plus Apple Events: terminal tools
-// open in the user's terminal over AppleScript (the engine's Open.ts), and
-// under the hardened runtime the app's child osascript is refused
-// without it.
+// Adds Apple Events entitlement so osascript can open external terminals under hardened runtime.
 const MAC_ENTITLEMENTS = path.join(
   import.meta.dirname,
   "assets",
@@ -153,51 +118,26 @@ const MAC_ENTITLEMENTS = path.join(
 
 const config: ForgeConfig = {
   packagerConfig: {
-    // The native addon and spawn-helper are loaded by path at runtime,
-    // which only works from app.asar.unpacked (node-pty rewrites its
-    // own helper path accordingly).
+    // Native addon and spawn-helper must be unpacked to load by path.
     asar: { unpack: "**/node_modules/node-pty/**" },
     ignore: packagerIgnore,
     icon: "assets/icon",
-    // The bundle's name, which is also its executable's, and its id.
     name: names.appName,
     appBundleId: names.bundleId,
     appCopyright: "© 2026 sylophi",
-    // The exe's publisher, as the installer's is
-    // (scripts/package-windows.mts).
     win32metadata: { CompanyName: APP_REPO_OWNER },
-    // The renderer-origin scheme (main/electron/clerk.ts): packaged
-    // builds load the renderer from <scheme>://app, and Clerk's OAuth
-    // redirects deep-link back to it. macOS routes the scheme to the
-    // app through this Info.plist entry (CFBundleURLTypes). Packaged
-    // flavors only: the dev scheme is claimed by the per-worktree bundle
-    // scripts/dev-electron.mts registers, so this prod entry is NOT
-    // exercised by dev sign-in. Verify changes to it against a
-    // packaged build.
+    // Dev sign-in uses a separate worktree bundle, so verify changes on a packaged build.
     protocols: [{ name: names.appName, schemes: [rendererSchemeName(flavor)] }],
-    // The CLI binary is compiled by the prePackage hook below into
-    // dist-cli/ and shipped in Resources. Settings offers to link it
-    // into the user's bin dir.
     extraResource: [
       "resources/licenses",
       `${CLI_DIST_DIR}/${programFile(cliBinaryName(flavor))}`,
-      // The tunnel connector, fetched by the prePackage hook below for
-      // the target platform (shared/packaging/cloudflaredDist.mts pins
-      // it), so remote access needs nothing installed.
       `${CLOUDFLARED_DIST_DIR}/${programFile(CLOUDFLARED_BINARY_NAME)}`,
-      // The file-sync engine (continuous worktree mirroring), compiled
-      // by the prePackage hook and spawned by the host
-      // (host/fileSync/runner.ts).
       `${FILE_SYNC_DIST_DIR}/${programFile(FILE_SYNC_BINARY_NAME)}`,
-      // The filesystem helper (the filesystem calls Node lacks), compiled by
-      // the prePackage hook the same way.
       `${NATIVEFS_DIST_DIR}/${programFile(NATIVEFS_BINARY_NAME)}`,
       ...(osPackage.cliLauncher
         ? [`${CLI_LAUNCHER_DIST_DIR}/${programFile(CLI_LAUNCHER_BINARY_NAME)}`]
         : []),
     ],
-    // The Local Network (macOS 15+) and Automation prompts' sentences,
-    // shared with the dev bundle. See shared/packaging/infoPlist.mts.
     extendInfo: {
       NSLocalNetworkUsageDescription: LOCAL_NETWORK_USAGE_DESCRIPTION,
       NSAppleEventsUsageDescription: APPLE_EVENTS_USAGE_DESCRIPTION,
@@ -208,10 +148,7 @@ const config: ForgeConfig = {
       ? {
           osxSign: {
             identity: signingIdentity,
-            // The Plugin, GPU and Renderer helpers keep their default
-            // entitlements. Everything else gets MAC_ENTITLEMENTS, as a
-            // path, since a list makes osx-sign write a temp plist per
-            // signed file.
+            // Pass a file path so osx-sign does not write a temp plist per signed file.
             optionsForFile: (filePath) =>
               /\((Plugin|GPU|Renderer)\)\.app/.test(filePath)
                 ? {}
@@ -225,19 +162,11 @@ const config: ForgeConfig = {
         }
       : {}),
   },
-  // node-pty ships Node-API prebuilds that work in Electron as-is
-  // (scripts/prepare-node-pty.mts makes the helper executable, since
-  // install scripts are disabled). Skipping the rebuild keeps a compiler
-  // toolchain out of the dev loop and makes dev and packaged builds run
-  // the same binary.
+  // node-pty ships Node-API prebuilds that work in Electron without rebuilding.
   rebuildConfig: { ignoreModules: ["node-pty"] },
   hooks: {
-    // Every binary is the TARGET arch's, not the build machine's: a
-    // cross-arch package must ship the arch it runs on.
     prePackage: async (_config, platform, arch) => {
       runScript("generate-third-party-licenses.mts");
-      // Compile the file-sync engine and the filesystem helper (Go), then
-      // the terminal sm (Bun).
       runScript("build-go.mts", "file-sync", "--arch", arch);
       runScript("build-go.mts", "nativefs", "--arch", arch);
       if (osPackage.cliLauncher) {
@@ -252,8 +181,7 @@ const config: ForgeConfig = {
         arch,
       );
     },
-    // The ignore above spells out node-pty's layout. If a release moves
-    // it, fail the build here, not the first script run of a shipped app.
+    // Fail the build early if a node-pty update changes its prebuild layout.
     packageAfterCopy: async (_config, buildPath, _electron, platform, arch) => {
       const prebuild = path.join(buildPath, nodePtyPrebuildDir(platform, arch));
       for (const file of osPackage.ptyFiles) {
@@ -267,9 +195,7 @@ const config: ForgeConfig = {
         }
       }
     },
-    // osx-sign's failure is only a warning, which forge's quiet packager
-    // never prints, so an identity codesign can't use would leave the
-    // bundle ad hoc signed and the step passing.
+    // osx-sign only warns on signing failure, which can silently leave an ad-hoc bundle.
     postPackage: async (_config, { platform, outputPaths }) => {
       if (!shouldSignMac || platform !== "darwin") return;
       for (const out of outputPaths) {
@@ -288,28 +214,12 @@ const config: ForgeConfig = {
       }
     },
   },
-  // The dmg is what humans download: it opens the familiar
-  // drag-to-Applications window instead of leaving the app wherever
-  // Safari expanded it. The zip stays because the update feed serves
-  // it to the in-app updater.
+  // ZIP is required alongside DMG for the in-app updater feed.
   makers: [
-    // The window a download opens into is the app's first impression,
-    // so it gets the doubutsu treatment too: brand plaque, leaf
-    // wallpaper, hint band. The artwork (and the @2x twin appdmg picks
-    // up by name) is generated by `pnpm dmg:background` from the app's
-    // own stylesheet. The icon coordinates below come from the same
-    // module the artwork is drawn from, so the icons land on their
-    // painted tiles.
-    //
-    // Which art a prerelease gets, and both file names, are
-    // dmgLayout's call. See dmgBackgroundFor.
     new MakerDMG(
       {
-        // The version rides the volume name rather than the artwork,
-        // which is a committed png and would go stale every release.
         title: dmgVolumeName,
-        // lzma, about a fifth smaller than the default zlib. appdmg
-        // takes it, but electron-installer-dmg's type stops at ULFO.
+        // appdmg accepts ULMO (lzma), but electron-installer-dmg's type stops at ULFO.
         format: "ULMO" as "ULFO",
         icon: "assets/icon.icns",
         background: dmgBackgroundFor(version),
@@ -338,8 +248,6 @@ const config: ForgeConfig = {
           target: "preload",
         },
         {
-          // The host's utility process (main/hostProcess.ts forks it),
-          // built beside main as host.js.
           entry: "host/process/host.ts",
           config: "vite.node.config.ts",
           target: "main",
@@ -355,12 +263,7 @@ const config: ForgeConfig = {
     new FusesPlugin({
       version: FuseVersion.V1,
       [FuseV1Options.RunAsNode]: false,
-      // Disabled: the app has no cookies/sessions/autofill to protect,
-      // and turning this on would put every flavor, ad-hoc dev bundles
-      // included, on the real macOS keychain for cookie keys, which is
-      // the login-password prompt storm main/core/keychain/reset.ts
-      // describes. safeStorage's own keychain use is governed by the
-      // policy in main/index.ts instead.
+      // Off to avoid macOS keychain login prompts on ad-hoc bundles.
       [FuseV1Options.EnableCookieEncryption]: false,
       [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
       [FuseV1Options.EnableNodeCliInspectArguments]: false,

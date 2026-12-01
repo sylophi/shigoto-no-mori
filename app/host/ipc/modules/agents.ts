@@ -6,7 +6,6 @@ import type * as Engine from "@host/lib/Engine";
 
 export const agentsHandlers = {
   status: () => Effect.flatMap(Agents.Agents, (agents) => agents.statuses),
-  // Answered with every harness's status.
   setHooks: ({ harness, install }) =>
     Effect.gen(function* () {
       const agents = yield* Agents.Agents;

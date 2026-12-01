@@ -19,14 +19,10 @@ import {
   ScriptLaunchRowView,
 } from "@shigomori/ui/views/worktreeDetail/ScriptLaunchRowView.tsx";
 
-// Matches the `gap-2` on both the visible row and the measurer.
+// Matches gap-2 on the visible row and hidden measurer.
 const GAP_PX = 8;
 
-// Upper bound on what we're willing to lay out off-screen. A repo with 60
-// scripts would otherwise render 60 hidden pills to measure the ~8 that can
-// fit. The row runs the full pane width, so this is the shortcut budget
-// rather than a fit bound. Off-row scripts stay in the Scripts section.
-// Pinned scripts skip it: someone chose every one of them.
+// Cap off-screen pills measured for large repos. Pinned scripts bypass this.
 const MAX_CANDIDATES = 16;
 
 interface ScriptLaunchRowProps {
@@ -35,12 +31,6 @@ interface ScriptLaunchRowProps {
   pinned: boolean;
 }
 
-// The scripts the row offers, empty while it has nothing to show (still
-// loading, switched off in Settings, or no scripts). Read by
-// LaunchSection, which hands them down and decides whether to exist on them.
-// `loading` is the scripts read still in flight with the row switched on.
-// `pinned`: the candidates are the scripts pinned to the row, so the row
-// shows every one of them.
 export function useScriptLaunchCandidates(worktree: Worktree): {
   candidates: SortableEntry[];
   loading: boolean;
@@ -54,12 +44,7 @@ export function useScriptLaunchCandidates(worktree: Worktree): {
   );
   const { sortMode, sorted } = useSortedPackageScripts(worktree.projectId, pkg);
 
-  // The switch is this window's preference, so it reads this machine's
-  // config even on a peer's page. A hostless client has no config to switch
-  // it off in, so the row is on there.
-  // Undefined config means the read is still in flight, which is NOT the same
-  // as "on by default". Defaulting to on there flashes the row in and back
-  // out for anyone who switched it off.
+  // Wait for config to load so the row does not flash on when disabled.
   const enabled = hasLocalHost
     ? config !== undefined &&
       (config.launchScripts ?? DEVICE_SETTINGS_DEFAULTS.launchScripts)
@@ -75,13 +60,6 @@ export function useScriptLaunchCandidates(worktree: Worktree): {
   };
 }
 
-// A second row in the Launch section: the top scripts, in the
-// same order the Scripts section shows them (the project's sort mode,
-// most-used by default), trimmed to whatever fits on one line. Off-row
-// scripts stay reachable in the Scripts section. This row is a shortcut,
-// not a replacement, so it never wraps and never scrolls. Scripts pinned
-// under the manual order are the exception: the row is exactly those, so
-// it wraps rather than drop any.
 export function ScriptLaunchRow({
   worktree,
   candidates,
@@ -116,15 +94,9 @@ function FittedScriptRow({
   const containerRef = useRef<HTMLDivElement>(null);
   const measurerRef = useRef<HTMLDivElement>(null);
   const [fitCount, setFitCount] = useState(0);
-  // Re-measure when the scripts change, which can invalidate a count without
-  // resizing anything the observer watches.
   const namesKey = candidates.map((entry) => entry.name).join("\n");
 
-  // The hidden measurer holds every candidate at its natural width, and
-  // the visible row renders the prefix of them that fits. Observing the
-  // measurer too (not just the container) re-runs this when the mono font
-  // swaps in and every pill changes width. Same trick as
-  // PullRequestIdentity.
+  // Observe the measurer too so webfont swaps trigger a re-measure.
   useLayoutEffect(() => {
     const container = containerRef.current;
     const measurer = measurerRef.current;
@@ -145,9 +117,6 @@ function FittedScriptRow({
     return () => observer.disconnect();
   }, [namesKey]);
 
-  // No overflow-hidden on the row: the fit is measured, so there's nothing to
-  // clip, and clipping would eat the pills' focus ring, which paints outside
-  // the button box.
   return (
     <ScriptLaunchRowView
       pinned={false}
@@ -166,7 +135,6 @@ function FittedScriptRow({
   );
 }
 
-// How many leading pills fit in `available`, counting the gap between them.
 function countThatFit(
   widths: number[],
   available: number,
@@ -176,8 +144,7 @@ function countThatFit(
   let count = 0;
   for (const width of widths) {
     const next = used + (count > 0 ? gap : 0) + width;
-    // Sub-pixel slack: a fractional overshoot the browser rounds away
-    // shouldn't cost a pill.
+    // Allow sub-pixel rounding slack.
     if (next > available + 0.5) break;
     used = next;
     count += 1;
@@ -201,8 +168,6 @@ function ScriptLaunchButton({
     slot,
   );
 
-  // A click with Mod held detours to the script's console instead of
-  // toggling the run, as the tooltip says.
   const handleClick = (e: React.MouseEvent) => {
     if (isModClick(e)) {
       toScript(worktree.projectId, worktree.id, slot);

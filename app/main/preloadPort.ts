@@ -1,6 +1,4 @@
-// The preload's one message with main: asking for the page's shell port
-// (main/ipc/register.ts, installShellPorts) and handing it on to the
-// page, which a context bridge cannot carry a port across.
+// Relays the MessagePort via postMessage because contextBridge cannot transfer ports.
 import { ipcRenderer } from "electron";
 import { SHELL_PORT_CHANNEL } from "@shared/ipc/shell";
 

@@ -1,13 +1,5 @@
-// Worktrees' moving: a worktree to another folder or name, across
-// volumes too, and what is kept under its id carried along.
-//
-// A move is recorded in `moving` before anything moves
-// (migrations/moving.ts), and git's move is its commit point. From the
-// record to the carry nothing interrupts it. The record goes once the
-// carry is whole, and a move a crash cut short is finished or undone by
-// `resume` (at the app's start and by the doctor's fix). Every move goes
-// through this module: `worktrees move`, a rename, the migration's into
-// `wt/` and relocate's. A create refuses a path a record still names.
+// Moves are journaled in the moving table before git moves the worktree.
+// Crashed moves are finished or rolled back by resumeMoves.
 import * as Cause from "effect/Cause";
 import { UnknownWorktreeError } from "@shigomori/contracts/errors";
 import { cleanPath } from "@shigomori/contracts/projectPaths";
@@ -40,8 +32,7 @@ import type { CreatingArea } from "./creating.ts";
 import type { KeptArea } from "./kept.ts";
 import type { RemovingArea } from "./removing.ts";
 
-// How git words the rename(2) that can't cross volumes (EXDEV): its C
-// library's text for the error, the only trace of the code it leaves.
+// git surfaces EXDEV only as the C library error string on stderr.
 const crossDevice = () =>
   byFamily({
     posix: "cross-device link",
@@ -83,9 +74,7 @@ export const makeMoving = ({
     const { checkName, occupied, portPoolActive } = creating;
     const { wipe, pruneEmptyParents } = removing;
 
-    // This process as a move's record names it, read once it could be:
-    // a read that failed is asked again at the next move, so one slow
-    // read doesn't leave this process's records unknown for its life.
+    // Cache process birth time only once read, so a transient failure retries on the next move.
     let known: { readonly pid: number; readonly started_at: number } | null =
       null;
     const self = Effect.suspend(() =>
@@ -103,9 +92,7 @@ export const makeMoving = ({
             return owner;
           }),
     );
-    // The folders this process is moving or resuming: a record it holds
-    // is live only while one of them is under way, so one a defect left
-    // is resumed like a dead process's.
+    // Track active moves in memory so a record left by a defect in this process can still be resumed.
     const underWay = new Set<string>();
     const live = (record: MovingRow) =>
       Effect.gen(function* () {
@@ -116,16 +103,13 @@ export const makeMoving = ({
           : yield* processTable.stillRunning(record.pid, record.started_at);
       });
 
-    // The record of a move about to start, refused while another move
-    // under way names either folder: its carry may still be owed what is
-    // kept under their ids. One whose process is gone is resumed first.
     const claimMove = (project: RegisteredProject, from: string, to: string) =>
       Effect.gen(function* () {
         const others = sql<MovingRow>`SELECT * FROM moving
           WHERE from_path IN (${from}, ${to}) OR to_path IN (${from}, ${to})`;
         const claim = sql.withTransaction(
           Effect.gen(function* () {
-            // The write lock first, so no other claim reads between.
+            // Acquire SQLite write lock before checking for conflicting moves.
             yield* sql`UPDATE moving SET pid = pid WHERE 0`;
             if ((yield* others).length > 0) return false;
             yield* sql`INSERT INTO moving ${sql.insert({
@@ -151,7 +135,7 @@ export const makeMoving = ({
         }
       });
 
-    // Deleted only by its holder: another start may have taken it over.
+    // Guard by pid and started_at in case another process already took over this record.
     const forgetRecord = (from: string) =>
       Effect.flatMap(
         self,
@@ -159,7 +143,6 @@ export const makeMoving = ({
           AND pid = ${owner.pid} AND started_at = ${owner.started_at}`,
       ).pipe(Effect.orDie);
 
-    // A dead holder's record taken over, by one process alone.
     const takeOver = (record: MovingRow) =>
       Effect.gen(function* () {
         const owner = yield* self;
@@ -171,21 +154,13 @@ export const makeMoving = ({
         return taken.length > 0;
       }).pipe(Effect.orDie);
 
-    // The entry of git's a checkout belongs to (the admin folder its
-    // `.git` file names, resolved, as git may write it relative), which
-    // git's move keeps and a copy repeats: what tells the move's own
-    // checkout, or a copy of it, from another folder at the same path.
-    // Empty when there is none to read.
-    // `from` is where the file was written, for one a rename carried
-    // before git could write it again.
+    // Resolves the worktree admin dir from .git to verify a path still belongs to this move.
     const linkOf = (dir: string, from = dir) =>
       Effect.gen(function* () {
         const text = yield* fs.readFileString(path.join(dir, ".git"));
         const named = text.trim().replace(/^gitdir:\s*/, "");
         return yield* fs.realPath(path.resolve(from, named));
       }).pipe(Effect.orElseSucceed(() => ""));
-    // The checkout gone from `from` and at `to`, holding `link`: git's
-    // rename made, whatever git said after it.
     const movedOnDisk = (from: string, to: string, link: string) =>
       Effect.gen(function* () {
         const gone = !(yield* fs
@@ -198,8 +173,6 @@ export const makeMoving = ({
         );
       });
 
-    // git pointed at a checkout it renamed but couldn't record, and
-    // whether it now lists it there.
     const relinked = (project: RegisteredProject, to: string) =>
       git.run(project.path, ["worktree", "repair", "--", to]).pipe(
         Effect.andThen(listedAt(project, to)),
@@ -207,8 +180,7 @@ export const makeMoving = ({
         Effect.orElseSucceed(() => false),
       );
 
-    // A copy's `.git` file as copied, which a relative link resolves
-    // wrongly from until git is pointed at it.
+    // Compares raw .git contents because a copied relative gitdir resolves wrongly before repair.
     const sameGitFile = (copy: string, of: string) =>
       Effect.gen(function* () {
         const read = (dir: string) =>
@@ -220,9 +192,7 @@ export const makeMoving = ({
       });
     const holdsLink = (dir: string, link: string) =>
       Effect.map(linkOf(dir), (found) => link !== "" && found === link);
-    // A folder the move knows by its `.git` deleted with that file last,
-    // so a delete cut short leaves one the resume still knows, and
-    // finishes.
+    // Delete .git last so an interrupted wipe is still identifiable by resumeMoves.
     const wipeLinkLast = (dir: string) =>
       Effect.gen(function* () {
         const entries = yield* fs.readDirectory(dir);
@@ -234,11 +204,6 @@ export const makeMoving = ({
         yield* wipe(dir);
       });
 
-    // The move git can't make, across volumes: the checkout copied into a
-    // sibling of `to` and renamed in once whole, git pointed at it, and the
-    // original gone only once git lists the worktree at its new path. A
-    // failure or an interrupt before that leaves the original as it was.
-    // Only the copy may be interrupted (`restore`).
     const moveAcrossVolumes = (
       project: RegisteredProject,
       from: string,
@@ -259,8 +224,7 @@ export const makeMoving = ({
         yield* sql`UPDATE moving SET partial = ${partial}
           WHERE from_path = ${from}`.pipe(Effect.orDie);
         let renamed = false;
-        // git pointed back at the original before the copy goes, so a
-        // delete of it cut short reads as undone, not as landed.
+        // Repair git back to the source before deleting the copy so an interrupted undo stays recoverable.
         const undo = Effect.suspend(() =>
           wipe(partial).pipe(
             Effect.andThen(
@@ -273,8 +237,7 @@ export const makeMoving = ({
         ).pipe(Effect.ignore);
         const cp = (keepTimes: boolean) =>
           copyTree(spawner, from, partial, to, { keepTimes });
-        // A volume that can't hold the times and modes fails the first
-        // try, so the plain copy is the second.
+        // Retry without preserving times or modes for volumes that reject metadata preservation.
         const copied = yield* restore(
           cp(true).pipe(
             Effect.catch(() => wipe(partial).pipe(Effect.andThen(cp(false)))),
@@ -310,8 +273,6 @@ export const makeMoving = ({
         }
       });
 
-    // The worktree git lists at `to`, in git's spelling (a symlinked
-    // parent resolved), which the new id derives from.
     const listedAt = (project: RegisteredProject, at: string) =>
       Effect.gen(function* () {
         const resolved = yield* fs
@@ -342,8 +303,6 @@ export const makeMoving = ({
         });
       }
       const to = cleanPath(target);
-      // The same folder however it is spelled (a linked data dir, a
-      // linked custom base) is already where it is asked to go.
       if (
         to === worktree.path ||
         (yield* fs.realPath(to).pipe(
@@ -356,17 +315,14 @@ export const makeMoving = ({
           previousId: worktree.id,
         };
       }
-      // git would move the checkout into an existing folder, at a path
-      // (and an id) other than the one asked for.
+      // Without this check, git worktree move nests the checkout inside an existing directory.
       if (yield* occupied(to)) {
         return yield* new WorktreeRefused({
           reason: "move-destination-exists",
           subject: to,
         });
       }
-      // Recorded inside the region, so no interrupt can leave the record
-      // with nothing under way. One that lands in the copy across volumes
-      // undoes it, and the record goes with it.
+      // Keep claimMove inside the uninterruptible region so interrupts cannot leave an orphaned record.
       let crossed = false;
       const carried = yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
@@ -402,26 +358,19 @@ export const makeMoving = ({
                 Effect.result,
               );
             if (Result.isFailure(moved)) {
-              // git renames the checkout before it writes its own records,
-              // so a failure can come after the move: the record stays,
-              // for git's link to be repaired and the carry made.
+              // git renames the folder before updating admin metadata, so a failure may still need repair and carry.
               if (!crossed && (yield* movedOnDisk(worktree.path, to, link))) {
                 if (!(yield* relinked(project, to)))
                   return yield* moved.failure;
               } else {
                 yield* forgetRecord(worktree.path);
-                // The folders made for it go again when they are ours and
-                // empty.
                 yield* pruneEmptyParents(to, project.path);
                 return yield* moved.failure;
               }
             }
             const landed = yield* carry(project, worktree.path, to);
-            // The original a copy across volumes leaves, once git lists the
-            // copy: a stray folder, not a failed move.
             if (crossed) yield* wipeLinkLast(worktree.path).pipe(Effect.ignore);
-            // A capture's ref that couldn't follow keeps the record, for the
-            // next start to carry it.
+            // Keep the record when the dirty capture failed to follow so the next resume retries it.
             if (landed.captured) yield* forgetRecord(worktree.path);
             return landed.row;
           }).pipe(
@@ -434,10 +383,6 @@ export const makeMoving = ({
       return { worktree: carried, previousId: worktree.id };
     });
 
-    // port-pool keys a lease by its folder: the old folder's goes, and a
-    // managed checkout gets its own on the new one, where the ports may
-    // differ. A primary checkout's lease was never sm's to move. A
-    // failure is only logged.
     const carryLease = Effect.fn("Worktrees.carryLease")(
       function* (fromPath: string, moved: WorktreeIdentity) {
         if (moved.isPrimary || !(yield* deviceFlag("portPool"))) return;
@@ -461,11 +406,6 @@ export const makeMoving = ({
       (effect) => Effect.ignore(effect),
     );
 
-    // What a move carries once git lists the checkout at `toPath`: what
-    // is kept under the old id re-keyed and the move recorded as made, in
-    // one transaction, then the capture's ref and the lease. Each step
-    // finds its work done when it runs again, so a resume repeats them
-    // all. `captured` says whether the ref followed.
     const carry = (
       project: RegisteredProject,
       fromPath: string,
@@ -477,8 +417,7 @@ export const makeMoving = ({
         const from = worktreeIdFromPath(fromPath);
         let captured = true;
         if (moved.id !== from) {
-          // Once only: a folder made at the old path since owns what is
-          // under the old id by then.
+          // Only rekey rows once, since a new worktree created at fromPath later owns the old id.
           if (!rekeyed) {
             yield* sql
               .withTransaction(
@@ -500,14 +439,6 @@ export const makeMoving = ({
         return { row: yield* row({ project, worktree: moved }), captured };
       });
 
-    // One recorded move whose process is gone, taken over by this one
-    // alone. It landed when git lists its own checkout (the link it
-    // recorded) at the destination and no longer at the source: it is
-    // finished (the carry from where it stopped, then the original a copy
-    // left). Still listed at the source, it is undone (the partial copy,
-    // or the whole one a crash left before git was pointed at it). A
-    // folder is deleted only when it is the move's own: the partial
-    // sibling it named, or one holding its link.
     const resumeOne = (record: MovingRow) =>
       Effect.gen(function* () {
         if (yield* live(record)) return;
@@ -523,7 +454,6 @@ export const makeMoving = ({
           if (record.partial !== null) {
             yield* wipe(record.partial).pipe(Effect.ignore);
           }
-          // git renamed it but couldn't record it: pointed at it now.
           if (
             (yield* listedAt(project, record.to_path)) === undefined &&
             (yield* movedOnDisk(
@@ -533,10 +463,8 @@ export const makeMoving = ({
             )) &&
             !(yield* relinked(project, record.to_path))
           ) {
-            // Still can't: kept for the next try.
             return;
           }
-          // Its own checkout, not one git put at the path since.
           const atSource =
             (yield* listedAt(project, record.from_path)) !== undefined &&
             (record.link === "" ||
@@ -578,7 +506,6 @@ export const makeMoving = ({
           Effect.ensuring(Effect.sync(() => underWay.delete(record.from_path))),
         );
       }).pipe(
-        // A repo that can't be read now keeps its record for the next try.
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.interrupt

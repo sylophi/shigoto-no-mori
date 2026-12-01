@@ -7,10 +7,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Windows keeps a dead parent's pid as this process's parent, which
-// another process born since may hold. So the host is the process there
-// only if it was born first, and is waited on through a handle to it,
-// which keeps its pid from passing on meanwhile.
+// Windows does not reparent on parent exit and may reuse the PID.
+// Check creation time to confirm the handle is still our parent.
 func watchParent(time.Duration) {
 	host, err := windows.OpenProcess(windows.SYNCHRONIZE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(os.Getppid()))
 	if err != nil || born(host) >= born(windows.CurrentProcess()) {

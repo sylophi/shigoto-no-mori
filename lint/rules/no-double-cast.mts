@@ -1,6 +1,3 @@
-// No `x as unknown as T`. A double cast through unknown turns any value
-// into any type with no check, and the bare `any` it stands in for is
-// banned already (no-explicit-any).
 import type { Rule } from "../types.mts";
 
 export default {

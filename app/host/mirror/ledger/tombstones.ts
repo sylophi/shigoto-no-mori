@@ -1,7 +1,3 @@
-// What a delete or a move of a worktree here does to its mirrors (the
-// tombstone protocol, onDelete.ts and the worktrees' removing): the
-// sessions on it paused while its files go, then stopped, ended with
-// both sides kept, or ended with their copies deleted on their devices.
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -35,14 +31,10 @@ import type { Streams } from "./streams";
 const KEPT_DETAIL =
   "This worktree wasn't deleted, so its mirror ended. The copy on the other device stays as a worktree.";
 
-// A file one side couldn't write or read may exist only on the other,
-// so a pair with problems isn't in step.
 const inStep = (session: Parameters<typeof mirrorFilesSettled>[0]): boolean =>
   mirrorFilesSettled(session) &&
   mirrorProblemCount(session.local, session.remote) === 0;
 
-// A mirror that can't come into step without someone's help, so its
-// other side isn't read.
 const stuck = (session: MirrorSessionRaw): boolean =>
   session.paused ||
   isHaltedStatus(session.status) ||
@@ -62,25 +54,13 @@ export const makeTombstones = ({
   Effect.gen(function* () {
     const reach = yield* PeerReach;
 
-    // A delete from the terminal, which runs the engine in its own
-    // process and asks the app around its cleanup and the files going
-    // (onDelete.ts stopMirrorForDelete): what its stop left to do once
-    // the delete ended. A terminal gone between the two leaves its worktree's mirror
-    // paused.
+    // Tracks CLI-initiated deletes whose cleanup spans two IPC calls.
     const fromTerminal = new Map<string, Stopped>();
 
-    // Every session whose local side is the named worktree, stopped. The
-    // tombstone protocol calls this once a delete or a relocate has gone
-    // through (withDeletesInflight says why after and not before): left
-    // alone, the session sits halted on a root that is gone or moved and
-    // the peer keeps calling its worktree mirrored. A relocate changes
-    // the worktree id (it is path derived), but the label still carries
-    // the old one, which is what the caller passes.
+    // Called after delete or relocate completes. Relocates pass the pre-move path-derived id.
     const stopMirrorsForWorktree = Effect.fn(
       "MirrorLedger.stopMirrorsForWorktree",
     )(function* (localWorktreeId: string) {
-      // Absent (a check that never mounts the daemon) there is nothing
-      // mirroring anything.
       const daemon = yield* engineOrNull;
       if (daemon === null) return;
       if ((yield* daemon.status) === "running") {
@@ -88,12 +68,9 @@ export const makeTombstones = ({
       } else {
         marks.pendingStops.add(localWorktreeId);
       }
-      // The worktree is gone, so its thread has no page left to show on.
       daemon.forgetHistory(localWorktreeId);
     });
 
-    // The running daemon's sessions mirroring worktrees here, handed to
-    // `use`. A daemon that isn't running mirrors nothing.
     const withSessionsOn = <E, R>(
       localWorktreeIds: readonly string[],
       use: (
@@ -112,14 +89,7 @@ export const makeTombstones = ({
         );
       });
 
-    // A mirror is one worktree on two devices, so deleting either side
-    // deletes both, once the two are in step: the files settled, and the
-    // branch at the same commit on both, since a commit's id is the same
-    // on every device. A pair not in step may hold work on the other side
-    // that exists nowhere else, so that side stays. What each session on
-    // a worktree about to be deleted here finds of its copy, at `tip`
-    // here: read on the copy's device (peerHolding), then found in step,
-    // so what it read is what was in step.
+    // Verify branch tip and file settlement before deleting copies so unsynced work is kept.
     const lookAtCopiesOf = Effect.fn("MirrorLedger.lookAtCopiesOf")(
       function* (localWorktreeId: string, branch: string, tip: string) {
         const looks = new Map<string, MovedSource>();
@@ -145,15 +115,8 @@ export const makeTombstones = ({
       Effect.provideService(PeerReach, reach),
     );
 
-    // The original of a copy here, at `tip` here, read on its device
-    // (peerHolding) between two of its answers that the files are
-    // settled, so what it read is what was settled, asked before the
-    // delete ends the stream into the copy, after which no mirror reads
-    // as settled. Its delete there expects what the read found, if its
-    // branch is at the same commit as here. Only a mirror running live has a stream here, a device
-    // that doesn't answer within a probe's time confirms nothing, and a
-    // primary's copy (on mirror/<branch>) takes nothing: a primary is
-    // never deleted.
+    // Confirm settlement before and after reading peerHolding, before delete kills the stream.
+    // Primary checkouts (mirror/*) are never deleted.
     const lookAtOriginalOf = Effect.fn("MirrorLedger.lookAtOriginalOf")(
       function* (worktreeId: string, branch: string, tip: string) {
         const stream = streams.mirrorStreamInto(worktreeId);
@@ -190,10 +153,7 @@ export const makeTombstones = ({
       Effect.provideService(PeerReach, reach),
     );
 
-    // The sessions on worktrees about to be deleted here, paused, so
-    // nothing crosses while their files go, answering the ones it paused.
-    // One that doesn't pause fails, so the delete doesn't go ahead under
-    // it.
+    // Pause before deleting files so Mutagen does not sync deletions to the peer.
     const pauseMirrorsOn = Effect.fn("MirrorLedger.pauseMirrorsOn")(function* (
       localWorktreeIds: readonly string[],
     ) {
@@ -211,8 +171,6 @@ export const makeTombstones = ({
       return paused;
     });
 
-    // What a delete paused, going on once the delete stopped short of
-    // the files. One that doesn't resume is logged.
     const resumeMirrors = Effect.fn("MirrorLedger.resumeMirrors")(function* (
       sessions: readonly string[],
     ) {
@@ -236,9 +194,6 @@ export const makeTombstones = ({
       );
     });
 
-    // A delete that didn't go through ends the mirrors of what it kept,
-    // both sides left as worktrees of their own, so neither is held to
-    // the other's delete.
     const endMirrorsOfKept = Effect.fn("MirrorLedger.endMirrorsOfKept")(
       (localWorktreeIds: readonly string[]) =>
         withSessionsOn(localWorktreeIds, (daemon, sessions) =>
@@ -251,12 +206,6 @@ export const makeTombstones = ({
         ),
     );
 
-    // The other side of a worktree deleted here: each session ended,
-    // then its copy deleted on its device if the look found it in step,
-    // expecting what it held then, and every other copy kept, a worktree
-    // of its own, as is one whose delete fails or is refused there. A
-    // daemon that isn't running takes no copy: its sessions end once it
-    // is, their copies kept.
     const deleteCopiesOf = Effect.fn("MirrorLedger.deleteCopiesOf")(function* (
       localWorktreeId: string,
       looks: ReadonlyMap<string, MovedSource>,

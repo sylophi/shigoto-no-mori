@@ -1,7 +1,3 @@
-// Host side of continuous worktree mirroring (packages/contracts/src/
-// modules/mirror.ts): the sessions this device runs
-// (host/mirror/sessions.ts) and what it serves a peer mirroring from
-// here (host/mirror/serving.ts).
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
 import type { HandlerContext } from "@shared/ipc/transport";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";

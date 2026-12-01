@@ -1,30 +1,5 @@
-// The app's keymap: every key it answers, as a named action with its
-// words, its default chord and the scope it acts in. The menu's
-// accelerators, the palette's verbs, the rows' hints and the window's
-// listener all read this table, through the device's bindings
-// (`keybindings` in the client config). A control's own keys (Enter in
-// a field, the arrows in a list, Escape out of a dialog) are the
-// control's and stay out, and so are the hidden switches: the dev
-// builds' theme keys and the palettes' variants
-// (usePaletteVariantHotkey).
-//
-// A chord is written once: `Mod` is ⌘ on macOS and Ctrl elsewhere. A
-// letter or a digit is the one the key types, whichever key types it:
-// ⌘K on Dvorak or Colemak is the key that types K, ⌘M on AZERTY the key
-// that types M. With Alt held (⌥ composing a symbol, AltGr typing a
-// layout's third character), or where the layout types no Latin letter
-// or digit (Cyrillic, Greek), it is the physical key, named as on a US
-// keyboard (`KeyboardEvent.code`), as macOS's own ⌘ shortcuts fall
-// back. Every other key is the physical one: the terminal's Ctrl+`
-// names the key left of 1, which many layouts type no backtick on. A ⌘
-// chord also answers extra modifiers (bindingOf). On macOS the
-// palette's, the commit's, the palette's changes' and an edit's save
-// also answer Ctrl in place of ⌘ (⌃K is ⌘K, ⌃↩ is ⌘↩). No other chord
-// has a Ctrl twin.
 import { isMac } from "./platform.ts";
 
-// Where an action acts. The window is every page, and a page or a
-// dialog is only itself, so two of them can share a chord.
 type KeymapScope =
   | "window"
   | "worktree"
@@ -49,11 +24,10 @@ export interface KeymapAction {
   readonly label: string;
   readonly chord: string;
   readonly scope: KeymapScope;
-  // The shell's menu runs it, so only the desktop app has it.
   readonly menu?: true;
-  // A focused terminal gives it up, as it gives up nothing else.
+  // Focused terminal yields this shortcut to the app.
   readonly terminal?: true;
-  // On macOS its `Mod` chord also answers Ctrl in place of ⌘.
+  // On macOS, also matches Ctrl in place of Cmd.
   readonly ctrlTwin?: true;
 }
 
@@ -115,7 +89,7 @@ export const KEYMAP_ACTIONS: readonly KeymapAction[] = [
     chord: "Tab",
     scope: "window",
   },
-  // Ctrl on every platform: ⌘` cycles an app's windows on macOS.
+  // Uses Ctrl everywhere because Cmd+backtick cycles macOS windows.
   {
     id: "terminal",
     label: "Show or hide the terminal",
@@ -143,7 +117,6 @@ export const KEYMAP_ACTIONS: readonly KeymapAction[] = [
     scope: "palette",
     ctrlTwin: true,
   },
-  // Past the highlighted row: the folder typed, or the repos picked.
   {
     id: "confirm",
     label: "Add or pick what is typed",
@@ -158,8 +131,6 @@ export const KEYMAP_ACTIONS: readonly KeymapAction[] = [
     ctrlTwin: true,
   },
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(launchTool),
-  // A focused terminal claims only what a shell is never sent: ⌘ chords
-  // on a Mac, and on Windows its Ctrl+digits (useKeymapListener).
   { id: "newTerminalTab", label: "New tab", chord: "Mod+T", scope: "terminal" },
   {
     id: "closeTerminalTab",
@@ -182,7 +153,6 @@ export const KEYMAP_ACTIONS: readonly KeymapAction[] = [
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(terminalTab),
 ];
 
-// The actions only a focused terminal hears.
 export const TERMINAL_SCOPE_ACTIONS: ReadonlySet<string> = new Set(
   KEYMAP_ACTIONS.filter((action) => action.scope === "terminal").map(
     (action) => action.id,
@@ -192,14 +162,10 @@ export const TERMINAL_SCOPE_ACTIONS: ReadonlySet<string> = new Set(
 const actionOf = (id: string): KeymapAction | undefined =>
   KEYMAP_ACTIONS.find((action) => action.id === id);
 
-// Two actions can hear the same keys when one acts anywhere or both act
-// in the same place. A focused terminal takes its keys before the
-// window does, so its own share none with the window's.
+// Focused terminals claim keys before the window, so terminal scope never overlaps window.
 const scopesOverlap = (a: KeymapScope, b: KeymapScope): boolean =>
   a === b ||
   (a !== "terminal" && b !== "terminal" && (a === "window" || b === "window"));
-
-// ---- chords ----
 
 export interface Chord {
   readonly mod: boolean;
@@ -209,8 +175,6 @@ export interface Chord {
   readonly key: string;
 }
 
-// The keys a chord can end in, by their `code`, under the name a chord
-// is written with. Letters and digits are added below.
 const NAMED_CODES: Readonly<Record<string, string>> = {
   Backquote: "`",
   Minus: "-",
@@ -240,8 +204,6 @@ const NAMED_CODES: Readonly<Record<string, string>> = {
   PageDown: "PageDown",
 };
 
-// The key a `code` names, or null for one a chord can't end in (a
-// modifier on its own, a media key).
 function keyOfCode(code: string): string | null {
   const letter = /^Key([A-Z])$/.exec(code);
   if (letter) return letter[1] ?? null;
@@ -251,20 +213,15 @@ function keyOfCode(code: string): string | null {
   return NAMED_CODES[code] ?? null;
 }
 
-// The key a press names: a letter or digit as typed, where the layout
-// types one, the physical key otherwise (the header says why).
 function keyOfPress(e: KeyPress): string | null {
   const physical = keyOfCode(e.code);
   const typed = e.key.length === 1 ? e.key.toUpperCase() : "";
-  // ⌥ composes a symbol on a Mac, and AltGr types a layout's third
-  // character elsewhere: with Alt held the key is the physical one.
+  // With Alt held, macOS Option and AltGr compose symbols, so fall back to the physical key.
   if (/^[A-Z0-9]$/.test(typed) && !e.altKey) return typed;
   if (!/^(Key[A-Z]|Digit\d)$/.test(e.code)) return physical;
-  // Shift on a digit types its symbol (⇧1 is !), and with Alt held, or
-  // a layout typing another script there, the key is itself.
+  // Shift on a digit produces punctuation, so fall back to the physical key.
   if (e.altKey || typed === "" || e.code.startsWith("Digit")) return physical;
-  // A letter key typing ASCII punctuation (Dvorak's ' where QWERTY has
-  // Q) names no letter. One typing another script is the key itself.
+  // Ignore letter keys typing ASCII punctuation (Dvorak), but fall back for non-Latin scripts.
   return typed.charCodeAt(0) < 128 ? null : physical;
 }
 
@@ -274,11 +231,8 @@ const KEYS = new Set([
   ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
 ]);
 
-// "Mod+Shift+N" to a chord, or null for one that isn't.
 function parseChord(text: string): Chord | null {
   const parts = text.split("+");
-  // "Mod++" would be a plus key, which no chord ends in. "+" splits a
-  // trailing empty part off instead.
   const key = parts.pop();
   if (key === undefined || !KEYS.has(key)) return null;
   const mods = new Set(parts);
@@ -295,8 +249,6 @@ function parseChord(text: string): Chord | null {
   };
 }
 
-// A chord as it is stored, the modifiers in one order. `mod` names the
-// Mod key.
 function chordText(chord: Chord, mod = "Mod"): string {
   return [
     chord.mod && mod,
@@ -329,8 +281,6 @@ export const sameModifiers = (a: HeldModifiers, b: HeldModifiers): boolean =>
   a.alt === b.alt &&
   a.shift === b.shift;
 
-// The keys a chord presses on this platform: Ctrl and `Mod` are one
-// key off macOS.
 interface Pressed extends HeldModifiers {
   readonly key: string;
 }
@@ -348,7 +298,6 @@ function pressed(chord: Chord, mac: boolean): Pressed {
 const samePressed = (a: Pressed, b: Pressed): boolean =>
   sameModifiers(a, b) && a.key === b.key;
 
-// The fields of a key event a chord is read from.
 export interface KeyPress {
   readonly code: string;
   readonly key: string;
@@ -358,8 +307,6 @@ export interface KeyPress {
   readonly shiftKey: boolean;
 }
 
-// The chord a key press makes, or null for one that makes none: a
-// modifier alone, or the Windows key off macOS.
 export function chordOfPress(e: KeyPress, mac: boolean): Chord | null {
   const key = keyOfPress(e);
   if (key === null || (!mac && e.metaKey)) return null;
@@ -395,8 +342,6 @@ const OTHER_KEYS: Readonly<Record<string, string>> = {
 const keyLabel = (key: string, mac: boolean): string =>
   (mac ? MAC_KEYS : OTHER_KEYS)[key] ?? key;
 
-// A chord as the screen shows it: the Mac's glyphs (⌃⌥⇧⌘K) on macOS,
-// names joined with + elsewhere.
 function chordLabel(chord: Chord, mac: boolean): string {
   const keys = pressed(chord, mac);
   if (mac) {
@@ -427,7 +372,6 @@ const ARIA_KEYS: Readonly<Record<string, string>> = {
   Right: "ArrowRight",
 };
 
-// A chord for `aria-keyshortcuts`.
 function chordAria(chord: Chord, mac: boolean): string {
   const keys = pressed(chord, mac);
   return [
@@ -441,32 +385,22 @@ function chordAria(chord: Chord, mac: boolean): string {
     .join("+");
 }
 
-// A chord as an Electron accelerator, for the shell's menu.
 function chordAccelerator(chord: Chord): string {
   return chordText(chord, "CmdOrCtrl");
 }
 
-// ---- a window's keymap ----
-
-// An action's chord as this window binds it, ready to show and to match.
 export interface Binding {
   readonly chord: Chord;
-  // What the screen shows (⌘K).
   readonly label: string;
-  // For `aria-keyshortcuts`.
   readonly aria: string;
   readonly matches: (e: KeyPress) => boolean;
-  // The key it waits on while exactly its modifiers are `held`.
   readonly heldKey: (held: HeldModifiers) => string | undefined;
 }
 
 export function bindingOf(
   chord: Chord,
   mac: boolean,
-  // The presses other bindings in reach of this one take as their own,
-  // which this one gives up when it answers extra modifiers or its twin.
   taken: readonly Pressed[] = [],
-  // Whether Ctrl in place of ⌘ answers too (KeymapAction's ctrlTwin).
   ctrlTwin = false,
 ): Binding {
   const keys = pressed(chord, mac);
@@ -486,10 +420,7 @@ export function bindingOf(
       if (twin && samePressed(held, twin)) {
         return !taken.some((other) => samePressed(other, held));
       }
-      // A ⌘ chord also answers the same press with Shift, Alt or Ctrl
-      // held as well, unless another binding in reach takes that press
-      // (⇧⌘N is Add project, not New window). Ctrl and Alt together off
-      // a Mac are AltGr typing a character, never a chord's extra.
+      // Mod chords allow extra modifiers unless another overlapping binding claims them. Non-Mac Ctrl+Alt is AltGr.
       return (
         chord.mod &&
         held.key === keys.key &&
@@ -508,9 +439,6 @@ export function bindingOf(
   };
 }
 
-// The device's bindings over the defaults: an action's own chord where
-// one is stored and reads, its default otherwise. `desktop` keeps the
-// menu's actions, which a web client has no menu for.
 export function resolveKeymap(
   stored: Readonly<Record<string, string>> | undefined,
   { mac, desktop }: { mac: boolean; desktop: boolean },
@@ -539,9 +467,7 @@ export function resolveKeymap(
   return keymap;
 }
 
-// The menu's actions' chords as accelerators, for the shell's menu.
-// While a terminal holds focus (`inTerminal`), the menu gives up the
-// chords its actions hold, as the menu would take them first.
+// Drop menu accelerators claimed by a focused terminal so the OS menu does not intercept them.
 export function menuAccelerators(
   keymap: ReadonlyMap<string, Binding>,
   inTerminal = false,
@@ -564,21 +490,17 @@ export function menuAccelerators(
   return accelerators;
 }
 
-// The default bindings, for a scene: this machine's, a Mac's in a
-// render with no browser (platform.ts).
 const DEFAULT_KEYMAP = resolveKeymap(undefined, {
   mac: isMac,
   desktop: true,
 });
 
-// A default binding, for a scene.
 export function defaultBinding(id: string): Binding {
   const binding = DEFAULT_KEYMAP.get(id);
   if (!binding) throw new Error(`No action ${id} in the keymap`);
   return binding;
 }
 
-// The action already holding `chord` where `id` would hear it, if any.
 export function conflictOf(
   keymap: ReadonlyMap<string, Binding>,
   id: string,
@@ -597,14 +519,10 @@ export function conflictOf(
   });
 }
 
-// ---- the Keyboard section ----
-
 interface KeymapRow {
   readonly id: string;
   readonly label: string;
-  // Its keys as the screen shows them.
   readonly keys: string;
-  // Bound to its own chord rather than its default.
   readonly own: boolean;
 }
 
@@ -613,8 +531,6 @@ export interface KeymapGroup {
   readonly rows: readonly KeymapRow[];
 }
 
-// The section's rows, every action `keymap` has, by scope in the
-// table's order.
 export function keymapGroups(
   keymap: ReadonlyMap<string, Binding>,
 ): KeymapGroup[] {
@@ -637,7 +553,6 @@ export function keymapGroups(
   }));
 }
 
-// The stored bindings with `id` on `chord`: nothing kept for a default.
 export function withBinding(
   stored: Readonly<Record<string, string>>,
   id: string,

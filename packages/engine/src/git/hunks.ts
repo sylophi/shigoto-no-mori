@@ -1,20 +1,5 @@
-// Git's hunks of one modified file on the changes page: reading them,
-// putting the ticked ones in the index for a commit, and throwing some
-// away.
-//
-// The unit is a change of a zero-context diff of HEAD against the
-// working tree, so every change is placed by its line range in HEAD,
-// the same range whether it is read off the working tree or off the
-// index. A change is in the index when the index's diff against HEAD
-// holds the same range with the same new lines. New index and file
-// contents are built here from HEAD's lines and the working tree's,
-// never by patching, so nothing hangs on context lines lining up.
-//
-// The page keeps its own ticks, so the index only matters to a discard:
-// one that holds the change being thrown away loses it too. An index
-// holding something the working tree doesn't (staged, then edited away)
-// can't be described as a pick of the working tree's changes, so there
-// the index is left alone.
+// Builds partial index and working-tree contents directly from -U0 line ranges against HEAD
+// instead of applying patches, avoiding context-matching failures.
 import { isUtf8 } from "node:buffer";
 import {
   type FileHunks,
@@ -43,14 +28,11 @@ function parseChanges(patch: string): LineChange[] {
   }));
 }
 
-// Lines with their endings kept, so a file without a final newline
-// comes back without one.
 function splitLines(text: string): string[] {
   return text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
 }
 
-// Where a change's lines start, 0-based. A zero-length side names the
-// line it comes after, so it starts at that number.
+// Zero-length hunks point to the line they follow, so do not subtract 1.
 const oldFrom = (c: LineChange) =>
   c.oldCount === 0 ? c.oldStart : c.oldStart - 1;
 const newFrom = (c: LineChange) =>
@@ -65,8 +47,6 @@ const sameChange = (a: LineChange, b: LineChange) =>
 const sameText = (a: string, b: string) =>
   a.replaceAll("\r\n", "\n") === b.replaceAll("\r\n", "\n");
 
-// HEAD with `picked` applied, each change's new lines taken from
-// `newer`, whose numbering the changes use.
 function applyChanges(
   base: readonly string[],
   newer: readonly string[],
@@ -86,10 +66,6 @@ function applyChanges(
   return out.join("");
 }
 
-// The picks as the file has them now. A pick it no longer has means
-// the page is showing an older file. `same` is how close the match
-// has to be: a discard wants the very change on screen, a commit
-// only the same place in HEAD.
 const resolvePicks = (
   changes: readonly LineChange[],
   picks: readonly LineChange[],
@@ -104,8 +80,6 @@ const resolvePicks = (
 
 const WHOLE_ONLY = "This file can only be ticked or discarded whole.";
 
-// What a commit says when a file ticked by hunk moved on: opening it
-// shows its changes as they are now, with the picks it still has.
 export const staleCommit = (path: string) =>
   `${path} changed since its changes were ticked. Open it to check them.`;
 
@@ -123,7 +97,7 @@ export const makeHunks = ({
     const { snapshotPaths } = gitIndex;
 
     const diffHead = (worktree: string, file: string, cached: boolean) =>
-      // diff-index, which never writes the index back (see the runner).
+      // diff-index avoids writing back the index stat cache.
       run(worktree, [
         ...PATH_OPTS,
         "diff-index",
@@ -143,10 +117,7 @@ export const makeHunks = ({
         Effect.map(splitLines),
       );
 
-    // The file's lines and its changes against HEAD. Null when it can't
-    // be edited by the line: a symlink's text is its target, which a
-    // write would follow, and text that isn't UTF-8 wouldn't survive
-    // being decoded and written back.
+    // Symlinks and non-UTF-8 files cannot be edited line-by-line.
     const readTree = (worktree: string, file: string) =>
       Effect.gen(function* () {
         const full = path.join(worktree, file);
@@ -159,15 +130,12 @@ export const makeHunks = ({
         if (!isUtf8(raw)) return null;
         const changes = parseChanges(yield* diffHead(worktree, file, false));
         return {
-          // A byte order mark stays, as the file has it.
           tree: splitLines(decoder.decode(raw)),
           changes,
         };
       });
 
-    // Which of the changes the index holds, and whether it holds only
-    // those. Not `editable` when it holds something the working tree
-    // doesn't, which no pick of these changes describes.
+    // editable is false when the index holds staged edits not present in the working tree.
     const readIndexed = (
       worktree: string,
       file: string,
@@ -188,8 +156,7 @@ export const makeHunks = ({
           staged.some(
             (s) =>
               sameRange(s, change) &&
-              // By content, not line endings: the index holds them clean
-              // and a CRLF checkout holds them smudged.
+              // Normalize line endings because the index stores LF while CRLF checkouts smudge them.
               sameText(
                 linesAt(indexLines, newFrom(s), s.newCount),
                 linesAt(tree, newFrom(change), change.newCount),
@@ -218,8 +185,7 @@ export const makeHunks = ({
             });
             const blobFile = path.join(scratch, "blob");
             yield* fs.writeFileString(blobFile, content);
-            // --path runs the file's clean filters, the way `git add`
-            // would.
+            // --path applies the file's clean filters like git add.
             const blob = (yield* run(worktree, [
               "hash-object",
               "-w",
@@ -250,8 +216,7 @@ export const makeHunks = ({
       } satisfies FileHunks;
     });
 
-    // Sets the file's index entry to HEAD plus the picked changes, for a
-    // commit about to take it. Unqueued: the commit holds the index lock.
+    // Caller must hold the worktree index lock.
     const stageHunks = (
       worktree: string,
       file: string,
@@ -261,8 +226,6 @@ export const makeHunks = ({
         const [state, head] = yield* Effect.all(
           [
             readTree(worktree, file).pipe(
-              // Deleted since it was listed: not a file to pick from any
-              // more.
               Effect.catchIf(
                 (error) =>
                   error instanceof PlatformError.PlatformError &&
@@ -291,8 +254,6 @@ export const makeHunks = ({
         );
       });
 
-    // Throws the picked changes away, from the working tree and from the
-    // index if it holds them, after a snapshot of the file for the undo.
     const discardHunks = Effect.fn("Git.discardHunks")(function* (input: {
       readonly worktree: string;
       readonly path: string;
@@ -322,9 +283,7 @@ export const makeHunks = ({
           );
           const snapshot = yield* snapshotPaths(worktree, [file]);
           const kept = changes.filter((c) => !picked.includes(c));
-          // HEAD's lines as a checkout writes them (line endings and other
-          // smudge filters), since these go into the working tree beside
-          // the file's own.
+          // --filters smudges HEAD to match working-tree line endings and filters.
           const checkedOut = splitLines(
             yield* run(worktree, ["cat-file", "--filters", `HEAD:${file}`]),
           );

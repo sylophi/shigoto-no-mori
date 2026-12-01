@@ -32,8 +32,6 @@ import * as EngineWorktrees from "@shigomori/engine/Worktrees";
 import * as Icons from "@shigomori/engine/Icons";
 import * as Option from "effect/Option";
 
-// Every checkout of the project, the primary first, for what is carried
-// over into a new worktree.
 const checkoutsOf = (projectId: string) =>
   Effect.flatMap(
     Effect.all([findProject(projectId), Worktrees.Worktrees]),
@@ -45,10 +43,6 @@ export const projectsViews: ViewHandlers<
   typeof projectsContract,
   Views.Services | Engine.Services
 > = {
-  // The usage log orders the list, and the device config says whether
-  // terrier's projects join it. A project's remote is git's, which the
-  // git watcher announces (a publish's push). Terrier's identities and
-  // a missing folder are neither, and show on the next of these.
   watch: () =>
     Views.view(
       "projects:watch",
@@ -107,7 +101,6 @@ export const projectsHandlers = {
       return yield* (yield* Git.Git).listBranches(project.path);
     }),
 
-  // The name the engine would pick for a new worktree right now.
   pickWorktreeName: ({ projectId }) =>
     Effect.gen(function* () {
       const project = yield* findProject(projectId);
@@ -138,10 +131,6 @@ export const projectsHandlers = {
       ([checkouts, worktrees]) => worktrees.carryOverStats(checkouts, paths),
     ),
 
-  // The icon's bytes, or null, through the engine's shared cache
-  // (Icons.ts). A remembered miss is scanned again: the renderer asks
-  // once per project per session, and an icon added since the miss was
-  // cached must show.
   icon: ({ projectId }) =>
     Effect.gen(function* () {
       const project = yield* findProject(projectId);

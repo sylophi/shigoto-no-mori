@@ -1,64 +1,5 @@
 package main
 
-// file-sync: the engine behind continuous worktree mirroring between
-// devices (PRODUCT.md, "Three ways to reach remote work"). A mirrored
-// worktree is kept identical on two machines, every file and not only
-// what git tracks, in both directions, as edits happen. The
-// synchronization itself is Mutagen's library (three-way reconciliation
-// against a persisted ancestor, rsync-style deltas, native filesystem
-// watching, staged atomic writes, conflicts reported instead of
-// resolved by guessing). Building that engine in-house would be the
-// clever mechanism. Embedding the conventional one is the boring
-// choice, so Mutagen it is.
-//
-// This is a separate binary from the sm CLI on purpose. The CLI is the
-// engine the app and a terminal share. Nobody types these commands,
-// only the app's host process spawns them, so they live here where the
-// server's concerns stay the server's. Two roles, one binary:
-//
-//   - `file-sync serve --root <dir> --data-dir <dir>` is the PEER side of one mirror
-//     stream. It serves a Mutagen endpoint at the worktree the host
-//     names over its own stdin/stdout until the other end hangs up. The host spawns one per incoming stream and
-//     shuttles the bytes over the device wire, so this process never
-//     knows a network exists.
-//
-//   - `file-sync daemon --gateway <host:port> --data-dir <dir>` is the
-//     LOCAL side: a long-lived Mutagen session manager for every mirror
-//     this device participates in as the initiator. It is driven over
-//     stdin/stdout with NDJSON (requests in, responses and state
-//     snapshots out) by the host, and it dies when stdin closes, so a
-//     dead app never leaves a headless daemon behind. Sessions persist
-//     under the data directory the host names and resume on the next
-//     daemon start. A session v2 persisted has its labels rewritten
-//     into the mode label on load (relabelV2Sessions).
-//
-// The host owns the lifecycle, fully. Nothing here starts on its own:
-// the host spawns both roles, and each one stops the moment the host
-// does. Three independent tripwires make that hold even when the host
-// dies without cleaning up: stdin reaching EOF (the kernel closes the
-// host's end of the pipe when its process ends, whatever the cause),
-// SIGTERM from the host's quit-time reap, and a watchdog that exits
-// once the host is gone (watchParent: the parent pid changing, or on
-// Windows the host's process handle). A daemon that
-// outlives the app would keep mirroring with nobody to show or stop
-// it, which is exactly the state this design refuses to allow.
-//
-// The wire between the two is the host's problem, on purpose. The
-// daemon reaches a peer through a loopback GATEWAY the host listens on:
-// the Mutagen protocol handler dials it, writes one JSON preface line
-// naming the peer device and worktree, waits for the gateway's "ok"
-// line (the host opened the peer-side serve process by then), and hands
-// the socket to Mutagen as the endpoint stream. Reconnects are
-// Mutagen's own run loop calling the handler again, so a peer that
-// went offline is simply retried until it is back.
-//
-// Mutagen validates URL protocols against a fixed enum and refuses
-// unknown ones, so the gateway handler registers under the SSH slot.
-// Nothing else in this binary imports Mutagen's SSH protocol package,
-// so the slot is free, and the "SSH" URL below is just the carrier of
-// a device id (Host), a root path (Path) and the peer worktree identity
-// (Parameters). No ssh is involved anywhere.
-
 import (
 	"bufio"
 	"bytes"
@@ -87,44 +28,23 @@ import (
 	"github.com/mutagen-io/mutagen/pkg/synchronization/core"
 	"github.com/mutagen-io/mutagen/pkg/synchronization/core/ignore"
 	"github.com/mutagen-io/mutagen/pkg/synchronization/endpoint/remote"
-	// Registers the Local protocol handler (init side effect), which
-	// the alpha side of every session connects through.
 	_ "github.com/mutagen-io/mutagen/pkg/synchronization/protocols/local"
 	urlpkg "github.com/mutagen-io/mutagen/pkg/url"
 )
 
-// The URL parameters that carry the peer worktree identity to the
-// gateway preface. Mutagen persists them with the session, so a
-// reconnect after a daemon restart still names the right worktree.
 const (
-	mirrorParamProjectID  = "projectId"
-	mirrorParamWorktreeID = "worktreeId"
-	// This device's own worktree for the session, so the peer can
-	// name it on its serving list (and fold the two rows into one).
+	mirrorParamProjectID       = "projectId"
+	mirrorParamWorktreeID      = "worktreeId"
 	mirrorParamLocalWorktreeID = "localWorktreeId"
 )
 
-// Mutagen's VCS ignore covers a .git DIRECTORY. A linked worktree's
-// .git is a FILE (one line naming the gitdir), so it needs its own
-// pattern, or the pointer would land on the peer and aim its worktree
-// at a path that does not exist there. Unanchored, so it matches at
-// any depth: a submodule's .git is a pointer file too, and its
-// relative gitdir names a layout only this machine has.
+// Mutagen's VCS ignore covers .git directories, not linked worktree or submodule .git pointer files.
 const mirrorGitPointerIgnore = ".git"
 
-// The root-anchored pattern some v2 sessions carry. Left out of the
-// ignores a session reports, since it was never the user's choice
-// either.
 const mirrorLegacyGitPointerIgnore = "/.git"
 
-// How long the gateway may take to open the peer-side stream before
-// the connect attempt is abandoned and left to Mutagen's retry loop.
 const mirrorGatewayTimeout = 30 * time.Second
 
-// ---------------------------------------------------------------------
-// Peer side
-
-// stdin/stdout as the single stream serve needs.
 type stdioStream struct {
 	in  io.ReadCloser
 	out io.WriteCloser
@@ -137,25 +57,14 @@ func (s stdioStream) Close() error {
 	return cmp.Or(inErr, outErr)
 }
 
-// ---------------------------------------------------------------------
-// Gateway protocol handler (local side)
-
-// What the daemon tells the gateway before any Mutagen byte flows: the
-// peer to reach and the worktree there. The gateway answers with one
-// line, "ok" or "error <message>".
 type mirrorPreface struct {
-	// Proves this is the daemon the gateway spawned. Handed over in the
-	// environment (mirrorGatewayTokenEnv), never argv.
-	Token      string `json:"token"`
-	DeviceID   string `json:"deviceId"`
-	ProjectID  string `json:"projectId"`
-	WorktreeID string `json:"worktreeId"`
-	// The local worktree the session serves, empty on a session that
-	// was created without one.
+	Token           string `json:"token"`
+	DeviceID        string `json:"deviceId"`
+	ProjectID       string `json:"projectId"`
+	WorktreeID      string `json:"worktreeId"`
 	LocalWorktreeID string `json:"localWorktreeId,omitempty"`
 }
 
-// app/host/mirror/MirrorGateway.ts mints the value and exports this same name.
 const mirrorGatewayTokenEnv = "SM_MIRROR_GATEWAY_TOKEN"
 
 type mirrorGatewayHandler struct {
@@ -177,16 +86,7 @@ func (h mirrorGatewayHandler) Connect(
 	if err != nil {
 		return nil, fmt.Errorf("mirror gateway unreachable: %w", err)
 	}
-	// The handshake below (our preface exchange, then Mutagen's) is a
-	// series of blocking reads. The preface's have a deadline, but Mutagen's
-	// after it have none of ours (the conn is cleared for it), only
-	// cancellation and the device link's own liveness cut, which closes
-	// the bridged socket. Cancellation must cut either short: a daemon
-	// shutting down (the host closed the pipe or sent SIGTERM) waits
-	// for in-flight connects, and a peer that accepted but never answers
-	// would otherwise hold the exit. Closing the conn unblocks every
-	// read. Once the endpoint is established the conn is Mutagen's and
-	// this watcher stands down.
+	// Mutagen's handshake reads have no deadline, so cancel must close conn to unblock shutdown.
 	stopWatching := context.AfterFunc(ctx, func() { conn.Close() })
 	defer stopWatching()
 	preface := mirrorPreface{
@@ -204,8 +104,7 @@ func (h mirrorGatewayHandler) Connect(
 		conn.Close()
 		return nil, fmt.Errorf("mirror gateway preface: %w", err)
 	}
-	// Byte-at-a-time so nothing past the newline is swallowed: the
-	// bytes after "ok" belong to Mutagen's handshake.
+	// Unbuffered so bytes after "ok\n" stay in conn for Mutagen's handshake.
 	answer, err := readLineUnbuffered(conn)
 	if err != nil {
 		conn.Close()
@@ -247,43 +146,20 @@ func readLineUnbuffered(r io.Reader) (string, error) {
 	}
 }
 
-// ---------------------------------------------------------------------
-// Daemon control protocol
-
-// One request line on the daemon's stdin. `id` is echoed on the
-// response so the app can match them. `op` picks the verb.
 type mirrorRequest struct {
-	ID string `json:"id"`
-	Op string `json:"op"`
-	// create
-	LocalRoot  string            `json:"localRoot,omitempty"`
-	DeviceID   string            `json:"deviceId,omitempty"`
-	ProjectID  string            `json:"projectId,omitempty"`
-	WorktreeID string            `json:"worktreeId,omitempty"`
-	RemoteRoot string            `json:"remoteRoot,omitempty"`
-	Name       string            `json:"name,omitempty"`
-	Labels     map[string]string `json:"labels,omitempty"`
-	// This device's own worktree id, carried to the peer in the
-	// preface so it can pair the two copies.
-	LocalWorktreeID string `json:"localWorktreeId,omitempty"`
-	// Ignore patterns in Mutagen's gitignore-like syntax, on top of
-	// the .git pointer that is always held back.
-	Ignores []string `json:"ignores,omitempty"`
-	// Which way files flow. Absent, a mirror: local alpha, two-way-safe.
-	//   - pull: the remote is alpha and files flow remote to local
-	//     (Mutagen's one-way-safe), so nothing this side holds reaches
-	//     the peer. A transplant's one-shot file transfer.
-	//   - push: the pull turned around, local to remote. A sent
-	//     worktree's one-shot file transfer.
-	//   - replica: local to remote, the remote made an exact copy
-	//     (one-way-replica): what only it holds is removed, and a path
-	//     both hold differently takes the local version. A mirror
-	//     start's first pass, so the session after it begins on two
-	//     identical trees instead of a conflict for every file the
-	//     copy's create made on its own (carry-over, the setup script).
-	Direction string `json:"direction,omitempty"`
-	// terminate, pause, resume
-	Session string `json:"session,omitempty"`
+	ID              string            `json:"id"`
+	Op              string            `json:"op"`
+	LocalRoot       string            `json:"localRoot,omitempty"`
+	DeviceID        string            `json:"deviceId,omitempty"`
+	ProjectID       string            `json:"projectId,omitempty"`
+	WorktreeID      string            `json:"worktreeId,omitempty"`
+	RemoteRoot      string            `json:"remoteRoot,omitempty"`
+	Name            string            `json:"name,omitempty"`
+	Labels          map[string]string `json:"labels,omitempty"`
+	LocalWorktreeID string            `json:"localWorktreeId,omitempty"`
+	Ignores         []string          `json:"ignores,omitempty"`
+	Direction       string            `json:"direction,omitempty"`
+	Session         string            `json:"session,omitempty"`
 }
 
 type mirrorResponse struct {
@@ -293,31 +169,24 @@ type mirrorResponse struct {
 	Error   string `json:"error,omitempty"`
 }
 
-// The state snapshot the daemon streams whenever any session moves.
 type mirrorStateDoc struct {
 	Event    string               `json:"event"`
 	Sessions []mirrorSessionState `json:"sessions"`
 }
 
 type mirrorSessionState struct {
-	Session    string            `json:"session"`
-	Name       string            `json:"name"`
-	Labels     map[string]string `json:"labels"`
-	LocalRoot  string            `json:"localRoot"`
-	DeviceID   string            `json:"deviceId"`
-	ProjectID  string            `json:"projectId"`
-	WorktreeID string            `json:"worktreeId"`
-	RemoteRoot string            `json:"remoteRoot"`
-	// This device's own worktree, as the create named it (the preface
-	// carries it to the peer).
-	LocalWorktreeID string `json:"localWorktreeId"`
-	Paused          bool   `json:"paused"`
-	// The create request's ignores, echoed back (the .git pointer left
-	// out), and the creation time in epoch milliseconds.
-	Ignores   []string `json:"ignores"`
-	CreatedAt int64    `json:"createdAt"`
-	// A stable kebab-case code (see mirrorStatusCode) plus Mutagen's
-	// human description.
+	Session           string              `json:"session"`
+	Name              string              `json:"name"`
+	Labels            map[string]string   `json:"labels"`
+	LocalRoot         string              `json:"localRoot"`
+	DeviceID          string              `json:"deviceId"`
+	ProjectID         string              `json:"projectId"`
+	WorktreeID        string              `json:"worktreeId"`
+	RemoteRoot        string              `json:"remoteRoot"`
+	LocalWorktreeID   string              `json:"localWorktreeId"`
+	Paused            bool                `json:"paused"`
+	Ignores           []string            `json:"ignores"`
+	CreatedAt         int64               `json:"createdAt"`
 	Status            string              `json:"status"`
 	StatusText        string              `json:"statusText"`
 	LastError         string              `json:"lastError,omitempty"`
@@ -342,9 +211,6 @@ type mirrorProblem struct {
 	Error string `json:"error"`
 }
 
-// A stage as a whole: the file it is on, the bytes it has taken in, and
-// what the other side holds beyond this one, which is what a copy whose
-// shared files already agree (a move's) takes in.
 type mirrorStaging struct {
 	Path         string `json:"path"`
 	ReceivedSize uint64 `json:"receivedSize"`
@@ -359,19 +225,9 @@ type mirrorConflict struct {
 
 type mirrorChange struct {
 	Path string `json:"path"`
-	// created, deleted or modified.
 	Kind string `json:"kind"`
 }
 
-// Runs the daemon until `in` hits EOF, ctx is cancelled (the host
-// closed the pipe, or sent SIGTERM) or its state stream ends, whichever
-// comes first. Every
-// request is served on its own goroutine (a create blocks on two
-// endpoint connects), responses and state docs interleave on `out` one
-// JSON line at a time. On the way out the context is cancelled BEFORE
-// in-flight requests are awaited, so a create parked on a slow connect
-// aborts instead of holding the exit for its full timeout, and the
-// manager's shutdown halts every session before the process ends.
 func runMirrorDaemon(ctx context.Context, in io.Reader, out io.Writer, gateway, dataDir string, logOut io.Writer) error {
 	if gateway == "" {
 		return errors.New("daemon needs --gateway <host:port>")
@@ -382,11 +238,9 @@ func runMirrorDaemon(ctx context.Context, in io.Reader, out io.Writer, gateway, 
 	if err := os.Setenv("MUTAGEN_DATA_DIRECTORY", dataDir); err != nil {
 		return err
 	}
-	// Staging roots and caches a session left when it ended mid-cycle,
-	// which Mutagen's own daemon clears the same way.
 	go housekeeping.Housekeep()
-	// Registered before the manager loads persisted sessions, which
-	// start connecting immediately.
+	// Mutagen validates protocols against a fixed enum, so we reuse the unused SSH slot for the gateway.
+	// Must register before NewManager loads persisted sessions.
 	synchronization.ProtocolHandlers[urlpkg.Protocol_SSH] = mirrorGatewayHandler{gateway: gateway}
 	holdGitOnLocalEndpoints()
 
@@ -405,15 +259,10 @@ func runMirrorDaemon(ctx context.Context, in io.Reader, out io.Writer, gateway, 
 	stateDone := make(chan error, 1)
 	go func() { stateDone <- streamMirrorState(ctx, manager, emitter) }()
 
-	// A request starts only while the daemon is open, so none runs after
-	// the wait below, past the manager's shutdown.
 	var pending sync.WaitGroup
 	var opening sync.Mutex
 	closed := false
-	// The request reader runs on its own goroutine because a blocked
-	// Scan cannot observe ctx: a SIGTERM must end the daemon even while
-	// stdin stays open, and the reader is then simply abandoned (the
-	// process is exiting).
+	// Scanner.Scan ignores ctx, so run it in a goroutine and abandon it on exit.
 	readerDone := make(chan error, 1)
 	go func() {
 		scanner := bufio.NewScanner(in)
@@ -445,10 +294,6 @@ func runMirrorDaemon(ctx context.Context, in io.Reader, out io.Writer, gateway, 
 	select {
 	case ended = <-readerDone:
 	case ended = <-stateDone:
-		// Ending on its own, the stream would leave a daemon whose state
-		// no longer moves (Mutagen's tracker terminated, which it does
-		// only at shutdown): the daemon ends instead, and the host's
-		// restart ladder brings up one that moves.
 		stateEnded = true
 		if ended != nil {
 			ended = fmt.Errorf("mirror state: %w", ended)
@@ -466,15 +311,6 @@ func runMirrorDaemon(ctx context.Context, in io.Reader, out io.Writer, gateway, 
 	return ended
 }
 
-// A v2 session names its kind in three labels (copySide, mirrorBranch,
-// transfer), and this daemon reads one, mode (the host's mirror registry).
-// Mutagen keeps a session's labels for its life, so the persisted
-// sessions are rewritten once, before the manager loads them: a mirror
-// takes its mode, and a transfer takes a token no transfer holds, so
-// the host ends it as an orphan. Each file is written atomically, and a
-// session that has a mode is left alone, so a crash midway resumes on
-// the next start. A file that can't be read or written is logged and
-// left for Mutagen to judge.
 func relabelV2Sessions(dataDir string, logOut io.Writer) {
 	dir := filepath.Join(dataDir, filesystem.MutagenSynchronizationSessionsDirectoryName)
 	entries, err := os.ReadDir(dir)
@@ -508,10 +344,6 @@ func relabelV2Sessions(dataDir string, logOut io.Writer) {
 	}
 }
 
-// A session carrying the root-anchored .git pointer rule ignores the
-// root's pointer alone, so a nested one (a submodule's) would be
-// tracked: served sessions hide the peer's, and the guard refuses the
-// deletion that would follow, every cycle. True when it rewrote one.
 func unanchorGitPointer(configuration *synchronization.Configuration) bool {
 	for i, pattern := range configuration.GetIgnores() {
 		if pattern == mirrorLegacyGitPointerIgnore {
@@ -522,8 +354,6 @@ func unanchorGitPointer(configuration *synchronization.Configuration) bool {
 	return false
 }
 
-// The mode a v2 session's labels mean, false for one that has a mode
-// already or never had a kind.
 func v2Mode(labels map[string]string) (string, bool) {
 	if _, ok := labels["mode"]; ok {
 		return "", false
@@ -593,22 +423,7 @@ func createMirrorSession(ctx context.Context, manager *synchronization.Manager, 
 			mirrorParamLocalWorktreeID: req.LocalWorktreeID,
 		},
 	}
-	// A mirror is two-way-safe: both sides write, a genuine conflict is
-	// reported and left alone rather than resolved by guessing. A pull
-	// is one-way-safe with the remote as alpha: its files land here,
-	// nothing here reaches it, and a path both sides hold differently
-	// keeps this side's version. A push is the same rule with local as
-	// alpha: the peer's differing path keeps the peer's version. The
-	// VCS ignore keeps .git out (a linked worktree's .git is a file
-	// pointing at a machine-specific gitdir, and the repo itself is
-	// git's to move), nothing else is excluded by default, because the
-	// whole point is that ignored files cross too. The caller's ignores
-	// follow the pointer: what git ignores on the source, or the user's
-	// own pick, stays where it is.
-	// The .git pointer rule goes LAST. The last matching pattern wins
-	// and "!" flips an ignore back to an include, so a repo whose
-	// .gitignore carries a negation like "!.git*" would cancel a guard
-	// placed first.
+	// Keep .git last so a repo .gitignore negation like "!.git*" cannot override it.
 	ignores := make([]string, 0, 1+len(req.Ignores))
 	for _, pattern := range req.Ignores {
 		if pattern == "" || isGitPointerIgnore(pattern) {
@@ -647,12 +462,7 @@ func createMirrorSession(ctx context.Context, manager *synchronization.Manager, 
 	)
 }
 
-// Labels face the same load-time check as names (a Kubernetes-style
-// rule on keys and values), and Mutagen would drop a session whose
-// labels fail it on the next start. Unlike the name, the labels carry
-// identity (the app resolves its local project and worktree from
-// them), so an invalid one is refused here, loudly, rather than
-// rewritten into something the app could no longer resolve.
+// Mutagen rejects invalid labels on load and drops the session, so fail here instead of rewriting identity labels.
 func validateMirrorLabels(labels map[string]string) error {
 	for key, value := range labels {
 		if err := selection.EnsureLabelKeyValid(key); err != nil {
@@ -665,13 +475,7 @@ func validateMirrorLabels(labels map[string]string) error {
 	return nil
 }
 
-// Mutagen session names may hold letters, digits and dashes, must
-// start with a letter and must not be a UUID, and it checks that on
-// LOAD as well as on create, so a name it accepted at creation but
-// rejects at load (a branch name with a slash, say) makes the session
-// vanish on the next daemon start. The app's name is descriptive only
-// (the branch, while the labels carry the real identity), so it is folded
-// into that alphabet here rather than trusted.
+// Mutagen validates names on load and drops sessions with invalid names.
 func mirrorSessionName(name string) string {
 	var out []rune
 	lastDash := false
@@ -695,9 +499,7 @@ func mirrorSessionName(name string) string {
 		out = append([]rune("m-"), out...)
 	}
 	out = out[:min(len(out), 64)]
-	// Folding covers the alphabet. Mutagen also refuses a UUID-shaped
-	// name and its reserved words, which a branch can legitimately be.
-	// A prefix takes the name out of both sets.
+	// Also rejects UUID-shaped names and Mutagen reserved words.
 	if selection.EnsureNameValid(string(out)) != nil {
 		out = append([]rune("m-"), out...)
 		out = out[:min(len(out), 64)]
@@ -705,25 +507,14 @@ func mirrorSessionName(name string) string {
 	return string(out)
 }
 
-// Emits a state doc every time the manager's state index moves, until
-// ctx ends. List blocks on the tracker, so this is push, not polling.
-// The state index moves on every staging-progress update, not just
-// per cycle, so the stream is throttled: at most one doc per
-// mirrorStateMinInterval, and none when nothing the app reads
-// changed (the projected doc is byte-identical to the last one).
 const mirrorStateMinInterval = 200 * time.Millisecond
 
-// Nil when ctx ends it.
 func streamMirrorState(ctx context.Context, manager *synchronization.Manager, emitter *lineEmitter) error {
 	var index uint64
 	var last []byte
 	var lastPoll time.Time
 	for {
-		// The rate limit bounds polls, not emits: it sits ahead of the
-		// List so a state index that moves on every staged file
-		// (Mutagen's own tick rate) costs at most one projection and
-		// marshal per interval, and the dedup below keeps a poll that
-		// changed nothing off the wire.
+		// Throttle ahead of List so Mutagen's per-file staging ticks cost at most one marshal per interval.
 		if wait := mirrorStateMinInterval - time.Since(lastPoll); wait > 0 {
 			select {
 			case <-ctx.Done():
@@ -743,10 +534,7 @@ func streamMirrorState(ctx context.Context, manager *synchronization.Manager, em
 		for _, state := range states {
 			doc.Sessions = append(doc.Sessions, mirrorSessionStateOf(state))
 		}
-		// Mutagen lists its sessions off a map, in no fixed order. Sorted,
-		// the byte-identical check below holds with more than one
-		// session, and a reader picking the first match gets the same one
-		// every time.
+		// Mutagen lists sessions from a map, so sort for deterministic dedup.
 		slices.SortFunc(doc.Sessions, func(a, b mirrorSessionState) int {
 			return cmp.Compare(a.Session, b.Session)
 		})
@@ -772,9 +560,6 @@ func mirrorSessionStateOf(state *synchronization.State) mirrorSessionState {
 			ignores = append(ignores, pattern)
 		}
 	}
-	// This side is alpha on a mirror and beta on a pull (createMirrorSession).
-	// The app's document is always local/remote, so the roles are read
-	// off the URLs rather than assumed.
 	local, remote := session.Alpha, session.Beta
 	localState, remoteState := state.AlphaState, state.BetaState
 	localSide := func(c *core.Conflict) []*core.Change { return c.AlphaChanges }
@@ -859,8 +644,6 @@ func mirrorChangesOf(changes []*core.Change) []mirrorChange {
 	return out
 }
 
-// Mutagen's status enum as stable kebab-case codes, with alpha/beta
-// translated to the local/remote vocabulary the app speaks.
 var mirrorStatusCodes = map[synchronization.Status]string{
 	synchronization.Status_Disconnected:           "disconnected",
 	synchronization.Status_HaltedOnRootEmptied:    "halted-on-root-emptied",
@@ -878,14 +661,10 @@ var mirrorStatusCodes = map[synchronization.Status]string{
 	synchronization.Status_Saving:                 "saving",
 }
 
-// The code for status, "unknown" for anything the table doesn't name.
 func mirrorStatusCode(status synchronization.Status) string {
 	return cmp.Or(mirrorStatusCodes[status], "unknown")
 }
 
-// One JSON document per line, writes serialized: responses and state
-// docs come from different goroutines and must never interleave
-// mid-line.
 type lineEmitter struct {
 	mu sync.Mutex
 	w  io.Writer

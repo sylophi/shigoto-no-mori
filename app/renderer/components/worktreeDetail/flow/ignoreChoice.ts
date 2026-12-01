@@ -1,15 +1,3 @@
-// The mirror's "leave out" choice, from the rule the user picks to
-// the engine's ignore list the host takes. The user picks a base and
-// names its exceptions, which covers a leave-out list and a bring list
-// without asking which of the two they want: "nothing, except these"
-// leaves the picked paths out, and "gitignored, except these" brings
-// only the picked paths. Nothing resolves to no patterns (the engine
-// still holds .git back). Gitignored resolves to the worktree's
-// gitignore rules (the engine's Git.listIgnoreRules: every .gitignore,
-// anchored, plus info/exclude), so a file ignored later stays out too.
-// An exception to nothing resolves to the paths the user picked,
-// anchored to the root, and an exception to gitignored to the rules
-// with the picked paths taken back out (bringIgnores).
 import { useState } from "react";
 import {
   describeIgnores,
@@ -37,16 +25,6 @@ import { useSharedSettingsSettled } from "@/hooks/sharedSettings/useSharedSettin
 import type { PullChoice } from "@/hooks/remote/useMoveWorktree";
 import { useWorktreeIgnoredPaths } from "@/hooks/remote/useWorktreeIgnoredPaths";
 
-// The review state a pull dialog (transplant or mirror) keeps: the
-// leave-out rule, the ignored list the gitignored rule resolves over
-// (read only once that rule is picked, since it walks the checkout
-// over the device link), and the setup switch, which follows the rule
-// until the user pins it. The rule opens on the project's preset (by
-// the repo identity both ends share) until the user picks. `choice` is
-// what the mutation takes, and `waiting` holds Start while the preset
-// or the gitignored list is still on its way (or the copy would land
-// with nothing left out). A `deferred` list is one an offline source
-// can't give: a queued move resolves the rule over it when it runs.
 export function usePullChoice(
   projectId: string,
   worktreeId: string,
@@ -56,9 +34,7 @@ export function usePullChoice(
   const preset = useLeaveOutPreset(identity);
   const presetRead = useSharedSettingsSettled();
   const savePreset = useSaveLeaveOutPreset(identity);
-  // The preset as it stood when the dialog opened, taken once: a rule
-  // under review must not move because another device saved a preset
-  // meanwhile.
+  // Snapshot the preset once on open so remote preset updates do not shift the review mid-edit.
   const [opened, setOpened] = useState<IgnoreSelection | null>(null);
   if (opened === null && presetRead) setOpened(selectionOfPreset(preset));
   const [picked, setSelection] = useState<IgnoreSelection | null>(null);
@@ -85,16 +61,12 @@ export function usePullChoice(
     selection,
     setSelection,
     ignored,
-    // The rule on screen is not the project's preset, and can be made it.
     presetDiffers:
       picked !== null && !sameSelection(picked, selectionOfPreset(preset)),
     saveAsPreset: () => savePreset(presetOfSelection(selection)),
     runSetup,
     setRunSetup: setSetupChoice,
     waiting: needsList || !presetRead,
-    // Why Start is held, when the wait will not end on its own: the
-    // list was refused or failed, so the rule has nothing to resolve
-    // over and would leave nothing out.
     blocked:
       needsList && ignored.isError
         ? "The ignored files there couldn't be listed, so the gitignored rule can't apply. Pick another rule."
@@ -104,9 +76,6 @@ export function usePullChoice(
 }
 export type PullChoiceState = ReturnType<typeof usePullChoice>;
 
-// The session's rule as a selection: custom patterns come back as the
-// root-relative paths they were anchored from, and a bring rule's
-// paths off the tail of its patterns.
 export function selectionOf(session: {
   ignoreMode: MirrorIgnoreMode;
   ignores: readonly string[];
@@ -124,8 +93,7 @@ export function selectionOf(session: {
   };
 }
 
-// Whether two selections come to the same rule: the other base's
-// exceptions are not in force, so they do not count.
+// Ignore exceptions belonging to the inactive base.
 export function sameSelection(a: IgnoreSelection, b: IgnoreSelection) {
   if (a.base !== b.base) return false;
   const [ours, theirs] = [exceptionsOf(a), exceptionsOf(b)];
@@ -134,10 +102,6 @@ export function sameSelection(a: IgnoreSelection, b: IgnoreSelection) {
   return true;
 }
 
-// The rule as a chip on a live session, or nothing when it is the
-// default: a mirror that leaves nothing out has nothing to declare.
-// Lowercased beside the other chips ("clean tree", "no PR yet").
-// Two ways in: a rule still being picked, and a live session.
 function asChip(mode: MirrorIgnoreMode, phrase: string): string | null {
   return mode === "everything" ? null : phrase.toLowerCase();
 }

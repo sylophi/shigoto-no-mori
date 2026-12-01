@@ -1,13 +1,3 @@
-// The dialing side of a link (link.ts): an RpcClient over one socket,
-// and then the far end's calls, views and pushes as a Link, and its
-// byte channels. A peer's socket is a Colibrii link (linkSocket.ts),
-// whose greeting carried the welcome. The loopback's is a WebSocket to
-// this machine's own host, which welcomes the token its hello carries.
-// It runs in the host and, verbatim, in the web client.
-//
-// A link that drops stays dropped: redials live one layer up, in the
-// peer keeper (shared/hub/directKeeper.ts) and the host link
-// (hostLink.ts).
 import {
   errorMessageOf,
   LinkRefusedError,
@@ -47,38 +37,25 @@ import {
 import { linkSocket } from "./linkSocket";
 import { rpcLink } from "./rpcTransport";
 
-// A loopback dial that failed before its link was up.
 export class RemoteConnectError extends Data.TaggedError("RemoteConnectError")<{
   readonly message: string;
 }> {}
 
-// What a loopback link is opened with: the browser's WebSocket, or the
-// `ws` package, which names the errno a failed dial died of where the
-// platform global reports a bare 1006.
 export type OpenClientSocket = (url: string) => Socket.WebSocketLike;
 
-// A link up in the caller's scope until the scope closes or the link
-// drops (`dropped`).
 export type DialedDevice = {
   readonly link: Link;
-  // The port-forward engine and the mirror gateway attach their local
-  // sockets here, under ids they mint, before opening the far end.
   readonly channels: LinkChannels;
   readonly remoteAppVersion: string;
-  // What of the far end this link refuses, when the two are builds of
-  // different releases.
   readonly outdated: OutdatedModules | undefined;
-  // Settles when the link drops on its own.
   readonly dropped: Effect.Effect<void>;
 };
 
 type LinkOptions = {
-  // Every push the far end sends, by channel, decoded.
   readonly onPush?: ((channel: string, payload: unknown) => void) | undefined;
   readonly localDeviceId: string;
 };
 
-// The link over an open socket, once `greet` has the far end's welcome.
 const linkOver = <E>(
   wire: Socket.WebSocketLike,
   options: LinkOptions & {
@@ -102,10 +79,7 @@ const linkOver = <E>(
         onDisconnect: Deferred.succeed(dropped, undefined),
       },
     });
-    // A frame this end cannot decode (one past LINK_MAX_FRAME_BYTES)
-    // leaves the RPC client's parser unable to find the next, so every
-    // later answer fails too while the socket stays up (Effect's
-    // makeProtocolSocket). The link drops instead, and is dialed again.
+    // Protocol decode errors desync the frame parser, so drop the link and let callers redial.
     const protocol = RpcClient.Protocol.of({
       ...socketProtocol,
       run: (clientId, write) =>
@@ -138,9 +112,7 @@ const linkOver = <E>(
       local: options.local,
     });
 
-    // A round trip behind the subscriptions, so the link counts as open
-    // only once the far end hears it for its pushes: it serves a link's
-    // calls in the order they arrive.
+    // Round-trip barrier so the link is not ready before the server processes push subscriptions.
     yield* call("link:ping", undefined);
 
     const channels = createChannelMux({
@@ -163,8 +135,6 @@ const linkOver = <E>(
     } satisfies DialedDevice;
   });
 
-// A link to a peer over the Colibrii link dialed to it, whose welcome
-// its greeting carried.
 export const peerLink = (
   link: ColibriiLink,
   welcome: PeerWelcome,
@@ -179,19 +149,15 @@ export const peerLink = (
     }),
   );
 
-// A link to this machine's own host, on the loopback.
 export const dialHost = (
   options: LinkOptions & {
     readonly url: string;
     readonly token: string;
     readonly appVersion: string;
     readonly openSocket: OpenClientSocket;
-    // How long the whole dial may take, the socket's open included.
     readonly deadlineMs: number;
   },
 ): Effect.Effect<DialedDevice, RemoteConnectError, Scope.Scope> => {
-  // Whatever the platform said about why the socket failed (`ws` names
-  // the errno), for the dial's failure message.
   let errorDetail = "";
   const connectError = (message: string) =>
     new RemoteConnectError({
@@ -273,9 +239,6 @@ export const dialHost = (
   );
 };
 
-// A client that sends the host nothing of the modules the two builds
-// hold at different versions: a call into one fails here, unsent, and a
-// push of one is never asked for, since a push is a call.
 function refusing(
   client: FlatClient,
   group: typeof LinkGroup,

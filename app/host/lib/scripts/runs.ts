@@ -1,10 +1,3 @@
-// The runs: per-project scripts under a PTY (./ScriptRuns.ts, each in a
-// scope of its own), whose output streams to the window that started
-// them and any that attached, and which take keystrokes and window
-// sizes back; and the lifecycle scripts the engine runs on the app's
-// behalf, booked here so the console can show and stop them. A stop
-// takes the whole tree of children the user's command spawned
-// (./ProcessTrees.ts).
 import { randomUUID } from "node:crypto";
 import { messageOf } from "@shigomori/engine/errorDocument";
 import {
@@ -32,35 +25,14 @@ import {
 } from "./documents";
 
 const DEFAULT_GRACE_MS = 3_000;
-// PTY size a script starts with. The console resizes it to the real
-// viewport as soon as it is on screen, but scripts launched from a
-// worktree row (or by a lifecycle) may run a while before (or without)
-// anyone opening the console, so the default should suit a log.
 const DEFAULT_COLS = 120;
 const DEFAULT_ROWS = 40;
-// PTYs hand output over in many small reads (a TUI redraw is several, a
-// keystroke echo is one byte) and each event costs an IPC hop, a schema
-// parse and a render, so reads that land within a frame go out as one
-// chunk. The byte ceiling keeps a firehose from pooling for the whole
-// frame.
 const OUTPUT_FLUSH_MS = 16;
 const OUTPUT_FLUSH_BYTES = 64 * 1024;
-// Output kept per run for a window that attaches after it started (the
-// console opened from another window or device, or after a reload), so
-// it opens on the run's recent output rather than a blank terminal.
-// The renderer keeps up to a megabyte of what it has seen. This only
-// has to set the scene.
 const BACKLOG_BYTES = 256 * 1024;
 
-// One run's event stream: the window that started it, and any that
-// attached since (scripts:attach), each fed every event from then on.
-// Output is kept as a backlog for the next to attach.
 interface RunStream {
   emit: (event: ScriptEvent) => void;
-  // The output so far, and whether the connection already heard the
-  // run before this attach (it started it, or attached before): its
-  // events are then not sent a second time, and the caller drops what
-  // it buffered of them, which the backlog repeats.
   attach: (watcher: NotifyScriptEvent) => {
     output: string;
     streaming: boolean;
@@ -70,9 +42,6 @@ interface RunStream {
 function createRunStream(starter: NotifyScriptEvent): RunStream {
   const chunks: string[] = [];
   let bytes = 0;
-  // Each attached connection's notifier, and how to stop listening for
-  // the connection going, so a run that ends lets go of both (and with
-  // them this backlog), whatever the connections outlive it by.
   const watchers = new Map<
     AbortSignal,
     { notify: NotifyScriptEvent; unlisten: () => void }
@@ -126,22 +95,15 @@ function createRunStream(starter: NotifyScriptEvent): RunStream {
   };
 }
 
-// What the kill chain (killRecord) needs of a run. The app's own PTY
-// runs and the engine's lifecycle runs both keep one. They differ in
-// what their tree is.
 interface Killable {
   runId: string;
   exited: boolean;
   cancelling: boolean;
   done: Promise<void>;
   stream: RunStream;
-  // The tree's stop (./ProcessTrees.ts) under the grace.
   stop: (graceMs: number) => Effect.Effect<unknown>;
-  // The tree asked to end, not waited on: a hurried quit's.
   stopNow: Effect.Effect<void>;
-  // Sends whatever output is pooled for the next frame (see
-  // OUTPUT_FLUSH_MS). Anything else that emits into the run's stream
-  // must call it first so it lands after the output that preceded it.
+  // Call before emitting other events so they stay ordered after buffered output.
   flushOutput: () => void;
 }
 
@@ -150,19 +112,12 @@ interface RunRecord extends Killable {
   projectId: string;
   worktreeId: string;
   slot: ScriptRunSlot;
-  // Kept alongside the id so a worktree that has vanished from disk can
-  // still be named in the reap notice and probed by path. Neither is
-  // recoverable from the path-derived id after the fact.
+  // Stored alongside the hash-derived id so deleted worktrees can still be named and probed.
   worktreeName: string;
   worktreePath: string;
   startedAt: number;
 }
 
-// A lifecycle script an engine run started (a create's setup, an rm's
-// teardown), which streams through the same events but has no PTY here.
-// Booked from its "started" document and dropped on its "exit", and
-// recorded for the sweep like a PTY run: a quit stops it with the rest
-// (stopAll), but a host killed outright leaves it running.
 interface LifecycleRun extends Killable {
   settle: () => void;
   projectId: string;
@@ -171,11 +126,8 @@ interface LifecycleRun extends Killable {
   startedAt: number;
 }
 
-// One engine run's script events, on their way to the renderer.
 export interface LifecycleRuns {
   readonly forward: (event: ScriptEvent) => void;
-  // The engine run went away without an exit for a script it started
-  // (killed, crashed).
   readonly end: () => void;
 }
 
@@ -194,7 +146,6 @@ export const makeRuns = ({
     const shells = yield* Shells.Shells;
     const ptyRuns = new Map<string, RunRecord>();
     const lifecycle = new Map<string, LifecycleRun>();
-    // For the records forward, a synchronous callback, makes.
     const runFork = yield* FiberSet.makeRuntime<never>();
 
     const killRecord = Effect.fnUntraced(function* (
@@ -203,8 +154,7 @@ export const makeRuns = ({
     ) {
       if (record.exited) return;
       if (record.cancelling) {
-        // Another caller is already escalating. Wait for it, but bounded
-        // so an unkillable child doesn't wedge this caller's chain too.
+        // Bound the wait so an unkillable child cannot wedge concurrent callers.
         yield* ProcessTrees.exitedWithin(
           Effect.promise(() => record.done),
           DEFAULT_GRACE_MS + UNKILLABLE_WAIT_MS,
@@ -221,10 +171,6 @@ export const makeRuns = ({
       yield* record.stop(opts.graceMs ?? DEFAULT_GRACE_MS);
     });
 
-    // An exit the app cancelled reports null the way a cancelled PTY run
-    // does, so the UI says stopped, not failed, whatever code the stop
-    // left. `end` drops the bookings so a pending kill chain returns and
-    // nothing can be stopped at a stale pid.
     const lifecycleRuns = Effect.fn("Scripts.lifecycleRuns")(function* (
       notify: NotifyScriptEvent,
     ) {
@@ -291,8 +237,6 @@ export const makeRuns = ({
             notify(event);
             return;
           }
-          // A booked run's events go through its stream, so a window that
-          // attached to it hears them too.
           const run = lifecycle.get(event.runId);
           if (event.kind === "exit" && run) {
             drop(event.runId);
@@ -305,8 +249,6 @@ export const makeRuns = ({
           if (own.size === 0) return;
           for (const runId of own) {
             const run = drop(runId);
-            // Its exit never came, so it is said here: the window that
-            // started it and any that attached would otherwise wait on it.
             run?.stream.emit({ runId, kind: "exit", code: null });
           }
           announce();
@@ -321,11 +263,7 @@ export const makeRuns = ({
       }
       const runId = randomUUID();
 
-      // Inherits the app's environment plus the SHIGOMORI_* contract vars,
-      // and deliberately adds no data dir pin: a script's whole process
-      // tree inherits this, so naming a data dir here would follow the user's
-      // command into anything it starts (see initDataDir). COLORTERM
-      // advertises what xterm in the renderer renders.
+      // Omit data dir pin so child processes launched by the script do not inherit it.
       const env = {
         ...baseEnv(),
         ...UNATTENDED_ENV,
@@ -359,18 +297,13 @@ export const makeRuns = ({
           ),
         );
       const startedAt = yield* Clock.currentTimeMillis;
-      // A delete that marked the worktree while the PTY started has
-      // already stopped the scripts it found there.
+      // Re-check after spawn in case a concurrent delete already swept this worktree.
       const refusedNow = marks.refusal(args.worktree.id, args.project.id);
       if (refusedNow !== null) {
         yield* close({ graceMs: DEFAULT_GRACE_MS, wait: true });
         return yield* new ScriptRefusedError({ reason: refusedNow });
       }
 
-      // The PTY is one ordered byte stream (stdout and stderr share the
-      // terminal), so the renderer's xterm sees exactly what a real
-      // terminal would, and concatenating reads before sending changes
-      // nothing it renders.
       const stream = createRunStream(args.notify);
       let pendingOutput = "";
       let flushTimer: NodeJS.Timeout | null = null;
@@ -403,7 +336,6 @@ export const makeRuns = ({
         cancelling: false,
         done,
         stream,
-        // Closing the run's scope (./ScriptRuns.ts) is its kill chain.
         stop: (graceMs) => close({ graceMs, wait: true }),
         stopNow: Effect.suspend(() => close({ graceMs: 0, wait: false })),
         flushOutput,
@@ -424,12 +356,8 @@ export const makeRuns = ({
         stream.emit({ runId, kind: "error", data: messageOf(error) });
       });
 
-      // The exit comes after the run's last output (./ScriptRuns.ts), so the
-      // renderer never unbinds the runId ahead of it.
       pty.onExit(({ exitCode, signal }) => {
-        // A cancel reports null, whatever code the stop left the shell
-        // wrapping the user's command: the UI shows "stopped", not
-        // "failed".
+        // Report null on cancel or signal so the UI shows stopped instead of failed.
         const wasSignal = signal !== undefined && signal !== 0;
         const reported = record.cancelling || wasSignal ? null : exitCode;
         flushOutput();
@@ -440,10 +368,7 @@ export const makeRuns = ({
         announce();
       });
 
-      // Recorded until its exit, so a crash that skips the kill chains
-      // leaves the next boot something to sweep (./OrphanSweep.ts). After
-      // the listeners, since a quick command may finish while the store
-      // writes, and the PTY replays nothing.
+      // Record after attaching listeners because a fast command can exit before the store write finishes.
       yield* pty.started;
       yield* sweep.record(
         {
@@ -460,8 +385,6 @@ export const makeRuns = ({
       return runId;
     });
 
-    // Both can fail on a PTY being torn down (its exit is already on its
-    // way), which is not worth reporting.
     const write = (runId: string, data: string): void => {
       try {
         ptyRuns.get(runId)?.pty.write(data);
@@ -481,10 +404,7 @@ export const makeRuns = ({
     });
 
     const live = () => [...ptyRuns.values()];
-    // Every live run, for a stop of them all (a quit, a nuke, a
-    // data-folder move): the lifecycle scripts too, since one left to its
-    // engine run's scope goes by its shell alone (it leads no group), and
-    // what it started (an install, a build) would run on.
+    // Include lifecycle runs because their shells are not group leaders and would orphan children.
     const everyRun = (): ReadonlyArray<Killable> => [
       ...live(),
       ...lifecycle.values(),
@@ -563,7 +483,6 @@ export const makeRuns = ({
       stopProject: Effect.fn("Scripts.stopProject")((projectId: string) =>
         stopMatching((r) => r.projectId === projectId, "Project removed"),
       ),
-      // The PTY runs `runIds` names, their project gone.
       stopRuns: Effect.fn("Scripts.stopRuns")((runIds: ReadonlySet<string>) =>
         stopMatching((r) => runIds.has(r.runId), "Project removed"),
       ),
@@ -571,9 +490,7 @@ export const makeRuns = ({
         (options: { readonly graceMs?: number } = {}) =>
           stopEach(everyRun(), "App quit", options.graceMs),
       ),
-      // Every run's tree asked to end and none waited on, for the
-      // update-install quit: the kill chain would hold up the installer
-      // waiting on this process to exit.
+      // Fire-and-forget for update-install quit so the kill chain does not block the installer.
       stopAllNow: Effect.suspend(() =>
         Effect.forEach(everyRun(), (record) => record.stopNow, {
           discard: true,

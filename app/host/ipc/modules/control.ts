@@ -1,4 +1,3 @@
-// The terminal's cross-device verbs on the loopback (host/lib/control/ops.ts).
 import type { controlContract } from "@shigomori/contracts/modules/control";
 import {
   syncContract,
@@ -46,9 +45,6 @@ export const controlHandlers = {
   HostServices
 >;
 
-// A transfer or a clone as its caller follows it: each step of its
-// progress as the op notifies it, then its answer, on one stream.
-// Interrupting the stream (the caller gone) interrupts the op.
 type Followed<A> =
   | { readonly _tag: "progress"; readonly progress: SyncPullProgress }
   | { readonly _tag: "result"; readonly result: A };
@@ -65,9 +61,6 @@ const followTransfer =
       Effect.gen(function* () {
         const ctx: HandlerContext = {
           connection: yield* Effect.abortSignal,
-          // Only the transfer's own progress is on this stream. A create
-          // or a teardown the op runs reports its phases and script
-          // output to a window, and here has no one to tell.
           notifier: (module, key) =>
             Object.is(module, syncContract) && key === "pullProgress"
               ? (progress) =>
@@ -77,8 +70,6 @@ const followTransfer =
                   })
               : () => {},
         };
-        // Its failure as it is: the loopback sends a contract error as
-        // itself, and any other with its message and code.
         const settled = yield* Effect.result(op(input as I, ctx));
         if (Result.isFailure(settled)) {
           return yield* Queue.fail(queue, settled.failure);

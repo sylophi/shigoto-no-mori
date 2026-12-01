@@ -1,12 +1,3 @@
-// The shell's hold on its host: an Electron utility process
-// (host/process/host.ts) it forks with its facts, serves calls back to
-// over a port (packages/contracts/src/modules/shellCalls.ts), and talks
-// to over the loopback like any device, through the session
-// (modules/session.ts). A host that exits unasked is forked again, and
-// told again what the shell knows, and the windows' links redial it. The
-// hold is a layer of the shell's graph (shellLayer.ts): it forks the
-// host as it comes up, and its closing asks the host to quit and closes
-// the port server.
 import { flavor } from "./flavor";
 import { join } from "node:path";
 import {
@@ -73,11 +64,9 @@ import { type HostBeat, isHostBeat } from "@shared/hostBeat";
 
 type Address = typeof HostAddressSchema.Type;
 
-// The host's address as the host reports it: the windows' token, and
-// the shell's own, which no window is handed.
+// shellToken is kept in the main process and never handed to windows.
 type Reported = Address & { readonly shellToken: string };
 
-// A promise and its resolve, settled by whoever learns the value.
 function deferred<A>(): {
   promise: Promise<A>;
   resolve: (value: A) => void;
@@ -107,24 +96,13 @@ function hostFacts(): HostFacts {
   };
 }
 
-// How long a quit waits for the host to close its graph and exit.
 const QUIT_DEADLINE_MS = 15_000;
-// A host that is up is asked something cheap this often, and one that
-// stays silent this long is killed and forked again.
 const WATCH_EVERY = "10 seconds";
 const SILENT_LIMIT_S = 30;
-// A host that is starting has no link to ask yet: its loop beats on
-// its parent port (host.ts) from the moment it runs, and one whose
-// beats stop this long before it is up is killed. Longer than the
-// running limit, since a start may import a store in one go. A second
-// start in a row that stalls is the failure, said and shown, rather
-// than a loop of starts.
+// Startup allows a longer silence window because store import can block.
 const START_SILENT_LIMIT_S = 60;
 const START_STALLS_ALLOWED = 1;
-// How long a killed host is given to exit before it is killed outright
-// (a host stopped by a signal never sees the first).
 const KILL_GRACE_MS = 5_000;
-// How long a quit or an update waits to hear whether the host is busy.
 const BUSY_DEADLINE = "3 seconds";
 type HostBusy = Effect.Success<ReturnType<ReturnType<typeof host>["busy"]>>;
 const IDLE: HostBusy = {
@@ -143,41 +121,25 @@ type PortServer = Effect.Success<ReturnType<typeof makePortServer>>;
 let server: PortServer | null = null;
 let started = false;
 const restarts = restartLedger();
-// The current host's address, once it is up. Replaced as a host forks,
-// so a window redialing meanwhile waits for the next one.
 let address = deferred<Reported>();
 let reportedDeviceId: string | undefined;
 let onFailed: (failure: HostFailure) => void = () => {};
-// A host that couldn't start as the migration's page showed: left down,
-// the page saying why, until the page's Retry starts one again once it
-// has exited. `parkedExit` settles as it exits, and `nextPark` as the
-// next host is parked, for a Retry that came first.
+// Holds a failed migration host parked until the user clicks Retry.
 let parkedExit: Promise<void> | null = null;
 let nextPark = deferred<void>();
 let restarting: Promise<void> | null = null;
-// The host that last said it is up, and the starts in a row since then
-// that stalled before one did.
 let upHost: UtilityProcess | null = null;
 let startStalls = 0;
-// The host whose stalled starts were given up on, left down.
 let stalledOut: UtilityProcess | null = null;
-// Each host's last beat, and why the shell stopped it when it did.
 type Held = {
   lastBeat: { readonly at: number; readonly beat: HostBeat } | null;
   stoppedFor: HostRestartReason | null;
 };
 type HostRestartReason = typeof HostRestartReasonSchema.Type;
 const held = new WeakMap<UtilityProcess, Held>();
-// Why the host was last started again, told to the windows once the
-// new one is up.
 let restartedFor: HostRestartReason | null = null;
-// The hold's fibers (the watchdogs, the words to the host), which end
-// with it.
 let runFork: (effect: Effect.Effect<unknown>) => void = () => {};
 
-// A host's end in main.log: why, then what it was in at its last beat
-// and the spans it last finished. Whether another starts is the exit's
-// to say (fork's "starting it again").
 function noteStop(running: UtilityProcess, why: string): void {
   log.warn(`[host] ${why}`);
   const beat = held.get(running)?.lastBeat ?? null;
@@ -187,7 +149,6 @@ function noteStop(running: UtilityProcess, why: string): void {
   });
 }
 
-// The shell stops a host that went silent, and starts another.
 function stopSilent(running: UtilityProcess, seconds: number): void {
   const state = held.get(running);
   const reason: HostRestartReason = { kind: "silent", seconds };
@@ -196,27 +157,20 @@ function stopSilent(running: UtilityProcess, seconds: number): void {
   killHard(running);
 }
 
-// The shell's link to the current host, made on first use: a window
-// may ask before the hold is up, and waits for the host's address.
 let dialed: ReturnType<typeof connectHost> | undefined;
 const link = () =>
   (dialed ??= connectHost({
-    // The shell dials with its own token, which opens its session.
     address: () =>
       address.promise.then(({ shellToken, ...rest }) => ({
         ...rest,
         token: shellToken,
       })),
     appVersion: app.getVersion(),
-    // The `ws` package, like the host's own peer dials. It sends no
-    // Origin, which the loopback admits.
+    // ws sends no Origin header, which the loopback listener requires.
     openSocket: (url) => new WsWebSocket(url),
   }));
-// The session with the current host, waiting for one to be up.
 export const host = () => effectClient(sessionContract, link());
 
-// A word to the host that nothing waits on. A host that went away
-// meanwhile hears it again as its successor starts.
 function tell(said: Effect.Effect<unknown, unknown>): void {
   runFork(
     said.pipe(
@@ -227,7 +181,6 @@ function tell(said: Effect.Effect<unknown, unknown>): void {
   );
 }
 
-// What the host asks of the shell.
 const registrar = createShellRegistrar();
 const shellCalls: Handlers<typeof shellCallsContract, HandlerContext> = {
   ready: (reported) => {
@@ -244,9 +197,6 @@ const shellCalls: Handlers<typeof shellCallsContract, HandlerContext> = {
     } else {
       started = true;
     }
-    // A new host knows nothing yet: the command switch, the focus and
-    // the updater's state. Through the link, whose calls wait for it to
-    // reach this host.
     tell(host().acceptsCommands(commandSwitchForHost()));
     tell(host().windowFocused(windowFocused));
     tell(host().updaterState(currentUpdaterState()));
@@ -296,7 +246,6 @@ const shellCalls: Handlers<typeof shellCallsContract, HandlerContext> = {
   },
 };
 
-// Asks the host to exit, and makes it once the grace runs out.
 function killHard(running: UtilityProcess): void {
   const pid = running.pid;
   let exited = false;
@@ -326,7 +275,6 @@ function fork(): void {
   child = forked;
   const state: Held = { lastBeat: null, stoppedFor: null };
   held.set(forked, state);
-  // The host's console, into the shell's (and so its log file).
   for (const stream of [forked.stdout, forked.stderr]) {
     stream?.on("data", (chunk: Buffer) => {
       for (const line of chunk.toString().split("\n")) {
@@ -336,7 +284,6 @@ function fork(): void {
   }
   if (server !== null) void Effect.runPromise(server.attach(port1, null));
   forked.postMessage(null, [port2]);
-  // Its loop's beats, until it is up (START_SILENT_LIMIT_S).
   const beat = beats();
   forked.on("message", (message: unknown) => {
     if (isHostBeat(message)) {
@@ -357,7 +304,6 @@ function fork(): void {
       silent: () => {
         startStalls += 1;
         if (startStalls > START_STALLS_ALLOWED) {
-          // Not forked again: the failure is what follows.
           stalledOut = forked;
           const message = `The host stopped responding while it started, ${startStalls} times in a row.`;
           log.error(`[host] ${message}`);
@@ -376,7 +322,7 @@ function fork(): void {
     if (state.stoppedFor === null) {
       noteStop(forked, `exited unasked (code ${code})`);
     }
-    // One that died before it was up leaves its waiters to the next.
+    // Only replace a settled address so callers waiting on an unready host wait for its successor.
     if (address.settled()) address = deferred<Reported>();
     const verdict = restarts.exited(performance.now());
     if (verdict.kind === "give-up") {
@@ -392,8 +338,6 @@ function fork(): void {
   });
 }
 
-// The host the migration's page is stuck on started again, once it is
-// parked and has exited: one start for every Retry that asks meanwhile.
 export function restartParkedHost(): Promise<void> {
   restarting ??= nextPark.promise
     .then(() => parkedExit)
@@ -402,36 +346,26 @@ export function restartParkedHost(): Promise<void> {
       nextPark = deferred<void>();
       restarting = null;
       restarts.retried();
-      // Started again by hand, which no window needs told.
+      // Manual retry should not show an unexpected-restart banner.
       restartedFor = null;
       if (!quitting) fork();
     });
   return restarting;
 }
 
-// The host's runtime calls a window makes, for the nuke the shell runs
-// with no window (electron/headlessNuke.ts).
 export const hostRuntime = () => effectClient(runtimeContract, link());
 
-// An exit with no quit sequence (that nuke's): the host closes its
-// graph first, which stops what it runs (the tunnel's connector among
-// them), and is not forked again.
 export const letHostGo = (): Promise<void> => Effect.runPromise(stop(true));
 
-// What the host is busy with, as a quit or an update asks, within a
-// few seconds.
 const busy = busyAsks<UtilityProcess, HostBusy>({ idle: IDLE });
 export const hostBusy = (quitAfter: boolean) =>
   Effect.suspend(() =>
     busy.ask(child, busyWithin(host().busy(), BUSY_DEADLINE), quitAfter),
   );
-// The same, asked again while the prompt it raised is up: none when the
-// host doesn't answer in time, and the first ask's kill left as it is.
 export const hostBusyAgain = Effect.suspend(() =>
   busyWithin(host().busy(), BUSY_DEADLINE),
 );
 
-// Whether the app is past its quit's ask: the host is being closed.
 export const isQuitting = (): boolean => quitting;
 
 export function hostAddress(): Promise<Address> {
@@ -442,37 +376,27 @@ export function hostAddress(): Promise<Address> {
   }));
 }
 
-// The device the host is, which the shell's account calls name: the
-// last one reported, or one waited for as long as the restarts a
-// minute allows.
 export const hostDeviceId = (): Promise<string> =>
   Effect.runPromise(
     deviceIdWithin(reportedDeviceId, hostAddress, CRASH_WINDOW_MS),
   );
 
-// The updater moved. A host that is not up yet hears it as it starts.
 export function noteUpdaterState(state: UpdaterState): void {
   if (child !== null) tell(host().updaterState(state));
 }
 
-// Whether a window here is focused, kept to tell a host that forks
-// later.
 export function noteWindowFocused(focused: boolean): void {
   if (focused === windowFocused) return;
   windowFocused = focused;
   if (child !== null) tell(host().windowFocused(focused));
 }
 
-// A window here gained focus, told every time, also when focus moves
-// from one of ours to another: the host reads the rows again for the
-// window that comes back to them.
+// Sent even when switching between our own windows so the host refreshes rows.
 export function noteWindowGainedFocus(): void {
   windowFocused = true;
   if (child !== null) tell(host().windowFocused(true));
 }
 
-// Quit: the host closes its graph (its quit sequence) and exits. One
-// that does not within the deadline is killed.
 const stop = (hurried: boolean) =>
   Effect.suspend(() => {
     quitting = true;
@@ -486,7 +410,7 @@ const stop = (hurried: boolean) =>
       return Effect.promise(() => exited);
     }
     return Effect.gen(function* () {
-      // Beside the wait, not in the hold's scope, which is closing.
+      // Forked outside the closing hold scope.
       yield* host()
         .quit({ hurried })
         .pipe(
@@ -497,9 +421,6 @@ const stop = (hurried: boolean) =>
           ),
           Effect.forkChild,
         );
-      // Asked once. The wait for its exit is asked again if its deadline
-      // came late (the shell stopped), so a host part-way through its
-      // quit isn't killed for time it didn't have.
       const exitedInTime = yield* answerWithin(
         Effect.promise(() => exited),
         QUIT_DEADLINE_MS,
@@ -508,11 +429,6 @@ const stop = (hurried: boolean) =>
     });
   });
 
-// The hold, for the length of the shell's graph: the port the host
-// calls the shell back on, and the host itself. `failed` hears a host
-// that could not start, and `hurried` is asked at the quit (an update
-// install or a relaunch signals the host's scripts instead of waiting
-// them out).
 export const layer = (options: {
   readonly failed: (failure: HostFailure) => void;
   readonly hurried: () => boolean;

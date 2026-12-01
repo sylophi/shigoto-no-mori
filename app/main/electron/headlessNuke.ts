@@ -1,9 +1,3 @@
-// "Nuke everything" with no window, for `<binary> nuke` (the CLI starts
-// the bundle with --sm-nuke): the host's half and the shell's, as the
-// Danger zone runs them, then an exit that tells the command to start
-// the app again, whose start deletes the files the marker names
-// (shared/nuke.ts) and what only a start with nothing open can:
-// the keychain item and the preferences.
 import { execFileSync } from "node:child_process";
 import { app } from "electron";
 import * as Effect from "effect/Effect";
@@ -18,8 +12,6 @@ import { nukeShell } from "./nuke";
 
 export const headless = app.commandLine.hasSwitch(NUKE_SWITCH);
 
-// The start that found the marker: what is left once its files are
-// gone, and what of them it couldn't delete.
 export function finishHeadlessNuke(
   files: readonly { readonly path: string; readonly why: string }[],
 ): void {
@@ -53,7 +45,6 @@ export function finishHeadlessNuke(
   );
 }
 
-// The live halves, once the host is up.
 export async function runHeadlessNuke(): Promise<void> {
   try {
     const host = await Effect.runPromise(hostRuntime().nuke());

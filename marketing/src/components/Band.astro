@@ -1,12 +1,9 @@
 ---
-// A full-width section: its tint, the app's wallpaper for that room and
-// a kanji watermark, the way the app's own pages are drawn.
 import type { ImageMetadata } from "astro";
 
 type Color = "mint" | "sand" | "amber" | "sky" | "pink" | "wood";
 type Wall = "leaf" | "apple" | "square" | "flower" | "triangle";
 
-// The watermark images, by file name.
 const KANJI = Object.fromEntries(
   Object.entries(
     import.meta.glob<{ default: ImageMetadata }>("../assets/kanji/*.webp", {
@@ -21,9 +18,7 @@ const KANJI = Object.fromEntries(
 interface Props {
   color?: Color;
   wall?: Wall;
-  // A file in src/assets/kanji, without the extension.
   kanji?: string;
-  // Where the kanji sits: the top-right corner unless a class says otherwise.
   kanjiClass?: string;
   id?: string;
   class?: string;

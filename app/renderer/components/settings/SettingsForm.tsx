@@ -87,31 +87,6 @@ import {
 import { useApi } from "@/lib/runtime/pageApi";
 import { useRegistry } from "@/lib/runtime/viewHooks";
 
-// The Settings page: one panel per section, picked from the app
-// sidebar (SettingsSidebarNav takes the project tree's place while this
-// page is open).
-//
-// "Client" is what this window shows (Appearance, Launch tools):
-// controlled on this machine and never offered for another. "Host" is
-// what each machine stores (General, Worktrees, Integrations), shown for
-// the machine picked in the header's device tab bar, this one first:
-// its update, its worktree and integration toggles, and the sections
-// that act on its disk (a peer's only while it allows control, and
-// never its danger zone).
-//
-// One form per store: this window's client config backs the
-// Appearance and Keyboard sections, and each device's config backs that
-// device's host sections (this machine's also backs Launch tools), each
-// seeded from that device's config read. Sections mount on first visit
-// and stay mounted (SettingsPanelView), so switching section or device
-// never drops an edit, and the one footer saves and discards every form
-// at once.
-//
-// A hostless client (the web shell) has no machine behind the window:
-// Launch tools and this device's sections are not offered, so this
-// device's form is never shown, and every device in the tab bar is a
-// peer, edited over that peer's direct session exactly as from another
-// desktop.
 export function SettingsForm(props: {
   initialConfig: GlobalConfig;
   initialClientConfig: ClientConfig;
@@ -152,8 +127,6 @@ function SettingsPage({
   const activeTab = useActiveSettingsTab();
   const hostTab = isHostTab(activeTab) ? activeTab : undefined;
   const picked = useHostDevicePick(roster);
-  // The host section a device's panels show: the active one while that
-  // device is picked, none otherwise.
   const hostTabFor = (deviceId: string) =>
     picked?.deviceId === deviceId ? hostTab : undefined;
   const villageLife = useVillageLife();
@@ -162,22 +135,15 @@ function SettingsPage({
   const { form, setForm, savedSnapshot, setSavedSnapshot, isDirty, reseed } =
     useDirtyForm<ClientFormState>(seed);
   const setField = fieldSetter(setForm);
-  // Another window or a hotkey moved a stored setting: the form follows
-  // it, keeping the fields changed here unsaved over it.
   const seedJson = JSON.stringify(seed);
   useEffect(() => {
     reseed(JSON.parse(seedJson) as ClientFormState, keepTouched);
   }, [seedJson, reseed]);
-  // This machine's form lives here rather than beside its panels, since
-  // the Sidebar section reads its staged terrier toggle.
+  // Lifted here so SidebarSection can read the staged terrier toggle.
   const deviceForm = useDeviceSettingsForm(localDeviceId, initialConfig);
 
-  // No palette rotation turns behind the form's back.
   useEffect(() => holdThemeRotation(), []);
 
-  // Drop any staged previews when leaving the settings page so the rest
-  // of the app falls back to the saved values. On leaving alone,
-  // whatever the provider hands out for the setter.
   const dropPreviews = useEffectEvent(() => setOverride(null));
   useEffect(() => () => dropPreviews(), []);
 
@@ -185,14 +151,12 @@ function SettingsPage({
     const saved = savedSnapshot;
     try {
       await save.mutateAsync({ state: form, saved });
-      // Only the fields this Save carried advance: a change another window
-      // made to another field while it was out stays theirs.
+      // Advance only saved fields so concurrent edits from another window survive.
       setSavedSnapshot((prev) => keepTouched(form, saved, prev));
     } catch {
-      // The mutation's toast and the banner below surface the failure.
+      // Surfaced by the mutation toast and saveError.
     }
-    // No explicit setOverride(null). The provider clears the override
-    // automatically once `saved` catches up to the staged value.
+    // Provider clears the override once saved state catches up.
   };
 
   const handleDiscard = () => {
@@ -211,11 +175,6 @@ function SettingsPage({
     setOverride({ doubutsu: next });
   };
 
-  // A pick previews at once, like the appearance: the light one shows
-  // while the window is light, the dark one while it is dark, and
-  // the other waits for its appearance. While rotation is on the picks
-  // are one pair: either brings its twin along, and turning rotation
-  // on pairs the dark pick with the light one.
   const pickPair = (lightTheme: LightTheme, darkTheme: DarkTheme) => {
     setForm((prev) => ({ ...prev, lightTheme, darkTheme }));
     setOverride({ light: lightTheme, dark: darkTheme });
@@ -235,14 +194,12 @@ function SettingsPage({
     if (next) pickPair(form.lightTheme, darkTwin(form.lightTheme));
   };
 
-  // The device forms, as the footer sees them.
   const { summary: deviceForms, saveAll, discardAll } = editors;
   const anyDirty = isDirty || deviceForms.isDirty;
   const anyToSave = isDirty || deviceForms.canSave;
   const anyPending = save.isPending || deviceForms.isPending;
   const anySuccess = save.isSuccess || deviceForms.isSuccess;
 
-  // Each form surfaces its own failure and stays dirty.
   const handleSaveAll = async () => {
     if (isDirty) await handleSave();
     await saveAll();
@@ -256,11 +213,7 @@ function SettingsPage({
   useStagedUpdateLanding(updates);
 
   const heading = headingFor(activeTab);
-  // This device alone means no choice to make: the sections read as
-  // its own, with no tab bar, like Tidy. A peer always gets its tab,
-  // even alone (a hostless client on a one-desktop account), since the
-  // bar is what says which machine the sections edit and whether it is
-  // connected.
+  // Show the tab bar whenever any peer exists so the user sees which device is selected.
   const tabs =
     hostTab !== undefined &&
     picked !== undefined &&
@@ -348,9 +301,6 @@ function SettingsPage({
         )}
         <WorktreePrefixesSection list="hidden" />
         <WorktreePrefixesSection list="grouped" />
-        {/* The desktop states its build in this device's General
-                section. A hostless client has no such section, and its
-                build is still worth a line. */}
         {!hasLocalHost && <ClientVersionSection />}
       </SettingsPanelView>
 
@@ -407,9 +357,7 @@ function SettingsPage({
       )}
 
       {peers.map((device) => (
-        // Keyed by device: a different machine is a different form,
-        // seeded from that device's own config read. Mounted on its
-        // first pick, so opening Settings reads no peer's config.
+        // Mount on first visit so opening Settings does not fetch every peer's config.
         <MountOnceVisited
           key={device.deviceId}
           visited={hostTabFor(device.deviceId) !== undefined}
@@ -426,10 +374,7 @@ function SettingsPage({
   );
 }
 
-// The sidebar's update dot brought the visitor here for a button, so
-// land on the section holding it (landOnStagedUpdate picks which).
-// Only on arrival, though. A check that finishes while the page is
-// open must not yank the visitor out of the section they are editing.
+// Capture updates on arrival so background checks do not switch tabs mid-edit.
 function useStagedUpdateLanding(
   updates: Readonly<Record<string, string>>,
 ): void {
@@ -439,8 +384,6 @@ function useStagedUpdateLanding(
   }, [stagedOnArrival]);
 }
 
-// The build this hostless client runs, and the changelog measured
-// against it.
 function ClientVersionSection() {
   const [changelogOpen, setChangelogOpen] = useState(false);
   return (
@@ -461,13 +404,6 @@ function ClientVersionSection() {
   );
 }
 
-// The device tab bar leading a host section's header: one tab per
-// machine (useDeviceRoster's order, this one first), picked for every
-// host section and Tidy at once. On the General section, where each
-// device's update button lives (`updates` given), a device holding a
-// staged update carries the sidebar dot's mark, and Update all trails
-// the row: it acts on every tab at once, so it sits with them rather
-// than in any one device's panel.
 function HostTabBar({
   roster,
   picked,
@@ -475,7 +411,6 @@ function HostTabBar({
 }: {
   roster: readonly DeviceRosterEntry[];
   picked: string;
-  // useStagedUpdates' answer, on the General section only.
   updates: Readonly<Record<string, string>> | undefined;
 }) {
   const { outdated } = useOutdatedDevices();
@@ -499,12 +434,6 @@ function HostTabBar({
   );
 }
 
-// The header names the section the sidebar picked, the way a
-// sidebar-driven settings window does, so the pane never has to repeat
-// the list. Which machine a host section shows is the tab bar's to
-// say. A section that is a room of its own (Visitors) also names the
-// watermark and the wallpaper (data-doubutsu-page) it wears in place of
-// the settings ones.
 function headingFor(activeTab: SettingsTab): SettingsHeading {
   if (activeTab === VISITORS_TAB) {
     return {

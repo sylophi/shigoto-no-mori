@@ -34,7 +34,6 @@ import {
   writeBackWorktree,
 } from "@/hooks/worktrees/useWorktrees";
 
-// The changes page's views of a worktree.
 type TreeView =
   | "watchChangeStatus"
   | "watchFileDiff"
@@ -43,8 +42,6 @@ type TreeView =
   | "watchBranchHistory"
   | "watchStashes";
 
-// One of the changes page's views of a worktree, keyed by the device
-// and the view's input.
 const treeViewAtom = Atom.family((key: string) => {
   const { deviceId, view, input } = JSON.parse(key) as {
     deviceId: string;
@@ -54,9 +51,7 @@ const treeViewAtom = Atom.family((key: string) => {
   return hostViewAtom({
     deviceId,
     view: (api) => api.view(worktreesContract, view, input),
-    // A file's diff and hunks stream a few seconds after the page moves
-    // to another file: flicking back to the file just left is instant,
-    // and the files a review passes through soon stop rereading.
+    // Short idle TTL so switching back to a file is instant without keeping reviewed files open.
     ...(view === "watchFileDiff" || view === "watchFileHunks"
       ? { idle: "5 seconds" }
       : {}),
@@ -78,9 +73,6 @@ export function treeView<A>(
   ) as Atom.Atom<AsyncResult.AsyncResult<A, unknown>>;
 }
 
-// The view `view` of the scoped device's worktree, `input` its payload
-// (null while there is nothing to read), its failure a toast titled
-// `failed`.
 export function useTreeView<A>(
   view: TreeView,
   input: {
@@ -95,16 +87,13 @@ export function useTreeView<A>(
     hasHost && input !== null ? treeView<A>(deviceId, view, input) : null;
   const state = useView(atom);
   useViewErrorToast(state, failed);
-  // A view whose reads kept failing ends: the window coming back asks
-  // again, as a query's focus refetch does, once however many readers
-  // the view has.
+  // Retry failed views on window focus.
   const ended = state.error !== null;
   useEffect(
     () =>
       ended && atom !== null
         ? onWindowFocus((focused) => {
-            // Read only on focus: a page going hides it after its
-            // registry is disposed.
+            // Guard before registry.get because hide can fire after registry disposal.
             if (!focused) return;
             const result = registry.get(atom);
             if (AsyncResult.isFailure(result) && !result.waiting) {
@@ -117,11 +106,6 @@ export function useTreeView<A>(
   return state;
 }
 
-// Every changed file: what it is, how much of it is staged, and its
-// +/- counts. The changes page draws its whole list from this and
-// fetches a diff only for the picked file. It is the host's view
-// (worktrees:watchChangeStatus), read again as the worktree's files,
-// its git or its index move.
 export function useWorktreeChanges(projectId: string, worktreeId: string) {
   return useTreeView<readonly ChangedFile[]>(
     "watchChangeStatus",
@@ -130,8 +114,6 @@ export function useWorktreeChanges(projectId: string, worktreeId: string) {
   );
 }
 
-// The changes page's views read now, after a change this window made,
-// so the page shows it without waiting for the worktree's watch.
 function refreshChanges(
   api: HostApi,
   scope: { projectId: string; worktreeId: string },
@@ -139,9 +121,6 @@ function refreshChanges(
   void api.run(api.worktrees.refreshChangeStatus(scope)).catch(() => undefined);
 }
 
-// One modified file's hunks, to tick one at a time. Off for anything
-// else (an untracked, deleted, renamed or conflicted file),
-// which only ticks whole.
 export function useFileHunks(
   projectId: string,
   worktreeId: string,
@@ -176,8 +155,6 @@ export function useRefreshTree() {
     refreshChanges(api, scope);
 }
 
-// That, and the worktree the call answered with written back into its
-// list, for the sidebar's count and recent commits.
 export function useWorkingTreeWriteBack() {
   const registry = useRegistry();
   const { api, deviceId } = useHostScope();
@@ -190,8 +167,6 @@ export function useWorkingTreeWriteBack() {
   };
 }
 
-// Discard, restore and undo share one shape: call the api, then write
-// back the worktree the call answers with and refresh the working tree.
 export function useWorkingTreeMutation<
   Input extends { projectId: string; worktreeId: string },
   Result,
@@ -212,7 +187,6 @@ export function useWorkingTreeMutation<
 interface CommitInput extends CommitPicks {
   projectId: string;
   worktreeId: string;
-  // Absent for an amend that keeps HEAD's message.
   summary?: string;
   description?: string;
   amend?: boolean;
@@ -224,9 +198,7 @@ export function useCommitChanges() {
   return useMutation<CommitChangesResult, Error, CommitInput>({
     mutationFn: (input) => api.run(api.worktrees.commit(input)),
     onSuccess: (data, vars) => {
-      // Here rather than on the page, which may be left before the
-      // commit lands. A commit that kept HEAD's message never used the
-      // draft.
+      // Cleared here in case the user left the page. Summary is absent on amends that keep HEAD's message.
       if (vars.summary !== undefined) {
         setCommitDraft(
           {
@@ -239,11 +211,9 @@ export function useCommitChanges() {
       }
       writeBack(vars, data.worktree);
     },
-    // The index is set to the picks before git can refuse (a hook, no
-    // identity), and the status says what is in it, so it is re-read.
+    // Refresh on error because git stages picks before hooks or identity checks can fail.
     onError: (_err, vars) => refreshChanges(api, vars),
-    // The composer shows the failure (hook output, identity errors) in
-    // place, where it can be read and selected. A toast would truncate it.
+    // Composer renders full hook and git errors inline.
     meta: { silentError: true },
   });
 }
@@ -276,10 +246,6 @@ export function useRestoreDiscard() {
   );
 }
 
-// The message of one commit, for prefilling an amend. Immutable per
-// hash, like the commit diff. Exposed as options so the caller can add
-// its own `enabled`. Not a hook, so the scope (which device's api and
-// keys) comes in from the caller.
 export function commitMessageQueryOptions(
   { api, keys }: Pick<HostScope, "api" | "keys">,
   projectId: string,
@@ -304,8 +270,6 @@ interface ResetSoftInput {
   expectHead?: string;
 }
 
-// Undo (and redo) of commits. Both end in the same place: HEAD moved,
-// index and working tree as they were, so the same refresh covers it.
 export function useResetSoft() {
   return useWorkingTreeMutation<ResetSoftInput, ResetSoftResult>(
     (api, input) => api.worktrees.resetSoft(input),

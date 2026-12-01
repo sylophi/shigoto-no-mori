@@ -1,11 +1,3 @@
-// One line of truth about a mirror session, shared by the footer
-// button, the dialogs and the sidebar row so every surface ranks the
-// same news the same way: a stop under way, a runner out of reach or
-// restarting (the session is then its last word), a person's pause, a
-// halt, the copy's device turning the mirror away, a lost link, a
-// stored error, then the git half's verdict, then conflicts, then
-// problems, then the ordinary lifecycle. The label is one or two words.
-// The surfaces add "mirror" or the peer's name themselves.
 import {
   isHaltedStatus,
   MIRROR_STATUS_WORDS,
@@ -22,21 +14,13 @@ import {
 import type { StatusTone } from "../../../primitives/status-dot.tsx";
 import { capitalized, pluralize } from "@shigomori/contracts/words";
 
-// The states in which files cross or are written. The engine passes
-// through them on every cycle, but only stays long enough to be seen
-// when there is something to move.
 const MOVING: ReadonlySet<MirrorStatus> = new Set([
   "staging-local",
   "staging-remote",
   "transitioning",
 ]);
 
-// The engine's bookkeeping around a cycle. Any filesystem event on
-// either side starts one, ignored paths included (Mutagen's watcher
-// only filters its own temp files), so a build cache or a log being
-// written sends a live mirror through these states and back without
-// a file moving. After the first pass they read as Live. The first
-// pass stays Syncing, since nothing has been brought in step yet.
+// Mutagen's watcher triggers these on ignored files too, so treat them as Live after the first cycle.
 const CHECKING: ReadonlySet<MirrorStatus> = new Set([
   "scanning",
   "waiting-for-rescan",
@@ -49,11 +33,7 @@ export type MirrorLook = {
   label: string;
   detail: string;
   spinning: boolean;
-  // Set only by the conflict branch, which is the one chip with a
-  // list behind it (MirrorConflictsView.tsx).
   showConflicts?: boolean;
-  // Set by the two pauses, a person's and the copy's device's, under
-  // which the engine reports no files and git off.
   paused?: boolean;
 };
 
@@ -64,7 +44,6 @@ const look = (
   spinning = false,
 ): MirrorLook => ({ tone, label, detail, spinning });
 
-// What a halt means and what to do about it, after what halted it.
 const HALT_ADVICE: Record<MirrorHaltedStatus, string> = {
   "halted-on-root-emptied":
     "so the mirror stopped rather than empty the other side too. Resume once the files are back, or stop the mirror.",
@@ -74,11 +53,6 @@ const HALT_ADVICE: Record<MirrorHaltedStatus, string> = {
     "so the mirror stopped. Put the folder back and resume, or stop the mirror.",
 };
 
-// What the surface knows beside the session: the runner's reach (a
-// peer runner with no session up leaves only its last list, cached),
-// its engine's state (a restarting engine lists its last sessions,
-// host/mirror/ledger/listing.ts), and a switch that is off on the
-// device holding the copy, which turns the mirror away until it is on.
 type MirrorContext = {
   runnerAway?: string;
   engine?: MirrorDaemonStatus;
@@ -92,8 +66,6 @@ export function describeMirror(
 ): MirrorLook {
   const problems = mirrorProblemCount(session.local, session.remote);
   const conflicts = session.conflicts.length + session.excludedConflicts;
-  // A check after the first pass reads as Live and keeps the watching
-  // detail, so the line beside the label holds still through it.
   const firstPass = session.successfulCycles === 0;
   const quietCheck = CHECKING.has(session.status) && !firstPass;
   const lifecycle =
@@ -119,8 +91,7 @@ export function describeMirror(
     return look("amber", "Restarting", "the mirror engine is restarting", true);
   }
   if (session.paused) return { ...look("slate", "Paused"), paused: true };
-  // A halt waits on a person, whatever the switch: it doesn't pick up
-  // by itself.
+  // Halts require user action and outrank copyOff auto-pauses.
   if (isHaltedStatus(session.status)) {
     return look(
       "rose",
@@ -128,8 +99,7 @@ export function describeMirror(
       `${capitalized(MIRROR_STATUS_WORDS[session.status])}, ${HALT_ADVICE[session.status]}`,
     );
   }
-  // The engine's error for the cut stream and the git half's off both
-  // follow from it, and it resumes by itself once the switch is on.
+  // copyOff causes cut-stream errors, so check it before disconnect and error states.
   if (context.copyOff !== undefined) {
     return {
       ...look(
@@ -140,10 +110,7 @@ export function describeMirror(
       paused: true,
     };
   }
-  // A lost link outranks what it causes: the engine's error for the cut
-  // stream, and the git half's failure to reach the other side, are both
-  // the other device being away, which says itself better as a
-  // reconnect than in the engine's transport words.
+  // Disconnect causes engine and git transport errors, so check it before lastError.
   if (
     session.status === "connecting-local" ||
     session.status === "connecting-remote" ||
@@ -152,9 +119,6 @@ export function describeMirror(
     return look("amber", "Reconnecting", lifecycle, true);
   }
   if (session.lastError) return look("rose", "Error", session.lastError);
-  // The git half's verdict outranks file-level news: a diverged or
-  // blocked branch is the thing to act on. Files keep mirroring
-  // meanwhile. Only the git state is frozen.
   if (session.git?.status === "diverged") {
     return look(
       "amber",
@@ -162,8 +126,6 @@ export function describeMirror(
       `${session.git.detail}. Files keep syncing. Git waits until one side is put back.`,
     );
   }
-  // Blocked is a fact about one side (a branch held elsewhere, an
-  // operation in progress) waiting on a person, not a failure.
   if (session.git?.status === "blocked") {
     return look("amber", "Git waiting", session.git.detail);
   }
@@ -200,15 +162,12 @@ export function describeMirror(
       true,
     );
   }
-  // Files in step and git not looked at yet (a fresh session, a
-  // re-open, a restart): not Live until both halves say so.
   if (session.git === undefined || session.git.status === "off") {
     return look("sky", "Syncing", "checking git", true);
   }
   return look("emerald", "Live", lifecycle);
 }
 
-// The git half in two or three words, for the manage dialog's stat.
 export function gitVerdict(git: MirrorSession["git"]): {
   label: string;
   tone: StatusTone;

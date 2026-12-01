@@ -1,5 +1,3 @@
-// The repo's own oxlint rules, one per file in rules/. README.md lists
-// them.
 import disableNeedsReason from "./rules/disable-needs-reason.mts";
 import effectFnServiceMethods from "./rules/effect-fn-service-methods.mts";
 import effectNamespaceImports from "./rules/effect-namespace-imports.mts";

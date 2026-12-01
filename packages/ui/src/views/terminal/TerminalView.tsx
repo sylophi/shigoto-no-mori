@@ -1,9 +1,3 @@
-// A terminal on screen: xterm drawing on the GPU, fed by its container.
-// The size is the host's (every client attached draws at it), so the
-// view only says what grid it has room for (onFit), once a change of its
-// box settles and whenever it takes focus, and draws at whatever size the
-// feed sets. A grid bigger than the box is cut off at its edges. Under a
-// tab row, it puts a button in the row that copies its output.
 import {
   type DragEvent,
   useEffect,
@@ -30,45 +24,29 @@ import { watchTheme } from "../../root.tsx";
 import { TerminalTabToolbar } from "./TerminalTabsView.tsx";
 import { readTerminalTheme, sameTheme } from "./terminalTheme.ts";
 
-// What the feed writes into once the screen is up.
 export type TerminalScreen = {
-  // The history: everything (`reset`, the screen starts over) or what
-  // came since the screen last heard. Keystrokes wait for it to be
-  // parsed, since a replayed query would be answered as if typed.
   readonly replay: (data: string, reset: boolean) => void;
   readonly write: (data: string) => void;
   readonly resize: (cols: number, rows: number) => void;
 };
 
-// Starts feeding a screen, until the returned stop.
 export type TerminalFeed = (screen: TerminalScreen) => () => void;
 
-// The theme's mono weight (doubutsu sets 550), which xterm takes as a
-// number.
 const fontWeightOf = (host: HTMLElement): number =>
   Number(host.ownerDocument.defaultView?.getComputedStyle(host).fontWeight) ||
   400;
 
-// The host's size on the type scale, larger on a phone, in pixels.
 const fontSizeOf = (host: HTMLElement): number =>
   Number.parseFloat(
     host.ownerDocument.defaultView?.getComputedStyle(host).fontSize ?? "",
   ) || 12;
 
-// How long the box stays put before its new size goes to the shell. A
-// shell redraws its prompt at each size it is told, and a narrower grid
-// reflows the prompt it redraws over, which leaves a copy above (zsh's
-// multi-line themes), so a drag tells it only the size it ends at.
+// Debounce resize so multi-line prompts (like zsh themes) don't redraw and leave duplicate lines while dragging.
 const SETTLE_MS = 150;
 
-// DECTCEM: terminal cursor visibility.
 const SHOW_CURSOR = "\x1b[?25h";
 const HIDE_CURSOR = "\x1b[?25l";
 
-// Everything it shows, scrollback and all, as plain text: a line the
-// grid wrapped joins the one before it, and the blank rows under the
-// last output go. The top row can be a wrapped line's tail, once the
-// scrollback is full and its head has gone.
 const textOf = (term: Terminal): string => {
   const buffer = term.buffer.active;
   const lines: string[] = [];
@@ -82,14 +60,8 @@ const textOf = (term: Terminal): string => {
   return lines.join("\n").trimEnd();
 };
 
-// A program that takes the wheel (mouse reporting, or the alternate
-// screen's arrow keys) gets one step per line the wheel moved. xterm
-// sends one per wheel event, however far it went, and a trackpad's at
-// a third of its distance, so a fullscreen TUI (Claude Code) would
-// scroll far less than the finger. Each line goes
-// back through xterm as a one-line wheel event, which it encodes, and
-// one event's steps go to `send` together. Returns whether xterm is
-// encoding them, as its data is then theirs.
+// xterm sends one step per wheel event regardless of delta, making trackpads sluggish in TUIs.
+// Re-dispatch one-line wheel events so xterm encodes each line, then send them together.
 const scrollByLine = (
   term: Terminal,
   send: (data: string) => void,
@@ -144,7 +116,6 @@ const scrollByLine = (
 const holdsFiles = (e: DragEvent): boolean =>
   e.dataTransfer.types.includes("Files");
 
-// A Mac's ⌘ and ⌥ edits, as the line editing keys the shell reads.
 const macEditKey = (
   e: KeyboardEvent,
   keys: Readonly<Record<string, string>>,
@@ -153,19 +124,15 @@ const macEditKey = (
     ? undefined
     : keys[`${e.metaKey ? "Meta" : "Alt"}+${e.key}`];
 
-// Ctrl+= (or +), Ctrl+- and Ctrl+0, the window's zoom off a Mac.
 const isZoomKey = (e: KeyboardEvent): boolean =>
   e.ctrlKey && !e.altKey && !e.metaKey && ["=", "+", "-", "0"].includes(e.key);
 
-// Windows Terminal's copy and paste: Ctrl+C copies a selection and
-// interrupts without one, Ctrl+V pastes, and with Shift they only ever
-// copy and paste. Alt+F4 closes the window, as everywhere on Windows.
 const windowsEditKeys = (term: Terminal, e: KeyboardEvent): boolean => {
   if (isZoomKey(e)) return false;
   if (e.altKey && e.key === "F4") return false;
   if (!e.ctrlKey || e.altKey || e.metaKey) return true;
   const key = e.key.toLowerCase();
-  // Left to the browser, whose paste event xterm takes.
+  // Let the browser handle paste so xterm receives the paste event.
   if (key === "v") return false;
   if (key !== "c") return true;
   if (!term.hasSelection()) return !e.shiftKey;
@@ -189,30 +156,19 @@ export function TerminalView({
   fontSize,
 }: {
   feed: TerminalFeed;
-  // What its shell reads, which keys and dropped files are typed in.
   syntax: ShellSyntax;
-  // Whether keystrokes reach a shell: false once it has exited.
   live: boolean;
   onInput: (data: string) => void;
-  // The grid the box has room for.
   onFit: (cols: number, rows: number) => void;
   onLink: (uri: string) => void;
-  // Where a dropped file is on the shell's machine, "" where it has
-  // none. Without it, a drop does nothing.
   pathOfFile?: (file: File) => string;
-  // Output written to a file rather than a terminal, whose bare line
-  // feeds no terminal turned into new lines.
   lineFeedsReturn?: boolean;
-  // In pixels, rather than the host's.
   fontSize?: number;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
-  // Proposes the host's size to the process (`claim`: even unchanged).
   const proposeRef = useRef<((claim: boolean) => void) | null>(null);
   const lines = typedLines[syntax];
-  // The latest callbacks, so a new closure from the container does not
-  // build a new terminal.
   const input = useEffectEvent(onInput);
   const fitTo = useEffectEvent(onFit);
   const link = useEffectEvent(onLink);
@@ -223,9 +179,8 @@ export function TerminalView({
     termRef.current ? textOf(termRef.current) : "",
   );
 
-  // xterm keeps every glyph it has drawn, so it opens once both faces
-  // are in: one drawn in the fallback face would stay that way. A Nerd
-  // Font icon is what loads the symbols face.
+  // Wait for both font faces before opening xterm, which caches fallback glyphs permanently.
+  // \ue0b0 triggers loading the Nerd Font symbols face.
   const [fontsIn, setFontsIn] = useState(false);
   useEffect(() => {
     const host = hostRef.current;
@@ -249,10 +204,6 @@ export function TerminalView({
     if (!host || !fontsIn) return;
     let theme = readTerminalTheme(host);
     const term = new Terminal({
-      // The host's `font-terminal text-xs` and the theme's mono weight,
-      // handed to xterm, which sizes its cell grid from them rather than
-      // from CSS. No extra line height: the face's own line box has the
-      // leading.
       fontFamily:
         host.ownerDocument.defaultView?.getComputedStyle(host).fontFamily,
       fontWeight: fontWeightOf(host),
@@ -261,19 +212,14 @@ export function TerminalView({
       cursorBlink: true,
       scrollback: TERMINAL_SCROLLBACK,
       theme,
-      // The graphemes addon needs the proposed `term.unicode` API.
+      // Required by UnicodeGraphemesAddon.
       allowProposedApi: true,
-      // Answers the kitty keyboard query (`CSI ? u`), so a program that
-      // asks (Claude Code, Codex, Neovim) can tell Shift+Enter from Enter.
       vtExtensions: { kittyKeyboard: true },
       convertEol: lineFeedsReturn,
-      // OSC 8 hyperlinks (what Claude Code, gh, and `ls --hyperlink`
-      // print), which xterm would otherwise confirm() and window.open.
+      // Handle OSC 8 hyperlinks ourselves so xterm doesn't call confirm() and window.open.
       linkHandler: { activate: (_event, uri) => link(uri) },
     });
-    // Other ⌘ chords are the window's (copy, paste, the menu's), which
-    // kitty mode would send to the program instead. xterm keeps ⌘A, its
-    // select all.
+    // Keep non-edit Cmd chords with the window instead of letting kitty mode send them to the shell.
     if (viewerOs === "mac") {
       term.attachCustomKeyEventHandler((e) => {
         const key = macEditKey(e, lines.macEditKeys);
@@ -293,18 +239,11 @@ export function TerminalView({
     } else {
       term.attachCustomKeyEventHandler((e) => !isZoomKey(e));
     }
-    // Unicode 15 widths with graphemes clustered, as Ghostty and Ink TUIs
-    // count them: a ZWJ sequence, flag or VS16 emoji takes two cells.
-    // Shells measuring with libc's wcwidth (zsh, readline) count those
-    // per code point, so they can misplace the cursor after one.
     term.loadAddon(new UnicodeGraphemesAddon());
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.loadAddon(new WebLinksAddon((_event, uri) => link(uri)));
     term.open(host);
-    // The GPU renderer, for a full-screen program's redraws. A lost
-    // context (the GPU reset, too many contexts) falls back to the DOM
-    // renderer.
     try {
       const webgl = new WebglAddon();
       webgl.onContextLoss(() => webgl.dispose());
@@ -312,13 +251,9 @@ export function TerminalView({
     } catch {}
     termRef.current = term;
 
-    // Keystrokes, and the answers xterm gives a program's queries,
-    // reach the shell only from the terminal that holds focus: another
-    // client attached to the same shell answers nothing, so a query is
-    // answered once. And only once the replay is parsed (TerminalScreen).
+    // Only the focused terminal sends input and query replies, and only after replay finishes parsing.
     let replayed = true;
-    // The wheel's steps go from any, as a scroll over a terminal
-    // without focus is meant for it.
+    // Wheel events don't require focus.
     const scrolling = scrollByLine(term, (data) => {
       if (replayed) input(data);
     });
@@ -346,8 +281,7 @@ export function TerminalView({
       fitTo(cols, rows);
     };
     proposeRef.current = propose;
-    // Observing delivers the current size straight away, which goes at
-    // once: the shell starts at the host's default size.
+    // First ResizeObserver delivery fires immediately so the shell leaves its default size right away.
     let settling: ReturnType<typeof setTimeout> | undefined;
     const observer = new ResizeObserver(() => {
       clearTimeout(settling);
@@ -355,14 +289,12 @@ export function TerminalView({
       else settling = setTimeout(() => propose(false), SETTLE_MS);
     });
     observer.observe(host);
-    // Taking focus takes the size: the last terminal typed in decides it.
+    // Focused terminal claims the shared PTY size.
     const onFocus = () => propose(true);
     term.textarea?.addEventListener("focus", onFocus);
 
-    // Theme classes and the palette attribute live on the nearest theme
-    // root and flip after this component's own effects run, so watch the
-    // DOM rather than the theme hooks. Only a changed palette is handed to xterm:
-    // it repaints everything for any new theme object.
+    // Watch DOM attributes because theme classes update after React effects.
+    // Skip unchanged themes to avoid full xterm repaints.
     const themeRoot = host.closest("[data-theme-scope]");
     const unwatchTheme = themeRoot
       ? watchTheme(themeRoot, () => {
@@ -377,16 +309,13 @@ export function TerminalView({
         })
       : undefined;
 
-    // xterm parses a write at the size it has when the write comes in,
-    // so the grid takes its box before the feed replays into it.
+    // Fit before replaying so xterm wraps replayed output at the current grid size.
     fit.fit();
     const stop = feed({
       replay: (data, reset) => {
         if (reset) {
           term.reset();
-          // A shell the host started again (its restart) starts at the
-          // host's default size, and this view, holding focus through
-          // it, takes no focus event to claim its own.
+          // Reclaim size on restart since focus stays on this view without firing a new focus event.
           if (host.contains(host.ownerDocument.activeElement)) propose(true);
         }
         if (data.length === 0) return;
@@ -415,8 +344,7 @@ export function TerminalView({
     };
   }, [feed, fontsIn, lines, lineFeedsReturn]);
 
-  // A new size changes the grid the box has room for, which its box
-  // staying put never says.
+  // Font size changes the grid without triggering ResizeObserver.
   useEffect(() => {
     const term = termRef.current;
     const host = hostRef.current;
@@ -425,13 +353,8 @@ export function TerminalView({
     proposeRef.current?.(false);
   }, [fontSize]);
 
-  // An exited shell takes no keystrokes: the cursor goes, and focus is
-  // handed to its tab, so Tab, the app's bare-key shortcuts and the tabs'
-  // keys work again. One
-  // that comes alive (a script's run past its start) claims its size,
-  // which its process could not take before it ran, and takes focus
-  // unless something else on the page holds it (a field typed in
-  // meanwhile). Applied again to a terminal built anew for a new feed.
+  // Move focus to the active tab on exit so app shortcuts work again.
+  // On restart, reclaim size and focus unless focus moved elsewhere.
   const wasLive = useRef(live);
   useEffect(() => {
     const term = termRef.current;
@@ -477,11 +400,8 @@ export function TerminalView({
     term.paste(`${paths.map(lines.dropped).join(" ")} `);
   };
 
-  // Padding lives on the wrapper: the fit addon sizes the grid from the
-  // host's box, so padding on the host itself would count as columns.
-  // `isolate` keeps xterm's z-indexes from competing with the drawer's
-  // controls, and its viewport's black lets the background through.
-  // Its text dims while it doesn't hold focus, so where keys go shows.
+  // Padding must stay on the wrapper because FitAddon measures the inner host's full box.
+  // isolate keeps xterm's z-index inside this container.
   return (
     <div
       data-slot="terminal"
@@ -493,7 +413,6 @@ export function TerminalView({
       }}
       onDrop={onDrop}
     >
-      {/* First, ahead of a script console's Run or Stop. */}
       <TerminalTabToolbar>
         <IconButton
           onClick={copy}

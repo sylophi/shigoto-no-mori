@@ -1,20 +1,3 @@
-// A device's script runs, in-flight and most recent, keyed by
-// (projectId, worktreeId, slot), as an atom on the client's runtime
-// (scriptRunsAtom): one per device, each draining the scripts:event
-// pushes of its device (this machine's over its own link, a peer's out
-// of the hub hop), and events route to the right record through each
-// run id's binding (Binding). Worktree ids are path hashes
-// that can collide across the owner's machines, so a run's key is only
-// unambiguous inside its device's runs.
-//
-// React reads them through hooks/scripts/useScriptRuns.ts, which
-// resolves the device from the host scope, and the state a row draws
-// is the controller's `state` atom. They survive navigation but not a
-// renderer reload (in memory only).
-//
-// The state is immutable: every transition replaces the record with a
-// new object, and the maps holding them, since a reader picks its
-// record out by identity.
 import {
   type RemovedWorktreeScripts,
   type RunningScript,
@@ -48,38 +31,17 @@ import { toast } from "@/lib/toast";
 import { KeyedSubscribers } from "@/store/keyedSubscribers";
 import { scriptKey, type ScriptKey, type ScriptSlot } from "@/store/scriptSlot";
 
-// Output kept per run for replay when a console mounts, in bytes: more
-// than the terminal's own scrollback can show, small enough that the
-// replay parses in a moment and that a window's worth of finished runs
-// stays cheap to keep around.
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 
-// Cap per-runId pre-bind buffers. The legitimate buffering window is one
-// IPC round-trip (events arriving before `scripts.run` resolves), so a
-// bucket this deep means the runId will never bind, e.g. a script that
-// was already streaming when the renderer reloaded and rebuilt this
-// store. Without a cap those orphaned buckets grow for as long as the
-// script keeps producing output.
+// Caps pre-bind buffers for orphaned runs (e.g. streaming across a reload) that will never bind.
 const MAX_PENDING_CHUNKS = 500;
 
-// How long a run the host no longer has keeps waiting for its exit. The
-// list and the events are separate streams, so a healthy exit, with
-// its last output and its code, can trail the list that dropped it.
+// Grace period before dropping a run absent from the list, since exit can trail the list stream.
 const LOST_GRACE_MS = 5_000;
 
-// "started" is handled separately by handleEvent (which binds the runId
-// before delegating to applyEvent). Narrowing the post-start union lets
-// applyEvent's switch stay exhaustive with assertNever as the safety net.
 type PostStartEvent = Exclude<ScriptEvent, { kind: "started" }>;
 
-// Where a host run id stands here. `pending`: events heard before it
-// is bound, as a spawned child's first bytes can beat `scripts.run`'s
-// answer ("started" events bind at once, so never wait here).
-// `attaching`: an attach or rejoin is out, its events waiting to be
-// drained after the backlog, and `lost` once the list dropped it
-// meanwhile, for the attach to end it as it lands. `bound`: its events
-// go to the slot's record, which holds it as running. `ignored`: let go
-// of while live, its events dropped until its exit.
+// pending: events received before scripts.run resolves. ignored: detached while live, dropped until exit.
 type Attaching = {
   readonly kind: "attaching";
   events: PostStartEvent[];
@@ -107,19 +69,15 @@ function deriveSlotKind(slot: ScriptSlot): SlotKind {
 
 interface OutputLog {
   chunks: string[];
-  // Sum of chunk lengths, so trimming needn't re-measure the log.
   bytes: number;
 }
 
-// What a console following a run's log is handed: the next chunk, or
-// with `reset` the whole log again, which started over (resume).
 type OutputUpdate = { readonly data: string; readonly reset: boolean };
 
 interface RunMeta {
   worktreeId: string;
   slotKind: SlotKind;
-  // Which end this was, in this window's order of ends (scriptRuns'
-  // `ends`), so a failure is newer than a look by order, not by clock.
+  // Monotonic end counter so unseen failures compare by order rather than clock.
   endOrder?: number;
 }
 
@@ -141,9 +99,6 @@ interface StartInput {
   runner: () => Promise<{ runId: string }>;
 }
 
-// What a reader draws: each slot's record, which worktree and kind of
-// slot it is, and how many runs had ended when each worktree's page was
-// last left (a failure since then is news, activityOf).
 type RunsState = {
   readonly states: ReadonlyMap<ScriptKey, ScriptRunState>;
   readonly meta: ReadonlyMap<ScriptKey, RunMeta>;
@@ -166,26 +121,16 @@ const withoutEntry = <K, V>(map: ReadonlyMap<K, V>, key: K) => {
 };
 
 export class ScriptRuns {
-  // What the rows, consoles and the sidebar draw, mounted with the
-  // atom that made this (scriptRunsAtom).
   readonly state = Atom.make(NO_RUNS);
-  // Per-run output log, keyed like the states, mutated in place: a
-  // render per PTY read would be the hot path. Consoles catch up from it
-  // on mount and follow it through outputSubs.
+  // Mutated in place outside the atom to avoid re-rendering on every PTY chunk.
   private buffers = new Map<ScriptKey, OutputLog>();
   private outputSubs = new KeyedSubscribers<ScriptKey, OutputUpdate>();
   private bindings = new Map<string, Binding>();
-  // The runs the device's list named last (settle).
   private listed = new Set<string>();
   private registry: AtomRegistry.AtomRegistry;
-  // The device's script calls, and what runs each as a Promise.
   private scripts: HostApi["scripts"];
   private runPromise: <A, E>(effect: Effect.Effect<A, E>) => Promise<A>;
-  // Whether a removed-worktree notice is worth a toast even for a
-  // worktree these runs never saw a run in. True for this machine's (a
-  // renderer reload forgets runs the host still reaps), false for a
-  // peer's, where the notice reaches every viewer and only the ones
-  // that ran something there have anything to hear.
+  // True locally (a reload forgets runs the host still reaps), false for peers so only viewers that saw a run warn.
   private warnOnUnseenRemoval: boolean;
   private ends = 0;
 
@@ -215,8 +160,7 @@ export class ScriptRuns {
       status: "starting",
       interactive: true,
     });
-    // Nothing changes a starting record but a run taking the slot or its
-    // worktree's removal, so another record here means this one is gone.
+    // Identity check detects if another run or worktree removal replaced this starting slot.
     const begun = this.current.states.get(input.key);
 
     let runId: string;
@@ -246,19 +190,10 @@ export class ScriptRuns {
       status: "running",
     }));
 
-    // Drain any events the child produced before we knew the runId. Order
-    // is preserved (push/iterate FIFO) so xterm replay stays coherent.
     this.bindRunIdAndDrain(input.key, runId);
   }
 
-  // Takes up a run the host lists that this store does not hold (one
-  // another window or device started, or this window before a reload):
-  // its output so far, then its events as they come, so its console,
-  // status and Stop work as for a run started here. Events the host
-  // sends before the answer lands wait in its binding and are
-  // drained after the backlog, so nothing is missed or doubled.
-  // Resolves false only when the host could not be asked (refused, or
-  // the device away), for the caller to ask again.
+  // Returns false only when the attach RPC failed so the caller can retry.
   async attach(run: RunningScript): Promise<boolean> {
     const key = scriptKey(run.projectId, run.worktreeId, run.slot);
     const held = this.current.states.get(key);
@@ -288,14 +223,10 @@ export class ScriptRuns {
         this.bindings.delete(run.runId);
         return true;
       }
-      // This connection heard the run already (another window on it
-      // attached, or this one started it before a reload), so what it
-      // buffered is in the backlog too.
+      // Already streaming on this connection, so buffered events duplicate the backlog.
       if (joined.streaming) attaching.events = [];
       const now = this.current.states.get(key);
       if (now?.status === "starting" || now?.status === "running") {
-        // The slot was taken by a run started here meanwhile. The host
-        // keeps sending this one, which nothing here will show.
         this.letGo(run.runId);
         return true;
       }
@@ -316,12 +247,7 @@ export class ScriptRuns {
     }
   }
 
-  // A new session to the device (hostSessionAtom). The host sends a
-  // run's events to the session that started or attached it, which is
-  // gone, so each run held as running is attached again on this one,
-  // its log and its consoles starting over from the host's backlog. One
-  // the host no longer has, or that could not be asked about, ends as
-  // the list drops it (settle).
+  // Host streams events per session, so reconnect must re-attach live runs from backlog.
   resume(): void {
     for (const [key, state] of this.current.states) {
       if (state.status === "running" && state.runId !== null) {
@@ -330,9 +256,6 @@ export class ScriptRuns {
     }
   }
 
-  // The run's events wait while the attach is out, as an attach's do,
-  // and are drained after the backlog. A slot that let go of the run
-  // meanwhile, or a later rejoin, replaced the binding.
   private async rejoin(key: ScriptKey, runId: string): Promise<void> {
     const attaching: Attaching = { kind: "attaching", events: [], lost: false };
     this.bindings.set(runId, attaching);
@@ -341,8 +264,7 @@ export class ScriptRuns {
     );
     if (this.bindings.get(runId) === attaching) {
       if (joined !== null) {
-        // This connection heard the run already (another window on it
-        // attached first), so what it buffered is in the backlog too.
+        // Already streaming on this connection, so buffered events duplicate the backlog.
         if (joined.streaming) attaching.events = [];
         const { output } = joined;
         this.buffers.set(key, { chunks: [output], bytes: output.length });
@@ -353,10 +275,6 @@ export class ScriptRuns {
     if (attaching.lost) this.drop(runId);
   }
 
-  // Stops a run the host lists, whether these runs hold it (its
-  // console then reads "Stopping…" until the exit) or not (one another
-  // window or device started, stopped by its id).
-  // Resolves whether the host stopped it.
   async stopRun(run: RunningScript): Promise<boolean> {
     const key = scriptKey(run.projectId, run.worktreeId, run.slot);
     if (this.current.states.get(key)?.runId === run.runId) {
@@ -366,7 +284,6 @@ export class ScriptRuns {
       .cancelled;
   }
 
-  // Resolves whether the host stopped the run.
   async cancel(key: ScriptKey): Promise<boolean> {
     const state = this.current.states.get(key);
     if (!state || !state.runId) return false;
@@ -382,9 +299,6 @@ export class ScriptRuns {
         this.scripts.cancel({ runId: state.runId }),
       ));
     } catch {
-      // The exit that follows a real stop is what clears the flag, so a
-      // stop that could not be asked must clear it here or the button
-      // reads "Stopping…" for good.
       this.setStateWithActivity(key, (s) =>
         s.status === "running" || s.status === "starting"
           ? { ...s, cancelling: false }
@@ -392,18 +306,12 @@ export class ScriptRuns {
       );
       return false;
     }
-    // A run the host no longer has: it ended where its exit could not
-    // reach here.
+    // Host no longer tracks the run, so its exit event was missed.
     if (!cancelled) this.lost(state.runId);
     return cancelled;
   }
 
-  // Ends the runs that left the device's list with no exit heard here
-  // (its host restarted, or the session dropped as the run ended), so
-  // their consoles stop reading running, and lets go of the events
-  // buffered for one never bound here (another window's, whose events
-  // a peer's session brings every window). Only runs the list named
-  // before: it lags a start here by the view's next value.
+  // Only drop runs seen in the prior list, since the list lags a local start.
   settle(runs: readonly RunningScript[]): void {
     const now = new Set(runs.map((run) => run.runId));
     for (const runId of this.listed) {
@@ -416,12 +324,10 @@ export class ScriptRuns {
     setTimeout(() => this.drop(runId), LOST_GRACE_MS);
   }
 
-  // A run the host no longer has, once its grace is up.
   private drop(runId: string): void {
     const binding = this.bindings.get(runId);
     if (binding === undefined) return;
     if (binding.kind === "attaching") {
-      // The attach out for it may yet bind it, and ends it as it lands.
       binding.lost = true;
       return;
     }
@@ -430,12 +336,10 @@ export class ScriptRuns {
       return;
     }
     this.applyEvent(binding.key, { runId, kind: "exit", code: null });
-    // Its exit, should it still come, would wait for a binding forever.
+    // Keep ignored so a late exit event is not buffered as pending forever.
     this.bindings.set(runId, { kind: "ignored" });
   }
 
-  // A run no slot here holds any more, while it may still be live. Its
-  // binding is dropped if its exit came already.
   private letGo(runId: string): void {
     const binding = this.bindings.get(runId);
     if (
@@ -449,9 +353,6 @@ export class ScriptRuns {
     this.bindings.set(runId, { kind: "ignored" });
   }
 
-  // Console keystrokes and viewport size for a live run. Both are
-  // fire-and-forget, and the guards here keep runs without a PTY (and
-  // finished ones) from being written to at all.
   write(key: ScriptKey, data: string): void {
     const runId = this.liveInteractiveRunId(key);
     if (!runId) return;
@@ -483,10 +384,6 @@ export class ScriptRuns {
     this.forget(key);
   }
 
-  // The run's output so far (capped, see MAX_OUTPUT_BYTES), for a
-  // console that has just mounted and needs to catch up before it
-  // follows subscribeOutput. Read both in the same tick and nothing is
-  // missed or doubled.
   readOutput(key: ScriptKey): readonly string[] {
     return this.buffers.get(key)?.chunks ?? [];
   }
@@ -498,10 +395,6 @@ export class ScriptRuns {
     return this.outputSubs.subscribe(key, cb);
   }
 
-  // Called when a worktree is removed (delete / relocate / convert), so
-  // per-worktree state and runId mappings don't leak across worktrees
-  // that no longer exist on disk. Returns whether these runs
-  // held any run there.
   clearForWorktree(worktreeId: string): boolean {
     const { seenThrough } = this.current;
     if (seenThrough.has(worktreeId)) {
@@ -519,7 +412,6 @@ export class ScriptRuns {
     return touched;
   }
 
-  // Drops everything held for the slot, letting go of a run still live.
   private forget(key: ScriptKey): void {
     const { states, meta } = this.current;
     const state = states.get(key);
@@ -532,12 +424,6 @@ export class ScriptRuns {
     });
   }
 
-  // Main reaped this worktree's scripts because it was removed outside
-  // the app. Worth saying out loud rather than letting the user find
-  // out from a dead localhost: they removed a worktree in a terminal,
-  // and the visible consequence is a dev server going down somewhere
-  // else. The run's own console can't carry the notice, since the row
-  // it lives on disappears with the worktree.
   handleRemovedWorktree(info: RemovedWorktreeScripts): void {
     const seen = this.clearForWorktree(info.worktreeId);
     if (!seen && !this.warnOnUnseenRemoval) return;
@@ -549,8 +435,6 @@ export class ScriptRuns {
     });
   }
 
-  // The worktree's page was left (or is being left): every failure so
-  // far has had its chance to be seen.
   markSeen(worktreeId: string): void {
     this.publish({
       ...this.current,
@@ -578,8 +462,6 @@ export class ScriptRuns {
     this.publish({ ...this.current, states: withEntry(states, key, next) });
   }
 
-  // Log one chunk and hand it to any mounted console. The snapshot only
-  // changes for the run's first chunk.
   private appendChunk(key: ScriptKey, chunk: string): void {
     let log = this.buffers.get(key);
     if (!log) {
@@ -608,13 +490,10 @@ export class ScriptRuns {
         this.appendChunk(key, event.data);
         return;
       case "error":
-        // Its exit follows, which ends the run.
         this.appendChunk(key, scriptErrorLine(event.data));
         return;
       case "exit": {
         const m = this.current.meta.get(key);
-        // A run the user stopped exits unclean by definition, and the
-        // console they stopped it from already says so.
         const stopped = this.current.states.get(key)?.cancelling === true;
         this.bindings.delete(event.runId);
         this.appendChunk(key, exitSentinel(event.code));
@@ -636,11 +515,7 @@ export class ScriptRuns {
     }
   }
 
-  // Setup and port-pool-provision run in the background after worktree
-  // create returns, so the mutation can't surface a failed exit anymore.
-  // Teardown / port-pool-release have their own retry UI and don't need
-  // a toast on top. Package scripts are user-initiated, and their console
-  // is already visible.
+  // Only background post-create hooks toast. Teardown has retry UI and package scripts have a visible console.
   private toastLifecycleFailure(
     slotKind: SlotKind,
     exitCode: number | null,
@@ -660,8 +535,6 @@ export class ScriptRuns {
     });
   }
 
-  // A new run takes the slot: let go of the previous run, drop its
-  // output, and start the snapshot over from EMPTY_STATE.
   private begin(
     key: ScriptKey,
     worktreeId: string,
@@ -729,17 +602,11 @@ export class ScriptRuns {
 }
 
 function exitSentinel(code: number | null): string {
-  // Dim divider so users can see where the run ended even if the
-  // program's last line didn't end with a newline.
   if (code === null) return "\r\n\x1b[2m── stopped ──\x1b[0m\r\n";
   if (code === 0) return "\r\n\x1b[2m── done ──\x1b[0m\r\n";
   return `\r\n\x1b[31m── exit ${code} ──\x1b[0m\r\n`;
 }
 
-// Highest-priority active slot for the worktree, or null if nothing is
-// running. Teardown trumps setup trumps package because it's the most
-// consequential state to surface in the sidebar. With nothing running,
-// an unseen failure (a nonzero exit since markSeen, so not a stop).
 export function activityOf(
   { states, meta, seenThrough }: RunsState,
   worktreeId: string,
@@ -756,7 +623,6 @@ export function activityOf(
       if (s.exitCode && (m.endOrder ?? 0) > seen) hasUnseenFailure = true;
       continue;
     }
-    // Release is conceptually like teardown, the highest priority tier.
     if (m.slotKind === "teardown" || m.slotKind === "portPoolRelease") {
       return "teardown";
     }
@@ -774,14 +640,6 @@ export function activityOf(
   return null;
 }
 
-// A device's runs. This machine's the boot mounts where it has a host,
-// so a setup failure or a removed worktree's notice is heard with no
-// page open. A peer's start on first use (a scoped page, or a sidebar
-// row that wants the device's runs) and are kept for the page's
-// lifetime, until the account they belonged to is left
-// (accountsLeftAtom): a run state and a scrollback are the peer's. A
-// new session to the device's host keeps them, and attaches again to
-// the runs they hold (resume).
 export const scriptRunsAtom = Atom.family((deviceId: string) =>
   Atom.keepAlive(
     clientAtoms.atom((get) =>
@@ -790,8 +648,6 @@ export const scriptRunsAtom = Atom.family((deviceId: string) =>
         const local = deviceId === localDeviceId;
         if (!local) get(accountsLeftAtom);
         const api = yield* deviceApi(deviceId, localDeviceId);
-        // Each call runs on the atom's scope, so one still in flight
-        // ends with it.
         const run = yield* FiberSet.makeRuntimePromise<never>();
         const runs = new ScriptRuns(get.registry, api.scripts, run, local);
         get.mount(runs.state);
@@ -813,7 +669,6 @@ export const scriptRunsAtom = Atom.family((deviceId: string) =>
   ),
 );
 
-// A device's runs, for a caller outside React (the boot, a mutation).
 export function scriptRunsOf(
   registry: AtomRegistry.AtomRegistry,
   deviceId: string,

@@ -1,5 +1,3 @@
-// The sitemap. The site is one page, so this lists it directly rather
-// than pulling in the sitemap integration.
 import type { APIRoute } from "astro";
 
 export const GET: APIRoute = ({ site }) => {

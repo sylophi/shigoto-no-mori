@@ -1,13 +1,3 @@
-// What the store keeps under a worktree's id (marks, the shelf, agent
-// sessions, its data), its pending dirty capture and its scripts' last
-// output (scriptOutput.ts): carried to another id, or forgotten. What
-// clones proved about the old id goes either way. The rows go in one
-// transaction, which a caller may widen to commit them with its own.
-// The capture's ref follows, since git isn't in the transaction, and a
-// later call finishes it. A re-key whose checkout moved records the
-// move in `wt_moves` in the same transaction, which is where anything
-// kept outside the store under the old id (the host's mirrors) learns
-// of it, whoever re-keyed it (movedIds).
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -23,7 +13,6 @@ import type { RegisteredProject } from "../Registry.ts";
 import * as WorktreeData from "../WorktreeData.ts";
 import { CaptureNotCarried } from "./documents.ts";
 
-// Where a re-keyed checkout was and is now.
 export type Moved = { readonly fromPath: string; readonly toPath: string };
 
 export const makeKept = Effect.gen(function* () {
@@ -35,11 +24,7 @@ export const makeKept = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const { dataDir } = yield* Paths.Paths;
 
-  // A recorded move from a path is the folder that last left it: a
-  // folder made at a path, or moved there, ends the record of whatever
-  // left it before (`claimed`). An earlier move into the path, of the
-  // folder that left it, is pointed past it first, so its chain still
-  // ends where that folder is.
+  // Forward earlier move chains past claimed paths before dropping obsolete entries.
   const claimed = (paths: ReadonlyArray<string>) =>
     Effect.andThen(
       sql`UPDATE wt_moves AS r SET to_path = (
@@ -51,7 +36,7 @@ export const makeKept = Effect.gen(function* () {
       sql`DELETE FROM wt_moves WHERE moved = 1 AND from_path IN ${sql.in(paths)}`,
     );
 
-  // Written anew, so the rowid orders the moves (placed).
+  // Delete and re-insert so rowid reflects move order.
   const recordMove = (project: RegisteredProject, moved: Moved) =>
     Effect.all([
       claimed([moved.fromPath, moved.toPath]),
@@ -64,12 +49,6 @@ export const makeKept = Effect.gen(function* () {
       })}`,
     ]);
 
-  // Where each recorded folder is now, its moves applied in the order
-  // they were made (a move's record is written anew each time, so its
-  // rowid orders it): a move undone and made again ends where it was made
-  // last, and a folder that came back is where it started, whether or
-  // not either path can be looked at (a drive away). A later move from a
-  // path is the folder that took that path since.
   const placed = Effect.gen(function* () {
     const rows = yield* sql<{ from_path: string; to_path: string }>`
       SELECT from_path, to_path FROM wt_moves WHERE moved = 1
@@ -101,8 +80,7 @@ export const makeKept = Effect.gen(function* () {
     return ids as ReadonlyMap<string, string>;
   }).pipe(Effect.withSpan("Worktrees.movedIds"));
 
-  // The recorded moves that end at a worktree gone from the store, so an
-  // id from before them doesn't follow to one made at its path later.
+  // Drop move chains ending at a deleted worktree so old ids do not redirect to a new checkout at the same path.
   const forgetMovesInto = (worktreeId: string) =>
     Effect.gen(function* () {
       const starts = [...(yield* placed)]
@@ -131,7 +109,6 @@ export const makeKept = Effect.gen(function* () {
       )
       .pipe(
         Effect.orDie,
-        // The scripts' last output follows, best-effort: it is a log.
         Effect.andThen(
           fs
             .rename(
@@ -142,11 +119,6 @@ export const makeKept = Effect.gen(function* () {
         ),
       );
 
-  // A capture belongs to the worktree, not its old path. It followed (or
-  // there was none to carry), stayed because another is kept under `to`
-  // (never written over: a re-key back would otherwise put a stale one
-  // over the worktree's own), stayed because it isn't the one `expect`
-  // names by its commit (null: none), or failed to follow.
   const rekeyCapture = (
     project: RegisteredProject,
     from: string,
@@ -160,6 +132,7 @@ export const makeKept = Effect.gen(function* () {
       }
       if (Option.isNone(capture)) return "followed" as const;
       const there = yield* git.readRef(project.path, dirtyRef(to));
+      // Never overwrite an existing capture at the destination.
       if (Option.isSome(there) && there.value !== capture.value) {
         return "occupied" as const;
       }
@@ -185,8 +158,6 @@ export const makeKept = Effect.gen(function* () {
       ),
     );
 
-  // `madeAt`, for a checkout just made there (its path, as asked and as
-  // git spells it), ends the record of the folder that left it.
   const forgetRows = (
     project: RegisteredProject,
     worktreeId: string,
@@ -214,8 +185,6 @@ export const makeKept = Effect.gen(function* () {
         ),
       );
 
-  // Whether anything is kept under `worktreeId`: its marks, sessions,
-  // shelf or data rows, or a dirty capture, read strictly.
   const keptUnder = Effect.fn("Worktrees.keptUnder")(function* (
     project: RegisteredProject,
     worktreeId: string,
@@ -237,10 +206,7 @@ export const makeKept = Effect.gen(function* () {
     rekeyRows,
     rekeyCapture,
     forgetRows,
-    // Fails when the capture didn't follow, its rows carried, for the
-    // caller to try again or say so: asked again it carries the capture.
-    // A re-key `back` (an undo) leaves a capture that changed or one kept
-    // under `to` where it is, and succeeds.
+    // back (undo) ignores changed or occupied captures instead of failing.
     rekey: (
       project: RegisteredProject,
       from: string,
@@ -264,10 +230,7 @@ export const makeKept = Effect.gen(function* () {
                 ),
         ),
       ),
-    // A removed worktree's. Its marks' watchers are told by hand, which
-    // is how the app hears of a removal from a terminal (it closes the
-    // worktree's terminals and scripts): a worktree has no row of its
-    // own, and one with nothing kept deletes none.
+    // Bump worktree_marks version manually because a worktree with no marks still needs watchers notified of removal.
     forget: (project: RegisteredProject, worktreeId: string) =>
       forgetRows(project, worktreeId).pipe(
         Effect.andThen(

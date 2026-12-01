@@ -1,9 +1,3 @@
-// The machine's processes as testProcesses.mts reads them, and the
-// signal to a process group: ps and kill(-pgid) where there are such,
-// and on Windows, which has neither, the table the filesystem helper
-// reads (nativefs/processes_windows.go). Windows has no process groups,
-// so there each process is a group of its own, which its own signal
-// reaches.
 import { spawnSync } from "node:child_process";
 import { nativefs } from "../packages/engine/test/lib/nativefs.ts";
 
@@ -11,13 +5,8 @@ export type Row = {
   ppid: number;
   pgid: number;
   zombie: boolean;
-  // When it started: to the second from ps, to the millisecond on
-  // Windows.
   start: number;
-  // On Windows the image's name, and the command line only for the
-  // pids a table was asked to name.
   command: string;
-  // On Windows the pid of its console's host, absent for none.
   console?: number;
 };
 
@@ -30,20 +19,15 @@ export function signalGroup(pgid: number, name: NodeJS.Signals): void {
   if (windows) return;
   try {
     process.kill(-pgid, name);
-  } catch {
-    // Gone already.
-  }
+  } catch {}
 }
 
-// The lines `command` prints, and its pid: it lists itself, a child of
-// this process.
 function listed(command: string, args: string[], env?: NodeJS.ProcessEnv) {
   const run = spawnSync(command, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     env,
   });
-  // An empty table would read as every process gone.
   if (run.error !== undefined || run.status !== 0) {
     throw new Error(
       `${command} failed: ${run.error?.message ?? run.stderr.trim()}`,
@@ -56,7 +40,7 @@ function psTable(): Map<number, Row> {
   const { lines, self } = listed(
     "/bin/ps",
     ["-axo", "pid=,ppid=,pgid=,stat=,lstart=,command="],
-    // lstart in a form Date.parse reads, whatever the locale.
+    // Fixed locale and UTC so Date.parse reads lstart reliably.
     { ...process.env, LC_ALL: "C", TZ: "UTC" },
   );
   const rows = new Map<number, Row>();
@@ -76,7 +60,6 @@ function psTable(): Map<number, Row> {
 
 type Listed = {
   pid: number;
-  // 0 once the process that started it is gone.
   parent: number;
   birth: number;
   name: string;

@@ -1,7 +1,3 @@
-// Native confirmation when the user tries to quit or restart-to-update
-// while scripts or worktree removals are in flight on the host. The
-// counts come from the host (its session's `busy`), read again while the
-// prompt is up (core/host/busyPrompt.ts), the words from shared/busy.ts.
 import { BrowserWindow, dialog } from "electron";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -19,8 +15,6 @@ function parentWindow(): BrowserWindow | undefined {
   return undefined;
 }
 
-// Whether to go ahead: at once when nothing is running, else as the
-// user answers, or once what was running is done.
 export function confirmBusyAction(action: BusyAction): Promise<boolean> {
   const copy = BUSY_COPY[action];
   const words = (busy: BusyOperations) => busyDetail(busy, action);
