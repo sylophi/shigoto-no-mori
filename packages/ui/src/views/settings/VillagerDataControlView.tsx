@@ -56,6 +56,7 @@ export function VillagerDataControlView({
         <ProgressBar
           ratio={view.progress}
           label="Villager data download"
+          className="w-full"
           track="h-1"
           fill="bg-primary"
         />
