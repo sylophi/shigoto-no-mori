@@ -8,7 +8,12 @@ import { afterEach, beforeEach, describe, it } from "vitest";
 import * as Landing from "../src/Landing.ts";
 import * as Registry from "../src/Registry.ts";
 import * as Worktrees from "../src/Worktrees.ts";
-import { type Engine, type Sandbox, sandbox } from "./lib/sandbox.ts";
+import {
+  createdWorktree,
+  type Engine,
+  type Sandbox,
+  sandbox,
+} from "./lib/sandbox.ts";
 
 let box: Sandbox;
 beforeEach(() => {
@@ -91,24 +96,7 @@ async function landFixture() {
   const upstream = box.repo("upstream", { "README.md": "hi\n" });
   const repo = join(box.home, "repo");
   execFileSync("git", ["clone", "-q", upstream, repo]);
-  const located = await box.engine(
-    Effect.gen(function* () {
-      const project = yield* (yield* Registry.Registry).register({
-        name: "repo",
-        path: repo,
-      });
-      const worktrees = yield* Worktrees.Worktrees;
-      const { worktree } = yield* worktrees.create(
-        project,
-        { name: "fox", skipSetup: true },
-        { report: () => Effect.void, color: false },
-      );
-      return yield* worktrees.resolve(yield* worktrees.nowhere, {
-        projectId: project.id,
-        worktreeId: worktree.id,
-      });
-    }),
-  );
+  const located = await createdWorktree(box, "repo", repo);
   const { ok, error } = located as { ok?: boolean; error?: string };
   assert.notEqual(ok, false, error);
   const { worktree } = located as Worktrees.Located;

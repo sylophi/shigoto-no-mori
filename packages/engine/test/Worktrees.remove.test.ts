@@ -9,7 +9,7 @@ import * as Git from "../src/Git.ts";
 import { MirrorsOnDelete } from "../src/MirrorsOnDelete.ts";
 import * as Registry from "../src/Registry.ts";
 import * as Worktrees from "../src/Worktrees.ts";
-import { type Sandbox, sandbox } from "./lib/sandbox.ts";
+import { createdWorktree, type Sandbox, sandbox } from "./lib/sandbox.ts";
 
 let box: Sandbox;
 beforeEach(() => {
@@ -115,23 +115,10 @@ it("keeps a bare clone's default branch when it removes the worktree it is out i
 const withLooseFile = async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   box.git(repo, "config", "status.showUntrackedFiles", "no");
-  const located = (await box.engine(
-    Effect.gen(function* () {
-      const project = yield* (yield* Registry.Registry).register({
-        name: "proj",
-        path: repo,
-      });
-      const worktrees = yield* Worktrees.Worktrees;
-      const { worktree } = yield* worktrees.create(
-        project,
-        { name: "fox", skipSetup: true },
-        silent,
-      );
-      return yield* worktrees.resolve(yield* worktrees.nowhere, {
-        projectId: project.id,
-        worktreeId: worktree.id,
-      });
-    }),
+  const located = (await createdWorktree(
+    box,
+    "proj",
+    repo,
   )) as Worktrees.Located;
   const loose = join(located.worktree.path, "loose.txt");
   writeFileSync(loose, "x\n");

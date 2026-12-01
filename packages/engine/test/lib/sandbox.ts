@@ -139,6 +139,27 @@ export type Sandbox = {
   readonly remove: () => Promise<void>;
 };
 
+// A registered project with a worktree "fox" created in it, resolved.
+export const createdWorktree = (box: Sandbox, name: string, repo: string) =>
+  box.engine(
+    Effect.gen(function* () {
+      const project = yield* (yield* Registry.Registry).register({
+        name,
+        path: repo,
+      });
+      const worktrees = yield* Worktrees.Worktrees;
+      const { worktree } = yield* worktrees.create(
+        project,
+        { name: "fox", skipSetup: true },
+        { report: () => Effect.void, color: false },
+      );
+      return yield* worktrees.resolve(yield* worktrees.nowhere, {
+        projectId: project.id,
+        worktreeId: worktree.id,
+      });
+    }),
+  );
+
 export function sandbox(
   options: {
     readonly env?: Readonly<Record<string, string>>;

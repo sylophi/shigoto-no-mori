@@ -18,6 +18,17 @@ afterEach(() => box.remove());
 
 const silent = { report: () => Effect.void, color: false };
 
+const rekeyPaths = () => {
+  const fromPath = join(box.home, "here", "fox");
+  const toPath = join(box.home, "elsewhere", "fox");
+  return {
+    fromPath,
+    toPath,
+    from: worktreeIdFromPath(fromPath),
+    to: worktreeIdFromPath(toPath),
+  };
+};
+
 it("fails a re-key whose dirty capture can't follow, and carries it when asked again", async () => {
   const repo = box.repo("proj", { "README.md": "hi\n" });
   const result = (await box.engine(
@@ -64,10 +75,7 @@ it("never writes a capture over one kept under the id it re-keys to, either way"
       const registry = yield* Registry.Registry;
       const worktrees = yield* Worktrees.Worktrees;
       const project = yield* registry.register({ name: "proj", path: repo });
-      const fromPath = join(box.home, "here", "fox");
-      const toPath = join(box.home, "elsewhere", "fox");
-      const from = worktreeIdFromPath(fromPath);
-      const to = worktreeIdFromPath(toPath);
+      const { fromPath, toPath, from, to } = rekeyPaths();
       const own = box.git(repo, "rev-parse", "HEAD").trim();
       box.git(repo, "commit", "-q", "--allow-empty", "-m", "stale");
       const stale = box.git(repo, "rev-parse", "HEAD").trim();
@@ -99,10 +107,7 @@ it("carries back only the capture the re-key found, none when it found none", as
       const registry = yield* Registry.Registry;
       const worktrees = yield* Worktrees.Worktrees;
       const project = yield* registry.register({ name: "proj", path: repo });
-      const fromPath = join(box.home, "here", "fox");
-      const toPath = join(box.home, "elsewhere", "fox");
-      const from = worktreeIdFromPath(fromPath);
-      const to = worktreeIdFromPath(toPath);
+      const { fromPath, toPath, from, to } = rekeyPaths();
       const stale = box.git(repo, "rev-parse", "HEAD").trim();
       box.git(repo, "update-ref", `refs/shigomori/dirty/${to}`, stale);
       yield* worktrees.rekey(project, from, toPath);
@@ -133,9 +138,7 @@ it("fails a re-key whose capture changed since its caller looked, the capture le
       const registry = yield* Registry.Registry;
       const worktrees = yield* Worktrees.Worktrees;
       const project = yield* registry.register({ name: "proj", path: repo });
-      const fromPath = join(box.home, "here", "fox");
-      const toPath = join(box.home, "elsewhere", "fox");
-      const from = worktreeIdFromPath(fromPath);
+      const { toPath, from } = rekeyPaths();
       const head = box.git(repo, "rev-parse", "HEAD").trim();
       box.git(repo, "update-ref", `refs/shigomori/dirty/${from}`, head);
       const refused = yield* Effect.flip(
@@ -160,10 +163,7 @@ it("fails a re-key back whose capture can't be read, and carries it once it can"
       const registry = yield* Registry.Registry;
       const worktrees = yield* Worktrees.Worktrees;
       const project = yield* registry.register({ name: "proj", path: repo });
-      const fromPath = join(box.home, "here", "fox");
-      const toPath = join(box.home, "elsewhere", "fox");
-      const from = worktreeIdFromPath(fromPath);
-      const to = worktreeIdFromPath(toPath);
+      const { fromPath, from, to } = rekeyPaths();
       const head = box.git(repo, "rev-parse", "HEAD").trim();
       box.git(repo, "update-ref", `refs/shigomori/dirty/${to}`, head);
       const loose = join(repo, ".git", "refs", "shigomori", "dirty", to);
@@ -194,10 +194,7 @@ it("fails a re-key back over a packed-refs git can't parse, and carries it once 
       const registry = yield* Registry.Registry;
       const worktrees = yield* Worktrees.Worktrees;
       const project = yield* registry.register({ name: "proj", path: repo });
-      const fromPath = join(box.home, "here", "fox");
-      const toPath = join(box.home, "elsewhere", "fox");
-      const from = worktreeIdFromPath(fromPath);
-      const to = worktreeIdFromPath(toPath);
+      const { fromPath, from, to } = rekeyPaths();
       const head = box.git(repo, "rev-parse", "HEAD").trim();
       box.git(repo, "update-ref", `refs/shigomori/dirty/${to}`, head);
       box.git(repo, "pack-refs", "--all");
