@@ -243,7 +243,7 @@ function Forest({
 
   const handlers: RowHandlers = {
     onToggle: inline ? folds.toggleCollapsed : goTo,
-    ...folds.toggles,
+    onToggleFold: folds.onToggleFold,
     currentGroupKey: onScreenKey,
     arrangeMode,
   };
