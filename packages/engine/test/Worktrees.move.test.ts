@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "../src/canonicalPath.ts";
+import { dirname, join } from "../src/canonicalPath.ts";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import { afterEach, beforeEach, it } from "vitest";
+import { Holders } from "../src/Holders.ts";
 import * as Registry from "../src/Registry.ts";
 import * as Worktrees from "../src/Worktrees.ts";
 import { worktreeIdFromPath } from "../src/worktreeLayout.ts";
-import { unreadable } from "./lib/holds.ts";
+import { heldIn, unreadable } from "./lib/holds.ts";
 import { type Sandbox, sandbox } from "./lib/sandbox.ts";
 
 let box: Sandbox;
@@ -262,4 +263,43 @@ it("leaves the dirty capture a create finds under the new worktree's id", async 
     }),
   )) as { sameId: boolean; kept: boolean };
   assert.deepEqual(result, { sameId: true, kept: true });
+});
+
+it("lets go of what the app runs in a worktree before a move only on Windows", async () => {
+  const repo = box.repo("proj", { "README.md": "hi\n" });
+  const located = (await box.engine(
+    Effect.gen(function* () {
+      const project = yield* (yield* Registry.Registry).register({
+        name: "proj",
+        path: repo,
+      });
+      const worktrees = yield* Worktrees.Worktrees;
+      const { worktree } = yield* worktrees.create(
+        project,
+        { name: "fox", skipSetup: true },
+        silent,
+      );
+      return yield* worktrees.resolve(yield* worktrees.nowhere, {
+        projectId: project.id,
+        worktreeId: worktree.id,
+      });
+    }),
+  )) as Worktrees.Located;
+  const { holders, told, settle } = heldIn(located.worktree.path);
+  const to = join(dirname(located.worktree.path), "vixen");
+  const moved = (await box.engine(
+    Effect.flatMap(Effect.service(Worktrees.Worktrees), (worktrees) =>
+      worktrees.move(located, to),
+    ).pipe(Effect.provideService(Holders, holders)),
+  )) as { worktree?: { path: string } };
+  const alive = await settle();
+  assert.equal(moved.worktree?.path, to);
+  const windows = process.platform === "win32";
+  assert.deepEqual(
+    told.map(({ owner }) => owner),
+    windows
+      ? [{ projectId: located.project.id, worktreeId: located.worktree.id }]
+      : [],
+  );
+  assert.equal(alive, !windows);
 });
