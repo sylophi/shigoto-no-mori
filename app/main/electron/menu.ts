@@ -76,17 +76,17 @@ export function setLaunchToolsEnabled(
       ? entries.slice(0, MAX_LAUNCH_TOOL_SHORTCUTS)
       : current.entries,
   });
-  buildAppMenu();
+  if (windowId === focusedWindowId) buildAppMenu();
 }
 
 export function setChords(windowId: number, chords: Chords): void {
   chordsByWindow.set(windowId, chords);
-  buildAppMenu();
+  if (windowId === focusedWindowId) buildAppMenu();
 }
 
 export function setGuideChoices(windowId: number, choices: GuideChoices): void {
   guideChoicesByWindow.set(windowId, choices);
-  buildAppMenu();
+  if (windowId === focusedWindowId) buildAppMenu();
 }
 
 export function noteMenuWindowFocused(windowId: number): void {
@@ -98,7 +98,8 @@ export function forgetWindowMenu(windowId: number): void {
   launchToolsByWindow.delete(windowId);
   chordsByWindow.delete(windowId);
   guideChoicesByWindow.delete(windowId);
-  if (focusedWindowId === windowId) focusedWindowId = null;
+  if (focusedWindowId !== windowId) return;
+  focusedWindowId = null;
   buildAppMenu();
 }
 

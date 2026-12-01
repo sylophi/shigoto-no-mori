@@ -1,5 +1,5 @@
 import { isMintedDeviceId } from "@shigomori/contracts/hubProtocol";
-import { readKey, writeKey } from "../lib/kvStorage";
+import { readStored, writeStored } from "@/lib/localStorage";
 
 const DEVICE_ID_KEY = "sm.web.deviceId";
 
@@ -8,7 +8,7 @@ function isValidDeviceId(value: string | null): value is string {
 }
 
 export function readWebDeviceId(): string | null {
-  const found = readKey(DEVICE_ID_KEY);
+  const found = readStored(DEVICE_ID_KEY);
   return isValidDeviceId(found) ? found : null;
 }
 
@@ -16,7 +16,7 @@ export function getWebDeviceId(): string {
   const found = readWebDeviceId();
   if (found !== null) return found;
   const minted = crypto.randomUUID();
-  writeKey(DEVICE_ID_KEY, minted);
+  writeStored(DEVICE_ID_KEY, minted);
   return minted;
 }
 

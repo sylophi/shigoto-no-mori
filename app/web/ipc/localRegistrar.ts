@@ -39,7 +39,7 @@ const refusal = (channel: string, reason: "unavailable" | "noSafeAnswer") =>
   });
 
 export type LocalRegistrar = {
-  served: Served<HandlerContext>;
+  served: Served;
   link: Link;
   push: <M extends ContractModule, K extends PushKeys<M>>(
     module: M,
@@ -67,7 +67,7 @@ export function invokeIndexFor(
 export function createLocalRegistrar(options: {
   readonly validateOutputs: boolean;
 }): LocalRegistrar {
-  const served = createServed<HandlerContext>();
+  const served = createServed();
   const fanOut = pushFanOut();
   const invokeIndex = invokeIndexFor();
   const callIndex = invokeIndexFor(undefined, true);

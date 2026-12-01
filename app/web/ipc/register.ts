@@ -6,12 +6,15 @@ import { profileStore } from "@shared/account/profile";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { ClientLinks } from "@/lib/runtime/ClientLinks";
 import { disposeWithPage, startClientNow } from "@/lib/runtime/client";
 import type { RendererApi } from "@/lib/runtime/pageApi";
+import type { ContractSchema } from "@shigomori/contracts/contract";
 import { accountContract } from "@shigomori/contracts/modules/account";
 import { clientConfigContract } from "@shigomori/contracts/modules/clientConfig";
 import {
@@ -48,9 +51,9 @@ import {
   readWebDeviceId,
 } from "../account/deviceId";
 import { viteEnv } from "../account/config";
-import { browserHintsOf, defaultWebDeviceName } from "../account/deviceName";
+import { defaultWebDeviceName } from "../account/deviceName";
 import { defaultWebDeviceShape } from "../account/deviceIcon";
-import { readKey, readJsonKey, writeKey } from "../lib/kvStorage";
+import { readStored, writeStored } from "@/lib/localStorage";
 import { createLocalRegistrar } from "./localRegistrar";
 
 const CLIENT_CONFIG_KEY = "sm.web.clientConfig";
@@ -60,6 +63,19 @@ const MINT_WAIT_MS = 30_000;
 const MINT_LOCK = "sm.web.accountChange";
 
 const SHARED_SETTINGS_KEY = "sm.web.sharedSettings";
+
+function readJsonKey<S extends ContractSchema>(
+  key: string,
+  schema: S,
+  fallback: S["Type"],
+): S["Type"] {
+  const raw = readStored(key);
+  if (raw === null) return fallback;
+  return Result.getOrElse(
+    Schema.decodeResult(Schema.fromJsonString(schema))(raw),
+    () => fallback,
+  );
+}
 
 // Serialize minting across tabs with navigator.locks so fresh tabs share one id.
 async function establishWebDeviceId(): Promise<string> {
@@ -88,7 +104,6 @@ export async function installWebBridge(): Promise<{
   const config = resolveServiceConfig(viteEnv());
   const isDev = import.meta.env.DEV;
   const appVersion = __APP_VERSION__;
-  const userAgent = navigator.userAgent;
   const tab = createLocalRegistrar({ validateOutputs: isDev });
 
   const deviceScope = Scope.makeUnsafe();
@@ -123,10 +138,10 @@ export async function installWebBridge(): Promise<{
     }).pipe(Scope.provide(deviceScope)),
   );
 
-  const detectedIcon = defaultWebDeviceShape(userAgent);
+  const detectedIcon = defaultWebDeviceShape();
   const profile = profileStore({
-    readRaw: () => readKey(PROFILE_KEY),
-    writeRaw: (text) => writeKey(PROFILE_KEY, text),
+    readRaw: () => readStored(PROFILE_KEY),
+    writeRaw: (text) => writeStored(PROFILE_KEY, text),
   });
 
   let knownAccountId: string | null = null;
@@ -161,7 +176,7 @@ export async function installWebBridge(): Promise<{
     profile: () => profile,
     deviceId: async () => deviceId,
     defaultName: async () => ({
-      name: defaultWebDeviceName(userAgent, browserHintsOf(navigator)),
+      name: defaultWebDeviceName(),
       provisional: false,
     }),
     detectedIcon: async () => detectedIcon,
@@ -180,7 +195,7 @@ export async function installWebBridge(): Promise<{
   const clientConfigChanged = () =>
     Effect.runSync(SubscriptionRef.set(clientConfigNow, readClientConfig()));
   const writeClientConfig = (next: Record<string, unknown>) => {
-    writeKey(CLIENT_CONFIG_KEY, JSON.stringify(next));
+    writeStored(CLIENT_CONFIG_KEY, JSON.stringify(next));
     clientConfigChanged();
   };
   const rotationTurnOf = rotationOwner();
@@ -224,7 +239,7 @@ export async function installWebBridge(): Promise<{
       transact: (next) => {
         const result = next(readSharedSettings());
         if (result !== undefined) {
-          writeKey(SHARED_SETTINGS_KEY, JSON.stringify(result));
+          writeStored(SHARED_SETTINGS_KEY, JSON.stringify(result));
         }
       },
     },

@@ -15,29 +15,30 @@ import type {
 } from "@shigomori/contracts/types";
 import * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
+import type { HandlerContext } from "./transport";
 
-export type Invoke<Ctx> = (
+export type Invoke = (
   input: unknown,
-  ctx: Ctx,
+  ctx: HandlerContext,
 ) => Effect.Effect<unknown, CallFailure>;
 
 type View = (input: unknown) => Stream.Stream<unknown, unknown>;
 
-export type Served<Ctx> = {
+export type Served = {
   readonly serve: <M extends ContractModule>(
     module: M,
-    handlers: Handlers<M, Ctx> | EffectHandlers<M, Ctx>,
+    handlers: Handlers<M, HandlerContext> | EffectHandlers<M, HandlerContext>,
   ) => void;
   readonly view: <M extends ContractModule>(
     module: M,
     views: ViewHandlers<M, never>,
   ) => void;
-  readonly invokeOf: (call: ContractCall) => Invoke<Ctx> | undefined;
+  readonly invokeOf: (call: ContractCall) => Invoke | undefined;
   readonly viewOf: (call: ContractCall) => View | undefined;
 };
 
-export function createServed<Ctx>(): Served<Ctx> {
-  const invokes = new Map<string, Invoke<Ctx>>();
+export function createServed(): Served {
+  const invokes = new Map<string, Invoke>();
   const views = new Map<string, View>();
   const once = (call: ContractCall) => {
     const channel = channelOf(call);
@@ -48,7 +49,7 @@ export function createServed<Ctx>(): Served<Ctx> {
   };
   const mount = (
     call: ContractCall,
-    handler: (input: unknown, ctx: Ctx) => unknown,
+    handler: (input: unknown, ctx: HandlerContext) => unknown,
   ) => {
     invokes.set(once(call), (input, ctx) =>
       Effect.try({
@@ -69,7 +70,7 @@ export function createServed<Ctx>(): Served<Ctx> {
   };
   type ByKey = Record<
     string,
-    ((input: unknown, ctx: Ctx) => unknown) | undefined
+    ((input: unknown, ctx: HandlerContext) => unknown) | undefined
   >;
   return {
     serve(module, handlers) {

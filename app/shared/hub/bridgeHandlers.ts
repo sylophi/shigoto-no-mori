@@ -9,12 +9,6 @@ import {
   NoDirectConnectionError,
 } from "@shigomori/contracts/errors";
 
-type DirectPeerFacts = Pick<
-  HubStatus,
-  "peerAppVersions" | "peerAcceptsCommands" | "peerSharesData" | "peerOutdated"
->;
-export type PeerFact = "acceptsCommands" | "sharesData";
-
 // Matches terminal client backlog limit (host/lib/terminals/Terminals.ts).
 const RELAY_BACKLOG = 64;
 
@@ -55,8 +49,6 @@ export const servedHub = (hub: () => HubHandlers) => ({
 
 export type HubHandlers = {
   status(): HubStatus;
-  // Called only by DirectKeeper so peer sessions stay desired-state driven.
-  dialPeer(deviceId: string): Effect.Effect<void, unknown>;
   invokeOnPeer(
     deviceId: string,
     channel: string,
@@ -67,8 +59,5 @@ export type HubHandlers = {
     channel: string;
     input?: unknown;
   }): Stream.Stream<unknown, unknown>;
-  directPeers(): DirectPeerFacts;
-  setPeerFact(deviceId: string, fact: PeerFact, value: boolean): void;
   peerChannels(deviceId: string): Effect.Effect<LinkChannels, unknown>;
-  closeDirectPeers(): void;
 };

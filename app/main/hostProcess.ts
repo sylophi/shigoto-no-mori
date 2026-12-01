@@ -361,10 +361,13 @@ export const letHostGo = (): Promise<void> => Effect.runPromise(stop(true));
 
 // A host whose quit-bound busy ask went unanswered is killed on quit.
 let unanswered: UtilityProcess | null = null;
+export const hostBusyAgain = Effect.suspend(() =>
+  busyWithin(host().busy(), BUSY_DEADLINE),
+);
 export const hostBusy = (quitAfter: boolean) =>
   Effect.suspend(() => {
     const asked = child;
-    return busyWithin(host().busy(), BUSY_DEADLINE).pipe(
+    return hostBusyAgain.pipe(
       Effect.tap((busy) =>
         Effect.sync(() => {
           if (quitAfter) unanswered = Option.isNone(busy) ? asked : null;
@@ -373,9 +376,6 @@ export const hostBusy = (quitAfter: boolean) =>
       Effect.map(Option.getOrElse(() => IDLE)),
     );
   });
-export const hostBusyAgain = Effect.suspend(() =>
-  busyWithin(host().busy(), BUSY_DEADLINE),
-);
 
 export const isQuitting = (): boolean => quitting;
 

@@ -12,7 +12,7 @@ import type {
   HubSocketStatus,
   HubStatus,
 } from "@shigomori/contracts/modules/hub";
-import type { HubHandlers, PeerFact } from "@shared/hub/bridgeHandlers";
+import type { HubHandlers } from "@shared/hub/bridgeHandlers";
 import * as DirectKeeper from "@shared/hub/directKeeper";
 import { type DialedDevice, peerLink } from "@shared/remote/deviceLink";
 import { decodeWelcome, encodeHello } from "@shared/remote/greeting";
@@ -282,7 +282,11 @@ export const make = (
       };
     };
 
-    const setPeerFact = (deviceId: string, fact: PeerFact, value: boolean) => {
+    const setPeerFact = (
+      deviceId: string,
+      fact: "acceptsCommands" | "sharesData",
+      value: boolean,
+    ) => {
       const entry = peers.get(deviceId);
       if (entry === undefined || entry[fact] === value) return;
       entry[fact] = value;
@@ -352,7 +356,6 @@ export const make = (
 
     return {
       status,
-      dialPeer,
       invokeOnPeer: (deviceId, channel, input) =>
         Effect.flatMap(requirePeer(deviceId), (peer) =>
           peer.link
@@ -377,8 +380,5 @@ export const make = (
         ),
       peerChannels: (deviceId) =>
         Effect.map(requirePeer(deviceId), (peer) => peer.channels),
-      directPeers,
-      setPeerFact,
-      closeDirectPeers,
     } satisfies HubHandlers;
   });

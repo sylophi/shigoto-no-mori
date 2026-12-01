@@ -12,13 +12,12 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import { callFailureOf, type CallFailure } from "@shigomori/contracts/errors";
+import { callFailureOf } from "@shigomori/contracts/errors";
 import {
   guideContract,
   type GuideAction,
   type GuideHarness,
   type GuideKey,
-  type GuideReply,
   type GuideStart,
   type GuideState,
 } from "@shigomori/contracts/modules/guide";
@@ -29,7 +28,7 @@ import { broadcast } from "../ipc/register";
 import { axOutline } from "./axOutline";
 import { liveWindow, navigateWindow, onWindowClosed } from "./windows";
 
-export class GuideSessionEnded extends Schema.TaggedError<GuideSessionEnded>()(
+class GuideSessionEnded extends Schema.TaggedError<GuideSessionEnded>()(
   "GuideSessionEnded",
   {},
 ) {
@@ -42,10 +41,9 @@ export class GuideSessionEnded extends Schema.TaggedError<GuideSessionEnded>()(
   }
 }
 
-export class GuideRefused extends Schema.TaggedError<GuideRefused>()(
-  "GuideRefused",
-  { reason: Schema.Literals(["destructive", "access", "terminal"]) },
-) {
+class GuideRefused extends Schema.TaggedError<GuideRefused>()("GuideRefused", {
+  reason: Schema.Literals(["destructive", "access", "terminal"]),
+}) {
   get code(): string {
     return "guide-refused";
   }
@@ -62,7 +60,7 @@ export class GuideRefused extends Schema.TaggedError<GuideRefused>()(
   }
 }
 
-export class GuideTargetGone extends Schema.TaggedError<GuideTargetGone>()(
+class GuideTargetGone extends Schema.TaggedError<GuideTargetGone>()(
   "GuideTargetGone",
   { ref: Schema.Int },
 ) {
@@ -75,7 +73,7 @@ export class GuideTargetGone extends Schema.TaggedError<GuideTargetGone>()(
   }
 }
 
-export class GuidePageFailed extends Schema.TaggedError<GuidePageFailed>()(
+class GuidePageFailed extends Schema.TaggedError<GuidePageFailed>()(
   "GuidePageFailed",
   { method: Schema.String, cause: Schema.Defect() },
 ) {
@@ -176,25 +174,6 @@ type Session = {
   page: GuidePage | undefined;
   point: GuideState["point"];
 };
-
-export class Guide extends Context.Service<
-  Guide,
-  {
-    readonly start: (
-      windowId: number,
-      start: GuideStart,
-    ) => Effect.Effect<void, CallFailure>;
-    readonly end: (windowId: number) => Effect.Effect<void>;
-    readonly read: (windowId: number) => Effect.Effect<GuideState | null>;
-    readonly drive: (
-      token: string,
-      action: GuideAction,
-    ) => Effect.Effect<
-      GuideReply,
-      GuideSessionEnded | GuideRefused | GuideTargetGone | GuidePageFailed
-    >;
-  }
->()("sm/shell/Guide") {}
 
 const CONTROL_OF = `(node) => {
   if (node === null) return null;
@@ -604,25 +583,24 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  return Guide.of({ start, end, read, drive });
+  return { start, end, read, drive };
 });
 
 const guide = layerLatch<{
-  readonly service: Guide["Service"];
+  readonly service: Effect.Success<typeof make>;
   readonly context: Context.Context<never>;
 }>("The guide");
 
 export const layer = Layer.effectDiscard(
   guide.provide(
     Effect.gen(function* () {
-      const service = yield* Guide;
-      return { service, context: yield* Effect.context<never>() };
+      return { service: yield* make, context: yield* Effect.context<never>() };
     }),
   ),
-).pipe(Layer.provide(Layer.effect(Guide, make)));
+);
 
 export const onGuide = <A, E>(
-  use: (service: Guide["Service"]) => Effect.Effect<A, E>,
+  use: (service: Effect.Success<typeof make>) => Effect.Effect<A, E>,
 ): Promise<A> =>
   Effect.runPromise(guide.get).then(({ service, context }) =>
     Effect.runPromiseWith(context)(use(service)),
