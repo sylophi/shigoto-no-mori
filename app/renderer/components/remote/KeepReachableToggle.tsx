@@ -1,16 +1,21 @@
 import { clientSetting } from "@shigomori/contracts/schemas/config";
 import { useClientConfig } from "@/hooks/config/useClientConfig";
-import { useKeepReachableUpdate } from "@/hooks/config/useKeepReachableUpdate";
+import { useClientConfigPatch } from "@/hooks/config/useClientConfigPatch";
 import { KeepReachableToggleView } from "@shigomori/ui/views/remote/KeepReachableToggleView.tsx";
 
 export function KeepReachableToggle() {
   const { data: clientConfig } = useClientConfig();
-  const keepReachableUpdate = useKeepReachableUpdate();
+  // Takes effect at once rather than on Save: the main-side write handler
+  // registers or clears the OS login item as the value changes.
+  const update = useClientConfigPatch(
+    (next: boolean) => ({ keepReachable: next }),
+    "Couldn't update device reachability",
+  );
   return (
     <KeepReachableToggleView
       on={clientSetting(clientConfig ?? {}, "keepReachable")}
-      pending={keepReachableUpdate.isPending}
-      onChange={(next) => keepReachableUpdate.mutate(next)}
+      pending={update.isPending}
+      onChange={(next) => update.mutate(next)}
     />
   );
 }
