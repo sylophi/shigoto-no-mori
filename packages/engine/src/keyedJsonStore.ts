@@ -4,7 +4,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
-// A table of JSON values by key, saved whole. A row this build can't read is left out.
+// A table of JSON values by key, saved whole. A row this build can't read is
+// left out.
 export const keyedJsonStore = <S extends Schema.Codec<unknown, unknown>>(
   table: string,
   columns: { readonly key: string; readonly value: string },

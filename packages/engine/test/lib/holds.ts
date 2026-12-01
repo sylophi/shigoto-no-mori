@@ -1,4 +1,5 @@
-// Windows modes deny the owner nothing, so there entries deny everyone in the ACL. Each answers its release.
+// Windows modes deny the owner nothing, so there entries deny everyone in the
+// ACL. Each answers its release.
 import { execFileSync } from "node:child_process";
 import { chmodSync, statSync } from "node:fs";
 
