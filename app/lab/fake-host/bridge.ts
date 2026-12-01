@@ -162,7 +162,7 @@ import {
 } from "@shigomori/contracts/projectPaths";
 import { devicePaths } from "@shigomori/ui/lib/devicePaths.ts";
 import { villagerHandlersFor } from "./villagerData";
-import { storedClientConfig } from "./pose";
+import { pose, storedClientConfig } from "./pose";
 
 const FAKE_TERMINAL_TOOLS: ReadonlySet<string> = new Set([
   "app:claude-code",
@@ -973,7 +973,7 @@ function hostHandlersFor(
     "packageScripts:getSort": () => "manifest",
     "packageScripts:getOrder": () => [],
     "githubCli:readiness": () => {
-      const gh = new URLSearchParams(location.search).get("gh");
+      const gh = pose.get("gh");
       return {
         installed: gh !== "missing",
         authed: gh === null,
@@ -1010,9 +1010,7 @@ function hostHandlersFor(
       fakePullRequestDetail(branch),
     "githubCli:pullRequestDiff": () => fakePatch,
     "githubCli:repoMergeConfig": () =>
-      new URLSearchParams(location.search).has("gh")
-        ? null
-        : FAKE_REPO_MERGE_CONFIG,
+      pose.has("gh") ? null : FAKE_REPO_MERGE_CONFIG,
     "githubCli:repoDescription": ({ projectId }) =>
       repoDescriptionFor(
         forest.projects.find((project) => project.id === projectId)?.name ?? "",
@@ -1474,7 +1472,7 @@ const MIRROR_ENGINE_STATES = [
   "unavailable",
 ] as const;
 function posedMirrorEngine(): (typeof MIRROR_ENGINE_STATES)[number] {
-  const posed = new URLSearchParams(location.search).get("mirrorEngine");
+  const posed = pose.get("mirrorEngine");
   return MIRROR_ENGINE_STATES.find((state) => state === posed) ?? "running";
 }
 
@@ -1512,7 +1510,7 @@ async function fakeMirrorStartTo(
   if (!target || !emit || !project?.identity || !sourceWorktree) {
     throw new Error("[fake-host] no such worktree to mirror");
   }
-  if (new URLSearchParams(location.search).get("mirrorRefused") === "1") {
+  if (pose.get("mirrorRefused") === "1") {
     await sleep(600);
     const disk = fakeDisks[input.targetDeviceId];
     throw new RemoteCallError({
@@ -1609,8 +1607,7 @@ async function fakeMirrorStartTo(
     ...landed,
     session: session.session,
     crlfScripts:
-      new URLSearchParams(location.search).get("crlfScripts") === "1" &&
-      !isWindowsPath(landed.worktree.path),
+      pose.get("crlfScripts") === "1" && !isWindowsPath(landed.worktree.path),
   };
 }
 
@@ -1749,9 +1746,9 @@ const updatingDevices = new Set<string>();
 const updatedDevices = new Set<string>();
 let migrationContinued = false;
 function posedMigration(): MigrationProgress {
-  const pose = new URLSearchParams(location.search).get("migration");
-  return pose !== null && pose in MIGRATION_POSES
-    ? MIGRATION_POSES[pose as MigrationPose].migration
+  const posed = pose.get("migration");
+  return posed !== null && posed in MIGRATION_POSES
+    ? MIGRATION_POSES[posed as MigrationPose].migration
     : { planned: true, import: null, worktrees: null };
 }
 
@@ -1774,7 +1771,6 @@ function outdatedRefusal(
 const FAKE_UPDATE_VERSION = "3.1.0";
 
 function initPresence(): void {
-  const pose = new URLSearchParams(location.search);
   const posed = pose.get("peers");
   const entries = (
     posed ?? (WEB_SHELL ? "sm:connected,mb:connected" : "mb:connected")
@@ -1835,14 +1831,13 @@ const CROWD_OWNERS = ["sylophi", "rin", "kaiju-labs"];
 
 function initFresh(): void {
   const local = forests[LOCAL_DEVICE_ID];
-  if (new URLSearchParams(location.search).get("fresh") !== "1") return;
+  if (pose.get("fresh") !== "1") return;
   if (local === undefined) return;
   local.projects.length = 0;
   for (const key of Object.keys(local.worktrees)) delete local.worktrees[key];
 }
 
 function initCrowd(): void {
-  const pose = new URLSearchParams(location.search);
   const posed = Number(pose.get("crowd"));
   const local = forests[LOCAL_DEVICE_ID];
   if (!Number.isInteger(posed) || posed <= 0 || local === undefined) return;
@@ -1901,7 +1896,6 @@ function initCrowd(): void {
 function initMissing(): void {
   const local = forests[LOCAL_DEVICE_ID];
   const disk = fakeDisks[LOCAL_DEVICE_ID];
-  const pose = new URLSearchParams(location.search);
   if (pose.get("missing") !== "1" || local === undefined || !disk) return;
   disk.dirs["/Users/rin/dev"]?.push({ name: "tanuki-notes", isGitRepo: true });
   disk.dirs["/Users/rin/dev/tanuki-notes"] = [];
@@ -1940,10 +1934,7 @@ const folder = (name: string) => ({ name, isGitRepo: false });
 
 function initWindows(): void {
   const posed = new Set<string>();
-  posedDevices(
-    new URLSearchParams(location.search).get("windows") ?? "",
-    posed,
-  );
+  posedDevices(pose.get("windows") ?? "", posed);
   for (const id of posed) {
     const device = peerEntry(id);
     if (device !== undefined) {
@@ -2027,9 +2018,7 @@ export function installFakeHostBridge(
   } = {},
 ): { api: RendererApi } {
   WEB_SHELL = opts.webShell === true;
-  villageLife =
-    opts.villageLife ??
-    new URLSearchParams(location.search).get("villageLife") === "1";
+  villageLife = opts.villageLife ?? pose.get("villageLife") === "1";
   initPresence();
   initCrowd();
   initFresh();
@@ -2080,8 +2069,7 @@ export function installFakeHostBridge(
       (device) => !revoked.has(device.deviceId),
     );
 
-  const signedOut =
-    !WEB_SHELL && new URLSearchParams(location.search).get("signedOut") === "1";
+  const signedOut = !WEB_SHELL && pose.get("signedOut") === "1";
   const accountStatus = () => ({
     configured: true,
     signedIn: !signedOut,
@@ -2106,7 +2094,7 @@ export function installFakeHostBridge(
       },
     ],
   ]);
-  if (new URLSearchParams(location.search).get("liveEdge") === "1") {
+  if (pose.get("liveEdge") === "1") {
     addLiveEdgeRuns();
     forwards.set("b7e0aa9c1d2f4e6081b3c5d7e9f1a2b4", {
       forwardId: "b7e0aa9c1d2f4e6081b3c5d7e9f1a2b4",
@@ -2171,7 +2159,7 @@ export function installFakeHostBridge(
     "account:enroll": () => accountStatus(),
     "account:signOut": () => undefined,
     "clientConfig:read": () => {
-      const posedView = new URLSearchParams(location.search).get("view");
+      const posedView = pose.get("view");
       const stored = storedClientConfig();
       const posed =
         villageLife && !WEB_SHELL ? { ...stored, villageLife } : stored;
@@ -2371,7 +2359,7 @@ export function installFakeHostBridge(
     emitHost: localHost.emit,
   };
 
-  if (new URLSearchParams(location.search).get("mirrored") === "1") {
+  if (pose.get("mirrored") === "1") {
     void fakeMirrorStartTo(localForest, {
       targetDeviceId: MACBOOK_ID,
       projectId: "p_sm",

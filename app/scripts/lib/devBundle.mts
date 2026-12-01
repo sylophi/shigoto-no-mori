@@ -16,12 +16,7 @@ import {
 import { createRequire } from "node:module";
 import { basename, join, resolve } from "node:path";
 import { flavorNames } from "@shigomori/engine/flavor";
-import {
-  APPLE_EVENTS_USAGE_DESCRIPTION,
-  LOCAL_NETWORK_USAGE_DESCRIPTION,
-  NETWORK_VOLUMES_USAGE_DESCRIPTION,
-  REMOVABLE_VOLUMES_USAGE_DESCRIPTION,
-} from "../../shared/packaging/infoPlist.mts";
+import { USAGE_DESCRIPTIONS } from "../../shared/packaging/infoPlist.mts";
 import { rendererSchemeName } from "../../shared/packaging/rendererScheme.mts";
 
 import { appRoot, repoRoot } from "./appRoot.mts";
@@ -89,10 +84,7 @@ export function ensureDevBundle(): string {
     bundleId,
     scheme,
     devName,
-    LOCAL_NETWORK_USAGE_DESCRIPTION,
-    APPLE_EVENTS_USAGE_DESCRIPTION,
-    REMOVABLE_VOLUMES_USAGE_DESCRIPTION,
-    NETWORK_VOLUMES_USAGE_DESCRIPTION,
+    ...USAGE_DESCRIPTIONS,
   });
   const usable = existsSync(bundleExecutable);
   const fresh =
@@ -125,12 +117,7 @@ export function ensureDevBundle(): string {
       plutilReplace(plist, "CFBundleDisplayName", "string", devName);
       // So a dev build's first LAN dial and terminal tool get their prompts
       // too.
-      for (const [key, description] of Object.entries({
-        NSLocalNetworkUsageDescription: LOCAL_NETWORK_USAGE_DESCRIPTION,
-        NSAppleEventsUsageDescription: APPLE_EVENTS_USAGE_DESCRIPTION,
-        NSRemovableVolumesUsageDescription: REMOVABLE_VOLUMES_USAGE_DESCRIPTION,
-        NSNetworkVolumesUsageDescription: NETWORK_VOLUMES_USAGE_DESCRIPTION,
-      })) {
+      for (const [key, description] of Object.entries(USAGE_DESCRIPTIONS)) {
         plutilReplace(plist, key, "string", description);
       }
       plutilReplace(

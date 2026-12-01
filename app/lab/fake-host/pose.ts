@@ -26,8 +26,10 @@ export function storedClientConfig(): Record<string, unknown> {
   }
 }
 
+// The page reloads to change a pose.
+export const pose = new URLSearchParams(location.search);
+
 export function applyPose(): void {
-  const pose = new URLSearchParams(location.search);
   const theme = pose.get("theme") === "dark" ? "dark" : "light";
   const doubutsu = pose.get("doubutsu") !== "0";
   const light: LightTheme = pickOf(

@@ -48,7 +48,19 @@ import { trackTest } from "./lib/vitestKit.mts";
 
 scrubProcessGitEnv();
 
-const NOTHING_UNDER_WAY = { moving: false, bringing: [] } as const;
+const idle = {
+  beforeMove: Effect.void,
+  holdUpdater: Effect.succeed(null),
+  killAllScripts: Effect.void,
+  movesUnderWay: Effect.succeed({ moving: false, bringing: [] }),
+};
+const placeAt = (pointerFile: string, dataDir = engineDataDir) => ({
+  dataDir,
+  pointerFile,
+  legacyPointerFile: null,
+  defaultDataDir: join(elsewhere, "home", ".sm"),
+  dataDirName: "moved",
+});
 const { track, teardown } = makeTracker();
 const git = sandboxGit();
 let elsewhere: string;
@@ -126,17 +138,8 @@ it("a move to another volume that crashed mid-copy is undone at the next start",
       const real = yield* FileSystem.FileSystem;
       const fs = acrossVolumes(real);
       return yield* moveDataDir(parent, {
-        place: {
-          dataDir: engineDataDir,
-          pointerFile,
-          legacyPointerFile: null,
-          defaultDataDir: join(elsewhere, "home", ".sm"),
-          dataDirName: "moved",
-        },
-        beforeMove: Effect.void,
-        holdUpdater: Effect.succeed(null),
-        killAllScripts: Effect.void,
-        movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
+        ...idle,
+        place: placeAt(pointerFile),
         copy: (_from, to) =>
           Effect.gen(function* () {
             yield* real.makeDirectory(to, { recursive: true });
@@ -183,17 +186,8 @@ it("a move whose copy landed but whose pointer was never written is undone, its 
     Effect.gen(function* () {
       const real = yield* FileSystem.FileSystem;
       return yield* moveDataDir(parent, {
-        place: {
-          dataDir: engineDataDir,
-          pointerFile,
-          legacyPointerFile: null,
-          defaultDataDir: join(elsewhere, "home", ".sm"),
-          dataDirName: "moved",
-        },
-        beforeMove: Effect.void,
-        holdUpdater: Effect.succeed(null),
-        killAllScripts: Effect.void,
-        movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
+        ...idle,
+        place: placeAt(pointerFile),
       }).pipe(
         Effect.provideService(
           FileSystem.FileSystem,
@@ -520,17 +514,8 @@ it("a rename interrupted before its pointer moved keeps the staged pointer the n
             : real.rename(from, to),
       };
       return yield* moveDataDir(parent, {
-        place: {
-          dataDir: engineDataDir,
-          pointerFile,
-          legacyPointerFile: null,
-          defaultDataDir: join(elsewhere, "home", ".sm"),
-          dataDirName: "moved",
-        },
-        beforeMove: Effect.void,
-        holdUpdater: Effect.succeed(null),
-        killAllScripts: Effect.void,
-        movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
+        ...idle,
+        place: placeAt(pointerFile),
       }).pipe(Effect.provideService(FileSystem.FileSystem, fs));
     }).pipe(Effect.forkDetach),
   );
@@ -546,9 +531,7 @@ it("a rename interrupted before its pointer moved keeps the staged pointer the n
     const found = await Effect.runPromise(
       rescueStrandedMove({
         named: engineDataDir,
-        pointerFile,
-        legacyPointerFile: null,
-        defaultDataDir: join(elsewhere, "home", ".sm"),
+        ...placeAt(pointerFile),
       }).pipe(Effect.provide(NodeServices.layer)),
     );
     assert.equal(found, destination);
@@ -586,17 +569,8 @@ it("a cancel during the folder's rename keeps the landed folder and its staged p
             : real.rename(from, to),
       };
       return yield* moveDataDir(parent, {
-        place: {
-          dataDir: engineDataDir,
-          pointerFile,
-          legacyPointerFile: null,
-          defaultDataDir: join(elsewhere, "home", ".sm"),
-          dataDirName: "moved",
-        },
-        beforeMove: Effect.void,
-        holdUpdater: Effect.succeed(null),
-        killAllScripts: Effect.void,
-        movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
+        ...idle,
+        place: placeAt(pointerFile),
       }).pipe(Effect.provideService(FileSystem.FileSystem, fs));
     }).pipe(Effect.forkDetach),
   );
@@ -613,9 +587,7 @@ it("a cancel during the folder's rename keeps the landed folder and its staged p
     const found = await Effect.runPromise(
       rescueStrandedMove({
         named: engineDataDir,
-        pointerFile,
-        legacyPointerFile: null,
-        defaultDataDir: join(elsewhere, "home", ".sm"),
+        ...placeAt(pointerFile),
       }).pipe(Effect.provide(NodeServices.layer)),
     );
     assert.equal(found, destination);
@@ -651,13 +623,11 @@ it.each([
     const movedFox = join(target, "moved", "wt", "repo", "fox");
     const moved = await runHost(
       moveDataDir(parent, {
-        place: {
+        ...idle,
+        place: placeAt(
+          join(elsewhere, `config-${spelling}`, "data-dir"),
           dataDir,
-          pointerFile: join(elsewhere, `config-${spelling}`, "data-dir"),
-          legacyPointerFile: null,
-          defaultDataDir: join(elsewhere, "home", ".sm"),
-          dataDirName: "moved",
-        },
+        ),
         beforeMove: Effect.gen(function* () {
           const journal = JSON.parse(
             readFileSync(join(engineDataDir, JOURNAL), "utf8"),
@@ -673,9 +643,6 @@ it.each([
           );
           return yield* Effect.fail("stop before the folder moves");
         }),
-        holdUpdater: Effect.succeed(null),
-        killAllScripts: Effect.void,
-        movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
       }).pipe(Effect.flip),
     );
     assert.equal(moved.message, "stop before the folder moves");
@@ -703,17 +670,10 @@ it.each([
   git(repo, "update-ref", ref(own ? identity.id : newId), head);
   const failed = await runHost(
     moveDataDir(parent, {
-      place: {
-        dataDir: engineDataDir,
-        pointerFile: join(
-          elsewhere,
-          `config-captures-${String(own)}`,
-          "data-dir",
-        ),
-        legacyPointerFile: null,
-        defaultDataDir: join(elsewhere, "home", ".sm"),
-        dataDirName: "moved",
-      },
+      ...idle,
+      place: placeAt(
+        join(elsewhere, `config-captures-${String(own)}`, "data-dir"),
+      ),
       beforeMove: Effect.gen(function* () {
         const tip = git(
           repo,
@@ -724,9 +684,6 @@ it.each([
         assert.equal(tip, head);
         return yield* Effect.fail("stop before the folder moves");
       }),
-      holdUpdater: Effect.succeed(null),
-      killAllScripts: Effect.void,
-      movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
     }).pipe(Effect.flip),
   );
   if (own) assert.equal(failed.message, "stop before the folder moves");
@@ -754,19 +711,12 @@ it("a capture made while a move kills the scripts comes back with its undo", asy
   const head = git(repo, "rev-parse", "HEAD").trim();
   const failed = await runHost(
     moveDataDir(parent, {
-      place: {
-        dataDir: engineDataDir,
-        pointerFile: join(elsewhere, "config-captures-late", "data-dir"),
-        legacyPointerFile: null,
-        defaultDataDir: join(elsewhere, "home", ".sm"),
-        dataDirName: "moved",
-      },
-      holdUpdater: Effect.succeed(null),
+      ...idle,
+      place: placeAt(join(elsewhere, "config-captures-late", "data-dir")),
       killAllScripts: Effect.sync(() => {
         git(repo, "update-ref", ref(identity.id), head);
       }),
       beforeMove: Effect.fail("stop before the folder moves"),
-      movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
     }).pipe(Effect.flip),
   );
   assert.equal(failed.message, "stop before the folder moves");
@@ -781,22 +731,13 @@ it("a capture made while a move kills the scripts comes back with its undo", asy
 
 it("a move settles an earlier move's journal first, and waits while it can't", async () => {
   const journal = join(engineDataDir, JOURNAL);
-  const place = (name: string) => ({
-    dataDir: engineDataDir,
-    pointerFile: join(elsewhere, `config-${name}`, "data-dir"),
-    legacyPointerFile: null,
-    defaultDataDir: join(elsewhere, "home", ".sm"),
-    dataDirName: "moved",
-  });
   const tryMove = (name: string) => {
     const parent = join(elsewhere, name);
     mkdirSync(parent);
     return runHost(
       moveDataDir(parent, {
-        place: place(name),
-        holdUpdater: Effect.succeed(null),
-        killAllScripts: Effect.void,
-        movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
+        ...idle,
+        place: placeAt(join(elsewhere, `config-${name}`, "data-dir")),
         beforeMove: Effect.fail("stop before the folder moves"),
       }).pipe(Effect.flip),
     );
@@ -830,17 +771,11 @@ it.each([
     symlinkSync(engineDataDir, alias);
     const refused = await runHost(
       moveDataDir(join(elsewhere, `${name}-to`), {
-        place: {
-          dataDir: `${alias}${trailing}`,
-          pointerFile: join(elsewhere, "config-alias", "data-dir"),
-          legacyPointerFile: null,
-          defaultDataDir: join(elsewhere, "home", ".sm"),
-          dataDirName: "moved",
-        },
-        beforeMove: Effect.void,
-        holdUpdater: Effect.succeed(null),
-        killAllScripts: Effect.void,
-        movesUnderWay: Effect.succeed(NOTHING_UNDER_WAY),
+        ...idle,
+        place: placeAt(
+          join(elsewhere, "config-alias", "data-dir"),
+          `${alias}${trailing}`,
+        ),
       }).pipe(Effect.flip),
     );
     assert.match(String(refused), /is a link to/);
@@ -853,16 +788,8 @@ it("refuses a move while a worktree is being sent or brought", async () => {
   const parent = join(elsewhere, "while-moving");
   const refused = await runHost(
     moveDataDir(parent, {
-      place: {
-        dataDir: engineDataDir,
-        pointerFile: join(elsewhere, "config-6", "data-dir"),
-        legacyPointerFile: null,
-        defaultDataDir: join(elsewhere, "home", ".sm"),
-        dataDirName: "moved",
-      },
-      beforeMove: Effect.void,
-      holdUpdater: Effect.succeed(null),
-      killAllScripts: Effect.void,
+      ...idle,
+      place: placeAt(join(elsewhere, "config-6", "data-dir")),
       movesUnderWay: Effect.succeed({ moving: true, bringing: [] }),
     }).pipe(Effect.flip),
   );
@@ -876,16 +803,8 @@ it("refuses a move while a peer is bringing a worktree from here", async () => {
   const parent = join(elsewhere, "while-serving");
   const refused = await runHost(
     moveDataDir(parent, {
-      place: {
-        dataDir: engineDataDir,
-        pointerFile: join(elsewhere, "config-7", "data-dir"),
-        legacyPointerFile: null,
-        defaultDataDir: join(elsewhere, "home", ".sm"),
-        dataDirName: "moved",
-      },
-      beforeMove: Effect.void,
-      holdUpdater: Effect.succeed(null),
-      killAllScripts: Effect.void,
+      ...idle,
+      place: placeAt(join(elsewhere, "config-7", "data-dir")),
       movesUnderWay: Effect.succeed({ moving: false, bringing: ["Thinkpad"] }),
     }).pipe(Effect.flip),
   );

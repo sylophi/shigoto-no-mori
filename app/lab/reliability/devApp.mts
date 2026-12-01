@@ -5,8 +5,8 @@ import { existsSync, readFileSync, rmSync, type WriteStream } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
+import { processTable } from "../../../test/processTable.mts";
 import { isAlive, signalIfAlive } from "../../../test/testProcesses.mts";
-import { descendantsIn } from "@shigomori/engine/processTable/descendants";
 import type { RendererApi } from "../../renderer/lib/runtime/pageApi.tsx";
 import { devProfilePaths } from "../../scripts/lib/devProfile.mts";
 import { pageApi, withPageApi } from "./pageApi.mts";
@@ -178,12 +178,15 @@ export class DevApp {
   }
 
   hostPid(): number | null {
-    const line = psTable("pid=,command=").find(
-      (row) =>
-        row.includes("node.mojom.NodeService") &&
-        row.includes(`/profiles/${this.profile}`),
-    );
-    return line === undefined ? null : Number(line.trim().split(/\s+/)[0]);
+    for (const [pid, { command }] of processTable()) {
+      if (
+        command.includes("node.mojom.NodeService") &&
+        command.includes(`/profiles/${this.profile}`)
+      ) {
+        return pid;
+      }
+    }
+    return null;
   }
 
   listenerPort(): number | null {
@@ -206,39 +209,19 @@ export class DevApp {
   // Not the launcher, whose renderer server other apps of the worktree load
   // from.
   appPids(): number[] {
-    const rows = psTable("pid=,ppid=,command=").map((row) => {
-      const [pid = "", ppid = "", ...command] = row.trim().split(/\s+/);
-      return {
-        pid: Number(pid),
-        ppid: Number(ppid),
-        command: command.join(" "),
-      };
-    });
-    const ours = new Set(
-      rows
-        .filter(
-          (row) =>
-            row.command.includes(`/profiles/${this.profile}`) &&
-            !row.command.includes("scripts/"),
-        )
-        .map((row) => row.pid),
-    );
-    const byPid = new Map(rows.map((row) => [row.pid, row]));
-    const mains = rows
-      .filter((row) => ours.has(row.pid))
-      .map((row) => byPid.get(row.ppid))
-      .filter((parent) => parent?.command.includes("/electron/dist/"));
-    for (const main of mains) if (main !== undefined) ours.add(main.pid);
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const row of rows) {
-        if (ours.has(row.ppid) && !ours.has(row.pid)) {
-          ours.add(row.pid);
-          grew = true;
-        }
+    const table = processTable();
+    const roots = new Set<number>();
+    for (const [pid, { ppid, command }] of table) {
+      if (
+        !command.includes(`/profiles/${this.profile}`) ||
+        command.includes("scripts/")
+      ) {
+        continue;
       }
+      roots.add(pid);
+      if (table.get(ppid)?.command.includes("/electron/dist/")) roots.add(ppid);
     }
-    return [...ours];
+    return treeOf(roots, table);
   }
 
   freeze(): number[] {
@@ -259,7 +242,7 @@ export class DevApp {
     if (launched?.pid === undefined) return;
     // Electron leaves the launcher's process group, so the whole tree is
     // signalled.
-    const tree = processTree(launched.pid);
+    const tree = treeOf([launched.pid]);
     for (const pid of tree) signalIfAlive(pid, "SIGTERM");
     await waitFor(
       `${this.profile} to quit`,
@@ -280,18 +263,16 @@ export class DevApp {
     const launched = this.launched;
     this.launched = null;
     if (launched?.pid === undefined) return;
-    for (const pid of processTree(launched.pid)) signalIfAlive(pid, "SIGKILL");
+    for (const pid of treeOf([launched.pid])) signalIfAlive(pid, "SIGKILL");
   }
 
   private reapOrphans(): void {
-    for (const row of psTable("pid=,ppid=,command=")) {
-      const [pid = "", ppid = "", ...command] = row.trim().split(/\s+/);
-      const line = command.join(" ");
+    for (const [pid, { ppid, command }] of processTable()) {
       const ours =
-        line.startsWith(join(appDir, "dist-cloudflared", "cloudflared")) ||
-        (line.startsWith(join(appDir, "dist-file-sync", "file-sync")) &&
-          line.includes(this.profileDir));
-      if (ours && ppid === "1") signalIfAlive(Number(pid), "SIGTERM");
+        command.startsWith(join(appDir, "dist-cloudflared", "cloudflared")) ||
+        (command.startsWith(join(appDir, "dist-file-sync", "file-sync")) &&
+          command.includes(this.profileDir));
+      if (ours && ppid === 1) signalIfAlive(pid, "SIGTERM");
     }
   }
 
@@ -367,13 +348,10 @@ function tailOf(path: string): string {
   return text.length > 4_000_000 ? text.slice(-4_000_000) : text;
 }
 
-function psTable(format: string): string[] {
-  return execFileSync("ps", ["-Ao", format], {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  }).split("\n");
-}
-
-function processTree(root: number): number[] {
-  return [root, ...descendantsIn(psTable("pid=,ppid=").join("\n"), root)];
+function treeOf(roots: Iterable<number>, table = processTable()): number[] {
+  const tree = new Set(roots);
+  for (const pid of tree) {
+    for (const [child, { ppid }] of table) if (ppid === pid) tree.add(child);
+  }
+  return [...tree];
 }
