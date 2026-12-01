@@ -9,10 +9,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Option from "effect/Option";
 import type * as PlatformError from "effect/PlatformError";
-import { type AgentSession } from "./agentSessions.ts";
 import type { CheckoutUnfinished, HookFailed } from "./CloneCheckout.ts";
 import * as Git from "./Git.ts";
-import type { CheckoutConfig } from "./gitIndex.ts";
 import * as Lifecycle from "./Lifecycle.ts";
 import type { PortInfo, PortPoolConfig } from "./ports.ts";
 import * as Registry from "./Registry.ts";
@@ -23,7 +21,10 @@ import { makeListing } from "./worktrees/listing.ts";
 import { makeStatusCard } from "./worktrees/statusCard.ts";
 import { makeResolving } from "./worktrees/resolving.ts";
 import { makeDescribing } from "./worktrees/describing.ts";
-import { makeCreating } from "./worktrees/creating.ts";
+import {
+  type CreateWorktreeInput,
+  makeCreating,
+} from "./worktrees/creating.ts";
 import { makeRemoving } from "./worktrees/removing.ts";
 import { makeKept } from "./worktrees/kept.ts";
 import { makeMoving } from "./worktrees/moving.ts";
@@ -203,19 +204,7 @@ export class Worktrees extends Context.Service<
     >;
     readonly create: (
       project: RegisteredProject,
-      input: {
-        readonly name?: string | undefined;
-        readonly branch?: string | undefined;
-        readonly base?: string | undefined;
-        readonly checkout?: boolean | undefined;
-        readonly skipSetup?: boolean | undefined;
-        readonly agentSession?:
-          | Pick<AgentSession, "harness" | "session" | "state">
-          | undefined;
-        readonly clone?: boolean | undefined;
-        readonly ignoredFilesFollow?: ReadonlyArray<string> | undefined;
-        readonly checkoutConfig?: CheckoutConfig | undefined;
-      },
+      input: CreateWorktreeInput,
       reporter: Reporter,
     ) => Effect.Effect<
       Created,
