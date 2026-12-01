@@ -10,9 +10,7 @@ import {
 import { dirname } from "node:path";
 import type { ContractSchema } from "@shigomori/contracts/contract";
 import * as Schema from "effect/Schema";
-
-const isENOENT = (error: unknown): boolean =>
-  (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
+import { isENOENT } from "@shared/paths";
 
 export function readJsonOrNullSync<S extends ContractSchema>(
   filePath: string,

@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import { NUKE_EXIT, NUKE_SWITCH } from "@shigomori/engine/footprint";
 import { log } from "@shared/log";
 import { deleteGenericPassword } from "../core/keychain/security";
-import { safeStorageItemNames } from "../core/keychain/reset";
+import { safeStorageItemNames } from "./keychain";
 import { names } from "../flavor";
 import { current as currentPlatform } from "@shigomori/engine/platform";
 import { hostRuntime, letHostGo } from "../hostProcess";
