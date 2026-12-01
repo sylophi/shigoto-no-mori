@@ -132,43 +132,21 @@ export function buildLive({
   return result;
 }
 
-function countLive(devices: readonly LiveDevice[]): {
-  agents: number;
-  scripts: number;
-  terminals: number;
-  mirrors: number;
-  forwards: number;
-} {
-  const counts = {
-    agents: 0,
-    scripts: 0,
-    terminals: 0,
-    mirrors: 0,
-    forwards: 0,
-  };
-  for (const device of devices) {
-    for (const card of device.cards) {
-      for (const item of card.items) {
-        if (item.kind === "agent") counts.agents++;
-        else if (item.kind === "script") counts.scripts++;
-        else if (item.kind === "terminal") counts.terminals++;
-        else if (item.kind === "mirror") counts.mirrors++;
-        else counts.forwards++;
-      }
-    }
-  }
-  return counts;
-}
-
 export function summarize(devices: readonly LiveDevice[]): string {
-  const { agents, scripts, terminals, forwards, mirrors } = countLive(devices);
-  const parts = [
-    scripts > 0 && pluralize(scripts, "script"),
-    terminals > 0 && pluralize(terminals, "terminal"),
-    forwards > 0 && pluralize(forwards, "port forward"),
-    mirrors > 0 && pluralize(mirrors, "mirror"),
-  ].filter((part) => part !== false);
-  const running = listed(parts);
+  const items = devices.flatMap((device) =>
+    device.cards.flatMap((card) => card.items),
+  );
+  const count = (kind: LiveItem["kind"]) =>
+    items.filter((item) => item.kind === kind).length;
+  const counted = (kind: LiveItem["kind"], noun: string) =>
+    count(kind) > 0 ? [pluralize(count(kind), noun)] : [];
+  const running = listed([
+    ...counted("script", "script"),
+    ...counted("terminal", "terminal"),
+    ...counted("forward", "port forward"),
+    ...counted("mirror", "mirror"),
+  ]);
+  const agents = count("agent");
   const needYou = agents > 0 && agentsNeedYou(agents);
   if (needYou && running) return `${needYou}, with ${running} running`;
   if (needYou) return needYou;
