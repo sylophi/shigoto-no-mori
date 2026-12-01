@@ -168,6 +168,15 @@ The renderer's rule for views and containers lives in [`app/DESIGN.md`](app/DESI
 
 A host view (a streaming RPC) reaches a container as an atom on the client's runtime. Because it is live, nothing invalidates it. Its refresh is a request that reads the view now and resolves once that read has landed (`Views.refresh` in [`app/host/lib/Views.ts`](app/host/lib/Views.ts)), so a spinner bound to it stops on time. State kept from a push stream is an atom too.
 
+A change shows before it answers. The host owns the read-back of its own writes, so a container never patches a view with a call's answer and never asks the host to read again after a call:
+
+- The handler names what its call changed: it lays the row it already holds into the list that serves it (`Views.put`) and reads the changed worktree's views again (`Views.refresh`). A read that a put crossed is discarded and read again, because it may have begun before the change.
+- The serving layer ([`app/host/socket/hostRpc.ts`](app/host/socket/hostRpc.ts)) then holds the answer until the caller's link has taken every value its views have sent. A link has taken a value once its stream comes back for the next one, which the RPC server does only after the far end acknowledged the last. So when a call answers, the caller already holds what the call changed.
+- The promise covers the views a handler put or refreshed, on the caller's own link. Another window or device is sent the same values at the same moment and is not waited for. A view that follows a store write or a push by itself (every project's list after a settings change) hears of the host's own commit at once (`StoreChanges.look`) and lands when its read does. A desktop window reaching a peer through its own host is one hop past the link the promise holds on, so there the value is ahead of the answer by that hop and not by an acknowledgement.
+- Both waits are bounded at two seconds, after which the answer goes without them: a link that stopped reading, or a view retrying a locked index, delays an answer and never withholds it.
+
+An action that must feel instant shows its edit over the view until its call answers (`overlay` in [`app/renderer/lib/runtime/atoms.ts`](app/renderer/lib/runtime/atoms.ts)). The end of the call only uncovers the view, which by then holds the host's own value.
+
 A request (either a value computed when asked or an action) is a React Query query or mutation, and a push never feeds a reactivity key. A data family becomes a view once the host holds it as state and serves a view of it, while a one-off read stays a query. Requests do not go through `effect/reactivity`'s AtomRpc: its reactivity keys would be the push-to-key mapping ([`renderer/lib/hostWatch.ts`](app/renderer/lib/hostWatch.ts)) under another name, and what React Query gives a request (error toasts, focus refetch, staleness, and abort on unmount) would have to be rebuilt.
 
 Each fact the renderer shows has one owner: a view or a request. A bridge that keeps two representations of one fact in agreement must explain why it stays.

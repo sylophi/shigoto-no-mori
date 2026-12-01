@@ -33,6 +33,9 @@ export class StoreChanges extends Context.Service<
       never,
       Scope.Scope
     >;
+    // Told to the subscribers by the time it returns. For a process's own
+    // commit, which the watch reports a moment later.
+    readonly look: Effect.Effect<void>;
     // Before a data-folder move renames the data dir. Folds the WAL into the
     // store file so a move across volumes copies it whole.
     readonly release: Effect.Effect<void>;
@@ -101,6 +104,7 @@ const make = Effect.gen(function* () {
     subscribe: PubSub.subscribe(pubsub).pipe(
       Effect.map(Stream.fromSubscription),
     ),
+    look,
     release: FiberHandle.clear(watching).pipe(
       Effect.andThen(sql`PRAGMA wal_checkpoint(TRUNCATE)`),
       // A checkpoint a reader holds back leaves the log, which the copy carries

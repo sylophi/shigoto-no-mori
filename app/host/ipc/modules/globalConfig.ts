@@ -6,13 +6,15 @@ import * as Effect from "effect/Effect";
 import type * as Engine from "@host/lib/Engine";
 import * as EngineConfig from "@shigomori/engine/Config";
 
+const WATCH = "globalConfig:watch";
+
 export const globalConfigViews: ViewHandlers<
   typeof globalConfigContract,
   Views.Services | Engine.Services
 > = {
   watch: () =>
     Views.view(
-      "globalConfig:watch",
+      WATCH,
       () => Effect.flatMap(EngineConfig.Config, (config) => config.readDevice),
       Views.wrote("device_config"),
     ),
@@ -24,9 +26,10 @@ export const globalConfigHandlers = {
       // Invalidate immediately (before the store-change tick) so the next
       // readiness read sees the toggle.
       Effect.andThen(Effect.flatMap(Terrier.Terrier, (it) => it.invalidate)),
+      Effect.andThen(Views.refresh(WATCH)),
     ),
 } satisfies EffectHandlers<
   typeof globalConfigContract,
   unknown,
-  Terrier.Terrier | Engine.Services
+  Terrier.Terrier | Engine.Services | Views.ViewShares
 >;

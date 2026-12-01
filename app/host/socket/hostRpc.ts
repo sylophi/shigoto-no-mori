@@ -15,6 +15,7 @@ import type { CallFailure } from "@shigomori/contracts/errors";
 import { LinkPeer } from "@shigomori/contracts/link";
 import { projectsContract } from "@shigomori/contracts/modules/projects";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
+import * as StoreChanges from "@shigomori/engine/StoreChanges";
 import { storeErrorOf } from "@shigomori/engine/storeErrors";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -26,6 +27,7 @@ import type { HandlerContext } from "@shared/ipc/transport";
 import { changing, hostCallFailure } from "@host/lib/Engine";
 import * as HostPushes from "@host/lib/HostPushes";
 import { recordProjectActionUsage } from "@host/lib/projects/usage";
+import * as Views from "@host/lib/Views";
 import type { HostServices } from "@host/process/services";
 import { boundedMessages } from "./boundedMessages";
 
@@ -47,6 +49,16 @@ const bumpUsage = (payload: unknown) =>
       ? Effect.void
       : HostPushes.push(projectsContract, "usageBumped", { projectId }),
   );
+
+// An answer follows what its call changed (EFFECT.md, section 10): the views
+// hear of the call's own commit now, and the caller's link has taken every
+// value its views have sent. Bounded, so a link that stopped reading still
+// gets its answer.
+const settled = (link: unknown) =>
+  Effect.gen(function* () {
+    yield* (yield* StoreChanges.StoreChanges).look;
+    yield* (yield* Views.ViewShares).taken(link);
+  }).pipe(Effect.timeoutOption("2 seconds"));
 
 export type HandlerLayer = Layer.Layer<Rpc.Handler<string>, never, HostGraph>;
 
@@ -76,7 +88,8 @@ export const handlers = <M extends ContractModule>(
         const changesCode = annotation(call, Grant) === "changeCode";
         return (payload: unknown) =>
           Effect.gen(function* () {
-            const ctx = contextOf(yield* LinkPeer);
+            const peer = yield* LinkPeer;
+            const ctx = contextOf(peer);
             const services = yield* graph;
             const run = Effect.flatten(
               Effect.try({
@@ -98,6 +111,10 @@ export const handlers = <M extends ContractModule>(
                 storeErrorOf(defect) === undefined
                   ? Effect.die(defect)
                   : Effect.fail(defect),
+              ),
+              Effect.exit,
+              Effect.flatMap((exit) =>
+                Effect.andThen(settled(peer.closed), exit),
               ),
               Effect.provideContext(services),
             );
