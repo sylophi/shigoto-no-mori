@@ -19,15 +19,13 @@ import {
 } from "@shigomori/ui/views/worktreeDetail/TransferActionsView.tsx";
 import { NoIdentityNoteView } from "@shigomori/ui/views/worktreeDetail/NoIdentityNoteView.tsx";
 import {
+  type PeerTarget,
+  type TransferDestination,
   useMayTransfer,
   usePeerTargets,
-  type PeerTarget,
 } from "./flow/peerTargets";
-import { MirrorDialog, MirrorToDialog } from "./mirror/MirrorDialog";
-import {
-  TransplantDialog,
-  TransplantToDialog,
-} from "./transplant/TransplantDialog";
+import { MirrorDialog } from "./mirror/MirrorDialog";
+import { TransplantDialog } from "./transplant/TransplantDialog";
 
 interface TransferPartProps {
   worktree: Worktree;
@@ -114,64 +112,56 @@ export function TransferActions(props: TransferPartProps) {
   return <Side {...props} sourceIdentity={project.identity} />;
 }
 
-function TransfersToPeer({
-  worktree,
-  project,
-  part,
-  open,
-  setOpen,
-  sourceIdentity,
-}: TransferPartProps & { sourceIdentity: string }) {
-  const side = useToPeerSide(project);
-  const offers = useTransferOffers(worktree, side);
-  const dialog = {
-    worktree,
-    project,
-    sourceIdentity,
-    targets: side.targets,
-    onClose: () => setOpen(null),
-  };
+type SideProps = TransferPartProps & { sourceIdentity: string };
+
+function TransfersToPeer(props: SideProps) {
+  const side = useToPeerSide(props.project);
   return (
-    <TransferActionsView
-      part={part}
-      here={false}
-      mirror={offers.mirror ? { blocker: offers.mirrorBlocker } : null}
-      transplant={offers.transplant}
-      dialog={
-        open === "mirror" ? (
-          <MirrorToDialog {...dialog} />
-        ) : open === "transplant" ? (
-          <TransplantToDialog {...dialog} />
-        ) : null
-      }
-      onOpen={setOpen}
+    <Transfers
+      {...props}
+      side={side}
+      destination={{ kind: "peer", targets: side.targets }}
     />
   );
 }
 
-function TransfersHere({
+function TransfersHere(props: SideProps) {
+  const side = useHereSide();
+  return (
+    <Transfers
+      {...props}
+      side={side}
+      destination={{
+        kind: "here",
+        localProject: useLocalProjectForIdentity(props.sourceIdentity),
+        sourceDeviceLabel: side.deviceLabel,
+      }}
+    />
+  );
+}
+
+function Transfers({
   worktree,
   project,
   part,
   open,
   setOpen,
   sourceIdentity,
-}: TransferPartProps & { sourceIdentity: string }) {
-  const side = useHereSide();
+  side,
+  destination,
+}: SideProps & { side: TransferSide; destination: TransferDestination }) {
   const offers = useTransferOffers(worktree, side);
-  const localProject = useLocalProjectForIdentity(sourceIdentity);
   const dialog = {
     worktree,
     project,
     sourceIdentity,
-    localProject,
-    sourceDeviceLabel: side.deviceLabel,
+    destination,
     onClose: () => setOpen(null),
   };
   return (
     <TransferActionsView
       part={part}
-      here
+      here={destination.kind === "here"}
       mirror={offers.mirror ? { blocker: offers.mirrorBlocker } : null}
       transplant={offers.transplant}
       dialog={

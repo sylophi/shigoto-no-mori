@@ -3,7 +3,6 @@ import { RefreshCw } from "lucide-react";
 import { pullLandingBranch } from "@shigomori/contracts/git/branches";
 import type { MirrorSession } from "@shigomori/contracts/modules/mirror";
 import type { Project, Worktree } from "@shigomori/contracts/schemas";
-import { useLocalDeviceName } from "@/hooks/account/useAccount";
 import { DestinationProvider, DeviceScope } from "@/hooks/remote/useHostScope";
 import {
   useCopyOff,
@@ -15,15 +14,12 @@ import { PullFlowFrame, usePullFlow } from "../flow/PullFlow";
 import { LandedPath } from "../flow/FlowChrome";
 import { PullReviewStep } from "../flow/PullReview";
 import {
-  type PeerTarget,
-  usePeerDestination,
-  useSourceWaits,
+  type FlowEnds,
+  type TransferDialogProps,
+  useFlowEnds,
 } from "../flow/peerTargets";
-import type { DestinationPick } from "@shigomori/ui/views/worktreeDetail/flow/PullReviewView.tsx";
 import {
   type FlowStage,
-  type Landing,
-  LANDS_HERE,
   stepHeadline,
 } from "@shigomori/ui/views/worktreeDetail/flow/pullSteps.ts";
 import { selectionSummary, sessionSummary } from "../flow/ignoreChoice";
@@ -43,69 +39,18 @@ const TITLES: Record<FlowStage, string> = {
   done: "Mirror live",
 };
 
-export function MirrorDialog({
-  worktree,
-  project,
-  sourceIdentity,
-  localProject,
-  sourceDeviceLabel,
-  onClose,
-}: {
-  worktree: Worktree;
-  project: Project;
-  sourceIdentity: string;
-  localProject: Project | undefined;
-  sourceDeviceLabel: string;
-  onClose: () => void;
-}) {
-  const thisDeviceLabel = useLocalDeviceName();
-  const mirror = useStartMirror({
-    direction: "pull",
-    source: { worktree, sourceProjectId: project.id, sourceIdentity },
-  });
-  return (
-    <MirrorFlow
-      worktree={worktree}
-      project={project}
-      sourceIdentity={sourceIdentity}
-      localProject={localProject}
-      sourceDeviceLabel={sourceDeviceLabel}
-      thisDeviceLabel={thisDeviceLabel}
-      waitsFor={useSourceWaits(sourceDeviceLabel)}
-      mirror={mirror}
-      onClose={onClose}
-    />
-  );
-}
-
-export function MirrorToDialog({
-  worktree,
-  project,
-  sourceIdentity,
-  targets,
-  onClose,
-}: {
-  worktree: Worktree;
-  project: Project;
-  sourceIdentity: string;
-  targets: PeerTarget[];
-  onClose: () => void;
-}) {
-  const { picked, flow } = usePeerDestination(targets);
-  const mirror = useStartMirror({
-    direction: "send",
-    worktree,
-    targetDeviceId: picked?.deviceId,
-  });
+export function MirrorDialog(props: TransferDialogProps) {
+  const { picked, move, ends } = useFlowEnds(props);
+  const mirror = useStartMirror(move);
   return (
     <DestinationProvider peer={picked}>
       <MirrorFlow
-        worktree={worktree}
-        project={project}
-        sourceIdentity={sourceIdentity}
-        {...flow}
+        worktree={props.worktree}
+        project={props.project}
+        sourceIdentity={props.sourceIdentity}
+        {...ends}
         mirror={mirror}
-        onClose={onClose}
+        onClose={props.onClose}
       />
     </DestinationProvider>
   );
@@ -118,21 +63,15 @@ function MirrorFlow({
   localProject,
   sourceDeviceLabel,
   thisDeviceLabel,
-  landing = LANDS_HERE,
+  landing,
   toPeer,
   waitsFor,
   mirror,
   onClose,
-}: {
+}: FlowEnds & {
   worktree: Worktree;
   project: Project;
   sourceIdentity: string;
-  localProject: Project | undefined;
-  sourceDeviceLabel: string;
-  thisDeviceLabel: string;
-  landing?: Landing;
-  toPeer?: DestinationPick;
-  waitsFor: string | null;
   mirror: ReturnType<typeof useStartMirror>;
   onClose: () => void;
 }) {

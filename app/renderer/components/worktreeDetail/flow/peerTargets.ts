@@ -1,7 +1,7 @@
 // The peer's handlers re-verify the identity match, so this gate is only UX.
 import { only } from "@shigomori/contracts/util/only";
 import { useState } from "react";
-import type { Project } from "@shigomori/contracts/schemas";
+import type { Project, Worktree } from "@shigomori/contracts/schemas";
 import { useDeviceTabs } from "@/components/shared/DeviceTabs";
 import { isHolder, useDeviceTargets } from "@/components/shared/deviceTargets";
 import { useLocalDeviceName } from "@/hooks/account/useAccount";
@@ -11,8 +11,10 @@ import type {
 } from "@shigomori/ui/views/worktreeDetail/flow/PullReviewView.tsx";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
+import type { Move } from "@/hooks/remote/useMoveWorktree";
 import {
   type Landing,
+  LANDS_HERE,
   landsOnPeer,
 } from "@shigomori/ui/views/worktreeDetail/flow/pullSteps.ts";
 
@@ -37,20 +39,48 @@ export function usePeerTargets(project: Project): PeerTarget[] {
   });
 }
 
-// The pick is held as it was picked, not re-read from the live list. A run
-// takes minutes, and a peer that blips meanwhile must not pull the destination
-// away.
-export function usePeerDestination(targets: PeerTarget[]): {
+export type TransferDestination =
+  | {
+      kind: "here";
+      // Absent when the pull clones the repo first.
+      localProject: Project | undefined;
+      sourceDeviceLabel: string;
+    }
+  | { kind: "peer"; targets: PeerTarget[] };
+
+export type TransferDialogProps = {
+  worktree: Worktree;
+  project: Project;
+  sourceIdentity: string;
+  destination: TransferDestination;
+  onClose: () => void;
+};
+
+export type FlowEnds = {
+  // Absent before a peer is picked, or when the pull clones the repo first.
+  localProject: Project | undefined;
+  sourceDeviceLabel: string;
+  thisDeviceLabel: string;
+  landing: Landing;
+  toPeer?: DestinationPick;
+  // Set while the other device is offline, which queues the transfer.
+  waitsFor: string | null;
+};
+
+// A peer pick is held as it was picked, not re-read from the live list. A run
+// takes minutes, and a peer that blips meanwhile must not pull the
+// destination away.
+export function useFlowEnds({
+  worktree,
+  project,
+  sourceIdentity,
+  destination,
+}: TransferDialogProps): {
   picked: PeerTarget | null;
-  flow: {
-    localProject: Project | undefined;
-    sourceDeviceLabel: string;
-    thisDeviceLabel: string;
-    landing: Landing;
-    toPeer: DestinationPick;
-    waitsFor: string | null;
-  };
+  move: Move;
+  ends: FlowEnds;
 } {
+  const targets = destination.kind === "peer" ? destination.targets : [];
   const pickable = targets.filter(
     (target) => target.ready || target.block === "offline",
   );
@@ -58,6 +88,25 @@ export function usePeerDestination(targets: PeerTarget[]): {
   const [picked, setPicked] = useState<PeerTarget | null>(
     only(ready.length > 0 ? ready : pickable) ?? null,
   );
+  const localLabel = useLocalDeviceName();
+  const sourceOffline = useScopedPeerOffline();
+  if (destination.kind === "here") {
+    const { localProject, sourceDeviceLabel } = destination;
+    return {
+      picked: null,
+      move: {
+        direction: "pull",
+        source: { worktree, sourceProjectId: project.id, sourceIdentity },
+      },
+      ends: {
+        localProject,
+        sourceDeviceLabel,
+        thisDeviceLabel: localLabel,
+        landing: LANDS_HERE,
+        waitsFor: sourceOffline ? sourceDeviceLabel : null,
+      },
+    };
+  }
   const onPick = (deviceId: string) =>
     setPicked(pickable.find((target) => target.deviceId === deviceId) ?? null);
   const label = picked?.label ?? "another device";
@@ -66,9 +115,10 @@ export function usePeerDestination(targets: PeerTarget[]): {
     targets.find((target) => target.deviceId === picked?.deviceId) ?? picked;
   return {
     picked,
-    flow: {
+    move: { direction: "send", worktree, targetDeviceId: picked?.deviceId },
+    ends: {
       localProject: picked?.project,
-      sourceDeviceLabel: useLocalDeviceName(),
+      sourceDeviceLabel: localLabel,
       thisDeviceLabel: label,
       landing: landsOnPeer(label),
       toPeer: { targets, pickedId: picked?.deviceId ?? null, onPick },
@@ -83,10 +133,6 @@ function useScopedPeerOffline(): boolean {
     useDeviceTabs().find((tab) => tab.deviceId === deviceId)?.block ===
     "offline"
   );
-}
-
-export function useSourceWaits(sourceDeviceLabel: string): string | null {
-  return useScopedPeerOffline() ? sourceDeviceLabel : null;
 }
 
 // An offline peer's grant can't be read until it's back, so one not refused
