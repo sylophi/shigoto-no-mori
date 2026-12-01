@@ -263,12 +263,11 @@ function PaletteDialog({
   const launchers = launchTarget ? launcherData?.entries : undefined;
   useLaunchShortcuts(launchTarget, launchers, onClose);
 
-  const go: GoTo = (entry, page, extra = {}) => {
+  const go: GoTo = (entry, page) => {
     onClose();
     toPageOn(entry.deviceId, page, {
       projectId: entry.worktree.projectId,
       worktreeId: entry.worktree.id,
-      ...extra,
     });
   };
 

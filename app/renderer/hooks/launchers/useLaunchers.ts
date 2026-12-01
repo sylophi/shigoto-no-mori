@@ -8,7 +8,7 @@ export function useDetectedLaunchers() {
   const { api, keys } = useHostScope();
   return useQuery<readonly DetectedLauncher[]>({
     queryKey: keys.detectedLaunchers(),
-    queryFn: ({ signal }) => api.run(api.launchers.detect(), { signal }),
+    queryFn: api.query(api.launchers.detect()),
     // Detection spawns ~15 `which` calls and only changes when an app is
     // installed or removed.
     staleTime: Number.POSITIVE_INFINITY,
@@ -25,8 +25,7 @@ export function useLauncherForProject(projectId: string | null) {
     queryKey: keys.projectLaunchers(projectId),
     queryFn:
       projectId !== null
-        ? ({ signal }) =>
-            api.run(api.launchers.forProject({ projectId }), { signal })
+        ? api.query(api.launchers.forProject({ projectId }))
         : skipToken,
     // The order holds while the user works, so the list doesn't reshuffle.
     staleTime: LAUNCHER_ROW_STALE_MS,

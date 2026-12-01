@@ -5,11 +5,13 @@ import {
   useMutationState,
 } from "@tanstack/react-query";
 import type { StackCleanupFailure } from "@shigomori/ui/views/worktreeDetail/pullRequests/ClosedPullRequestBoxView.tsx";
-import type {
-  CreateWorktreeResult,
-  DeleteWorktreeResult,
-  PullRequestDetail,
-  Worktree,
+import {
+  canSetAutoPull,
+  type CreateWorktreeResult,
+  type DeleteWorktreeResult,
+  isManagedWorktree,
+  type PullRequestDetail,
+  type Worktree,
 } from "@shigomori/contracts/schemas";
 import {
   errorMessageOf,
@@ -231,19 +233,7 @@ export function isOwnDeletePending(
   return queryClient.isMutating(deleteFilters(deviceId, worktreeId)) > 0;
 }
 
-export function forgetDeletedWorktree(
-  queryClient: QueryClient,
-  registry: AtomRegistry.AtomRegistry,
-  deviceId: string,
-  projectId: string,
-  worktreeId: string,
-): void {
-  forgetDeletedWorktrees(queryClient, registry, deviceId, projectId, [
-    worktreeId,
-  ]);
-}
-
-function forgetDeletedWorktrees(
+export function forgetDeletedWorktrees(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
   deviceId: string,
@@ -309,12 +299,12 @@ export function useDeleteWorktree() {
     },
     onSuccess: (data, vars) => {
       if (data.ok) {
-        forgetDeletedWorktree(
+        forgetDeletedWorktrees(
           queryClient,
           registry,
           deviceId,
           vars.projectId,
-          vars.worktreeId,
+          [vars.worktreeId],
         );
       }
     },
@@ -450,6 +440,30 @@ export function useSetShelved() {
   );
 }
 
+export function useWorktreeSwitches(worktree: Worktree, busy: boolean) {
+  const setAutoPull = useSetAutoPull();
+  const setShelved = useSetShelved();
+  const target = { projectId: worktree.projectId, worktreeId: worktree.id };
+  const can = canSetAutoPull(worktree);
+  return {
+    autoPull: {
+      checked: worktree.autoPull,
+      can,
+      disabled: !can || busy || setAutoPull.isPending,
+      onChange: (autoPull: boolean) =>
+        setAutoPull.mutate({ ...target, autoPull }),
+    },
+    shelve: isManagedWorktree(worktree)
+      ? {
+          checked: worktree.shelved,
+          disabled: busy || setShelved.isPending,
+          onChange: (shelved: boolean) =>
+            setShelved.mutate({ ...target, shelved }),
+        }
+      : undefined,
+  };
+}
+
 export function useSetBase() {
   return useWorktreeRowMutation(
     (api, input: WorktreeVars & { base: string | null }) =>
@@ -528,7 +542,7 @@ export function useResumeAgent() {
 
 // Trigger an immediate refresh so newly marked worktrees fast-forward without
 // waiting for the sweep.
-export function useSetAutoPull() {
+function useSetAutoPull() {
   return useWorktreeRowMutation(
     (api, input: WorktreeVars & { autoPull: boolean }) =>
       api.worktrees.setAutoPull(input),

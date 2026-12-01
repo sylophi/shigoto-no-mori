@@ -8,7 +8,7 @@ export function useGithubOwners(enabled: boolean) {
   const { api, keys } = useHostScope();
   return useQuery<readonly string[]>({
     queryKey: keys.githubOwners(),
-    queryFn: ({ signal }) => api.run(api.githubCli.owners(), { signal }),
+    queryFn: api.query(api.githubCli.owners()),
     enabled,
     staleTime: Infinity,
     meta: { silentError: true },

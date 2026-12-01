@@ -16,13 +16,8 @@ import {
 import { queryKeys } from "@/lib/queryKeys";
 import { notifyError } from "@/lib/toast";
 import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
-import { useHasLocalHost } from "@/lib/localHost";
 import { onHostReturn } from "@/lib/runtime/hostAnswering";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
-
-export function useCanForwardPorts(): boolean {
-  return useHasLocalHost();
-}
 
 // Subscribed once at boot so multiple peer surfaces do not multiply
 // invalidations. Mutations rely on this push.
@@ -45,7 +40,7 @@ function usePortForwardList<T = PortForwardList>(
   const api = useApi();
   return useQuery({
     queryKey: queryKeys.portForwards(),
-    queryFn: ({ signal }) => api.run(api.portForward.list(), { signal }),
+    queryFn: api.query(api.portForward.list()),
     select,
     // Web clients have no local TCP listener host.
     enabled: api.isElectron,

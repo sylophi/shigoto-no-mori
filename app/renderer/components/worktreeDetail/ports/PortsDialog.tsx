@@ -1,7 +1,7 @@
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { ModalShell } from "@shigomori/ui/primitives/modal-shell.tsx";
-import { useCanForwardPorts } from "@/hooks/remote/usePortForwards";
 import { PortActions, PortList, usePortList } from "./PortList";
+import { useHasLocalHost } from "@/lib/localHost";
 import { PortsDialogView } from "@shigomori/ui/views/worktreeDetail/ports/PortsDialogView.tsx";
 
 export function PortsDialog({
@@ -11,7 +11,7 @@ export function PortsDialog({
   worktree: Worktree;
   onClose: () => void;
 }) {
-  const canForwardPorts = useCanForwardPorts();
+  const canForwardPorts = useHasLocalHost();
   const state = usePortList(worktree);
   const { remote, deviceLabel } = state;
 

@@ -20,12 +20,7 @@ interface RowContentProps extends RowHandlers {
 export function RowContent({
   row,
   onToggle,
-  onToggleShelved,
-  onToggleShelf,
-  onToggleOwner,
-  onToggleFolder,
-  onToggleWorktreeGroup,
-  onToggleInboxGroup,
+  onToggleFold,
   currentGroupKey,
   arrangeMode,
   isHovered,
@@ -49,15 +44,12 @@ export function RowContent({
           label={row.label}
           count={row.count}
           expanded={row.expanded}
-          onToggle={() => onToggleOwner(row.ownerKey)}
+          onToggle={() => onToggleFold(row)}
         />
       );
     case "project-folder":
       return (
-        <ProjectFolderHeader
-          row={row}
-          onToggle={() => onToggleFolder(row.foldKey)}
-        />
+        <ProjectFolderHeader row={row} onToggle={() => onToggleFold(row)} />
       );
     case "worktree-group":
       return (
@@ -65,7 +57,7 @@ export function RowContent({
           label={row.prefix}
           count={row.count}
           expanded={row.expanded}
-          onToggle={() => onToggleWorktreeGroup(row.groupKey, row.prefix)}
+          onToggle={() => onToggleFold(row)}
         />
       );
     case "worktree":
@@ -104,7 +96,7 @@ export function RowContent({
           shelf={row.shelf}
           count={row.count}
           expanded={row.expanded}
-          onToggle={() => onToggleShelved(row.groupKey, row.shelf)}
+          onToggle={() => onToggleFold(row)}
         />
       );
     case "inbox-shelf":
@@ -113,7 +105,7 @@ export function RowContent({
           shelf={row.shelf}
           count={row.count}
           expanded={row.expanded}
-          onToggle={() => onToggleShelf(row.shelf)}
+          onToggle={() => onToggleFold(row)}
         />
       );
     case "inbox-group":
@@ -122,7 +114,7 @@ export function RowContent({
           label={row.prefix}
           count={row.count}
           expanded={row.expanded}
-          onToggle={() => onToggleInboxGroup(row.prefix)}
+          onToggle={() => onToggleFold(row)}
         />
       );
     case "worktree-error":

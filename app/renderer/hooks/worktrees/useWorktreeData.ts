@@ -19,8 +19,7 @@ function worktreeDataQueryOptions(
 ) {
   return queryOptions<ShigomoriWorktreeData | null>({
     queryKey: keys.worktreeData(projectId, worktreeId),
-    queryFn: ({ signal }) =>
-      api.run(api.worktreeData.read({ projectId, worktreeId }), { signal }),
+    queryFn: api.query(api.worktreeData.read({ projectId, worktreeId })),
     meta: { errorTitle: "Couldn't load worktree state" },
   });
 }

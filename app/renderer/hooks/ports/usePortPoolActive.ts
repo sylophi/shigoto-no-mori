@@ -8,11 +8,9 @@ export function usePortPoolActive(
   const { api, keys } = useHostScope();
   return useQuery<boolean>({
     queryKey: keys.portPoolActive(projectId, worktreeId ?? ""),
-    queryFn: ({ signal }) =>
-      api.run(
-        api.portPool.isActive({ projectId, worktreeId: worktreeId ?? "" }),
-        { signal },
-      ),
+    queryFn: api.query(
+      api.portPool.isActive({ projectId, worktreeId: worktreeId ?? "" }),
+    ),
     enabled: worktreeId !== undefined,
     meta: { errorTitle: "Couldn't check port-pool config" },
   });

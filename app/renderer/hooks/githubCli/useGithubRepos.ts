@@ -6,7 +6,7 @@ export function useGithubRepos(enabled: boolean) {
   const { api, keys } = useHostScope();
   return useQuery<readonly string[]>({
     queryKey: keys.githubRepos(),
-    queryFn: ({ signal }) => api.run(api.githubCli.repos(), { signal }),
+    queryFn: api.query(api.githubCli.repos()),
     enabled,
     staleTime: 5 * 60_000,
     meta: { silentError: true },

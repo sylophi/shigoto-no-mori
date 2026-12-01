@@ -1,8 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
-import * as Cause from "effect/Cause";
-import { notifyError } from "@/lib/toast";
+import { useRef } from "react";
 import { sharedSettingsContract } from "@shigomori/contracts/modules/sharedSettings";
 import type {
   SharedSettingsDoc,
@@ -14,7 +12,11 @@ import * as Atom from "effect/reactivity/Atom";
 import { writeSharedSetting } from "@/lib/remote/sharedSettingsSync";
 import { hostViewAtom } from "@/lib/runtime/atoms";
 import { useApi } from "@/lib/runtime/pageApi";
-import { useRegistry } from "@/lib/runtime/viewHooks";
+import {
+  useRegistry,
+  useView,
+  useViewErrorToast,
+} from "@/lib/runtime/viewHooks";
 
 const sharedSettingsAtom = Atom.family((deviceId: string) =>
   hostViewAtom({
@@ -62,16 +64,9 @@ export function useSharedSettingsView<T>(
 // keeps it off, since a write over a document never read would replace what
 // is stored.
 export function useSharedSettingsSettled(): boolean {
-  const result = useAtomValue(sharedSettingsAtom(useApi().deviceId));
-  const failure = AsyncResult.isFailure(result)
-    ? Cause.squash(result.cause)
-    : null;
-  useEffect(() => {
-    if (failure !== null) {
-      notifyError("Couldn't load shared settings", failure);
-    }
-  }, [failure]);
-  return AsyncResult.isSuccess(result);
+  const state = useView(sharedSettingsAtom(useApi().deviceId));
+  useViewErrorToast(state, "Couldn't load shared settings");
+  return state.data !== undefined && state.error === null;
 }
 
 export function useSetSharedSetting(

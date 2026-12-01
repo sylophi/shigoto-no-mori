@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { isCancelledError } from "@tanstack/react-query";
 import { FolderPlus } from "lucide-react";
 import {
@@ -10,6 +10,7 @@ import {
   useGithubOwners,
   usePublishRepo,
 } from "@/hooks/githubCli/useGithubPublish";
+import { useHoldWhile } from "@/hooks/ui/useHoldWhile";
 import { useGithubCliReadiness } from "@/hooks/githubCli/useGithubCliReadiness";
 import { useCreateProject } from "@/hooks/projects/useProjects";
 import { notifyError } from "@/lib/toast";
@@ -43,11 +44,7 @@ export function CreateForm({
   );
   const [cancelling, setCancelling] = useState(false);
   const busy = stage !== "form";
-  useEffect(() => {
-    if (!busy) return;
-    setWorking(true);
-    return () => setWorking(false);
-  }, [busy, setWorking]);
+  useHoldWhile(busy, setWorking);
   const trimmed = name.trim();
   const nameValid = isFolderName(trimmed);
   const checkout = useNewCheckout({

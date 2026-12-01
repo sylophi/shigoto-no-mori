@@ -9,10 +9,7 @@ export function packageScriptsQuery(
 ) {
   return queryOptions<PackageScriptsResult | null>({
     queryKey: keys.packageScripts(projectId, worktreeId),
-    queryFn: ({ signal }) =>
-      api.run(api.packageScripts.list({ projectId, worktreeId }), {
-        signal,
-      }),
+    queryFn: api.query(api.packageScripts.list({ projectId, worktreeId })),
     // A script bumping its use count must not reshuffle the list
     // mid-interaction.
     staleTime: Number.POSITIVE_INFINITY,

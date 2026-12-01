@@ -41,7 +41,7 @@ export function useGuideChoices(): GuideChoices | undefined {
   const keys = queryKeysFor(api.deviceId);
   const { data: agents } = useQuery({
     queryKey: keys.agents(),
-    queryFn: ({ signal }) => api.run(api.agents.status(), { signal }),
+    queryFn: api.query(api.agents.status()),
     staleTime: 60_000,
     enabled: hasLocalHost,
   });
@@ -49,7 +49,7 @@ export function useGuideChoices(): GuideChoices | undefined {
   const terminal = config?.terminal ?? DEVICE_SETTINGS_DEFAULTS.terminal;
   const { data: launchers, isPending } = useQuery({
     queryKey: keys.detectedLaunchers(),
-    queryFn: ({ signal }) => api.run(api.launchers.detect(), { signal }),
+    queryFn: api.query(api.launchers.detect()),
     staleTime: Number.POSITIVE_INFINITY,
     enabled: hasLocalHost && config !== undefined && terminal === "app",
   });

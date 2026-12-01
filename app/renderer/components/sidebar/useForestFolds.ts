@@ -8,7 +8,6 @@ import type {
   GroupShelf,
   SidebarRow,
 } from "@shigomori/ui/views/sidebar/sidebarRow.ts";
-import type { RowHandlers } from "./VirtualRow";
 
 const NONE_OPENED: Record<GroupShelf | "inboxShelf", ReadonlySet<string>> = {
   agentWorking: new Set(),
@@ -97,15 +96,10 @@ export function useForestFolds() {
     inboxShelvesOpen: opened.inboxShelf,
     shutInboxGroups: shut.inboxGroup,
     toggleCollapsed,
-    toggles: {
-      onToggleShelved: (groupKey, shelf) => toggle(shelf, groupKey),
-      onToggleShelf: (shelf) => toggle("inboxShelf", shelf),
-      onToggleOwner: (ownerKey) => toggle("owner", ownerKey),
-      onToggleFolder: (foldKey) => toggle("folder", foldKey),
-      onToggleWorktreeGroup: (groupKey, prefix) =>
-        toggle("worktreeGroup", worktreeGroupKey(groupKey, prefix)),
-      onToggleInboxGroup: (prefix) => toggle("inboxGroup", prefix),
-    } satisfies Partial<RowHandlers>,
+    onToggleFold: (row: SidebarRow) => {
+      const fold = foldOf(row);
+      if (fold !== null) toggle(...fold);
+    },
     openFold: (row: SidebarRow): boolean => {
       const fold = foldOf(row);
       if (fold === null || isOpen(...fold)) return false;

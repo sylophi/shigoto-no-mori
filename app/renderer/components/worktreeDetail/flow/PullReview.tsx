@@ -1,4 +1,6 @@
 import { type ReactNode, useState } from "react";
+import { Bookmark } from "lucide-react";
+import { Button } from "@shigomori/ui/primitives/button.tsx";
 import type { Project, Worktree } from "@shigomori/contracts/schemas";
 import {
   branchInTheWay,
@@ -25,7 +27,7 @@ import { worktreeTitle } from "@shigomori/ui/lib/worktreeTitle.ts";
 import { CloneFolderPicker } from "./cloneDestination";
 import { useCreatePlan } from "./createPlan";
 import type { PullChoiceState } from "./ignoreChoice";
-import { PullLeaveOut } from "./PullLeaveOut";
+import { browseWorktree, LeaveOutPicker } from "./LeaveOutPicker";
 import {
   CloneLinesView,
   type DestinationPick,
@@ -153,14 +155,23 @@ export function PullReviewStep({
         </DestinationScope>
       }
       leaveOut={
-        <PullLeaveOut
-          pull={pull}
-          worktree={{
+        <LeaveOutPicker
+          value={pull.selection}
+          onChange={pull.setSelection}
+          ignored={pull.ignored}
+          renderBrowser={browseWorktree({
             projectId: project.id,
             id: worktree.id,
             path: worktree.path,
-          }}
-        />
+          })}
+        >
+          {pull.presetDiffers && (
+            <Button variant="ghost" size="sm" onClick={pull.saveAsPreset}>
+              <Bookmark />
+              Save as project default
+            </Button>
+          )}
+        </LeaveOutPicker>
       }
       details={details}
       footer={

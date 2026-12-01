@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import type { PortForwardWorktree } from "@shigomori/contracts/modules/portForward";
-import { useCanForwardPorts } from "@/hooks/remote/usePortForwards";
 import { useRemoteDeviceLabel } from "@/hooks/remote/useDevices";
+import { useHasLocalHost } from "@/lib/localHost";
 import { ForwardControl } from "./ForwardControl";
 import {
   forwardBandClass,
@@ -18,7 +18,7 @@ export function PortRow({
   worktree: PortForwardWorktree;
   granted: boolean;
 }) {
-  const canForwardPorts = useCanForwardPorts();
+  const canForwardPorts = useHasLocalHost();
   const deviceLabel = useRemoteDeviceLabel(deviceId);
   return (
     <PortRowView

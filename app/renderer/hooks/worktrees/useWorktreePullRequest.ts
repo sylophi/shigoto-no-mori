@@ -14,10 +14,7 @@ import {
   type QueryKeyRegistry,
 } from "@/lib/queryKeys";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import {
-  pullRequestMutationKey,
-  useProjectPullRequests,
-} from "@/hooks/projects/useProjectPullRequests";
+import { useProjectPullRequests } from "@/hooks/projects/useProjectPullRequests";
 import {
   mergeStateSettling,
   ownBranchPullRequest,
@@ -68,7 +65,7 @@ export function useWorktreePullRequest(
         settlingSince.current = null;
         return false;
       }
-      if (queryClient.isMutating({ mutationKey: pullRequestMutationKey(keys) }))
+      if (queryClient.isMutating({ mutationKey: keys.pullRequestsAll() }))
         return false;
       if (settlingSince.current === null) {
         settlingSince.current = performance.now();
@@ -91,8 +88,7 @@ export function useWorktreePullRequest(
       keys.worktreePullRequest(projectId, branch),
     );
     if (shown === undefined || (shown !== null && entry === undefined)) return;
-    if (queryClient.isMutating({ mutationKey: pullRequestMutationKey(keys) }))
-      return;
+    if (queryClient.isMutating({ mutationKey: keys.pullRequestsAll() })) return;
     if (!matchesMapEntry(shown, entry)) {
       refreshQueries(queryClient, {
         queryKey: keys.worktreePullRequest(projectId, branch),

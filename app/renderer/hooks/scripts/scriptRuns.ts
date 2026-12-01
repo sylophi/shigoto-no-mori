@@ -29,7 +29,14 @@ import {
 } from "@/lib/runtime/atoms";
 import { toast } from "@/lib/toast";
 import { KeyedSubscribers } from "@/store/keyedSubscribers";
-import { scriptKey, type ScriptKey, type ScriptSlot } from "@/store/scriptSlot";
+import {
+  activityKindOf,
+  busiest,
+  scriptKey,
+  type ScriptKey,
+  type ScriptSlot,
+  slotLabel,
+} from "@/store/scriptSlot";
 
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 
@@ -56,20 +63,6 @@ type Binding =
   | { readonly kind: "bound"; readonly key: ScriptKey }
   | { readonly kind: "ignored" };
 
-type SlotKind =
-  | "setup"
-  | "teardown"
-  | "package"
-  | "portPoolProvision"
-  | "portPoolRelease";
-
-function deriveSlotKind(slot: ScriptSlot): SlotKind {
-  if (slot.kind === "portPool") {
-    return slot.phase === "provision" ? "portPoolProvision" : "portPoolRelease";
-  }
-  return slot.kind;
-}
-
 interface OutputLog {
   chunks: string[];
   bytes: number;
@@ -79,7 +72,7 @@ type OutputUpdate = { readonly data: string; readonly reset: boolean };
 
 interface RunMeta {
   worktreeId: string;
-  slotKind: SlotKind;
+  slot: ScriptSlot;
   // Monotonic end counter so unseen failures compare by order rather than
   // clock.
   endOrder?: number;
@@ -515,7 +508,7 @@ export class ScriptRuns {
         }));
         this.ended(key);
         if (event.code !== 0 && m && !stopped) {
-          this.toastLifecycleFailure(m.slotKind, event.code);
+          this.toastLifecycleFailure(m.slot, event.code);
         }
         return;
       }
@@ -527,17 +520,11 @@ export class ScriptRuns {
   // Only background post-create hooks toast. Teardown has retry UI and package
   // scripts have a visible console.
   private toastLifecycleFailure(
-    slotKind: SlotKind,
+    slot: ScriptSlot,
     exitCode: number | null,
   ): void {
-    const label =
-      slotKind === "setup"
-        ? "Setup"
-        : slotKind === "portPoolProvision"
-          ? "Port-pool provision"
-          : null;
-    if (!label) return;
-    toast.warning(`${label} didn't complete cleanly`, {
+    if (activityKindOf(slot) !== "setup") return;
+    toast.warning(`${slotLabel(slot)} didn't complete cleanly`, {
       description:
         exitCode === null
           ? "See the script console for details."
@@ -556,10 +543,7 @@ export class ScriptRuns {
     if (prev?.status === "running" && prev.runId) this.letGo(prev.runId);
     this.publish({
       ...this.current,
-      meta: withEntry(meta, key, {
-        worktreeId,
-        slotKind: deriveSlotKind(slot),
-      }),
+      meta: withEntry(meta, key, { worktreeId, slot }),
     });
     this.buffers.delete(key);
     this.setStateWithActivity(key, () => ({
@@ -621,33 +605,17 @@ export function activityOf(
   { states, meta, seenThrough }: RunsState,
   worktreeId: string,
 ): ScriptActivityKind | null {
-  let hasSetup = false;
-  let hasPackage = false;
+  const running: ScriptSlot[] = [];
   let hasUnseenFailure = false;
   const seen = seenThrough.get(worktreeId) ?? 0;
   for (const [key, m] of meta) {
     if (m.worktreeId !== worktreeId) continue;
     const s = states.get(key);
     if (!s) continue;
-    if (s.status !== "starting" && s.status !== "running") {
-      if (s.exitCode && (m.endOrder ?? 0) > seen) hasUnseenFailure = true;
-      continue;
-    }
-    if (m.slotKind === "teardown" || m.slotKind === "portPoolRelease") {
-      return "teardown";
-    }
-    if (m.slotKind === "setup" || m.slotKind === "portPoolProvision") {
-      hasSetup = true;
-      continue;
-    }
-    if (m.slotKind === "package") {
-      hasPackage = true;
-    }
+    if (s.status === "starting" || s.status === "running") running.push(m.slot);
+    else if (s.exitCode && (m.endOrder ?? 0) > seen) hasUnseenFailure = true;
   }
-  if (hasSetup) return "setup";
-  if (hasPackage) return "package";
-  if (hasUnseenFailure) return "failed";
-  return null;
+  return busiest(running) ?? (hasUnseenFailure ? "failed" : null);
 }
 
 export const scriptRunsAtom = Atom.family((deviceId: string) =>

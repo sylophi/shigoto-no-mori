@@ -1,7 +1,5 @@
 import { RelativeDate } from "@shigomori/ui/primitives/relative-date.tsx";
 import { WorktreeMissingView } from "@shigomori/ui/views/shared/WorktreeMissingView.tsx";
-import { GitPageSidebar } from "@/components/worktreeDetail/git/GitPageSidebar";
-import { GitPageActions } from "@/components/worktreeDetail/git/GitPageActions";
 import { StashMoves } from "@/components/worktreeDetail/git/StashMoves";
 import { useWorktreeStashes } from "@/hooks/worktrees/useGitHistory";
 import { useRouteWorktree } from "@/hooks/worktrees/useRouteWorktree";
@@ -44,15 +42,7 @@ export function StashDiff() {
           />
         )
       }
-      sidebarActions={<GitPageActions worktree={worktree} />}
-      renderSidebar={(files) => (
-        <GitPageSidebar
-          worktree={worktree}
-          tab="stashes"
-          selected={hash}
-          files={files}
-        />
-      )}
+      git={{ tab: "stashes", selected: hash }}
       emptyMessage={
         hash
           ? "This stash holds no file changes."

@@ -42,7 +42,7 @@ import { deviceStatusView } from "@shigomori/ui/lib/deviceStatus.ts";
 import { useHasLocalHost } from "@/lib/localHost";
 import { useViewsWanted } from "@/hooks/remote/useRemoteForests";
 import { invalidateHostDevice } from "@/lib/queryKeys";
-import { forgetDeletedWorktree } from "@/hooks/worktrees/useWorktreeMutations";
+import { forgetDeletedWorktrees } from "@/hooks/worktrees/useWorktreeMutations";
 import { notifyError, toast } from "@/lib/toast";
 import { useApi } from "@/lib/runtime/pageApi";
 import { useAcceptsCommands } from "@/hooks/account/useAccount";
@@ -325,9 +325,7 @@ export function useSetMirrorIgnores() {
   return useMutation({
     mutationFn: (input: { session: string } & MirrorIgnoreChoice) =>
       api.run(api.mirror.setIgnores(input)),
-    onError: (err) =>
-      notifyError("Couldn't change what the mirror leaves out", err),
-    meta: { silentError: true },
+    meta: { errorTitle: "Couldn't change what the mirror leaves out" },
   });
 }
 
@@ -372,12 +370,12 @@ export function useMirrorControls() {
       if (error !== null && !isMirrorCopyStayed(error)) return;
       const removed = error === null && result?.removedCopy !== false;
       if (removed && session.deviceId === localDeviceId) {
-        forgetDeletedWorktree(
+        forgetDeletedWorktrees(
           queryClient,
           registry,
           localDeviceId,
           session.projectId,
-          session.worktreeId,
+          [session.worktreeId],
         );
       } else {
         invalidateHostDevice(queryClient, session.deviceId);
@@ -387,13 +385,11 @@ export function useMirrorControls() {
   });
   const pause = useMutation({
     mutationFn: (session: string) => api.run(api.mirror.pause({ session })),
-    onError: (err) => notifyError("Couldn't pause mirroring", err),
-    meta: { silentError: true },
+    meta: { errorTitle: "Couldn't pause mirroring" },
   });
   const resume = useMutation({
     mutationFn: (session: string) => api.run(api.mirror.resume({ session })),
-    onError: (err) => notifyError("Couldn't resume mirroring", err),
-    meta: { silentError: true },
+    meta: { errorTitle: "Couldn't resume mirroring" },
   });
   return { stop, pause, resume };
 }

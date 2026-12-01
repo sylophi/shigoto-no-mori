@@ -5,7 +5,8 @@ import {
   type WorktreeDetailFooterProps,
   WorktreeDetailFooterView,
 } from "@shigomori/ui/views/worktreeDetail/WorktreeDetailFooterView.tsx";
-import { WorktreeOptions } from "./WorktreeOptions";
+import { useWorktreeSwitches } from "@/hooks/worktrees/useWorktreeMutations";
+import { WorktreeOptionsView } from "@shigomori/ui/views/worktreeDetail/WorktreeOptionsView.tsx";
 
 export function WorktreeDetailFooter({
   options,
@@ -16,6 +17,7 @@ export function WorktreeDetailFooter({
   const collapsedThrough = useFittedLabels(footerRef, leadingRef);
   const { worktree, state } = props;
   const busy = state.kind === "normal" && state.busy;
+  const switches = useWorktreeSwitches(worktree, busy);
   return (
     <WorktreeDetailFooterView
       {...props}
@@ -32,9 +34,7 @@ export function WorktreeDetailFooter({
         ) : null
       }
       optionsMenu={
-        <WorktreeOptions worktree={worktree} busy={busy}>
-          {options}
-        </WorktreeOptions>
+        <WorktreeOptionsView {...switches}>{options}</WorktreeOptionsView>
       }
     />
   );

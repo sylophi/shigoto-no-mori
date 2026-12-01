@@ -9,7 +9,7 @@ export function fsIsGitRepoQueryOptions(
 ) {
   return queryOptions<boolean>({
     queryKey: keys.fsIsGitRepo(path),
-    queryFn: ({ signal }) => api.run(api.fs.isGitRepo({ path }), { signal }),
+    queryFn: api.query(api.fs.isGitRepo({ path })),
     meta: { silentError: true },
   });
 }

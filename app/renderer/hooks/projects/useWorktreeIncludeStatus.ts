@@ -8,10 +8,7 @@ export function useWorktreeIncludeStatus(projectId: string | null) {
     queryKey: keys.worktreeIncludeStatus(projectId),
     queryFn:
       projectId !== null
-        ? ({ signal }) =>
-            api.run(api.projects.worktreeIncludeStatus({ projectId }), {
-              signal,
-            })
+        ? api.query(api.projects.worktreeIncludeStatus({ projectId }))
         : skipToken,
     // Each fetch spawns two `git ls-files` walks on the host, so Cmd-Tabbing
     // while Configure is open shouldn't re-walk them.

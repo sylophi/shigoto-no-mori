@@ -133,7 +133,11 @@ export function WorktreeMenuManageView({
     disabled: boolean;
     onChange: (autoPull: boolean) => void;
   };
-  shelve?: { shelved: boolean; disabled: boolean; onToggle: () => void };
+  shelve?: {
+    checked: boolean;
+    disabled: boolean;
+    onChange: (shelved: boolean) => void;
+  };
   remove?: { armed: boolean; disabled: boolean; onClick: () => void };
 }) {
   return (
@@ -148,9 +152,12 @@ export function WorktreeMenuManageView({
         Auto-pull
       </DropdownMenuCheckboxItem>
       {shelve && (
-        <DropdownMenuItem disabled={shelve.disabled} onClick={shelve.onToggle}>
-          {shelve.shelved ? <ArchiveRestore /> : <Archive />}
-          {shelve.shelved ? "Unshelve" : "Shelve"}
+        <DropdownMenuItem
+          disabled={shelve.disabled}
+          onClick={() => shelve.onChange(!shelve.checked)}
+        >
+          {shelve.checked ? <ArchiveRestore /> : <Archive />}
+          {shelve.checked ? "Unshelve" : "Shelve"}
         </DropdownMenuItem>
       )}
       {remove && (

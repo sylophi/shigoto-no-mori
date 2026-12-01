@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { useHoldWhile } from "@/hooks/ui/useHoldWhile";
 import { BranchCombobox } from "@/components/shared/BranchCombobox";
 import { EditorFooterView } from "@shigomori/ui/views/shared/EditorFooterView.tsx";
 import { fieldSetter, useDirtyForm } from "@shigomori/ui/hooks/useDirtyForm.ts";
@@ -68,11 +69,7 @@ export function ConfigureForm({
     );
   }, [initialConfig, resolvedDefaultBranch, reseed]);
 
-  useEffect(() => {
-    if (!isDirty) return;
-    setUnsaved(true);
-    return () => setUnsaved(false);
-  }, [isDirty, setUnsaved]);
+  useHoldWhile(isDirty, setUnsaved);
 
   const handleSave = async () => {
     const next = toConfig(initialConfig, form);

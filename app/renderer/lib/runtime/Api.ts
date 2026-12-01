@@ -39,6 +39,10 @@ type Runner = {
     effect: Effect.Effect<A, E>,
     options?: { readonly signal?: AbortSignal | undefined },
   ) => Promise<A>;
+  // A `queryFn` that runs it with React Query's signal.
+  readonly query: <A, E>(
+    effect: Effect.Effect<A, E>,
+  ) => (context: { readonly signal: AbortSignal }) => Promise<A>;
   // A value that throws is logged, and the next still lands.
   readonly listen: <A, E>(
     stream: Stream.Stream<A, E>,
@@ -107,6 +111,10 @@ const make = Effect.gen(function* () {
   const runFork = yield* FiberSet.makeRuntime<never>();
   const runner: Runner = {
     run,
+    query:
+      (effect) =>
+      ({ signal }) =>
+        run(effect, { signal }),
     listen: (stream, onValue, onEnd) => {
       let stopped = false;
       const fiber = runFork(

@@ -2,8 +2,7 @@ import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { pullLandingBranch } from "@shigomori/contracts/git/branches";
 import type { MirrorSession } from "@shigomori/contracts/modules/mirror";
-import type { Project, Worktree } from "@shigomori/contracts/schemas";
-import { useLocalDeviceName } from "@/hooks/account/useAccount";
+import type { Worktree } from "@shigomori/contracts/schemas";
 import { DestinationProvider, DeviceScope } from "@/hooks/remote/useHostScope";
 import {
   useCopyOff,
@@ -13,16 +12,14 @@ import {
 import { useApi } from "@/lib/runtime/pageApi";
 import { PullFlowFrame, usePullFlow } from "../flow/PullFlow";
 import { LandedPath } from "../flow/FlowChrome";
+import { PullReviewStep } from "../flow/PullReview";
 import {
-  type PeerTarget,
-  usePeerDestination,
-  useSourceWaits,
+  type FlowEnds,
+  type TransferDialogProps,
+  useFlowEnds,
 } from "../flow/peerTargets";
-import type { DestinationPick } from "@shigomori/ui/views/worktreeDetail/flow/PullReviewView.tsx";
 import {
   type FlowStage,
-  type Landing,
-  LANDS_HERE,
   stepHeadline,
 } from "@shigomori/ui/views/worktreeDetail/flow/pullSteps.ts";
 import { selectionSummary, sessionSummary } from "../flow/ignoreChoice";
@@ -31,7 +28,6 @@ import {
   MirrorHeadlineView,
   MirrorLiveView,
 } from "@shigomori/ui/views/worktreeDetail/mirror/MirrorDialogView.tsx";
-import { MirrorReview } from "./MirrorReview";
 
 const STEPS = ["Review", "Mirror", "Live"] as const;
 
@@ -43,70 +39,12 @@ const TITLES: Record<FlowStage, string> = {
   done: "Mirror live",
 };
 
-export function MirrorDialog({
-  worktree,
-  project,
-  sourceIdentity,
-  localProject,
-  sourceDeviceLabel,
-  onClose,
-}: {
-  worktree: Worktree;
-  project: Project;
-  sourceIdentity: string;
-  localProject: Project | undefined;
-  sourceDeviceLabel: string;
-  onClose: () => void;
-}) {
-  const thisDeviceLabel = useLocalDeviceName();
-  const mirror = useStartMirror({
-    direction: "pull",
-    source: { worktree, sourceProjectId: project.id, sourceIdentity },
-  });
-  return (
-    <MirrorFlow
-      worktree={worktree}
-      project={project}
-      sourceIdentity={sourceIdentity}
-      localProject={localProject}
-      sourceDeviceLabel={sourceDeviceLabel}
-      thisDeviceLabel={thisDeviceLabel}
-      waitsFor={useSourceWaits(sourceDeviceLabel)}
-      mirror={mirror}
-      onClose={onClose}
-    />
-  );
-}
-
-export function MirrorToDialog({
-  worktree,
-  project,
-  sourceIdentity,
-  targets,
-  onClose,
-}: {
-  worktree: Worktree;
-  project: Project;
-  sourceIdentity: string;
-  targets: PeerTarget[];
-  onClose: () => void;
-}) {
-  const { picked, flow } = usePeerDestination(targets);
-  const mirror = useStartMirror({
-    direction: "send",
-    worktree,
-    targetDeviceId: picked?.deviceId,
-  });
+export function MirrorDialog(props: TransferDialogProps) {
+  const { picked, move, ends } = useFlowEnds(props);
+  const mirror = useStartMirror(move);
   return (
     <DestinationProvider peer={picked}>
-      <MirrorFlow
-        worktree={worktree}
-        project={project}
-        sourceIdentity={sourceIdentity}
-        {...flow}
-        mirror={mirror}
-        onClose={onClose}
-      />
+      <MirrorFlow {...props} {...ends} mirror={mirror} />
     </DestinationProvider>
   );
 }
@@ -118,24 +56,13 @@ function MirrorFlow({
   localProject,
   sourceDeviceLabel,
   thisDeviceLabel,
-  landing = LANDS_HERE,
+  landing,
   toPeer,
   waitsFor,
   mirror,
   onClose,
-}: {
-  worktree: Worktree;
-  project: Project;
-  sourceIdentity: string;
-  localProject: Project | undefined;
-  sourceDeviceLabel: string;
-  thisDeviceLabel: string;
-  landing?: Landing;
-  toPeer?: DestinationPick;
-  waitsFor: string | null;
-  mirror: ReturnType<typeof useStartMirror>;
-  onClose: () => void;
-}) {
+}: TransferDialogProps &
+  FlowEnds & { mirror: ReturnType<typeof useStartMirror> }) {
   const flow = usePullFlow({
     mutation: mirror,
     worktree,
@@ -197,7 +124,12 @@ function MirrorFlow({
       }
     >
       {stage === "review" && (
-        <MirrorReview
+        <PullReviewStep
+          link="mirror"
+          sourceHeading="Original"
+          destinationHeading="Copy"
+          idleNote=""
+          startLabel="Start mirroring"
           worktree={worktree}
           project={project}
           target={target}

@@ -13,7 +13,7 @@ import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Stream from "effect/Stream";
 import {
-  forgetDeletedWorktree,
+  forgetDeletedWorktrees,
   isOwnDeletePending,
 } from "@/hooks/worktrees/useWorktreeMutations";
 import { useHostScope } from "@/hooks/remote/useHostScope";
@@ -84,13 +84,9 @@ function followRemoval(
       predicate: worktreeQueriesOn(deviceId, removal.worktreeId),
     });
   } else if (removal.state === "removed") {
-    forgetDeletedWorktree(
-      queryClient,
-      registry,
-      deviceId,
-      removal.projectId,
+    forgetDeletedWorktrees(queryClient, registry, deviceId, removal.projectId, [
       removal.worktreeId,
-    );
+    ]);
   }
 }
 

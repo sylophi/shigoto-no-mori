@@ -14,10 +14,7 @@ export function worktreeFileQuery(
 ) {
   return queryOptions<WorktreeFile>({
     queryKey: keys.worktreeFile(projectId, worktreeId, path),
-    queryFn: ({ signal }) =>
-      api.run(api.worktrees.readFile({ projectId, worktreeId, path }), {
-        signal,
-      }),
+    queryFn: api.query(api.worktrees.readFile({ projectId, worktreeId, path })),
     // Stepping between files already looked at doesn't read (and, from a peer,
     // ship) each one again.
     staleTime: 5_000,
@@ -49,10 +46,9 @@ function gitBlobQuery(
 ) {
   return queryOptions<WorktreeFile>({
     queryKey: keys.gitBlob(projectId, worktreeId, oid, path),
-    queryFn: ({ signal }) =>
-      api.run(api.worktrees.readBlob({ projectId, worktreeId, oid, path }), {
-        signal,
-      }),
+    queryFn: api.query(
+      api.worktrees.readBlob({ projectId, worktreeId, oid, path }),
+    ),
     staleTime: Infinity,
     gcTime: 60_000,
     // A diff can hold dozens of them, and the side shows its own error.

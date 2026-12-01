@@ -14,7 +14,7 @@ export function useReleases() {
   const api = useApi();
   return useQuery<readonly Release[]>({
     queryKey: queryKeys.releases(),
-    queryFn: ({ signal }) => api.run(api.releases.list(), { signal }),
+    queryFn: api.query(api.releases.list()),
     staleTime: HALF_HOUR_MS,
     gcTime: HALF_HOUR_MS,
     retry: (failures, error) =>

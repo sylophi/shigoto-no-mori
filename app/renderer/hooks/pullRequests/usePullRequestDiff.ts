@@ -12,10 +12,7 @@ export function usePullRequestDiff(
     queryKey: keys.pullRequestDiff(projectId, number),
     queryFn:
       number !== undefined
-        ? ({ signal }) =>
-            api.run(api.githubCli.pullRequestDiff({ projectId, number }), {
-              signal,
-            })
+        ? api.query(api.githubCli.pullRequestDiff({ projectId, number }))
         : skipToken,
     staleTime: 30_000,
     refetchOnWindowFocus: false,

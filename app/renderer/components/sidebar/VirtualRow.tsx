@@ -1,20 +1,11 @@
 import type { Dispatch, SetStateAction } from "react";
 import { RowContent } from "./RowContent";
-import type {
-  GroupShelf,
-  InboxShelf,
-  SidebarRow,
-} from "@shigomori/ui/views/sidebar/sidebarRow.ts";
+import type { SidebarRow } from "@shigomori/ui/views/sidebar/sidebarRow.ts";
 import { VirtualRowView } from "@shigomori/ui/views/sidebar/SidebarRowsView.tsx";
 
 export interface RowHandlers {
   onToggle: (groupKey: string) => void;
-  onToggleShelved: (groupKey: string, shelf: GroupShelf) => void;
-  onToggleShelf: (shelf: InboxShelf) => void;
-  onToggleOwner: (ownerKey: string) => void;
-  onToggleFolder: (foldKey: string) => void;
-  onToggleWorktreeGroup: (groupKey: string, prefix: string) => void;
-  onToggleInboxGroup: (prefix: string) => void;
+  onToggleFold: (row: SidebarRow) => void;
   currentGroupKey: string | undefined;
   arrangeMode: boolean;
 }

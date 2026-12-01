@@ -13,16 +13,14 @@ export function worktreeFolderQuery(
 ) {
   return queryOptions<readonly SyncWorktreeFolderEntry[]>({
     queryKey: keys.worktreeFolder(projectId, worktreeId, relative, ruleIgnored),
-    queryFn: ({ signal }) =>
-      api.run(
-        api.sync.worktreeFolder({
-          projectId,
-          worktreeId,
-          relative,
-          ruleIgnored,
-        }),
-        { signal },
-      ),
+    queryFn: api.query(
+      api.sync.worktreeFolder({
+        projectId,
+        worktreeId,
+        relative,
+        ruleIgnored,
+      }),
+    ),
     staleTime: 15_000,
     meta: { errorTitle: "Couldn't read folder" },
   });

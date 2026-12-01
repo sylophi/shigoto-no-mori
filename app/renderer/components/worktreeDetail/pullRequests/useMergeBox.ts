@@ -25,6 +25,7 @@ import type {
   MergeBoxMode,
   StackReach,
 } from "@shigomori/ui/views/worktreeDetail/pullRequests/mergeReach.ts";
+import type { MergeControls } from "@shigomori/ui/views/worktreeDetail/pullRequests/MergeBoxView.tsx";
 
 interface UseMergeBoxArgs {
   worktree: Worktree;
@@ -108,84 +109,77 @@ export function useMergeBox({
   const plan = planFor(stack, pr, reach);
   const activeMethod =
     pickedMethod && allowed.includes(pickedMethod) ? pickedMethod : primary;
-  const disabled =
-    !mergeState.canMerge || plan.blocked !== null || merge.isPending;
-  const others =
-    mode === "armed" ? [] : allowed.filter((m) => m !== activeMethod);
-
-  const runMerge = (method: MergeMethod) => {
-    merge.mutate(
-      {
-        projectId: worktree.projectId,
-        branch: worktree.branch,
-        number: plan.number,
-        method,
-        stack: stack !== null,
-      },
-      { onSuccess: () => reset() },
-    );
-  };
-
-  // Picking only swaps what the main button would run. Merging directly would
-  // skip the two-step confirm.
-  const pickMethod = (method: MergeMethod) => {
-    if (armed) reset();
-    setPickedMethod(method);
-  };
-  const pickReach = (next: StackReach) => {
-    if (armed) reset();
-    setReach(next);
-  };
-
-  const toggleDraft = () => {
-    setDraft.mutate({
-      projectId: worktree.projectId,
-      branch: worktree.branch,
-      number: pr.number,
-      draft: !pr.isDraft,
-    });
-  };
-
-  const runDisableAutoMerge = () => {
-    disableAutoMerge.mutate({
-      projectId: worktree.projectId,
-      branch: worktree.branch,
-      number: pr.number,
-    });
-  };
-
-  return {
-    merge,
-    setDraft,
-    disableAutoMerge,
-    armed,
-    trigger,
-    activeMethod,
-    mode,
-    status,
-    disabled,
-    others,
-    blocked: plan.blocked,
-    label: activeMethod
-      ? mode === "arm"
-        ? autoMergeButtonLabel(activeMethod)
-        : mergeLabel(activeMethod, reach, plan.count)
-      : "",
-    landsStack: plan.count > 1,
-    pendingLabel:
-      mode === "arm"
-        ? "Enabling auto-merge…"
-        : plan.count > 1
-          ? "Merging stack…"
-          : "Merging…",
-    reach,
-    showReach,
-    runMerge,
-    pickMethod,
-    pickReach,
-    toggleDraft,
-    runDisableAutoMerge,
-  };
+  const controls: Omit<MergeControls, "onClosePullRequest"> | null =
+    activeMethod === null
+      ? null
+      : {
+          mode,
+          label:
+            mode === "arm"
+              ? autoMergeButtonLabel(activeMethod)
+              : mergeLabel(activeMethod, reach, plan.count),
+          pendingLabel:
+            mode === "arm"
+              ? "Enabling auto-merge…"
+              : plan.count > 1
+                ? "Merging stack…"
+                : "Merging…",
+          landsStack: plan.count > 1,
+          blocked: plan.blocked,
+          disabled:
+            !mergeState.canMerge || plan.blocked !== null || merge.isPending,
+          pending: merge.isPending,
+          armed,
+          onMerge: () =>
+            trigger(() =>
+              merge.mutate(
+                {
+                  projectId: worktree.projectId,
+                  branch: worktree.branch,
+                  number: plan.number,
+                  method: activeMethod,
+                  stack: stack !== null,
+                },
+                { onSuccess: () => reset() },
+              ),
+            ),
+          others:
+            mode === "armed" ? [] : allowed.filter((m) => m !== activeMethod),
+          // Picking only swaps what the main button would run. Merging
+          // directly would skip the two-step confirm.
+          onPickMethod: (method) => {
+            if (armed) reset();
+            setPickedMethod(method);
+          },
+          reach: showReach
+            ? {
+                value: reach,
+                onPick: (next) => {
+                  if (armed) reset();
+                  setReach(next);
+                },
+              }
+            : undefined,
+          draftPending: setDraft.isPending,
+          onToggleDraft: () =>
+            setDraft.mutate({
+              projectId: worktree.projectId,
+              branch: worktree.branch,
+              number: pr.number,
+              draft: !pr.isDraft,
+            }),
+          disablePending: disableAutoMerge.isPending,
+          onDisableAutoMerge: () =>
+            disableAutoMerge.mutate({
+              projectId: worktree.projectId,
+              branch: worktree.branch,
+              number: pr.number,
+            }),
+          error: merge.error?.message,
+          disableError: disableAutoMerge.error?.message,
+          draftError: setDraft.error?.message,
+        };
+  return { mode, status, controls };
 }
 
 function mergeLabel(

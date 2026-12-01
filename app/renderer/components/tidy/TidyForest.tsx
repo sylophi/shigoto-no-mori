@@ -46,7 +46,7 @@ import {
   TidyPageView,
 } from "@shigomori/ui/views/tidy/TidyForestView.tsx";
 import { TidyGroupHeadingView } from "@shigomori/ui/views/tidy/TidyGroupHeadingView.tsx";
-import { TidyRow } from "./TidyRow";
+import { TidyRowView } from "@shigomori/ui/views/tidy/TidyRowView.tsx";
 import { withToggled } from "@shigomori/ui/lib/toggleSet.ts";
 import { cleanupFailedNote } from "@shigomori/ui/lib/scriptRun.ts";
 import { useApi } from "@/lib/runtime/pageApi";
@@ -181,7 +181,7 @@ function TidyBody() {
   const list = (rows: TidyEntry[], showProject: boolean) => (
     <FramedList>
       {rows.map((entry) => (
-        <TidyRow
+        <TidyRowView
           key={entry.worktree.id}
           entry={entry}
           checked={selected.has(entry.worktree.id)}
@@ -189,6 +189,13 @@ function TidyBody() {
           disabled={batchRunning}
           onToggle={() => toggle(entry.worktree.id)}
           showProject={showProject}
+          icon={
+            <ProjectIcon
+              projectId={entry.project.id}
+              name={entry.project.name}
+              className="size-3"
+            />
+          }
         />
       ))}
     </FramedList>

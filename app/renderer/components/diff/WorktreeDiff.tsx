@@ -4,8 +4,6 @@ import { useRouteWorktree } from "@/hooks/worktrees/useRouteWorktree";
 import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
 import { worktreeSyncView } from "@shigomori/ui/lib/syncState.ts";
 import type { Worktree } from "@shigomori/contracts/schemas";
-import { GitPageSidebar } from "@/components/worktreeDetail/git/GitPageSidebar";
-import { GitPageActions } from "@/components/worktreeDetail/git/GitPageActions";
 import { BranchBar } from "./BranchBar";
 import { CommitComposerView } from "@shigomori/ui/views/diff/CommitComposerView.tsx";
 import { DiffPage } from "./DiffPage";
@@ -80,10 +78,7 @@ function WorktreeChanges({
         )
       }
       changes={controls}
-      sidebarActions={<GitPageActions worktree={worktree} />}
-      renderSidebar={(fileList) => (
-        <GitPageSidebar worktree={worktree} tab="changes" files={fileList} />
-      )}
+      git={{ tab: "changes" }}
       footer={
         <ChangesFooterView
           branchBar={<BranchBar worktree={worktree} />}

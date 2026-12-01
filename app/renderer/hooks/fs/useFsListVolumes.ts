@@ -8,7 +8,7 @@ export function useFsListVolumes(enabled = true) {
   const { api, keys } = useHostScope();
   return useQuery<readonly Volume[]>({
     queryKey: keys.fsListVolumes(),
-    queryFn: ({ signal }) => api.run(api.fs.listVolumes(), { signal }),
+    queryFn: api.query(api.fs.listVolumes()),
     enabled,
     staleTime: 15_000,
     retry: false,

@@ -6,8 +6,7 @@ export function useFsListDirectory(path: string, enabled = true) {
   const { api, keys } = useHostScope();
   return useQuery<DirectoryListing>({
     queryKey: keys.fsListDirectory(path),
-    queryFn: ({ signal }) =>
-      api.run(api.fs.listDirectory({ path }), { signal }),
+    queryFn: api.query(api.fs.listDirectory({ path })),
     enabled,
     meta: { errorTitle: "Couldn't read folder" },
   });

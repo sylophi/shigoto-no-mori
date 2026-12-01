@@ -12,10 +12,7 @@ import {
 import { useDeviceProjects } from "@/hooks/projects/useProjects";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { DeviceScope, useHostScope } from "@/hooks/remote/useHostScope";
-import {
-  useCanForwardPorts,
-  usePortForwardControl,
-} from "@/hooks/remote/usePortForwards";
+import { usePortForwardControl } from "@/hooks/remote/usePortForwards";
 import {
   useDevice,
   useDeviceIcon,
@@ -47,6 +44,7 @@ import {
 } from "@shigomori/ui/views/live/LiveCardView.tsx";
 import type { LiveCard as LiveCardModel } from "./liveModel";
 import { useViews } from "@/lib/runtime/viewHooks";
+import { useHasLocalHost } from "@/lib/localHost";
 
 export function DeviceHeading({
   deviceId,
@@ -280,7 +278,7 @@ function PortsStrip({
   worktree: Worktree;
   forwarded: readonly number[];
 }) {
-  const canForwardPorts = useCanForwardPorts();
+  const canForwardPorts = useHasLocalHost();
   const { remote } = useHostScope();
   const { canCommand } = useCommandAccess();
   const canForward = canForwardPorts && canCommand;

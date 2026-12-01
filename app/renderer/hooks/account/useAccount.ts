@@ -38,7 +38,7 @@ export function useAccountStatus() {
   const api = useApi();
   return useQuery<AccountStatus>({
     queryKey: queryKeys.accountStatus(),
-    queryFn: ({ signal }) => api.run(api.account.status(), { signal }),
+    queryFn: api.query(api.account.status()),
     staleTime: Infinity,
     meta: { errorTitle: "Couldn't read account status" },
   });

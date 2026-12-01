@@ -8,9 +8,9 @@ import { useCustomPortsWrite } from "@/hooks/ports/useCustomPorts";
 import { useWorktreePorts } from "@/hooks/ports/useWorktreePorts";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { useCanForwardPorts } from "@/hooks/remote/usePortForwards";
 import { useRemoteDeviceLabel } from "@/hooks/remote/useDevices";
 import { useWorktreeData } from "@/hooks/worktrees/useWorktreeData";
+import { useHasLocalHost } from "@/lib/localHost";
 import { ForwardAllButton } from "./ForwardAllButton";
 import {
   PortActionsView,
@@ -117,7 +117,7 @@ export function PortList({
 }
 
 export function PortActions({ state }: { state: PortListState }) {
-  const canForwardPorts = useCanForwardPorts();
+  const canForwardPorts = useHasLocalHost();
   const {
     deviceId,
     remote,

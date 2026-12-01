@@ -26,7 +26,8 @@ import { useScriptRunner } from "@/hooks/scripts/useScriptRunner";
 import { useSyncMoveMutations } from "@/hooks/worktrees/useWorktreeSync";
 import { rankByScore } from "@shigomori/ui/lib/fuzzyMatch.ts";
 import { worktreeSyncView } from "@shigomori/ui/lib/syncState.ts";
-import { slotToParam, type ScriptSlot } from "@/store/scriptSlot";
+import type { ScriptSlot } from "@/store/scriptSlot";
+import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import type { LauncherEntry } from "@shigomori/contracts/schemas";
 import { PaletteGroupView } from "@shigomori/ui/views/palette/PaletteItemView.tsx";
 import {
@@ -44,11 +45,7 @@ import type {
 import { useApi } from "@/lib/runtime/pageApi";
 import { useOutside } from "@shigomori/ui/outside.tsx";
 
-export type GoTo = (
-  entry: PaletteEntry,
-  page: "detail" | "diff" | "script",
-  extra?: { scriptKey?: string },
-) => void;
+export type GoTo = (entry: PaletteEntry, page: "detail" | "diff") => void;
 
 export interface PaletteActions {
   go: GoTo;
@@ -325,6 +322,7 @@ function ScriptVerb({
 }) {
   const slot: ScriptSlot = { kind: "package", name };
   const { busy, disabledReason, start } = useScriptRunner(entry.worktree, slot);
+  const { toScriptOn } = useWorktreeNav();
   return (
     <ScriptVerbView
       name={name}
@@ -334,7 +332,13 @@ function ScriptVerb({
       tip={disabledReason ?? command}
       onSelect={() => {
         if (!busy) start();
-        actions.go(entry, "script", { scriptKey: slotToParam(slot) });
+        actions.close();
+        toScriptOn(
+          entry.deviceId,
+          entry.worktree.projectId,
+          entry.worktree.id,
+          slot,
+        );
       }}
     />
   );

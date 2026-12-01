@@ -93,15 +93,13 @@ export function useCommitAuthor(
   const { api, keys } = useHostScope();
   const { data: email } = useQuery({
     queryKey: keys.commitAuthorEmail(projectId, worktreeId, hash),
-    queryFn: ({ signal }) =>
-      api.run(
-        api.worktrees.commitAuthorEmail({
-          projectId,
-          worktreeId: worktreeId ?? "",
-          hash,
-        }),
-        { signal },
-      ),
+    queryFn: api.query(
+      api.worktrees.commitAuthorEmail({
+        projectId,
+        worktreeId: worktreeId ?? "",
+        hash,
+      }),
+    ),
     enabled: worktreeId !== undefined,
     staleTime: Infinity,
     meta: { silentError: true },

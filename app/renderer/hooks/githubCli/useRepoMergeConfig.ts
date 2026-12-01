@@ -17,8 +17,7 @@ function repoMergeConfigQueryOptions(
 ) {
   return queryOptions<RepoMergeConfig | null>({
     queryKey: keys.repoMergeConfig(projectId),
-    queryFn: ({ signal }) =>
-      api.run(api.githubCli.repoMergeConfig({ projectId }), { signal }),
+    queryFn: api.query(api.githubCli.repoMergeConfig({ projectId })),
     staleTime: (query) =>
       query.state.data === null ? NOT_READY_STALE_MS : SETTINGS_STALE_MS,
     meta: { silentError: true },

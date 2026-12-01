@@ -23,8 +23,7 @@ export function usePullRequestDraft(worktree: Worktree) {
       worktree.branch,
       worktree.base?.branch,
     ),
-    queryFn: ({ signal }) =>
-      api.run(api.githubCli.pullRequestDraft(input), { signal }),
+    queryFn: api.query(api.githubCli.pullRequestDraft(input)),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
@@ -51,8 +50,7 @@ export function usePullRequestOptions(projectId: string) {
   const { api, keys } = useHostScope();
   return useQuery({
     queryKey: keys.pullRequestOptions(projectId),
-    queryFn: ({ signal }) =>
-      api.run(api.githubCli.pullRequestOptions({ projectId }), { signal }),
+    queryFn: api.query(api.githubCli.pullRequestOptions({ projectId })),
     staleTime: 5 * 60_000,
     meta: { silentError: true },
   });

@@ -2,7 +2,6 @@ import { useState } from "react";
 import type { TunnelState } from "@shigomori/contracts/modules/hub";
 import type { DeviceIcon } from "@shigomori/contracts/deviceIcon";
 import type { CommandAccess } from "@shigomori/ui/lib/commandAccessCopy.ts";
-import { useCanForwardPorts } from "@/hooks/remote/usePortForwards";
 import { usePeer } from "@/hooks/remote/useDevices";
 import { outdatedNote } from "@shigomori/ui/lib/outdatedCopy.ts";
 import { UpdateOlder } from "./UpdateOlder";
@@ -11,6 +10,7 @@ import {
   useConfirmTwice,
 } from "@/hooks/ui/useConfirmTwice";
 import { useSharing } from "@/hooks/account/useSharing";
+import { useHasLocalHost } from "@/lib/localHost";
 import { AcceptCommandsToggle } from "./AcceptCommandsToggle";
 import { DeviceHosts } from "./DeviceHosts";
 import { DeviceIconPicker } from "./DeviceIconPicker";
@@ -56,7 +56,7 @@ export function DeviceRegistryRow({
   tunnel: TunnelState | undefined;
   access: CommandAccess;
 }) {
-  const canForwardPorts = useCanForwardPorts();
+  const canForwardPorts = useHasLocalHost();
   const peer = usePeer(device.deviceId);
   const revoke = useConfirmTwice(CONFIRM_DESTRUCTIVE_MS);
   const [renaming, setRenaming] = useState(false);

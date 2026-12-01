@@ -6,7 +6,7 @@ export function useGithubCliReadiness() {
   const { api, keys } = useHostScope();
   return useQuery<GithubCliReadiness>({
     queryKey: keys.githubCliReadiness(),
-    queryFn: ({ signal }) => api.run(api.githubCli.readiness(), { signal }),
+    queryFn: api.query(api.githubCli.readiness()),
     meta: { errorTitle: "Couldn't check GitHub CLI status" },
   });
 }
