@@ -6,7 +6,10 @@ import * as Terrier from "@shigomori/engine/Terrier";
 import * as HostPushes from "@host/lib/HostPushes";
 import { join } from "node:path";
 import { LOOPBACK_FILE } from "@shigomori/contracts/link";
+import type { AccountState } from "@colibrii/sdk";
+import { accountContract } from "@shigomori/contracts/modules/account";
 import { hubContract } from "@shigomori/contracts/modules/hub";
+import { accountIdOf } from "@shared/account/handlers";
 import * as DirectPlane from "@shared/hub/directPlane";
 import type { HubHandlers } from "@shared/hub/bridgeHandlers";
 import { notStarted } from "@shared/hub/inertDevice";
@@ -22,7 +25,6 @@ import {
   acceptsPeerCommands,
   noteDeviceAccount,
   serviceConfig,
-  tellAccount,
 } from "./account";
 import { hostFacts } from "./facts";
 
@@ -81,6 +83,17 @@ export const followDeviceAccount = Layer.effectDiscard(
   Effect.gen(function* () {
     const device = yield* PeerDevice.PeerDevice;
     const shell = yield* Shell.Shell;
+    const pushes = yield* HostPushes.HostPushes;
+    // The device reports its link's ups and downs too, which no window asks
+    // the account again for.
+    let told: string | null | undefined;
+    const tellWindows = (state: AccountState) =>
+      Effect.suspend(() => {
+        const accountId = accountIdOf(state);
+        if (accountId === told) return Effect.void;
+        told = accountId;
+        return pushes.publish(accountContract, "changed", { accountId });
+      });
     yield* device.account.pipe(
       Stream.filter((state) => state !== notStarted),
       Stream.runForEach((state) =>
@@ -88,7 +101,7 @@ export const followDeviceAccount = Layer.effectDiscard(
         // windows hear of the change.
         Effect.promise(() => noteDeviceAccount(state)).pipe(
           Effect.andThen(shell.account(state)),
-          Effect.andThen(Effect.promise(() => tellAccount(state))),
+          Effect.andThen(tellWindows(state)),
         ),
       ),
       Effect.forkScoped,

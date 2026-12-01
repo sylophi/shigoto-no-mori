@@ -197,18 +197,6 @@ export const deviceCalls: DevicePort = {
   },
 };
 
-const tellWindows = (accountId: string | null): Promise<void> =>
-  Graph.run(HostPushes.push(accountContract, "changed", { accountId }));
-
-// What the device last reported, told to the windows as it changes.
-let toldAccount: string | null | undefined;
-export function tellAccount(state: AccountState): Promise<void> {
-  const accountId = accountIdOf(state);
-  if (accountId === toldAccount) return Promise.resolve();
-  toldAccount = accountId;
-  return tellWindows(accountId);
-}
-
 let detectedIcon: ReturnType<typeof detectDesktopDeviceShape> | undefined;
 
 export const account = makeAccountHandlers({
@@ -232,7 +220,10 @@ export const account = makeAccountHandlers({
   sharedSignIn: () =>
     existsSync(join(hostFacts().userDataPath, CLONED_LOGIN_MARKER)),
   codeSignIn: envSetting("SHIGOMORI_CODE_SIGN_IN") === "1",
-  changed: async () => tellWindows(accountIdOf(await deviceCalls.account())),
+  changed: async () => {
+    const accountId = accountIdOf(await deviceCalls.account());
+    await Graph.run(HostPushes.push(accountContract, "changed", { accountId }));
+  },
   acceptsCommandsChanged: applyNow,
 });
 
