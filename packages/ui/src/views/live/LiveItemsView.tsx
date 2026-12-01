@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import {
   Cable,
-  ExternalLink as ExternalLinkIcon,
   Loader2,
   PanelBottomOpen,
   RefreshCw,
@@ -26,6 +25,7 @@ import { useNow } from "../../hooks/useNow.ts";
 import { needView } from "../../lib/agentNeeds.ts";
 import { pluralize } from "@shigomori/contracts/words";
 import { cn } from "../../lib/utils.ts";
+import { OpenLocalhostButtonView } from "../worktreeDetail/ports/OpenLocalhostButtonView.tsx";
 
 // The live things a card lists, each a block with its status and its
 // actions as labelled buttons (LiveBlockView, at the end). LiveItems.tsx
@@ -319,7 +319,6 @@ export function ForwardItemView({
   localPort,
   remotePort,
   connCount,
-  onOpen,
   onChangePort,
   stopping,
   onStop,
@@ -328,7 +327,6 @@ export function ForwardItemView({
   localPort: number;
   remotePort: number;
   connCount: number;
-  onOpen: () => void;
   // Through the Ports dialog of the worktree it was switched on from.
   onChangePort: (() => void) | null;
   stopping: boolean;
@@ -360,10 +358,7 @@ export function ForwardItemView({
         }
         actions={
           <>
-            <Button size="sm" variant="ghost" onClick={onOpen}>
-              <ExternalLinkIcon />
-              Open
-            </Button>
+            <OpenLocalhostButtonView port={localPort} />
             {onChangePort && (
               <Button size="sm" variant="ghost" onClick={onChangePort}>
                 <Settings2 />

@@ -145,10 +145,10 @@ export function ForwardControlView({
             </SimpleTooltip>
           )}
         </span>
-        <OpenLocalhostButtonView
-          port={localPort}
-          disabledReason={live ? undefined : "Switch the forward on to open it"}
-        />
+        {/* Held in place while off, so every row's switch lines up. */}
+        <span className={cn(!live && "invisible")}>
+          <OpenLocalhostButtonView port={localPort} />
+        </span>
       </div>
 
       {error !== null && (

@@ -209,7 +209,6 @@ export function LivePageScene() {
             localPort={5432}
             remotePort={5433}
             connCount={2}
-            onOpen={noop}
             onChangePort={null}
             stopping={false}
             onStop={noop}
