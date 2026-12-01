@@ -36,6 +36,7 @@ import { wtMovesWatched } from "./migrations/wtMovesWatched.ts";
 import * as Migration from "./Migration.ts";
 import * as Paths from "./Paths.ts";
 import { StoreError, storeErrorOf, UNMIGRATED } from "./storeErrors.ts";
+import { retired, retireStore, reviveStore } from "./dataDirMoveJournal.ts";
 import {
   hashesOf,
   recordVerified,
@@ -111,6 +112,21 @@ const history = (platform: Platform, lenient: boolean) => ({
   "17_running_script_groups": runningScriptGroups,
   "18_wt_move_rescan": wtMoveRescan,
 });
+
+// A store a data-folder move left refusing writes still takes its migrations,
+// which otherwise go unapplied while the store opens all the same. It refuses
+// again after, the new tables with it.
+const takingWrites = <A, E, R>(migrating: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    if (!(yield* retired)) return yield* migrating;
+    const sql = yield* SqlClient.SqlClient;
+    return yield* sql.withTransaction(
+      reviveStore.pipe(
+        Effect.andThen(migrating),
+        Effect.tap(() => retireStore),
+      ),
+    );
+  });
 
 const importVerified = (open: OpenDatabase, platform: Platform) =>
   Effect.gen(function* () {
@@ -276,9 +292,9 @@ export const layer = (
         }
         const due = owed || latest < newest;
         const ran = due
-          ? yield* migrate({ loader: Migrator.fromRecord(migrations) }).pipe(
-              Effect.provideService(SqlClient.SqlClient, client),
-            )
+          ? yield* takingWrites(
+              migrate({ loader: Migrator.fromRecord(migrations) }),
+            ).pipe(Effect.provideService(SqlClient.SqlClient, client))
           : [];
         // Only clean up v2 files if this process ran migration 2, not a
         // concurrent one.
