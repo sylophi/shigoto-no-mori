@@ -1,5 +1,4 @@
 import { defaultBinding } from "../lib/keymap.ts";
-import { buildGrid } from "../views/home/gridModel.ts";
 import type { ReactNode } from "react";
 import type { SidebarView } from "@shigomori/contracts/schemas";
 import { AddProjectButtonView } from "../views/sidebar/AddProjectButtonView.tsx";
@@ -187,21 +186,6 @@ export function projectRows() {
   return treeModel("desktop", null).rows.filter(
     (row) => row.kind === "project",
   );
-}
-
-export function sceneGrid() {
-  const items = forestItems("desktop");
-  return buildGrid({
-    items,
-    order: manualOrder(items),
-    hiddenPrefixes: [],
-    allowAgentWorking: false,
-    byOwner: true,
-    deviceFilter: null,
-    mirrors: [],
-    deviceBadges: deviceBadges("desktop"),
-    visits: {},
-  });
 }
 
 function smGroupKey(shell: SceneShell): string {

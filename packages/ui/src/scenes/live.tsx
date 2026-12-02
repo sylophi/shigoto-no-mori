@@ -215,7 +215,3 @@ export function LivePageScene() {
     "1 agent needs you, with 3 scripts, 3 terminals, 1 port forward and 2 mirrors running",
   );
 }
-
-export function LiveQuietScene() {
-  return livePage("quiet", null, "Nothing running");
-}

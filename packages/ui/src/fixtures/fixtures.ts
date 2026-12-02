@@ -1,6 +1,7 @@
 import type * as Types from "effect/Types";
 import type { DeviceInfo } from "@shigomori/contracts/hubProtocol";
 import type {
+  CarryOverCandidate,
   CommitSummary,
   CustomPort,
   Project,
@@ -95,6 +96,12 @@ function commit(
   };
 }
 
+// The bodies of the commits that have one, by hash.
+export const fakeCommitDescriptions: Record<string, string> = {
+  e7c0a52:
+    "The list keeps its order, so the filter is a plain substring match.",
+};
+
 export const COMMIT_AUTHOR = {
   email: "sylophi@users.noreply.github.com",
   login: "sylophi",
@@ -113,7 +120,6 @@ export function worktree(
     hasRemote: true,
     divergedClean: false,
     behindPrimary: 0,
-    unpushedCount: 0,
     primaryBranch: "main",
     mergedIntoPrimary: false,
     changedCount: 0,
@@ -126,6 +132,8 @@ export function worktree(
     agentWorking: false,
     agentSessions: [],
     ...base,
+    // What is ahead of the upstream is on no remote, unless a fixture says so.
+    unpushedCount: base.unpushedCount ?? base.ahead ?? 0,
   };
 }
 
@@ -574,6 +582,38 @@ export const fakeDisks: Record<string, FakeDisk> = {
   },
   [WORK_IMAC_ID]: { home: "/Users/rin", dirs: { "/Users/rin": [] } },
 };
+
+// What the carry-over picker lists, in every folder it opens.
+export const fakeCarryOverCandidates: CarryOverCandidate[] = [
+  {
+    name: "node_modules",
+    isDirectory: true,
+    ignored: true,
+    inPrimary: false,
+    worktrees: ["happy-hummingbird", "quiet-quail"],
+  },
+  {
+    name: "src",
+    isDirectory: true,
+    ignored: false,
+    inPrimary: true,
+    worktrees: [],
+  },
+  {
+    name: ".env.local",
+    isDirectory: false,
+    ignored: true,
+    inPrimary: true,
+    worktrees: [],
+  },
+  {
+    name: "package.json",
+    isDirectory: false,
+    ignored: false,
+    inPrimary: true,
+    worktrees: [],
+  },
+];
 
 export const fakeRemoteUrls: Record<string, string> = {
   [SM_IDENTITY]: "git@github.com:sylophi/shigoto-no-mori.git",

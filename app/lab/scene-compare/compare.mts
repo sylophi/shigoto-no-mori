@@ -1,6 +1,6 @@
-// pnpm scenes:compare [--base <ref>] [--threshold <pixels>]: every scene drawn
-// by the working tree and by a base ref, with the differing pairs written to a
-// report.
+// pnpm scenes:compare [--base <ref>] [--threshold <pixels>]: every scene and
+// posed window drawn by the working tree and by a base ref, with the differing
+// pairs written to a report.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import {
   existsSync,
@@ -18,6 +18,7 @@ import { ownTestTemp } from "../../../test/testTemp.mts";
 import { onRunEnd, signalIfAlive } from "../../../test/testProcesses.mts";
 import * as Predicate from "effect/Predicate";
 import { chromium, type Browser, type Page } from "playwright-core";
+import type { WindowStep } from "../fake-host/windows.ts";
 import { freePort, repoDir, sleep } from "../reliability/util.mts";
 
 const { values } = parseArgs({
@@ -89,35 +90,169 @@ async function serve(checkout: string): Promise<string> {
   throw new Error(`the fake host in ${checkout} did not start`);
 }
 
-// Loaded twice: on the first load Vite bundles the dependencies and reloads
-// the page. On a cold CI runner that takes minutes.
-async function sceneNames(page: Page, origin: string): Promise<string[]> {
-  const warm = { waitUntil: "networkidle", timeout: 300_000 } as const;
-  await page.goto(`${origin}/scenes.html`, warm);
-  await page.goto(`${origin}/scenes.html`, warm);
-  return page
+type Shot =
+  | { kind: "scene"; name: string }
+  | {
+      kind: "window";
+      path: string;
+      size: { width: number; height: number };
+      steps: WindowStep[];
+    };
+
+const SCENE_VIEWPORT = { width: 1440, height: 1000 };
+const WARM = { waitUntil: "networkidle", timeout: 300_000 } as const;
+
+// Each page is loaded twice: on the first load Vite bundles the dependencies
+// and reloads the page. On a cold CI runner that takes minutes.
+// Keyed by kind and name: a scene and a window of one name are two shots, and
+// neither is ever held against the other.
+async function shotsOf(page: Page, origin: string): Promise<Map<string, Shot>> {
+  await page.goto(`${origin}/scenes.html`, WARM);
+  await page.goto(`${origin}/scenes.html`, WARM);
+  const shots = new Map<string, Shot>();
+  const scenes = await page
     .locator('a[href*="scene="]')
     .evaluateAll((links) =>
       links.map((link) =>
         new URL((link as HTMLAnchorElement).href).searchParams.get("scene"),
       ),
+    );
+  for (const name of scenes) {
+    if (name !== null) shots.set(`scene-${name}`, { kind: "scene", name });
+  }
+  const windows = await page.locator("a[data-window]").evaluateAll((links) =>
+    links.map((link) => {
+      const { window, size, steps } = (link as HTMLElement).dataset;
+      return { window, size, steps, path: link.getAttribute("href") ?? "/" };
+    }),
+  );
+  for (const { window, path, size = "", steps = "[]" } of windows) {
+    if (window === undefined) continue;
+    const [width = 0, height = 0] = size.split("x").map(Number);
+    shots.set(`window-${window}`, {
+      kind: "window",
+      path,
+      size: { width, height },
+      steps: JSON.parse(steps),
+    });
+  }
+  if (windows.length > 0) {
+    for (const shell of ["/", "/?shell=web"]) {
+      await page.goto(`${origin}${shell}`, WARM);
+      await page.goto(`${origin}${shell}`, WARM);
+    }
+  }
+  return shots;
+}
+
+// The instant every page starts at. Its clock then moves only when a shot
+// moves it, so what a page says about time (2m ago, a mirror between two of
+// its cycles) is the same on both sides and from one run to the next.
+const NOW = new Date("2026-06-01T12:00:00Z");
+const TICK_MS = 100;
+const SETTLE_MS = 1_000;
+
+async function pass(page: Page, ms: number): Promise<void> {
+  for (let passed = 0; passed < ms; passed += TICK_MS) {
+    await page.clock.fastForward(TICK_MS);
+  }
+}
+
+// Up once the app has drawn something. A page that stays blank fails its
+// shot, with what it threw as it started when it threw.
+async function loadPage(page: Page, url: string): Promise<void> {
+  const thrown: string[] = [];
+  const keep = (error: Error) => thrown.push(error.message);
+  page.on("pageerror", keep);
+  const failure = await page
+    .goto(url)
+    .then(() =>
+      page
+        .locator("#root > *")
+        .first()
+        .waitFor({ state: "attached", timeout: 5_000 }),
     )
-    .then((names) => names.filter((name) => name !== null));
+    .then(
+      () => undefined,
+      (error: unknown) => String(error).split("\n")[0] ?? "",
+    );
+  page.off("pageerror", keep);
+  if (failure === undefined) return;
+  throw new Error(
+    thrown[0] === undefined
+      ? `the page did not come up (${failure})`
+      : `the page threw as it started (${thrown[0]})`,
+  );
+}
+
+async function settled(page: Page): Promise<void> {
+  await page
+    .waitForLoadState("networkidle", { timeout: 10_000 })
+    .catch(() => {});
+  await page.evaluate(() => document.fonts.ready);
+}
+
+// The page's clock is moved until the text shows, for at most half a minute
+// of its time. Past that only real time passes, for a part still loading.
+async function shown(page: Page, text: string): Promise<void> {
+  const wanted = page.getByText(text).first();
+  const deadline = performance.now() + 30_000;
+  for (let ticks = 0; !(await wanted.isVisible()); ticks += 1) {
+    if (performance.now() > deadline) throw new Error("it never showed");
+    if (ticks < 300) await page.clock.fastForward(TICK_MS);
+    await wanted.waitFor({ timeout: 50 }).catch(() => {});
+  }
+}
+
+async function run(page: Page, step: WindowStep): Promise<void> {
+  if ("expect" in step) return shown(page, step.expect);
+  if ("click" in step) {
+    const target =
+      "role" in step.click
+        ? page.getByRole(step.click.role as "button", { name: step.click.name })
+        : page.getByText(step.click.text);
+    await target.first().click();
+  } else if ("press" in step) await page.keyboard.press(step.press);
+  else if ("type" in step) await page.keyboard.type(step.type);
+  else await page.evaluate(step.js);
+  await pass(page, SETTLE_MS);
 }
 
 // Headless Chrome draws the terminal's WebGL blank, so its canvas is masked.
 async function shoot(
   page: Page,
   origin: string,
-  scene: string,
+  shot: Shot,
   theme: string,
 ): Promise<Buffer> {
-  await page.goto(`${origin}/scenes.html?scene=${scene}&theme=${theme}`);
-  await page
-    .waitForLoadState("networkidle", { timeout: 10_000 })
-    .catch(() => {});
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(300);
+  const url =
+    shot.kind === "window"
+      ? new URL(shot.path, origin)
+      : new URL(`/scenes.html?scene=${shot.name}`, origin);
+  url.searchParams.set("theme", theme);
+  await page.clock.setSystemTime(NOW);
+  await page.setViewportSize(
+    shot.kind === "window" ? shot.size : SCENE_VIEWPORT,
+  );
+  await loadPage(page, url.href);
+  // Once for what the page starts by itself, once more for what that loaded.
+  await pass(page, SETTLE_MS);
+  await settled(page);
+  await pass(page, SETTLE_MS);
+  if (shot.kind === "window") {
+    for (const step of shot.steps) {
+      // Named, since Playwright's first line says only that it timed out.
+      await run(page, step).catch((error: unknown) => {
+        throw new Error(`the step ${JSON.stringify(step)} failed`, {
+          cause: error,
+        });
+      });
+    }
+    // Off whatever the last click left it over, which would draw hovered.
+    await page.mouse.move(0, 0);
+    await pass(page, TICK_MS);
+    await settled(page);
+  }
   return page.locator("#root").screenshot({
     animations: "disabled",
     mask: [page.locator(".xterm canvas")],
@@ -242,22 +377,41 @@ try {
     serve(repoDir),
   ]);
   browser = await chromium.launch({ channel: "chrome" });
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 1000 },
-    reducedMotion: "reduce",
-  });
+  // A context to a side, since a context's pages share one clock.
+  const launched = browser;
+  const sidePage = async (): Promise<Page> => {
+    const context = await launched.newContext({
+      viewport: SCENE_VIEWPORT,
+      reducedMotion: "reduce",
+    });
+    // The dev server's reload socket, opened and left silent, so that Vite's
+    // client never reloads a page under a shot: for a file saved during the
+    // run, or a socket it lost.
+    await context.routeWebSocket(/./, () => {});
+    await context.clock.install({ time: NOW });
+    await context.clock.pauseAt(NOW);
+    const page = await context.newPage();
+    // Every load starts from an empty profile: the app keeps its sidebar,
+    // recents and drafts in the page's storage, where the shot before would
+    // leave them.
+    await page.addInitScript(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+    return page;
+  };
   const [basePage, headPage, diffPage] = await Promise.all([
-    context.newPage(),
-    context.newPage(),
-    context.newPage(),
+    sidePage(),
+    sidePage(),
+    launched.newPage(),
   ]);
-  const [baseScenes, headScenes] = await Promise.all([
-    sceneNames(basePage, baseOrigin),
-    sceneNames(headPage, headOrigin),
+  const [baseShots, headShots] = await Promise.all([
+    shotsOf(basePage, baseOrigin),
+    shotsOf(headPage, headOrigin),
   ]);
-  const scenes = headScenes.filter((name) => baseScenes.includes(name));
-  const added = headScenes.filter((name) => !baseScenes.includes(name));
-  const removed = baseScenes.filter((name) => !headScenes.includes(name));
+  const both = [...headShots.keys()].filter((name) => baseShots.has(name));
+  const added = [...headShots.keys()].filter((name) => !baseShots.has(name));
+  const removed = [...baseShots.keys()].filter((name) => !headShots.has(name));
 
   rmSync(out, { recursive: true, force: true });
   for (const dir of ["base", "head", "diff"]) {
@@ -265,12 +419,19 @@ try {
   }
   const differing: { shot: string; pixels: number }[] = [];
   const unshot: { shot: string; side: "base" | "head"; reason: string }[] = [];
-  for (const scene of scenes) {
+  for (const name of both) {
+    const [onBase, onHead] = [baseShots.get(name), headShots.get(name)];
+    if (onBase === undefined || onHead === undefined) continue;
     for (const theme of THEMES) {
-      const shot = `${theme}-${scene}`;
-      const [baseShot, headShot] = await Promise.allSettled([
-        shoot(basePage, baseOrigin, scene, theme),
-        shoot(headPage, headOrigin, scene, theme),
+      const shot = `${theme}-${name}`;
+      // One side, then the other: with two pages loading at once the browser
+      // now and then cancels every module request of one of them, which
+      // leaves it blank, or reloading itself and never done.
+      const [baseShot] = await Promise.allSettled([
+        shoot(basePage, baseOrigin, onBase, theme),
+      ]);
+      const [headShot] = await Promise.allSettled([
+        shoot(headPage, headOrigin, onHead, theme),
       ]);
       // A scene that never settles is named in the report, not the end of the
       // run.
@@ -305,7 +466,7 @@ try {
   }
 
   const seconds = Math.round((Date.now() - started) / 1000);
-  const total = scenes.length * THEMES.length;
+  const total = both.length * THEMES.length;
   const lines = [
     "# Scene comparison",
     "",
@@ -331,9 +492,8 @@ try {
     }
     lines.push("");
   }
-  if (added.length > 0) lines.push(`New scenes: ${added.join(", ")}.`, "");
-  if (removed.length > 0)
-    lines.push(`Removed scenes: ${removed.join(", ")}.`, "");
+  if (added.length > 0) lines.push(`New: ${added.join(", ")}.`, "");
+  if (removed.length > 0) lines.push(`Removed: ${removed.join(", ")}.`, "");
   writeFileSync(join(out, "report.md"), lines.join("\n"));
   console.log(
     `${differing.length} of ${total} shots differ (${seconds} s): ${join(out, "report.md")}`,

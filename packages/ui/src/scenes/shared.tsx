@@ -1,23 +1,13 @@
-import { devicePaths } from "../lib/devicePaths.ts";
-import { defaultBinding } from "../lib/keymap.ts";
 import type { ReactNode } from "react";
 import { DEVICE_ICONS } from "@shigomori/contracts/deviceIcon";
 import type { Worktree } from "@shigomori/contracts/schemas";
-import { DeviceChipView } from "../views/shared/DeviceChipView.tsx";
 import {
   DeviceGlyphView,
   DeviceLeadView,
   DeviceMarkView,
 } from "../views/shared/DeviceGlyphView.tsx";
-import {
-  DeviceTabBarView,
-  DeviceTabNoteView,
-} from "../views/shared/DeviceTabBarView.tsx";
-import { FolderPickerView } from "../views/shared/FolderPickerView.tsx";
-import { BROWSE_VALUE_PREFIX } from "../views/shared/BrowseListPartsView.tsx";
+import { DeviceTabBarView } from "../views/shared/DeviceTabBarView.tsx";
 import { LauncherIconView } from "../views/shared/LauncherIconView.tsx";
-import { PageShellView } from "../views/shared/PageShellView.tsx";
-import { PathPickerView } from "../views/shared/PathPickerView.tsx";
 import { PinnedMarkView } from "../views/shared/PinnedMarkView.tsx";
 import { ProjectDevicePageView } from "../views/shared/ProjectDevicePageView.tsx";
 import { ProjectIconView } from "../views/shared/ProjectIconView.tsx";
@@ -28,11 +18,10 @@ import {
   VillagerSaysView,
 } from "../views/shared/VillagerSaysView.tsx";
 import { WorktreeKindIconView } from "../views/shared/WorktreeKindIconView.tsx";
-import { WorktreeMissingView } from "../views/shared/WorktreeMissingView.tsx";
 import { WorktreeMoveDetailsView } from "../views/shared/WorktreeMoveDetailsView.tsx";
 import { THIS_DEVICE_NOT_RESPONDING_VIEW } from "../lib/deviceStatus.ts";
 import { LOCAL_DEVICE_ID, MINI_ID, MACBOOK_ID } from "../fixtures/fixtures.ts";
-import { SceneDialog, SceneWindowFrame } from "./frame.tsx";
+import { SceneWindowFrame } from "./frame.tsx";
 import { SceneSidebar } from "./sidebar.tsx";
 import {
   deviceById,
@@ -78,54 +67,6 @@ export function shigotoProjectPage({
         showAllDevices={false}
         body={body}
       />
-    </SceneWindowFrame>
-  );
-}
-
-export function PeerProjectPageScene() {
-  const macbook = deviceById(MACBOOK_ID);
-  return (
-    <SceneWindowFrame
-      sidebar={
-        <SceneSidebar
-          view="inbox"
-          selected={worktreeNamed(SM, "happy-hummingbird").id}
-        />
-      }
-    >
-      <ProjectDevicePageView
-        projectName={SM.name}
-        title="Manage branches"
-        parent={{ label: "New worktree", onOpen: noop }}
-        terrier={false}
-        chip={
-          <DeviceChipView
-            label={macbook.label}
-            icon={macbook.icon}
-            status={macbook.status}
-          />
-        }
-        showAllDevices={false}
-        body={
-          <DeviceTabNoteView note="MacBook doesn't run commands from this device." />
-        }
-      />
-    </SceneWindowFrame>
-  );
-}
-
-export function MissingWorktreeScene() {
-  return (
-    <SceneWindowFrame sidebar={<SceneSidebar view="projects" open />}>
-      <PageShellView eyebrow={SM.name} title="happy-hummingbird" watermark="木">
-        <WorktreeMissingView
-          isPending={false}
-          isError={false}
-          deleted
-          refetch={async () => {}}
-          onBack={noop}
-        />
-      </PageShellView>
     </SceneWindowFrame>
   );
 }
@@ -242,82 +183,5 @@ export function MarksScene() {
         labels={{ running: "Moving", done: "Moved", error: "Couldn't move" }}
       />
     </div>
-  );
-}
-
-const FOLDERS = ["app", "cli", "docs", "hub", "marketing", "packages"];
-
-export function FolderPickerScene() {
-  const query = "~/dev/";
-  return (
-    <SceneWindowFrame
-      overlays={
-        <SceneDialog>
-          <FolderPickerView
-            title="Pick a folder"
-            confirmLabel="Use this folder"
-            hint="Where new worktrees of this project go."
-            confirmKeys={defaultBinding("confirm").label}
-            query={query}
-            setQuery={noop}
-            onInputKeyDown={noop}
-            highlighted={`${BROWSE_VALUE_PREFIX}${query}docs`}
-            setHighlighted={noop}
-            canBrowseUp
-            canConfirm
-            onConfirm={noop}
-            browse={{
-              browseDir: query,
-              leafFilter: "",
-              listingEnabled: true,
-              listing: {
-                path: "/Users/rin/dev",
-                entries: FOLDERS.map((name) => ({ name, isGitRepo: false })),
-              },
-              isLoading: false,
-              error: null,
-              filtered: FOLDERS.map((name) => ({ name, isGitRepo: false })),
-              browseTo: noop,
-              browseUp: noop,
-              volumes: [],
-              jumpTo: noop,
-              paths: devicePaths(null),
-            }}
-            onPickFolder={noop}
-          />
-        </SceneDialog>
-      }
-    />
-  );
-}
-
-const ENTRIES = [
-  { name: "node_modules", isDirectory: true, ignored: true },
-  { name: "src", isDirectory: true, ignored: false },
-  { name: ".env.local", isDirectory: false, ignored: true },
-  { name: "package.json", isDirectory: false, ignored: false },
-];
-
-export function PathPickerScene() {
-  return (
-    <SceneWindowFrame
-      overlays={
-        <SceneDialog>
-          <PathPickerView
-            rootPath="/Users/rin/dev/shigoto-no-mori"
-            home="/Users/rin"
-            parents={[{ name: "app", isDirectory: true, ignored: false }]}
-            onParentsChange={noop}
-            listing={{ data: ENTRIES, isPending: false, error: null }}
-            renderTrailing={(entry) =>
-              entry.ignored ? (
-                <span className="text-xs text-muted-foreground">ignored</span>
-              ) : null
-            }
-            onClose={noop}
-          />
-        </SceneDialog>
-      }
-    />
   );
 }
