@@ -96,7 +96,7 @@ async function serve(checkout: string): Promise<string> {
 }
 
 type Shot =
-  | { kind: "scene" }
+  | { kind: "scene"; name: string }
   | {
       kind: "window";
       path: string;
@@ -109,6 +109,8 @@ const WARM = { waitUntil: "networkidle", timeout: 300_000 } as const;
 
 // Each page is loaded twice: on the first load Vite bundles the dependencies
 // and reloads the page. On a cold CI runner that takes minutes.
+// Keyed by kind and name: a scene and a window of one name are two shots, and
+// neither is ever held against the other.
 async function shotsOf(page: Page, origin: string): Promise<Map<string, Shot>> {
   await page.goto(`${origin}/scenes.html`, WARM);
   await page.goto(`${origin}/scenes.html`, WARM);
@@ -121,7 +123,7 @@ async function shotsOf(page: Page, origin: string): Promise<Map<string, Shot>> {
       ),
     );
   for (const name of scenes) {
-    if (name !== null) shots.set(name, { kind: "scene" });
+    if (name !== null) shots.set(`scene-${name}`, { kind: "scene", name });
   }
   const windows = await page.locator("a[data-window]").evaluateAll((links) =>
     links.map((link) => {
@@ -132,7 +134,7 @@ async function shotsOf(page: Page, origin: string): Promise<Map<string, Shot>> {
   for (const { window, path, size = "", steps = "[]" } of windows) {
     if (window === undefined) continue;
     const [width = 0, height = 0] = size.split("x").map(Number);
-    shots.set(window, {
+    shots.set(`window-${window}`, {
       kind: "window",
       path,
       size: { width, height },
@@ -164,7 +166,8 @@ async function pass(page: Page, ms: number): Promise<void> {
 // With two pages loading at once, the browser now and then cancels every
 // module request of one of them, which leaves it blank, and the load after
 // that can be cancelled too. Only that is loaded again, and each time is
-// noted: a page blank for another reason is the app failing to start.
+// noted. A page blank for another reason is the app failing to start, and so
+// is one that threw as it started, whatever was cancelled beside.
 async function loadPage(
   page: Page,
   url: string,
@@ -181,7 +184,10 @@ async function loadPage(
         cancelled += 1;
       }
     };
+    const thrown: string[] = [];
+    const keep = (error: Error) => thrown.push(error.message);
     page.on("requestfailed", count);
+    page.on("pageerror", keep);
     const failure = await page
       .goto(url)
       .then(() =>
@@ -195,7 +201,11 @@ async function loadPage(
         (error: unknown) => String(error).split("\n")[0] ?? "",
       );
     page.off("requestfailed", count);
+    page.off("pageerror", keep);
     if (failure === undefined) return;
+    if (thrown[0] !== undefined) {
+      throw new Error(`the page threw as it started (${thrown[0]})`);
+    }
     const wasCancelled = cancelled > 0 || failure.includes(cancelledBy);
     if (!wasCancelled || tries === 3) {
       throw new Error(`the page did not come up (${failure})`);
@@ -241,7 +251,6 @@ async function run(page: Page, step: WindowStep): Promise<void> {
 async function shoot(
   page: Page,
   origin: string,
-  name: string,
   shot: Shot,
   theme: string,
   note: (retry: string) => void,
@@ -249,7 +258,7 @@ async function shoot(
   const url =
     shot.kind === "window"
       ? new URL(shot.path, origin)
-      : new URL(`/scenes.html?scene=${name}`, origin);
+      : new URL(`/scenes.html?scene=${shot.name}`, origin);
   url.searchParams.set("theme", theme);
   await page.clock.setSystemTime(NOW);
   await page.setViewportSize(
@@ -431,7 +440,7 @@ try {
     shotsOf(basePage, baseOrigin),
     shotsOf(headPage, headOrigin),
   ]);
-  const scenes = [...headShots.keys()].filter((name) => baseShots.has(name));
+  const both = [...headShots.keys()].filter((name) => baseShots.has(name));
   const added = [...headShots.keys()].filter((name) => !baseShots.has(name));
   const removed = [...baseShots.keys()].filter((name) => !headShots.has(name));
 
@@ -443,18 +452,18 @@ try {
   type Side = "base" | "head";
   const unshot: { shot: string; side: Side; reason: string }[] = [];
   const reloaded: { shot: string; side: Side; reason: string }[] = [];
-  for (const scene of scenes) {
-    const [onBase, onHead] = [baseShots.get(scene), headShots.get(scene)];
+  for (const name of both) {
+    const [onBase, onHead] = [baseShots.get(name), headShots.get(name)];
     if (onBase === undefined || onHead === undefined) continue;
     for (const theme of THEMES) {
-      const shot = `${theme}-${scene}`;
+      const shot = `${theme}-${name}`;
       const noteFor = (side: Side) => (reason: string) => {
         reloaded.push({ shot, side, reason });
         console.log(`reloaded ${shot}  (${side}: ${reason})`);
       };
       const [baseShot, headShot] = await Promise.allSettled([
-        shoot(basePage, baseOrigin, scene, onBase, theme, noteFor("base")),
-        shoot(headPage, headOrigin, scene, onHead, theme, noteFor("head")),
+        shoot(basePage, baseOrigin, onBase, theme, noteFor("base")),
+        shoot(headPage, headOrigin, onHead, theme, noteFor("head")),
       ]);
       // A scene that never settles is named in the report, not the end of the
       // run.
@@ -489,7 +498,7 @@ try {
   }
 
   const seconds = Math.round((Date.now() - started) / 1000);
-  const total = scenes.length * THEMES.length;
+  const total = both.length * THEMES.length;
   const lines = [
     "# Scene comparison",
     "",
@@ -524,9 +533,8 @@ try {
     }
     lines.push("");
   }
-  if (added.length > 0) lines.push(`New scenes: ${added.join(", ")}.`, "");
-  if (removed.length > 0)
-    lines.push(`Removed scenes: ${removed.join(", ")}.`, "");
+  if (added.length > 0) lines.push(`New: ${added.join(", ")}.`, "");
+  if (removed.length > 0) lines.push(`Removed: ${removed.join(", ")}.`, "");
   writeFileSync(join(out, "report.md"), lines.join("\n"));
   console.log(
     `${differing.length} of ${total} shots differ (${seconds} s): ${join(out, "report.md")}`,
