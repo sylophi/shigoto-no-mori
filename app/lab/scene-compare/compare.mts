@@ -17,12 +17,7 @@ import { isolateGit } from "../../../test/gitIsolation.ts";
 import { ownTestTemp } from "../../../test/testTemp.mts";
 import { onRunEnd, signalIfAlive } from "../../../test/testProcesses.mts";
 import * as Predicate from "effect/Predicate";
-import {
-  chromium,
-  type Browser,
-  type Page,
-  type Request,
-} from "playwright-core";
+import { chromium, type Browser, type Page } from "playwright-core";
 import type { WindowStep } from "../fake-host/windows.ts";
 import { freePort, repoDir, sleep } from "../reliability/util.mts";
 
@@ -163,55 +158,31 @@ async function pass(page: Page, ms: number): Promise<void> {
   }
 }
 
-// With two pages loading at once, the browser now and then cancels every
-// module request of one of them, which leaves it blank, and the load after
-// that can be cancelled too. Only that is loaded again, and each time is
-// noted. A page blank for another reason is the app failing to start, and so
-// is one that threw as it started, whatever was cancelled beside.
-async function loadPage(
-  page: Page,
-  url: string,
-  note: (retry: string) => void,
-): Promise<void> {
-  const cancelledBy = "net::ERR_ABORTED";
-  for (let tries = 1; ; tries += 1) {
-    let cancelled = 0;
-    const count = (request: Request) => {
-      if (
-        request.resourceType() === "script" &&
-        request.failure()?.errorText === cancelledBy
-      ) {
-        cancelled += 1;
-      }
-    };
-    const thrown: string[] = [];
-    const keep = (error: Error) => thrown.push(error.message);
-    page.on("requestfailed", count);
-    page.on("pageerror", keep);
-    const failure = await page
-      .goto(url)
-      .then(() =>
-        page
-          .locator("#root > *")
-          .first()
-          .waitFor({ state: "attached", timeout: 5_000 }),
-      )
-      .then(
-        () => undefined,
-        (error: unknown) => String(error).split("\n")[0] ?? "",
-      );
-    page.off("requestfailed", count);
-    page.off("pageerror", keep);
-    if (failure === undefined) return;
-    if (thrown[0] !== undefined) {
-      throw new Error(`the page threw as it started (${thrown[0]})`);
-    }
-    const wasCancelled = cancelled > 0 || failure.includes(cancelledBy);
-    if (!wasCancelled || tries === 3) {
-      throw new Error(`the page did not come up (${failure})`);
-    }
-    note(`load ${tries} had ${cancelled} scripts cancelled (${failure})`);
-  }
+// Up once the app has drawn something. A page that stays blank fails its
+// shot, with what it threw as it started when it threw.
+async function loadPage(page: Page, url: string): Promise<void> {
+  const thrown: string[] = [];
+  const keep = (error: Error) => thrown.push(error.message);
+  page.on("pageerror", keep);
+  const failure = await page
+    .goto(url)
+    .then(() =>
+      page
+        .locator("#root > *")
+        .first()
+        .waitFor({ state: "attached", timeout: 5_000 }),
+    )
+    .then(
+      () => undefined,
+      (error: unknown) => String(error).split("\n")[0] ?? "",
+    );
+  page.off("pageerror", keep);
+  if (failure === undefined) return;
+  throw new Error(
+    thrown[0] === undefined
+      ? `the page did not come up (${failure})`
+      : `the page threw as it started (${thrown[0]})`,
+  );
 }
 
 async function settled(page: Page): Promise<void> {
@@ -253,7 +224,6 @@ async function shoot(
   origin: string,
   shot: Shot,
   theme: string,
-  note: (retry: string) => void,
 ): Promise<Buffer> {
   const url =
     shot.kind === "window"
@@ -264,7 +234,7 @@ async function shoot(
   await page.setViewportSize(
     shot.kind === "window" ? shot.size : SCENE_VIEWPORT,
   );
-  await loadPage(page, url.href, note);
+  await loadPage(page, url.href);
   // Once for what the page starts by itself, once more for what that loaded.
   await pass(page, SETTLE_MS);
   await settled(page);
@@ -414,10 +384,9 @@ try {
       viewport: SCENE_VIEWPORT,
       reducedMotion: "reduce",
     });
-    // The dev server's reload socket, opened and left silent. With two pages
-    // loading at once the browser can cancel one's requests, the socket's
-    // among them, and Vite's client then reloads the page under the shot,
-    // which leaves it loading for good.
+    // The dev server's reload socket, opened and left silent, so that Vite's
+    // client never reloads a page under a shot: for a file saved during the
+    // run, or a socket it lost.
     await context.routeWebSocket(/./, () => {});
     await context.clock.install({ time: NOW });
     await context.clock.pauseAt(NOW);
@@ -449,21 +418,20 @@ try {
     mkdirSync(join(out, dir), { recursive: true });
   }
   const differing: { shot: string; pixels: number }[] = [];
-  type Side = "base" | "head";
-  const unshot: { shot: string; side: Side; reason: string }[] = [];
-  const reloaded: { shot: string; side: Side; reason: string }[] = [];
+  const unshot: { shot: string; side: "base" | "head"; reason: string }[] = [];
   for (const name of both) {
     const [onBase, onHead] = [baseShots.get(name), headShots.get(name)];
     if (onBase === undefined || onHead === undefined) continue;
     for (const theme of THEMES) {
       const shot = `${theme}-${name}`;
-      const noteFor = (side: Side) => (reason: string) => {
-        reloaded.push({ shot, side, reason });
-        console.log(`reloaded ${shot}  (${side}: ${reason})`);
-      };
-      const [baseShot, headShot] = await Promise.allSettled([
-        shoot(basePage, baseOrigin, onBase, theme, noteFor("base")),
-        shoot(headPage, headOrigin, onHead, theme, noteFor("head")),
+      // One side, then the other: with two pages loading at once the browser
+      // now and then cancels every module request of one of them, which
+      // leaves it blank, or reloading itself and never done.
+      const [baseShot] = await Promise.allSettled([
+        shoot(basePage, baseOrigin, onBase, theme),
+      ]);
+      const [headShot] = await Promise.allSettled([
+        shoot(headPage, headOrigin, onHead, theme),
       ]);
       // A scene that never settles is named in the report, not the end of the
       // run.
@@ -510,15 +478,6 @@ try {
     lines.push(
       "Couldn't shoot:",
       ...unshot.map(
-        ({ shot, side, reason }) => `- ${shot} (${side}): ${reason}`,
-      ),
-      "",
-    );
-  }
-  if (reloaded.length > 0) {
-    lines.push(
-      "Loaded again, after the browser cancelled a page's requests:",
-      ...reloaded.map(
         ({ shot, side, reason }) => `- ${shot} (${side}): ${reason}`,
       ),
       "",
