@@ -225,33 +225,27 @@ export function optimisticView<A, E>(
   );
 }
 
+// Shows the edit over the view until `end`, which uncovers the view again
+// (EFFECT.md, section 10).
 export function overlay<A, E>(
   registry: AtomRegistry.AtomRegistry,
   shown: ReturnType<typeof optimisticView<A, E>>,
   edit: (value: A) => A,
-): {
-  readonly replace: (edit: (value: A) => A) => void;
-  readonly end: (failed?: boolean) => void;
-} {
+): { readonly end: (failed?: boolean) => void } {
   const current = registry.get(shown);
-  if (!AsyncResult.isSuccess(current)) {
-    return { replace: () => {}, end: () => {} };
-  }
+  if (!AsyncResult.isSuccess(current)) return { end: () => {} };
   const base = current.value;
-  const held = (next: (value: A) => A) =>
-    AsyncResult.success<AsyncResult.AsyncResult<A, E>, unknown>(
-      AsyncResult.success(next(base)),
-      { waiting: true },
-    );
   const transition = Atom.make<
     AsyncResult.AsyncResult<AsyncResult.AsyncResult<A, E>, unknown>
-  >(held(edit));
+  >(
+    AsyncResult.success<AsyncResult.AsyncResult<A, E>, unknown>(
+      AsyncResult.success(edit(base)),
+      { waiting: true },
+    ),
+  );
   registry.set(shown, transition);
   let ended = false;
   return {
-    replace: (next) => {
-      if (!ended) registry.set(transition, held(next));
-    },
     end: (failed = false) => {
       if (ended) return;
       ended = true;
@@ -263,37 +257,6 @@ export function overlay<A, E>(
       );
     },
   };
-}
-
-export function layOver<A, E>(
-  registry: AtomRegistry.AtomRegistry,
-  shown: ReturnType<typeof optimisticView<A, E>>,
-  view: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
-  edit: (value: A) => A,
-  until: { caughtUp: (value: A) => boolean } | "next",
-): void {
-  const laid = overlay(registry, shown, edit);
-  endWith(registry, view, laid, until);
-}
-
-export function endWith<A, E>(
-  registry: AtomRegistry.AtomRegistry,
-  view: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
-  laid: { readonly end: () => void },
-  until: { caughtUp: (value: A) => boolean } | "next",
-): void {
-  let unsubscribe: (() => void) | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const end = () => {
-    clearTimeout(timer);
-    unsubscribe?.();
-    laid.end();
-  };
-  if (until !== "next") timer = setTimeout(end, 5_000);
-  unsubscribe = registry.subscribe(view, (result) => {
-    if (!AsyncResult.isSuccess(result)) return;
-    if (until === "next" || until.caughtUp(result.value)) end();
-  });
 }
 
 export type ViewState<A> = {

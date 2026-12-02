@@ -1,12 +1,11 @@
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import type { Project, Worktree } from "@shigomori/contracts/schemas";
+import * as Equal from "effect/Equal";
 import * as Atom from "effect/reactivity/Atom";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
-  endWith,
   hostViewAtom,
-  layOver,
   optimisticView,
   overlay,
   type ViewState,
@@ -16,6 +15,7 @@ import {
   useView,
   useViews,
   viewsOf,
+  whenViewShows,
 } from "@/lib/runtime/viewHooks";
 import { noteWorktreeList } from "@/lib/viewFeed";
 
@@ -36,81 +36,42 @@ const shownWorktreesAtom = Atom.family((key: string) =>
   optimisticView(worktreesAtom(key)),
 );
 
-const listOf = (deviceId: string, projectId: string) => {
-  const key = worktreeListKey(deviceId, projectId);
-  return { view: worktreesAtom(key), shown: shownWorktreesAtom(key) };
-};
-
-export function writeBackWorktree(
-  registry: AtomRegistry.AtomRegistry,
-  deviceId: string,
-  worktree: Worktree,
-): void {
-  const { view, shown } = listOf(deviceId, worktree.projectId);
-  layOver(
-    registry,
-    shown,
-    view,
-    (list) => list.map((w) => (w.id === worktree.id ? worktree : w)),
-    "next",
-  );
-}
-
-export function spliceWorktreeRow(
-  registry: AtomRegistry.AtomRegistry,
-  deviceId: string,
-  worktree: Worktree,
-  replacesId?: string,
-): void {
-  const { view, shown } = listOf(deviceId, worktree.projectId);
-  layOver(
-    registry,
-    shown,
-    view,
-    (list) => {
-      const at = list.findIndex(
-        (w) => w.id === worktree.id || w.id === replacesId,
-      );
-      return at === -1 ? [...list, worktree] : list.with(at, worktree);
-    },
-    { caughtUp: (list) => list.some((w) => w.id === worktree.id) },
-  );
-}
-
+// A switch shows at once. Its overlay comes off once this window's list shows
+// what it anticipated, which the call's answer alone doesn't promise.
 export function changeWorktreeRow(
   registry: AtomRegistry.AtomRegistry,
   deviceId: string,
   projectId: string,
   worktreeId: string,
   patch: (worktree: Worktree) => Worktree,
-): { answered: (worktree: Worktree) => void; failed: () => void } {
-  const { view, shown } = listOf(deviceId, projectId);
-  const laid = overlay(registry, shown, (list) =>
+): { readonly answered: () => void; readonly failed: () => void } {
+  const key = worktreeListKey(deviceId, projectId);
+  const laid = overlay(registry, shownWorktreesAtom(key), (list) =>
     list.map((w) => (w.id === worktreeId ? patch(w) : w)),
   );
   return {
-    answered: (worktree) => {
-      laid.replace((list) =>
-        list.map((w) => (w.id === worktree.id ? worktree : w)),
-      );
-      endWith(registry, view, laid, "next");
-    },
+    answered: () =>
+      void whenViewShows(registry, worktreesAtom(key), (list) =>
+        list.every((w) => w.id !== worktreeId || Equal.equals(patch(w), w)),
+      ).then(() => laid.end()),
     failed: () => laid.end(true),
   };
 }
 
-export function forgetWorktreeRows(
+// For a call that adds a row or takes one away, whose answer the window acts
+// on: the host has shown the change by then, and this window's list may be a
+// moment behind it.
+export const whenWorktreeListed = (
   registry: AtomRegistry.AtomRegistry,
   deviceId: string,
-  projectId: string,
-  worktreeIds: readonly string[],
-): void {
-  const { view, shown } = listOf(deviceId, projectId);
-  const gone = (w: Worktree) => worktreeIds.includes(w.id);
-  layOver(registry, shown, view, (list) => list.filter((w) => !gone(w)), {
-    caughtUp: (list) => !list.some(gone),
-  });
-}
+  { projectId, id }: Pick<Worktree, "projectId" | "id">,
+  listed = true,
+): Promise<void> =>
+  whenViewShows(
+    registry,
+    worktreesAtom(worktreeListKey(deviceId, projectId)),
+    (list) => list.some((w) => w.id === id) === listed,
+  );
 
 // Bumped on worktree removal so recreated worktrees with the same path-hash id
 // do not reuse idle-cached views.

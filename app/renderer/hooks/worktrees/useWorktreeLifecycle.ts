@@ -12,10 +12,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Stream from "effect/Stream";
-import {
-  forgetDeletedWorktrees,
-  isOwnDeletePending,
-} from "@/hooks/worktrees/useWorktreeMutations";
+import { forgetDeletedWorktrees } from "@/hooks/worktrees/useWorktreeMutations";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { hostKey, worktreeReadsOn } from "@/lib/queryKeys";
 import type { Api } from "@/lib/runtime/Api";
@@ -78,7 +75,6 @@ function followRemoval(
   deviceId: string,
   removal: WorktreeRemoval,
 ): void {
-  if (isOwnDeletePending(queryClient, deviceId, removal.worktreeId)) return;
   if (removal.state === "removing") {
     void queryClient.cancelQueries({
       predicate: worktreeReadsOn(deviceId, removal.worktreeId),

@@ -83,7 +83,7 @@ import type {
 } from "@shigomori/contracts/modules/mirror";
 import type { Link } from "@shared/ipc/transport";
 import { BLOCKED } from "@shared/hub/directPlane";
-import type * as Cause from "effect/Cause";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
@@ -241,13 +241,12 @@ function createFixtureWire(
 ): FixtureWire {
   const fanOut = pushFanOut();
   const index = invokeIndexFor(scope, true);
-  const moved = new Set<() => void>();
-  const touch = () => {
-    for (const listener of moved) listener();
-  };
+  const moved = new Set<() => Promise<void>>();
+  const touch = () =>
+    Promise.all([...moved].map((reread) => reread())).then(() => undefined);
   const emit: FixtureWire["emit"] = (channel, payload) => {
     fanOut.emit(channel, payload);
-    touch();
+    void touch();
   };
   // Indexed by channel name, which loses the input type. The parse below
   // restores it.
@@ -281,14 +280,12 @@ function createFixtureWire(
   };
   return {
     link: {
-      // A call may move the fixture world, so the views read again after it.
+      // A call may move the fixture world, so the views read again before it
+      // answers, as the host's do.
       call: (channel, input) =>
         Effect.callback<unknown, unknown>((resume, signal) => {
           answer(channel, input, signal).then(
-            (value) => {
-              resume(Effect.succeed(value));
-              touch();
-            },
+            (value) => touch().then(() => resume(Effect.succeed(value))),
             (error: unknown) => resume(Effect.fail(error)),
           );
         }),
@@ -313,20 +310,22 @@ function createFixtureWire(
             new Error(`[fake-host] no fixture serves ${channel}`),
           );
         }
-        const pushes = Stream.callback<void>((queue) =>
+        return Stream.callback<unknown>((queue) =>
           Effect.acquireRelease(
             Effect.sync(() => {
-              const listener = () => {
-                Queue.offerUnsafe(queue, undefined);
-              };
-              moved.add(listener);
-              return listener;
+              const reread = () =>
+                answer(query, input).then(
+                  (value) => void Queue.offerUnsafe(queue, value),
+                  (error: unknown) =>
+                    void Queue.failCauseUnsafe(queue, Cause.die(error)),
+                );
+              moved.add(reread);
+              void reread();
+              return reread;
             }),
-            (listener) => Effect.sync(() => moved.delete(listener)),
+            (reread) => Effect.sync(() => moved.delete(reread)),
           ),
-        );
-        return Stream.concat(Stream.make(undefined), pushes).pipe(
-          Stream.mapEffect(() => Effect.promise(() => answer(query, input))),
+        ).pipe(
           Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
         );
       },

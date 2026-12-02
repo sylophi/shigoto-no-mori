@@ -13,6 +13,7 @@ import * as Equal from "effect/Equal";
 import * as Hash from "effect/Hash";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
 import * as RcMap from "effect/RcMap";
 import * as Ref from "effect/Ref";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -41,20 +42,40 @@ class Shared implements Equal.Equal {
   }
 }
 
+const NOTHING = Symbol("nothing shown yet");
+
 // The last answered ask is all of them once the read is gone, so no refresh
-// waits on it.
+// waits on it. A read and a put each write `shows` and `puts` in one
+// synchronous step, so neither lands across the other.
 type Hearer = {
   readonly asks: PubSub.PubSub<void>;
   readonly asked: Ref.Ref<number>;
   readonly landed: SubscriptionRef.SubscriptionRef<number>;
+  readonly out: Queue.Queue<unknown, unknown>;
+  shows: unknown;
+  puts: number;
 };
 
 type Heard = {
   readonly asked: Stream.Stream<void>;
-  readonly landing: <A, E, R>(
-    read: Effect.Effect<A, E, R>,
-  ) => Effect.Effect<A, E, R>;
+  // Shows what the read answers, unless a put crossed it: that read may have
+  // begun before the change the put shows, and the put asked for another.
+  readonly landing: <E, R>(
+    read: Effect.Effect<unknown, E, R>,
+  ) => Effect.Effect<void, E, R>;
+  readonly shown: Stream.Stream<unknown, unknown>;
 };
+
+const show = (hearer: Hearer, value: unknown): void => {
+  if (hearer.shows !== NOTHING && Equal.equals(hearer.shows, value)) return;
+  hearer.shows = value;
+  Queue.offerUnsafe(hearer.out, value);
+};
+
+const ask = (hearer: Hearer) =>
+  Ref.updateAndGet(hearer.asked, (asked) => asked + 1).pipe(
+    Effect.tap(() => PubSub.publish(hearer.asks, undefined)),
+  );
 
 // A late subscriber starts from the current value. A slow one skips to the
 // latest, which is all a view promises.
@@ -69,6 +90,13 @@ export class ViewShares extends Context.Service<
     // Done once each read that started after the ask has landed, or the read is
     // gone.
     readonly refresh: (prefix: string) => Effect.Effect<void>;
+    // Shows the edit of what a live view shows, to every subscriber and at
+    // once, and asks the view to read again. The edit is a hint from a caller
+    // that holds what changed: the read that follows is what stays.
+    readonly put: (
+      key: string,
+      edit: (value: never) => unknown,
+    ) => Effect.Effect<void>;
   }
 >()("sm/host/ViewShares") {}
 
@@ -81,7 +109,7 @@ const makeShares = Effect.gen(function* () {
         replay: 1,
       }),
   });
-  const hearers = yield* Ref.make(new Map<string, Hearer>());
+  const hearers = new Map<string, Hearer>();
   return ViewShares.of({
     join: (key, read) => Stream.unwrap(RcMap.get(reads, new Shared(key, read))),
     hear: Effect.fn("ViewShares.hear")(function* (key: string) {
@@ -89,18 +117,18 @@ const makeShares = Effect.gen(function* () {
         asks: yield* PubSub.unbounded<void>(),
         asked: yield* Ref.make(0),
         landed: yield* SubscriptionRef.make(0),
+        out: yield* Queue.unbounded<unknown, unknown>(),
+        shows: NOTHING,
+        puts: 0,
       };
       const asks = yield* PubSub.subscribe(hearer.asks);
       yield* Effect.acquireRelease(
-        Ref.update(hearers, (all) => new Map(all).set(key, hearer)),
+        Effect.sync(() => hearers.set(key, hearer)),
         () =>
           SubscriptionRef.set(hearer.landed, Number.POSITIVE_INFINITY).pipe(
             Effect.andThen(
-              Ref.update(hearers, (all) => {
-                if (all.get(key) !== hearer) return all;
-                const left = new Map(all);
-                left.delete(key);
-                return left;
+              Effect.sync(() => {
+                if (hearers.get(key) === hearer) hearers.delete(key);
               }),
             ),
           ),
@@ -109,7 +137,13 @@ const makeShares = Effect.gen(function* () {
         asked: Stream.fromSubscription(asks),
         landing: (read) =>
           Effect.flatMap(Ref.get(hearer.asked), (answers) =>
-            read.pipe(
+            Effect.suspend(() => {
+              const puts = hearer.puts;
+              return Effect.map(read, (value) => {
+                if (hearer.puts === puts) show(hearer, value);
+              });
+            }).pipe(
+              Effect.onError((cause) => Queue.failCause(hearer.out, cause)),
               Effect.ensuring(
                 SubscriptionRef.update(hearer.landed, (landed) =>
                   Math.max(landed, answers),
@@ -117,28 +151,33 @@ const makeShares = Effect.gen(function* () {
               ),
             ),
           ),
+        shown: Stream.fromQueue(hearer.out),
       } satisfies Heard;
     }),
     refresh: Effect.fn("ViewShares.refresh")(function* (prefix: string) {
-      const all = yield* Ref.get(hearers);
-      const matching = [...all].filter(([key]) => key.startsWith(prefix));
+      const matching = [...hearers].filter(([key]) => key.startsWith(prefix));
       yield* Effect.forEach(
         matching,
         ([, hearer]) =>
-          Effect.gen(function* () {
-            const ask = yield* Ref.modify(hearer.asked, (asked) => [
-              asked + 1,
-              asked + 1,
-            ]);
-            yield* PubSub.publish(hearer.asks, undefined);
-            yield* SubscriptionRef.changes(hearer.landed).pipe(
-              Stream.filter((landed) => landed >= ask),
+          Effect.flatMap(ask(hearer), (asked) =>
+            SubscriptionRef.changes(hearer.landed).pipe(
+              Stream.filter((landed) => landed >= asked),
               Stream.take(1),
               Stream.runDrain,
-            );
-          }),
+            ),
+          ),
         { concurrency: "unbounded", discard: true },
       );
+    }),
+    put: Effect.fn("ViewShares.put")(function* (
+      key: string,
+      edit: (value: never) => unknown,
+    ) {
+      const hearer = hearers.get(key);
+      if (hearer === undefined) return;
+      hearer.puts += 1;
+      if (hearer.shows !== NOTHING) show(hearer, edit(hearer.shows as never));
+      yield* ask(hearer);
     }),
   });
 });
@@ -175,19 +214,19 @@ type Options = {
   readonly every?: Duration.Input;
 };
 
-const reading = <A, R>(
-  read: () => Effect.Effect<A, unknown, R>,
+const reading = <R>(
+  read: () => Effect.Effect<unknown, unknown, R>,
   when: (signal: Signal) => boolean,
   hear: Effect.Effect<Heard, never, Scope.Scope>,
   options: Options,
-): Stream.Stream<A, unknown, Services | R> =>
+): Stream.Stream<unknown, unknown, Services | R> =>
   Stream.unwrap(
     Effect.gen(function* () {
       // Subscribed before the first read, so nothing between is lost.
       const store = yield* (yield* StoreChanges.StoreChanges).subscribe;
       const pushes = yield* (yield* HostPushes.HostPushes).subscribe;
       const also = yield* options.also ?? Effect.succeed(Stream.empty);
-      const { asked, landing } = yield* hear;
+      const { asked, landing, shown } = yield* hear;
       const signals = Stream.merge(
         Stream.merge(
           store.pipe(
@@ -201,12 +240,15 @@ const reading = <A, R>(
         options.every === undefined
           ? Stream.empty
           : Stream.tick(options.every).pipe(Stream.drop(1));
-      return Stream.succeed(undefined).pipe(
+      yield* Stream.succeed(undefined).pipe(
         Stream.concat(Stream.merge(signals, ticks)),
         Stream.buffer({ capacity: 1, strategy: "sliding" }),
-        Stream.mapEffect(() => landing(Effect.suspend(read))),
-        Stream.changes,
+        Stream.runForEach(() => landing(Effect.suspend(read))),
+        // A failed read has ended the view through `shown` already.
+        Effect.ignoreCause,
+        Effect.forkScoped,
       );
+      return shown;
     }),
   );
 
@@ -234,3 +276,12 @@ export const either =
 
 export const refresh = (prefix: string) =>
   Effect.flatMap(ViewShares, (shares) => shares.refresh(prefix));
+
+// For a handler whose call changed what the views under `prefix` serve
+// (EFFECT.md, section 10). Bounded, so a read that stalls on a locked index or
+// an unmounted volume delays the answer and never withholds it.
+export const reread = (prefix: string) =>
+  refresh(prefix).pipe(Effect.timeoutOption("2 seconds"), Effect.asVoid);
+
+export const put = <A>(key: string, edit: (value: A) => A) =>
+  Effect.flatMap(ViewShares, (shares) => shares.put(key, edit));

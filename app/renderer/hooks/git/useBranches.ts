@@ -9,7 +9,6 @@ import { refreshQueries } from "@/lib/askAgain";
 import type * as Effect from "effect/Effect";
 import { type CallInput, hostKey, hostRead } from "@/lib/queryKeys";
 import { useHostScope, type HostApi } from "@/hooks/remote/useHostScope";
-import { useRefreshTree } from "@/hooks/worktrees/useWorktreeChanges";
 
 export function useBranches(projectId: string | null) {
   return useQuery({
@@ -45,17 +44,11 @@ export function useBranchMutation<
 ) {
   const queryClient = useQueryClient();
   const { api, deviceId } = useHostScope();
-  const refreshTree = useRefreshTree();
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess delegates to invalidateBranchState which fans out to two refreshQueries calls
   return useMutation<Result, Error, Input>({
     mutationFn: (input) => api.run(mutationFn(api, input)),
-    onSuccess: (_data, vars) => {
-      invalidateBranchState(queryClient, deviceId, vars.projectId);
-      // A checkout moves the worktree's tree, its history among it.
-      if ("worktreeId" in vars && typeof vars.worktreeId === "string") {
-        refreshTree({ projectId: vars.projectId, worktreeId: vars.worktreeId });
-      }
-    },
+    onSuccess: (_data, vars) =>
+      invalidateBranchState(queryClient, deviceId, vars.projectId),
     meta,
   });
 }

@@ -4,7 +4,6 @@ import { useHostScope } from "@/hooks/remote/useHostScope";
 import { type Abortable, useAbortableMutation } from "@/lib/cancellable";
 import { notifyError } from "@/lib/toast";
 import { isSyncConflictsError } from "@shigomori/contracts/errors";
-import { useWorkingTreeWriteBack } from "./useWorktreeChanges";
 import type { SyncMove } from "@shigomori/ui/lib/syncState.ts";
 
 interface SyncWorktreeInput {
@@ -65,15 +64,11 @@ function useSyncMutation(
   onError?: (err: Error) => void,
 ) {
   const { api, deviceId } = useHostScope();
-  const writeBack = useWorkingTreeWriteBack();
   return useAbortableMutation<Worktree, SyncWorktreeInput>({
     mutationKey: syncKey(deviceId, move),
     mutationFn: (input, signal) =>
       api.run(api.worktrees[move](input), { signal }),
-    // Pull, overwrite and sync rewrite the working tree, so an open changes
-    // page must re-read.
     // PR queries refresh off the refs-changed broadcast a push triggers.
-    onSuccess: (data, vars) => writeBack(vars, data),
     onError,
     meta: onError ? { silentError: true } : { errorTitle },
   });
@@ -92,12 +87,10 @@ export const useSyncWithPrimaryWorktree = () =>
   });
 function useMergeKeepingConflicts(move: MergeMove, errorTitle: string) {
   const { api, deviceId } = useHostScope();
-  const writeBack = useWorkingTreeWriteBack();
   return useAbortableMutation<MergeBranchResult, SyncWorktreeInput>({
     mutationKey: syncKey(deviceId, move),
     mutationFn: (input, signal) =>
       api.run(api.worktrees[move](input), { signal }),
-    onSuccess: (data, vars) => writeBack(vars, data.worktree),
     meta: { errorTitle },
   });
 }

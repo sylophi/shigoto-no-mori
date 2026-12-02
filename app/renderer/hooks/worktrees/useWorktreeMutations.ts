@@ -26,9 +26,8 @@ import { useRegistry } from "@/lib/runtime/viewHooks";
 import { useShowAppTerminal } from "@/hooks/launchers/useLaunchers";
 import {
   changeWorktreeRow,
-  forgetWorktreeRows,
   forgetWorktreeViews,
-  spliceWorktreeRow,
+  whenWorktreeListed,
 } from "@/hooks/worktrees/useWorktrees";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
 import { scriptRunsOf } from "@/hooks/scripts/scriptRuns";
@@ -52,14 +51,24 @@ interface CreateWorktreeInput {
   checkout?: boolean;
 }
 
-export function useCreateWorktree() {
+// Callers open the row's page on the answer, so the answer waits for this
+// window's list to name it.
+function useWhenListed() {
   const registry = useRegistry();
-  const { api, deviceId } = useHostScope();
+  const { deviceId } = useHostScope();
+  return <Result>(rowOf: (result: Result) => Worktree) =>
+    (result: Result) =>
+      whenWorktreeListed(registry, deviceId, rowOf(result)).then(() => result);
+}
+
+export function useCreateWorktree() {
+  const { api } = useHostScope();
+  const whenListed = useWhenListed();
   return useMutation<CreateWorktreeResult, Error, CreateWorktreeInput>({
-    mutationFn: (input) => api.run(api.worktrees.create(input)),
-    onSuccess: (result) => {
-      spliceWorktreeRow(registry, deviceId, result.worktree);
-    },
+    mutationFn: (input) =>
+      api
+        .run(api.worktrees.create(input))
+        .then(whenListed((result) => result.worktree)),
     meta: { errorTitle: "Couldn't create the worktree" },
   });
 }
@@ -73,8 +82,8 @@ interface CreateWorktreeFromPullRequestInput {
 
 export function useCreateWorktreeFromPullRequest() {
   const queryClient = useQueryClient();
-  const registry = useRegistry();
   const { api, deviceId } = useHostScope();
+  const whenListed = useWhenListed();
   return useMutation<
     CreateWorktreeResult,
     Error,
@@ -84,24 +93,24 @@ export function useCreateWorktreeFromPullRequest() {
       const { branch } = await api.run(
         api.githubCli.resolvePullRequestCheckout({ projectId, number }),
       );
-      return api.run(
-        api.worktrees.create({
-          projectId,
-          worktreeName,
-          base: branch,
-          checkout: true,
-          cloneFiles,
-        }),
-      );
+      return api
+        .run(
+          api.worktrees.create({
+            projectId,
+            worktreeName,
+            base: branch,
+            checkout: true,
+            cloneFiles,
+          }),
+        )
+        .then(whenListed((result) => result.worktree));
     },
-    onSuccess: (result, vars) => {
-      spliceWorktreeRow(registry, deviceId, result.worktree);
-      void queryClient.invalidateQueries({
+    onSuccess: (_result, vars) =>
+      queryClient.invalidateQueries({
         queryKey: hostKey(deviceId, "projects", "listBranches", {
           projectId: vars.projectId,
         }),
-      });
-    },
+      }),
     meta: { errorTitle: "Couldn't check out pull request" },
   });
 }
@@ -143,13 +152,13 @@ function useReplaceWorktree<
   const router = useRouter();
   const nav = useWorktreeNav();
   const { api, deviceId } = useHostScope();
+  const whenListed = useWhenListed();
   return useMutation<Result, Error, Input, { from: string }>({
     ...(follow ? { mutationKey: renameKey(deviceId) } : {}),
-    mutationFn: (input) => api.run(call(api, input)),
+    mutationFn: (input) => api.run(call(api, input)).then(whenListed(rowOf)),
     onMutate: () => ({ from: router.state.location.pathname }),
     onSuccess: (result, vars, context) => {
       const row = rowOf(result);
-      spliceWorktreeRow(registry, deviceId, row, vars.worktreeId);
       moveWorktreeState(
         queryClient,
         registry,
@@ -226,16 +235,9 @@ const deleteFilters = (deviceId: string, worktreeId: string) => ({
   },
 });
 
-// Host removal broadcasts arrive before the RPC replies. Lets the follower
-// leave row cleanup to this mutation.
-export function isOwnDeletePending(
-  queryClient: QueryClient,
-  deviceId: string,
-  worktreeId: string,
-): boolean {
-  return queryClient.isMutating(deleteFilters(deviceId, worktreeId)) > 0;
-}
-
+// Called on a removal's confirmed answer and again as the host announces it
+// (`followRemoval`): the push is not replayed to a link that was down for it,
+// and forgetting twice changes nothing.
 export function forgetDeletedWorktrees(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
@@ -243,8 +245,6 @@ export function forgetDeletedWorktrees(
   projectId: string,
   worktreeIds: readonly string[],
 ): void {
-  if (worktreeIds.length === 0) return;
-  forgetWorktreeRows(registry, deviceId, projectId, worktreeIds);
   for (const worktreeId of worktreeIds) {
     forgetWorktreeState(queryClient, registry, deviceId, projectId, worktreeId);
   }
@@ -286,30 +286,32 @@ function moveWorktreeState(
   forgetWorktreeState(queryClient, registry, deviceId, projectId, from);
 }
 
+// The delete stays pending until this window's list drops the row, which is
+// when its page leaves.
 export function useDeleteWorktree() {
   const queryClient = useQueryClient();
   const registry = useRegistry();
   const { api, deviceId } = useHostScope();
   return useMutation<DeleteWorktreeResult, Error, DeleteWorktreeInput>({
     mutationKey: deleteWorktreeMutationKey(deviceId),
-    mutationFn: (input) => api.run(api.worktrees.delete(input)),
-    onMutate: async (vars) => {
-      // Cancel in-flight fetches so they do not reject with "Unknown worktree"
-      // and toast.
-      await queryClient.cancelQueries({
-        predicate: worktreeReadsOn(deviceId, vars.worktreeId),
-      });
-    },
-    onSuccess: (data, vars) => {
-      if (data.ok) {
+    mutationFn: async (input) => {
+      const result = await api.run(api.worktrees.delete(input));
+      if (result.ok) {
         forgetDeletedWorktrees(
           queryClient,
           registry,
           deviceId,
-          vars.projectId,
-          [vars.worktreeId],
+          input.projectId,
+          [input.worktreeId],
+        );
+        await whenWorktreeListed(
+          registry,
+          deviceId,
+          { projectId: input.projectId, id: input.worktreeId },
+          false,
         );
       }
+      return result;
     },
     // Detail page shows a force-delete prompt on failure.
     meta: { silentError: true },
@@ -421,7 +423,7 @@ function useWorktreeRowMutation<V extends WorktreeVars>(
       );
       try {
         const worktree = await api.run(call(api, input));
-        change.answered(worktree);
+        change.answered();
         return worktree;
       } catch (error) {
         change.failed();

@@ -9,12 +9,7 @@ import type {
 } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { hostRead } from "@/lib/queryKeys";
-import {
-  useRefreshTree,
-  useTreeView,
-  useWorkingTreeWriteBack,
-  useWorkingTreeMutation,
-} from "./useWorktreeChanges";
+import { useTreeView, useWorkingTreeMutation } from "./useWorktreeChanges";
 
 type Scope = { projectId: string; worktreeId: string };
 
@@ -72,24 +67,20 @@ export function useApplyStash() {
 
 export function useDropStash() {
   const { api } = useHostScope();
-  const refresh = useRefreshTree();
   return useMutation<void, Error, Scope & { hash: string }>({
     mutationFn: (input) => api.run(api.worktrees.dropStash(input)),
-    onSettled: (_data, _err, input) => refresh(input),
     meta: { errorTitle: "Couldn't drop the stash" },
   });
 }
 
 export function useRestoreStash() {
   const { api } = useHostScope();
-  const refresh = useRefreshTree();
   return useMutation<
     void,
     Error,
     Scope & { hash: string; message: string; named: boolean }
   >({
     mutationFn: (input) => api.run(api.worktrees.restoreStash(input)),
-    onSettled: (_data, _err, input) => refresh(input),
     meta: { errorTitle: "Couldn't bring the stash back" },
   });
 }
@@ -145,34 +136,26 @@ export function useMergePreview(
   });
 }
 
-// A failure can leave the branch moved too (a squash whose commit a hook
-// refused), so the worktree is read again either way.
 export function useMergeBranch() {
   const { api } = useHostScope();
-  const writeBack = useWorkingTreeWriteBack();
-  const refreshTree = useRefreshTree();
   return useMutation<
     MergeBranchResult,
     Error,
     Scope & { ref: string; method: IntegrateMethod; message?: string }
   >({
     mutationFn: (input) => api.run(api.worktrees.mergeBranch(input)),
-    onSuccess: (data, vars) => writeBack(vars, data.worktree),
-    onError: (_err, vars) => refreshTree(vars),
     meta: { silentError: true },
   });
 }
 
 export function useResetHard() {
   const { api } = useHostScope();
-  const writeBack = useWorkingTreeWriteBack();
   return useMutation<
     ResetHardResult,
     Error,
     Scope & { ref: string; expectHead?: string }
   >({
     mutationFn: (input) => api.run(api.worktrees.resetHard(input)),
-    onSuccess: (data, vars) => writeBack(vars, data.worktree),
     meta: { silentError: true },
   });
 }

@@ -12,7 +12,11 @@ import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import * as Views from "@host/lib/Views";
 import { gitContract } from "@shigomori/contracts/modules/git";
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
-import { baseRefOf, type WorktreeIdentity } from "@shigomori/contracts/schemas";
+import {
+  baseRefOf,
+  type Worktree,
+  type WorktreeIdentity,
+} from "@shigomori/contracts/schemas";
 import * as Git from "@shigomori/engine/Git";
 import type * as Registry from "@shigomori/engine/Registry";
 import {
@@ -36,12 +40,41 @@ import * as Engine from "@host/lib/Engine";
 import * as Agents from "@shigomori/engine/Agents";
 import * as Landing from "@shigomori/engine/Landing";
 
-const treeViews = (input: { projectId: string; worktreeId: string }) =>
+type Target = { readonly projectId: string; readonly worktreeId: string };
+
+const listView = (projectId: string) => `worktrees:watch:${projectId}`;
+
+const treeViews = (input: Target) =>
   `worktrees:tree:${input.projectId}:${input.worktreeId}:`;
+
+// A change shows what it left before it answers (EFFECT.md, section 10): its
+// row goes into the project's list as a hint, and the tree's views read again.
+const showRow = (row: Worktree, replaces = row.id) =>
+  Views.put<readonly Worktree[]>(listView(row.projectId), (list) => {
+    const at = list.findIndex((w) => w.id === row.id || w.id === replaces);
+    return at === -1 ? [...list, row] : list.with(at, row);
+  });
+
+const dropRows = (projectId: string, ids: readonly string[]) =>
+  Views.put<readonly Worktree[]>(listView(projectId), (list) =>
+    list.filter((w) => !ids.includes(w.id)),
+  );
+
+const readTree = (target: Target) => Views.reread(treeViews(target));
+
+// After a failure too: git stages a commit's picks before a hook can refuse
+// it.
+const thenTree =
+  (scope: Target) =>
+  <A, E, R>(change: Effect.Effect<A, E, R>) =>
+    change.pipe(
+      Effect.tapError(() => readTree(scope)),
+      Effect.tap(() => readTree(scope)),
+    );
 
 // Retries transient git lock errors before failing the view.
 const treeView = <A, R>(
-  input: { projectId: string; worktreeId: string },
+  input: Target,
   part: string,
   read: () => Effect.Effect<A, unknown, R>,
   options?: { readonly index?: boolean; readonly refsOnly?: boolean },
@@ -91,7 +124,7 @@ export const worktreesViews: ViewHandlers<
 > = {
   watch: ({ projectId }) =>
     Views.view(
-      `worktrees:watch:${projectId}`,
+      listView(projectId),
       () => listWorktrees(projectId),
       Views.either(
         Views.wrote(
@@ -106,6 +139,13 @@ export const worktreesViews: ViewHandlers<
         ),
         gitMoved(projectId),
         filesChanged(projectId),
+        // Whichever way a worktree went: a delete, a mirror's stop, a move.
+        Views.pushed(
+          worktreesContract,
+          "removal",
+          (removal) =>
+            removal.projectId === projectId && removal.state === "removed",
+        ),
       ),
     ),
   watchChangeStatus: (input) =>
@@ -193,7 +233,7 @@ export const worktreesHandlers = {
         { projectId, worktreeName, branchName, base, checkout, cloneFiles },
         worktreeNotifiers(ctx),
       ),
-    ),
+    ).pipe(Effect.tap(({ worktree }) => showRow(worktree))),
 
   convertExternal: ({ projectId, worktreeId, force }, ctx) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
@@ -201,7 +241,7 @@ export const worktreesHandlers = {
         { projectId, worktreeId, force: force !== false },
         worktreeNotifiers(ctx),
       ),
-    ),
+    ).pipe(Effect.tap(({ worktree }) => showRow(worktree, worktreeId))),
 
   relocationPlan: ({ projectId, layout, customPath }) =>
     Effect.gen(function* () {
@@ -218,22 +258,26 @@ export const worktreesHandlers = {
   relocate: (input) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
       worktrees.relocate(input),
-    ),
+    ).pipe(Effect.tap((worktree) => showRow(worktree, input.worktreeId))),
 
   rename: (input) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
       worktrees.rename(input),
-    ),
+    ).pipe(Effect.tap((worktree) => showRow(worktree, input.worktreeId))),
 
   delete: (input) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
       worktrees.remove(input),
+    ).pipe(
+      Effect.tap(({ ok }) =>
+        ok ? dropRows(input.projectId, [input.worktreeId]) : Effect.void,
+      ),
     ),
 
   deleteStack: (input) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
       worktrees.removeStack(input),
-    ),
+    ).pipe(Effect.tap(({ removed }) => dropRows(input.projectId, removed))),
 
   setShelved: ({ projectId, worktreeId, shelved }) =>
     mutateAndDescribe({ projectId, worktreeId }, (target) =>
@@ -289,6 +333,7 @@ export const worktreesHandlers = {
         }),
       );
       const worktree = hostWorktree(yield* worktrees.row(located));
+      yield* showRow(worktree);
       if (pullRequest) {
         yield* (yield* PullRequestMaps.PullRequestMaps).retitled(
           located.project,
@@ -466,7 +511,9 @@ export const worktreesHandlers = {
       ),
     ),
   dropStash: (input) =>
-    atPath(input, (path) => withGit((git) => git.dropStash(path, input.hash))),
+    atPath(input, (path) =>
+      withGit((git) => git.dropStash(path, input.hash)),
+    ).pipe(thenTree(input)),
   restoreStash: (input) =>
     Effect.gen(function* () {
       const { worktree } = yield* findProjectAndWorktree(
@@ -480,7 +527,7 @@ export const worktreesHandlers = {
         message: input.message,
         named: input.named,
       });
-    }),
+    }).pipe(thenTree(input)),
 
   push: (input) =>
     mutateAndDescribe(input, (wt) => withGit((git) => git.push(wt.path))),
@@ -590,7 +637,11 @@ export const worktreesHandlers = {
         { projectId: input.projectId, worktreeId: input.worktreeId },
         "finish",
       ),
-    ).pipe(Effect.map(({ worktree }) => hostWorktree(worktree))),
+    ).pipe(
+      Effect.map(({ worktree }) => hostWorktree(worktree)),
+      Effect.tap((worktree) => showRow(worktree)),
+      thenTree(input),
+    ),
 } satisfies EffectHandlers<
   typeof worktreesContract,
   HandlerContext,
@@ -645,14 +696,14 @@ const withGit = <A, E, R>(
 ) => Effect.flatMap(Git.Git, call);
 
 const atPath = <A, E, R>(
-  scope: { projectId: string; worktreeId: string },
+  scope: Target,
   action: (path: string) => Effect.Effect<A, E, R>,
 ) => Effect.flatMap(findWorktreePath(scope), action);
 
 // Re-resolve after action because branch renames or moves change the worktree
 // row.
 const mutateAndDescribeWith = <T, E, R>(
-  { projectId, worktreeId }: { projectId: string; worktreeId: string },
+  scope: Target,
   action: (
     target: EngineWorktrees.WorktreeIdentity,
     project: Registry.RegisteredProject,
@@ -660,20 +711,19 @@ const mutateAndDescribeWith = <T, E, R>(
 ) =>
   Effect.gen(function* () {
     const { project, worktree } = yield* findProjectAndWorktree(
-      projectId,
-      worktreeId,
+      scope.projectId,
+      scope.worktreeId,
     );
-    const result = yield* action(worktree, project);
-    return {
-      result,
-      worktree: yield* worktreeRow(
-        yield* findProjectAndWorktree(project.id, worktree.id),
-      ),
-    };
+    const result = yield* action(worktree, project).pipe(thenTree(scope));
+    const row = yield* worktreeRow(
+      yield* findProjectAndWorktree(project.id, worktree.id),
+    );
+    yield* showRow(row);
+    return { result, worktree: row };
   });
 
 const mutateAndDescribe = <T, E, R>(
-  scope: { projectId: string; worktreeId: string },
+  scope: Target,
   action: (
     target: EngineWorktrees.WorktreeIdentity,
     project: Registry.RegisteredProject,
@@ -681,11 +731,15 @@ const mutateAndDescribe = <T, E, R>(
 ) => Effect.map(mutateAndDescribeWith(scope, action), (done) => done.worktree);
 
 const rowAfter = <E, R>(
-  { projectId, worktreeId }: { projectId: string; worktreeId: string },
+  { projectId, worktreeId }: Target,
   edit: (located: EngineWorktrees.Located) => Effect.Effect<void, E, R>,
 ) =>
   Effect.gen(function* () {
     const located = yield* findProjectAndWorktree(projectId, worktreeId);
     yield* edit(located);
-    return hostWorktree(yield* (yield* EngineWorktrees.Worktrees).row(located));
+    const row = hostWorktree(
+      yield* (yield* EngineWorktrees.Worktrees).row(located),
+    );
+    yield* showRow(row);
+    return row;
   });
