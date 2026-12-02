@@ -5,7 +5,6 @@ import { HexId32Schema } from "../schemas/hexId.ts";
 import { strict } from "../schemas/strict.ts";
 import {
   NotifyPayloadSchema,
-  NukeReportSchema,
   PortNumberSchema,
   PreviewThemePayloadSchema,
   VoidSchema,
@@ -66,5 +65,5 @@ export const windowContract = defineContract(
   invoke("networkChanged", VoidSchema, VoidSchema),
   // After the host's half. The files are marked to go at the next start,
   // before anything opens them.
-  invoke("nuke", VoidSchema, NukeReportSchema),
+  invoke("nuke", VoidSchema, VoidSchema),
 );

@@ -33,11 +33,30 @@ async function macComputerName(): Promise<string | null> {
   }
 }
 
-export async function defaultDesktopDeviceName(): Promise<DefaultDeviceName> {
+async function defaultDesktopDeviceName(): Promise<DefaultDeviceName> {
   const fallback = { name: shortHostname(hostname()), provisional: false };
   if (currentPlatform() !== "darwin") return fallback;
   const computerName = await macComputerName();
   return computerName === null
     ? { ...fallback, provisional: true }
     : { name: computerName, provisional: false };
+}
+
+// Only a settled name is kept. A provisional one is probed again on the next
+// ask.
+export function settledDeviceName(
+  suffix: () => string,
+): () => Promise<DefaultDeviceName> {
+  let settled: string | null = null;
+  let inFlight: Promise<DefaultDeviceName> | null = null;
+  return async () => {
+    if (settled !== null) return { name: settled, provisional: false };
+    inFlight ??= defaultDesktopDeviceName().finally(() => {
+      inFlight = null;
+    });
+    const resolved = await inFlight;
+    const name = `${resolved.name}${suffix()}`;
+    if (!resolved.provisional) settled = name;
+    return { name, provisional: resolved.provisional };
+  };
 }

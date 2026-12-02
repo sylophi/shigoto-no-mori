@@ -32,8 +32,7 @@ import {
   useViewErrorToast,
 } from "@/lib/runtime/viewHooks";
 
-// Infinite staleTime avoids keychain reads on window focus. account:changed
-// handles updates.
+// Never stale: account:changed says when to ask again.
 export function useAccountStatus() {
   return useQuery({
     ...shellRead(useApi(), "account", "status"),
@@ -111,8 +110,8 @@ export function useWatchAccountChanges(): void {
   );
 }
 
-// Mutations omit invalidateQueries because main broadcasts account:changed on
-// every write.
+// Mutations omit invalidateQueries because every write is followed by
+// account:changed.
 export const ENROLL_MUTATION_KEY = ["account", "enroll"];
 
 export function useEnroll() {

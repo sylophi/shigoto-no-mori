@@ -6,7 +6,7 @@ import { HostAccount } from "@host/lib/HostAccount";
 import * as Sharing from "@host/lib/Sharing";
 import * as Shell from "@host/lib/Shell";
 import type { HostServices } from "@host/process/services";
-import { signedOut } from "./AccountPeers";
+import { AccountPeers, signedOut } from "./AccountPeers";
 
 type Handler = EffectHandlers<
   typeof controlContract,
@@ -27,8 +27,6 @@ export const access: Handler["access"] = () =>
     };
   });
 
-// Answers the switches as set: the shell's report of the command switch can
-// reach the host after it.
 export const setAccess: Handler["setAccess"] = (patch, ctx) =>
   Effect.gen(function* () {
     const { share, control, keepReachable } = patch;
@@ -40,9 +38,11 @@ export const setAccess: Handler["setAccess"] = (patch, ctx) =>
     if (share !== undefined) {
       yield* Effect.flatMap(Sharing.Sharing, (it) => it.set(share));
     }
-    if (control !== undefined) yield* shell.setAcceptsCommands(control);
+    if (control !== undefined) {
+      yield* (yield* AccountPeers).setAcceptsCommands(control);
+    }
     if (keepReachable !== undefined) {
       yield* shell.setKeepReachable(keepReachable);
     }
-    return { ...(yield* access(undefined, ctx)), ...patch };
+    return yield* access(undefined, ctx);
   });
