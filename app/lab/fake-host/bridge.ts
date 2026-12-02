@@ -128,6 +128,7 @@ import {
   accountDevices,
   forests,
   fakeCarryOverCandidates,
+  fakeCommitDescriptions,
   fakeCustomPorts,
   fakeDisks,
   fakeGlobalConfig,
@@ -683,8 +684,7 @@ function hostHandlersFor(
     }),
     "projects:pickWorktreeName": () => "tender-tanuki",
     "projects:icon": () => null,
-    "projects:carryOverListing": ({ relative }) =>
-      relative === "" ? fakeCarryOverCandidates : [],
+    "projects:carryOverListing": () => fakeCarryOverCandidates,
     "worktrees:list": ({ projectId }) => forest.worktrees[projectId] ?? [],
     "hygiene:list": ({ projectId }) =>
       (forest.worktrees[projectId] ?? []).map(fakeHygiene),
@@ -899,7 +899,7 @@ function hostHandlersFor(
       summary:
         findWorktree(worktreeId)?.recentCommits.find((c) => c.hash === hash)
           ?.subject ?? "",
-      description: "",
+      description: fakeCommitDescriptions[hash] ?? "",
     }),
     "worktrees:commitAuthorEmail": () => COMMIT_AUTHOR.email,
     "githubCli:commitLogin": () => COMMIT_AUTHOR.login,

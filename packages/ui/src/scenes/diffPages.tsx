@@ -1,3 +1,4 @@
+import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs";
 import type { ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
 import { BranchBarView } from "../views/diff/BranchBarView.tsx";
@@ -5,12 +6,19 @@ import {
   BranchComboboxView,
   INLINE_BRANCH_PICKER,
 } from "../views/shared/BranchComboboxView.tsx";
+import type { DiffChangesControls } from "../views/diff/changesControls.ts";
 import { defaultBinding } from "../lib/keymap.ts";
+import { CommitComposerView } from "../views/diff/CommitComposerView.tsx";
 import { CommitDetailsView } from "../views/diff/CommitDetailsView.tsx";
-import { DiscardConfirmView } from "../views/diff/DiffFileIndexView.tsx";
 import {
+  DiffFileIndexView,
+  DiscardConfirmView,
+} from "../views/diff/DiffFileIndexView.tsx";
+import {
+  DiffFileRowView,
   DiffFilesSheetView,
   DiffHeaderView,
+  DiffPageView,
   DiffPaneView,
 } from "../views/diff/DiffPageView.tsx";
 import {
@@ -18,25 +26,51 @@ import {
   CommitBylineView,
   PullRequestDiffSubtitleView,
   PullRequestDiffTitleView,
+  WorktreeDiffSubtitleView,
 } from "../views/diff/DiffTitlesView.tsx";
 import { HunkBarView } from "../views/diff/HunkBarView.tsx";
+import { LastCommitStripView } from "../views/diff/LastCommitStripView.tsx";
 import { MediaDiffView } from "../views/diff/MediaDiffView.tsx";
 import {
   ChangesFooterView,
   CleanTreeMessageView,
 } from "../views/diff/WorktreeDiffView.tsx";
 import { ModalBox } from "../primitives/modal-shell.tsx";
+import { SidebarTakeoverView } from "../views/sidebar/SidebarTakeoverView.tsx";
 import { SyncActionButtonView } from "../views/worktreeDetail/SyncActionButtonView.tsx";
 import { peerReadOnlyNote } from "../lib/commandAccessCopy.ts";
+import { changeEntries } from "../lib/patchFiles.ts";
+import { changeKey } from "@shigomori/contracts/schemas";
 import { createFakeChanges } from "../fixtures/changesFixtures.ts";
 import { COMMIT_AUTHOR, LOCAL_DEVICE_ID } from "../fixtures/fixtures.ts";
-import { ScenePart } from "./frame.tsx";
+import { ScenePart, SceneWindowFrame } from "./frame.tsx";
+import { SceneSidebar } from "./sidebar.tsx";
 import { noop, projectNamed, worktreeNamed } from "./world.ts";
 
 const SM = projectNamed(LOCAL_DEVICE_ID, "shigoto-no-mori");
 const HUM = worktreeNamed(SM, "happy-hummingbird");
 const CHANGES = createFakeChanges(() => ({ ...HUM }));
-const PICKED = CHANGES.status(HUM.id)[0];
+const FILES = CHANGES.status(HUM.id);
+const PICKED = FILES[0];
+
+const filesOf = (patch: string): FileDiffMetadata[] =>
+  parsePatchFiles(patch).flatMap((p) => p.files);
+
+const CONTROLS: DiffChangesControls = {
+  files: FILES,
+  loading: false,
+  failed: false,
+  busy: false,
+  readOnly: false,
+  selectedKey: PICKED ? changeKey(PICKED) : null,
+  onSelect: noop,
+  picks: new Map(),
+  onSetTicked: noop,
+  onDiscard: noop,
+  onStash: noop,
+  onResolve: noop,
+};
+
 const PICKED_CHANGES = PICKED ? CHANGES.hunks(HUM.id, PICKED.path).changes : [];
 
 const HUNKS = {
@@ -45,6 +79,57 @@ const HUNKS = {
   onSetTicked: noop,
   onDiscard: noop,
 };
+
+function diffPage({
+  sidebar,
+  header,
+  shown,
+  hunks,
+}: {
+  sidebar: ReactNode;
+  header: ReactNode;
+  shown: FileDiffMetadata | undefined;
+  hunks?: typeof HUNKS;
+}) {
+  return (
+    <SceneWindowFrame
+      sidebar={
+        <SceneSidebar
+          view="projects"
+          open
+          takeover={
+            <SidebarTakeoverView back={{ label: HUM.name, onClick: noop }}>
+              {sidebar}
+            </SidebarTakeoverView>
+          }
+        />
+      }
+      pathname="/projects"
+    >
+      <DiffPageView
+        takeover={null}
+        header={header}
+        findBar={null}
+        pane={
+          <DiffPaneView state="files" message={null} virtualizer={null}>
+            {shown && (
+              <DiffFileRowView
+                fileDiff={shown}
+                diffStyle="unified"
+                wrapLines={false}
+                themeType="light"
+                hunks={hunks}
+                busy={false}
+                media={false}
+              />
+            )}
+          </DiffPaneView>
+        }
+        sheet={null}
+      />
+    </SceneWindowFrame>
+  );
+}
 
 const find = {
   open: false,
@@ -92,6 +177,67 @@ const branchBar = (
     }
   />
 );
+
+export function ChangesPageScene() {
+  const last = HUM.recentCommits[0];
+  return diffPage({
+    hunks: HUNKS,
+    shown: PICKED && filesOf(CHANGES.fileDiff(HUM.id, [PICKED.path]))[0],
+    sidebar: (
+      <DiffFileIndexView
+        entries={changeEntries(FILES)}
+        query=""
+        onQueryChange={noop}
+        activeKey={CONTROLS.selectedKey}
+        onSelect={noop}
+        changes={CONTROLS}
+        className="min-h-0 flex-1"
+        footer={
+          <ChangesFooterView
+            branchBar={branchBar}
+            lastCommit={
+              last && (
+                <LastCommitStripView
+                  commit={last}
+                  amending={false}
+                  canUndo
+                  busy={false}
+                  onAmend={noop}
+                  onUndo={noop}
+                />
+              )
+            }
+            composer={
+              <CommitComposerView
+                files={FILES}
+                included={FILES.length}
+                draft={{
+                  summary: "Say what the commit button takes",
+                  description: "",
+                }}
+                onDraftChange={noop}
+                pending={false}
+                error={null}
+                amend={null}
+                addToLast={last ? { subject: last.subject, onAdd: noop } : null}
+                onCommit={noop}
+                commitKeys={defaultBinding("commit")}
+              />
+            }
+            readOnlyNote={null}
+          />
+        }
+      />
+    ),
+    header: pageHeader(
+      "Uncommitted changes",
+      <WorktreeDiffSubtitleView
+        changedCount={FILES.length}
+        worktreeName={HUM.name}
+      />,
+    ),
+  });
+}
 
 export function DiffPartsScene() {
   const group = HUNKS.changes[0];

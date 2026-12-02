@@ -30,7 +30,12 @@ import {
 } from "../fixtures/fixtures.ts";
 import { fakePullRequestCandidates } from "../fixtures/pullRequestFixtures.ts";
 import { shigotoProjectPage } from "./shared.tsx";
-import { deviceTabs, noop, projectNamed } from "./world.ts";
+import {
+  VillagerFaceView,
+  VillagerSaysView,
+} from "../views/shared/VillagerSaysView.tsx";
+import { ScenePart } from "./frame.tsx";
+import { deviceTabs, FACE, noop, projectNamed } from "./world.ts";
 
 const HOME = "/Users/rin";
 const DEV = `${HOME}/dev`;
@@ -136,6 +141,46 @@ function addProject(mode: AddProjectMode, body: ReactNode) {
       />
       {body}
     </>
+  );
+}
+
+export function NewWorktreePartsScene() {
+  return (
+    <div className="h-full bg-background p-6 text-foreground">
+      <ScenePart label="Named for a villager, who moves in">
+        <NewWorktreeBodyView>
+          <NewWorktreeFormView
+            {...NEW_WORKTREE_FORM}
+            mode="branch-from"
+            sourcePicker={branchPicker}
+            prSource={null}
+            branchName="sheldon"
+            useBranchAsFolder={false}
+            prFolderFrom="branch"
+            folderName="sheldon"
+            folderSourceRaw="sheldon"
+            destPath={`${DEST_ROOT}/sheldon`}
+            villager={
+              <>
+                {" "}
+                <VillagerFaceView
+                  face={FACE}
+                  className="-my-1 mr-1 size-5 align-middle"
+                />
+                <VillagerSaysView
+                  line={{
+                    lead: "Sheldon is moving in",
+                    tail: ", cardio!",
+                    speaker: "Sheldon",
+                  }}
+                />
+              </>
+            }
+            canSubmit
+          />
+        </NewWorktreeBodyView>
+      </ScenePart>
+    </div>
   );
 }
 

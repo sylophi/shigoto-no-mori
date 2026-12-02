@@ -48,7 +48,19 @@ export const windows = {
   },
   forestPage: { path: page("/forest/projects") },
   phoneNotFound: { path: "/nowhere?shell=web", size: PHONE },
-  settingsGeneral: { path: page("/settings", "&updates=sm") },
+  settingsGeneral: {
+    path: page("/settings", "&updates=sm"),
+    steps: [button("General"), { expect: "Data location" }],
+  },
+  // A folder picker that says what the pick is for.
+  dataFolderPicker: {
+    path: page("/settings"),
+    steps: [
+      button("General"),
+      button("Move data folder…"),
+      { expect: "Choose its new parent folder" },
+    ],
+  },
   settingsAppearance: {
     path: page("/settings"),
     steps: [button("Appearance"), { expect: "Light palette" }],
@@ -84,36 +96,47 @@ export const windows = {
       { click: { role: "radio", name: "Branch from source" } },
       { press: "ControlOrMeta+a" },
       { type: "sheldon" },
+      { click: { role: "checkbox", name: "Use branch name" } },
     ],
   },
   addProject: {
     path: "/?view=inbox",
     steps: [button("Add project"), { type: "dev/" }, { expect: "sandbox" }],
   },
-  changesPage: {
+  // The scene called changesPage is the marketing site's picture of it.
+  changes: {
     path: page(`${HUMMINGBIRD}/diff`),
-    steps: [{ expect: "Include in commit" }],
+    steps: [
+      { expect: "Include in commit" },
+      { click: { role: "textbox", name: "Commit summary" } },
+      { type: "Say what the commit button takes" },
+    ],
   },
   commitPage: {
     path: page(`${HUMMINGBIRD}/commits/e7c0a52`),
-    steps: [{ expect: "4 changed files" }],
+    steps: [{ expect: "4 changed files" }, { expect: "The list keeps" }],
   },
   filesPage: {
     path: page(`${HUMMINGBIRD}/files?path=src/index.ts`),
     steps: [{ expect: "greeting" }],
   },
-  livePage: {
+  // The scene called livePage is the marketing site's picture of it.
+  live: {
     path: page("/live", "&mirrored=1"),
     size: [1300, 900],
-    // Between two of the posed mirror's cycles.
     steps: [{ expect: "watching for changes" }],
   },
   // A fresh install runs nothing, and MacBook is out of reach.
-  liveQuiet: { path: page("/live", "&fresh=1&peers=mb:offline") },
-  palette: { path: "/", steps: palette("port") },
+  liveQuiet: {
+    path: page("/live", "&fresh=1&peers=mb:offline"),
+    steps: [{ expect: "All quiet in the forest" }],
+  },
+  // A query that finds a project, a page, worktrees and a branch to create.
+  palette: { path: "/", steps: [...palette("or"), { expect: "Pages" }] },
+  // A worktree with a script running.
   palettePicked: {
     path: "/",
-    steps: [...palette("retry"), { press: "Tab" }, { expect: "Copy path" }],
+    steps: [...palette("stale"), { press: "Tab" }, { expect: "Copy path" }],
   },
   paletteEmpty: {
     path: "/",
@@ -152,8 +175,14 @@ export const windows = {
       { expect: "sandbox" },
     ],
   },
+  // One folder in, so the way back shows.
   pathPicker: {
     path: page(`${SM}/configure`),
-    steps: [button("Add file or folder"), { expect: "node_modules" }],
+    steps: [
+      button("Add file or folder"),
+      { expect: "node_modules" },
+      { press: "Enter" },
+      { expect: "Go up" },
+    ],
   },
 } satisfies Record<string, WindowPose>;

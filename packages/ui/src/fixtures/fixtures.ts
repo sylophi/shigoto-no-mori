@@ -96,6 +96,12 @@ function commit(
   };
 }
 
+// The bodies of the commits that have one, by hash.
+export const fakeCommitDescriptions: Record<string, string> = {
+  e7c0a52:
+    "The list keeps its order, so the filter is a plain substring match.",
+};
+
 export const COMMIT_AUTHOR = {
   email: "sylophi@users.noreply.github.com",
   login: "sylophi",
@@ -114,7 +120,6 @@ export function worktree(
     hasRemote: true,
     divergedClean: false,
     behindPrimary: 0,
-    unpushedCount: 0,
     primaryBranch: "main",
     mergedIntoPrimary: false,
     changedCount: 0,
@@ -127,6 +132,8 @@ export function worktree(
     agentWorking: false,
     agentSessions: [],
     ...base,
+    // What is ahead of the upstream is on no remote, unless a fixture says so.
+    unpushedCount: base.unpushedCount ?? base.ahead ?? 0,
   };
 }
 
@@ -576,7 +583,7 @@ export const fakeDisks: Record<string, FakeDisk> = {
   [WORK_IMAC_ID]: { home: "/Users/rin", dirs: { "/Users/rin": [] } },
 };
 
-// What the carry-over picker lists at a project's root.
+// What the carry-over picker lists, in every folder it opens.
 export const fakeCarryOverCandidates: CarryOverCandidate[] = [
   {
     name: "node_modules",

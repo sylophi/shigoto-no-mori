@@ -9,6 +9,7 @@ import {
   WorktreeTogglesView,
 } from "../views/settings/DeviceSettingsSectionsView.tsx";
 import { DoctorDialogView } from "../views/settings/DoctorDialogView.tsx";
+import { DoctorSectionView } from "../views/settings/DoctorSectionView.tsx";
 import { LaunchToolsPanelView } from "../views/settings/LaunchToolsPanelView.tsx";
 import {
   PeerOfflineNoteView,
@@ -184,20 +185,29 @@ export function SettingsPartsScene() {
 export function SettingsDialogsScene() {
   return (
     <div className="grid h-full grid-cols-2 items-start gap-6 overflow-hidden bg-background p-6 text-foreground">
-      <ModalBox className="max-w-2xl">
-        <DoctorDialogView
-          title="Health check"
+      <div className="flex min-w-0 flex-col gap-6">
+        <DoctorSectionView
+          remote={false}
           report={FAKE_DOCTOR_REPORT}
-          error={null}
-          isFetching={false}
-          repairing={false}
-          repairError={undefined}
-          armed={false}
-          onRepair={noop}
-          onCheckAgain={noop}
-          onClose={noop}
+          checkedAt={Date.now() - 3 * 3_600_000}
+          onRun={noop}
+          dialog={null}
         />
-      </ModalBox>
+        <ModalBox className="max-w-2xl">
+          <DoctorDialogView
+            title="Health check"
+            report={FAKE_DOCTOR_REPORT}
+            error={null}
+            isFetching={false}
+            repairing={false}
+            repairError={undefined}
+            armed={false}
+            onRepair={noop}
+            onCheckAgain={noop}
+            onClose={noop}
+          />
+        </ModalBox>
+      </div>
       <ModalBox className="max-w-2xl">
         <ChangelogDialogView
           releasesPageUrl="https://github.com/sylophi/shigoto-no-mori/releases"

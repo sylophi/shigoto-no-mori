@@ -17,9 +17,14 @@ import {
   TransplantReviewScene,
 } from "./flows.tsx";
 import { HomeEmptyScene, ProjectPagesPartsScene } from "./projectPages.tsx";
-import { AddProjectPartsScene, NewWorktreeScene } from "./newCheckouts.tsx";
-import { DiffPartsScene } from "./diffPages.tsx";
+import {
+  AddProjectPartsScene,
+  NewWorktreePartsScene,
+  NewWorktreeScene,
+} from "./newCheckouts.tsx";
+import { ChangesPageScene, DiffPartsScene } from "./diffPages.tsx";
 import { FilesPartsScene } from "./files.tsx";
+import { LivePageScene } from "./live.tsx";
 import { GuidePartsScene } from "./guide.tsx";
 import { HostBandScene } from "./hostBand.tsx";
 import {
@@ -61,15 +66,18 @@ export const scenes = {
     Scene: SettingsKeyboardStatesScene,
     size: [1500, 1250],
   },
-  settingsDialogs: { Scene: SettingsDialogsScene, size: [1500, 900] },
+  settingsDialogs: { Scene: SettingsDialogsScene, size: [1500, 1040] },
   visitors: { Scene: VisitorsScene, ...DESKTOP },
   villagersParts: { Scene: VillagersPartsScene, size: [1200, 1100] },
   projectPagesParts: { Scene: ProjectPagesPartsScene, size: [1300, 1820] },
   homeEmpty: { Scene: HomeEmptyScene, size: [700, 300] },
   newWorktree: { Scene: NewWorktreeScene, ...DESKTOP },
+  newWorktreeParts: { Scene: NewWorktreePartsScene, size: [760, 600] },
   addProjectParts: { Scene: AddProjectPartsScene, size: [1300, 1500] },
+  changesPage: { Scene: ChangesPageScene, ...DESKTOP },
   diffParts: { Scene: DiffPartsScene, size: [1300, 900] },
   filesParts: { Scene: FilesPartsScene, size: [900, 700] },
+  livePage: { Scene: LivePageScene, size: [1300, 900], window: "desktop" },
   guideParts: { Scene: GuidePartsScene, size: [720, 620] },
   hostBand: { Scene: HostBandScene, size: [720, 200] },
   crash: { Scene: CrashScene, size: [480, 360] },

@@ -92,7 +92,7 @@ Poses are set via URL query parameters:
 
 The steps are weblab steps (`click` by role and name or by text, `press`, `type`, `js`, and `expect` for text to wait for), so a session runs a window's steps as they are written. Scene compare runs the same five with Playwright. End a window's steps with an `expect` when the state arrives late, since a shot waits for nothing else.
 
-A state the fake host cannot hold stays a scene ([`packages/ui/README.md`](../../../packages/ui/README.md)): the Visitors album needs villager data, which a checkout may not have.
+A state the fake host cannot hold stays with the scenes ([`packages/ui/README.md`](../../../packages/ui/README.md), "Adding a scene"): the Visitors album needs villager data, which a checkout may not have, and a few states of a page (a villager's greeting, a removal that failed) are on its parts sheet. The windows the marketing site draws keep their scenes as well, so `changesPage` and `livePage` name scenes, and their posed windows are `changes` and `live`.
 
 ## Controls
 
