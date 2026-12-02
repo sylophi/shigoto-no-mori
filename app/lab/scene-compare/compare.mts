@@ -17,7 +17,12 @@ import { isolateGit } from "../../../test/gitIsolation.ts";
 import { ownTestTemp } from "../../../test/testTemp.mts";
 import { onRunEnd, signalIfAlive } from "../../../test/testProcesses.mts";
 import * as Predicate from "effect/Predicate";
-import { chromium, type Browser, type Page } from "playwright-core";
+import {
+  chromium,
+  type Browser,
+  type Page,
+  type Request,
+} from "playwright-core";
 import type { WindowStep } from "../fake-host/windows.ts";
 import { freePort, repoDir, sleep } from "../reliability/util.mts";
 
@@ -143,12 +148,36 @@ async function shotsOf(page: Page, origin: string): Promise<Map<string, Shot>> {
   return shots;
 }
 
-// With two pages loading at once, the browser now and then drops every module
-// request of one of them and leaves it blank, and the load after that can be
-// aborted as well. So a page is loaded until the app is up in it.
-async function loadPage(page: Page, url: string): Promise<void> {
+// The instant every page starts at. Its clock then moves only when a shot
+// moves it, so what a page says about time (2m ago, a mirror between two of
+// its cycles) is the same on both sides and from one run to the next.
+const NOW = new Date("2026-06-01T12:00:00Z");
+const TICK_MS = 100;
+const SETTLE_MS = 1_000;
+
+async function pass(page: Page, ms: number): Promise<void> {
+  for (let passed = 0; passed < ms; passed += TICK_MS) {
+    await page.clock.fastForward(TICK_MS);
+  }
+}
+
+// With two pages loading at once, the browser now and then cancels every
+// module request of one of them, which leaves it blank, and the load after
+// that can be cancelled too. Only that is loaded again, and each time is
+// noted: a page blank for another reason is the app failing to start.
+async function loadPage(
+  page: Page,
+  url: string,
+  note: (retry: string) => void,
+): Promise<void> {
+  const cancelledBy = "net::ERR_ABORTED";
   for (let tries = 1; ; tries += 1) {
-    const up = await page
+    let cancelled = 0;
+    const count = (request: Request) => {
+      if (request.failure()?.errorText === cancelledBy) cancelled += 1;
+    };
+    page.on("requestfailed", count);
+    const failure = await page
       .goto(url)
       .then(() =>
         page
@@ -157,11 +186,16 @@ async function loadPage(page: Page, url: string): Promise<void> {
           .waitFor({ state: "attached", timeout: 5_000 }),
       )
       .then(
-        () => true,
-        () => false,
+        () => undefined,
+        (error: unknown) => String(error).split("\n")[0] ?? "",
       );
-    if (up) return;
-    if (tries === 3) throw new Error(`${url} stayed blank`);
+    page.off("requestfailed", count);
+    if (failure === undefined) return;
+    const wasCancelled = cancelled > 0 || failure.includes(cancelledBy);
+    if (!wasCancelled || tries === 3) {
+      throw new Error(`the page did not come up (${failure})`);
+    }
+    note(`load ${tries} had ${cancelled} requests cancelled (${failure})`);
   }
 }
 
@@ -172,7 +206,20 @@ async function settled(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 }
 
+// The page's clock is moved until the text shows, for at most half a minute
+// of its time. Past that only real time passes, for a part still loading.
+async function shown(page: Page, text: string): Promise<void> {
+  const wanted = page.getByText(text).first();
+  const deadline = performance.now() + 30_000;
+  for (let ticks = 0; !(await wanted.isVisible()); ticks += 1) {
+    if (performance.now() > deadline) throw new Error("it never showed");
+    if (ticks < 300) await page.clock.fastForward(TICK_MS);
+    await wanted.waitFor({ timeout: 50 }).catch(() => {});
+  }
+}
+
 async function run(page: Page, step: WindowStep): Promise<void> {
+  if ("expect" in step) return shown(page, step.expect);
   if ("click" in step) {
     const target =
       "role" in step.click
@@ -181,31 +228,8 @@ async function run(page: Page, step: WindowStep): Promise<void> {
     await target.first().click();
   } else if ("press" in step) await page.keyboard.press(step.press);
   else if ("type" in step) await page.keyboard.type(step.type);
-  else if ("js" in step) await page.evaluate(step.js);
-  else await page.getByText(step.expect).first().waitFor();
-}
-
-async function openWindow(
-  page: Page,
-  origin: string,
-  window: Extract<Shot, { kind: "window" }>,
-  theme: string,
-): Promise<void> {
-  await page.setViewportSize(window.size);
-  const url = new URL(window.path, origin);
-  url.searchParams.set("theme", theme);
-  await loadPage(page, url.href);
-  await settled(page);
-  for (const step of window.steps) {
-    // Named, since Playwright's first line says only that it timed out.
-    await run(page, step).catch((error: unknown) => {
-      throw new Error(`the step ${JSON.stringify(step)} failed`, {
-        cause: error,
-      });
-    });
-  }
-  // Off whatever the last click left it over, which would draw hovered.
-  await page.mouse.move(0, 0);
+  else await page.evaluate(step.js);
+  await pass(page, SETTLE_MS);
 }
 
 // Headless Chrome draws the terminal's WebGL blank, so its canvas is masked.
@@ -215,14 +239,36 @@ async function shoot(
   name: string,
   shot: Shot,
   theme: string,
+  note: (retry: string) => void,
 ): Promise<Buffer> {
-  if (shot.kind === "window") await openWindow(page, origin, shot, theme);
-  else {
-    await page.setViewportSize(SCENE_VIEWPORT);
-    await loadPage(page, `${origin}/scenes.html?scene=${name}&theme=${theme}`);
-  }
+  const url =
+    shot.kind === "window"
+      ? new URL(shot.path, origin)
+      : new URL(`/scenes.html?scene=${name}`, origin);
+  url.searchParams.set("theme", theme);
+  await page.clock.setSystemTime(NOW);
+  await page.setViewportSize(
+    shot.kind === "window" ? shot.size : SCENE_VIEWPORT,
+  );
+  await loadPage(page, url.href, note);
+  // Once for what the page starts by itself, once more for what that loaded.
+  await pass(page, SETTLE_MS);
   await settled(page);
-  await page.waitForTimeout(300);
+  await pass(page, SETTLE_MS);
+  if (shot.kind === "window") {
+    for (const step of shot.steps) {
+      // Named, since Playwright's first line says only that it timed out.
+      await run(page, step).catch((error: unknown) => {
+        throw new Error(`the step ${JSON.stringify(step)} failed`, {
+          cause: error,
+        });
+      });
+    }
+    // Off whatever the last click left it over, which would draw hovered.
+    await page.mouse.move(0, 0);
+    await pass(page, TICK_MS);
+    await settled(page);
+  }
   return page.locator("#root").screenshot({
     animations: "disabled",
     mask: [page.locator(".xterm canvas")],
@@ -347,28 +393,35 @@ try {
     serve(repoDir),
   ]);
   browser = await chromium.launch({ channel: "chrome" });
-  const context = await browser.newContext({
-    viewport: SCENE_VIEWPORT,
-    reducedMotion: "reduce",
-  });
-  // The dev server's reload socket, opened and left silent. With two pages
-  // loading at once the real one can drop, and Vite's client then reloads
-  // the page under the shot, which leaves it loading for good.
-  await context.routeWebSocket(/./, () => {});
-  const [basePage, headPage, diffPage] = await Promise.all([
-    context.newPage(),
-    context.newPage(),
-    context.newPage(),
-  ]);
-  // Every load starts from an empty profile: the app keeps its sidebar,
-  // recents and drafts in the page's storage, where the shot before would
-  // leave them.
-  for (const page of [basePage, headPage]) {
+  // A context to a side, since a context's pages share one clock.
+  const launched = browser;
+  const sidePage = async (): Promise<Page> => {
+    const context = await launched.newContext({
+      viewport: SCENE_VIEWPORT,
+      reducedMotion: "reduce",
+    });
+    // The dev server's reload socket, opened and left silent. With two pages
+    // loading at once the browser can cancel one's requests, the socket's
+    // among them, and Vite's client then reloads the page under the shot,
+    // which leaves it loading for good.
+    await context.routeWebSocket(/./, () => {});
+    await context.clock.install({ time: NOW });
+    await context.clock.pauseAt(NOW);
+    const page = await context.newPage();
+    // Every load starts from an empty profile: the app keeps its sidebar,
+    // recents and drafts in the page's storage, where the shot before would
+    // leave them.
     await page.addInitScript(() => {
       localStorage.clear();
       sessionStorage.clear();
     });
-  }
+    return page;
+  };
+  const [basePage, headPage, diffPage] = await Promise.all([
+    sidePage(),
+    sidePage(),
+    launched.newPage(),
+  ]);
   const [baseShots, headShots] = await Promise.all([
     shotsOf(basePage, baseOrigin),
     shotsOf(headPage, headOrigin),
@@ -382,15 +435,21 @@ try {
     mkdirSync(join(out, dir), { recursive: true });
   }
   const differing: { shot: string; pixels: number }[] = [];
-  const unshot: { shot: string; side: "base" | "head"; reason: string }[] = [];
+  type Side = "base" | "head";
+  const unshot: { shot: string; side: Side; reason: string }[] = [];
+  const reloaded: { shot: string; side: Side; reason: string }[] = [];
   for (const scene of scenes) {
     const [onBase, onHead] = [baseShots.get(scene), headShots.get(scene)];
     if (onBase === undefined || onHead === undefined) continue;
     for (const theme of THEMES) {
       const shot = `${theme}-${scene}`;
+      const noteFor = (side: Side) => (reason: string) => {
+        reloaded.push({ shot, side, reason });
+        console.log(`reloaded ${shot}  (${side}: ${reason})`);
+      };
       const [baseShot, headShot] = await Promise.allSettled([
-        shoot(basePage, baseOrigin, scene, onBase, theme),
-        shoot(headPage, headOrigin, scene, onHead, theme),
+        shoot(basePage, baseOrigin, scene, onBase, theme, noteFor("base")),
+        shoot(headPage, headOrigin, scene, onHead, theme, noteFor("head")),
       ]);
       // A scene that never settles is named in the report, not the end of the
       // run.
@@ -437,6 +496,15 @@ try {
     lines.push(
       "Couldn't shoot:",
       ...unshot.map(
+        ({ shot, side, reason }) => `- ${shot} (${side}): ${reason}`,
+      ),
+      "",
+    );
+  }
+  if (reloaded.length > 0) {
+    lines.push(
+      "Loaded again, after the browser cancelled a page's requests:",
+      ...reloaded.map(
         ({ shot, side, reason }) => `- ${shot} (${side}): ${reason}`,
       ),
       "",
