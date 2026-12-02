@@ -19,7 +19,6 @@ import {
   type MirrorDaemonStatus,
   mirrorEngineBlocker,
   mirrorHereBlocker,
-  type MirrorEvent,
   type MirrorListResult,
   type MirrorSession,
 } from "@shigomori/contracts/modules/mirror";
@@ -41,7 +40,7 @@ import {
 import { deviceStatusView } from "@shigomori/ui/lib/deviceStatus.ts";
 import { useHasLocalHost } from "@/lib/localHost";
 import { useViewsWanted } from "@/hooks/remote/useRemoteForests";
-import { invalidateHostDevice } from "@/lib/queryKeys";
+import { hostRead, invalidateHostDevice } from "@/lib/queryKeys";
 import { forgetDeletedWorktrees } from "@/hooks/worktrees/useWorktreeMutations";
 import { notifyError, toast } from "@/lib/toast";
 import { useApi } from "@/lib/runtime/pageApi";
@@ -309,12 +308,9 @@ export function useStartMirror(move: Move) {
 }
 
 export function useMirrorHistory(localWorktreeId: string) {
-  const { api, keys } = useHostScope();
-  return useQuery<readonly MirrorEvent[]>({
-    queryKey: keys.mirrorHistory(localWorktreeId),
-    queryFn: async ({ signal }) =>
-      (await api.run(api.mirror.history({ localWorktreeId }), { signal }))
-        .events,
+  return useQuery({
+    ...hostRead(useHostScope(), "mirror", "history", { localWorktreeId }),
+    select: (history) => history.events,
     refetchInterval: 5_000,
     meta: { silentError: true },
   });

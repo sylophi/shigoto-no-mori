@@ -26,6 +26,7 @@ import { useSequentialBatch } from "@/hooks/ui/useSequentialBatch";
 import { useDeleteWorktree } from "@/hooks/worktrees/useWorktreeMutations";
 import { useAllProjectWorktrees } from "@/hooks/worktrees/useWorktrees";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostKey } from "@/lib/queryKeys";
 import {
   type Acknowledged,
   buildTidyEntries,
@@ -93,7 +94,7 @@ export function TidyForest() {
 
 function TidyBody() {
   const queryClient = useQueryClient();
-  const { keys } = useHostScope();
+  const { deviceId } = useHostScope();
   const { data: allProjects = [], isLoading: projectsLoading } = useProjects();
   // Skip projects with missing paths because their git calls fail with ENOENT.
   const projects = allProjects.filter(
@@ -172,7 +173,7 @@ function TidyBody() {
     );
     for (const projectId of new Set(queue.map((entry) => entry.project.id))) {
       void queryClient.invalidateQueries({
-        queryKey: keys.worktreeHygiene(projectId),
+        queryKey: hostKey(deviceId, "hygiene", "list", { projectId }),
       });
     }
     setPicked(new Set());

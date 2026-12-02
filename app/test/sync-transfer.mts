@@ -90,15 +90,12 @@ const transplant = async (
 ) => {
   const pulled = await pullWorktree(input, pullCtx);
   const torn = await runHost(
-    syncHandlers.teardownSource(
-      {
-        direction: "pull",
-        deviceId: input.sourceDeviceId,
-        projectId: input.sourceProjectId,
-        worktreeId: input.sourceWorktreeId,
-      },
-      pullCtx,
-    ),
+    syncHandlers.teardownSource({
+      direction: "pull",
+      deviceId: input.sourceDeviceId,
+      projectId: input.sourceProjectId,
+      worktreeId: input.sourceWorktreeId,
+    }),
   );
   return { ...pulled, ...torn };
 };
@@ -336,7 +333,6 @@ it("transplant (scripts running): the teardown refuses, saying the scripts still
         project: { id: sourceProjectId, path: sourceRepo, name: "source" },
         ...scriptEnv,
       },
-      notify: () => {},
     }),
   );
   try {
@@ -377,30 +373,24 @@ it("teardownSource: refuses without a receipt, refuses a source that changed aft
   await assert.rejects(
     async () =>
       runHost(
-        syncHandlers.teardownSource(
-          {
-            direction: "pull",
-            deviceId: LISTENER,
-            projectId: sourceProjectId,
-            worktreeId: "0123456789ab",
-          },
-          pullCtx,
-        ),
+        syncHandlers.teardownSource({
+          direction: "pull",
+          deviceId: LISTENER,
+          projectId: sourceProjectId,
+          worktreeId: "0123456789ab",
+        }),
       ),
     /No pull recorded/,
   );
   await assert.rejects(
     async () =>
       runHost(
-        syncHandlers.teardownSource(
-          {
-            direction: "pull",
-            deviceId: LISTENER,
-            projectId: sourceProjectId,
-            worktreeId: wt3Id,
-          },
-          pullCtx,
-        ),
+        syncHandlers.teardownSource({
+          direction: "pull",
+          deviceId: LISTENER,
+          projectId: sourceProjectId,
+          worktreeId: wt3Id,
+        }),
       ),
     /No pull recorded/,
   );
@@ -433,16 +423,12 @@ it("teardownSource: refuses without a receipt, refuses a source that changed aft
   assert.equal(latePull.captured, true);
   assert.equal(latePull.dirtyApplied, true);
   writeFileSync(join(wt6Path, "draft.txt"), "draft, then edited\n");
-  const refusedLate = await runHost(
-    syncHandlers.teardownSource(wt6Source, pullCtx),
-  );
+  const refusedLate = await runHost(syncHandlers.teardownSource(wt6Source));
   assert.equal(refusedLate.sourceRemoved, false);
   assert.match(refusedLate.sourceError ?? "", /changed after/);
   assert.equal(existsSync(wt6Path), true, "a changed source must survive");
   writeFileSync(join(wt6Path, "draft.txt"), "draft\n");
-  const lateTeardown = await runHost(
-    syncHandlers.teardownSource(wt6Source, pullCtx),
-  );
+  const lateTeardown = await runHost(syncHandlers.teardownSource(wt6Source));
   assert.equal(lateTeardown.sourceRemoved, true, lateTeardown.sourceError);
   assert.equal(existsSync(wt6Path), false);
 });
@@ -490,15 +476,12 @@ it("teardownSource: a source edited while its cleanup runs is kept, the check ma
   let torn: Promise<unknown> | undefined;
   try {
     const tearing = runHost(
-      syncHandlers.teardownSource(
-        {
-          direction: "pull",
-          deviceId: LISTENER,
-          projectId: sourceProjectId,
-          worktreeId: wt8Id,
-        },
-        pullCtx,
-      ),
+      syncHandlers.teardownSource({
+        direction: "pull",
+        deviceId: LISTENER,
+        projectId: sourceProjectId,
+        worktreeId: wt8Id,
+      }),
     );
     torn = tearing;
     await waitFor(() => existsSync(started), "the teardown script to start");
@@ -545,7 +528,7 @@ it("sendWorktree: a dirty worktree lands on the peer with its commit and its unc
     worktreeId: wt7.worktreeId,
   };
   await assert.rejects(
-    async () => runHost(syncHandlers.teardownSource(wt7Sent, pullCtx)),
+    async () => runHost(syncHandlers.teardownSource(wt7Sent)),
     /No send recorded/,
   );
   const sent = await sendWorktreeHere(wt7, pullCtx);
@@ -578,12 +561,12 @@ it("sendWorktree: a dirty worktree lands on the peer with its commit and its unc
     /The other device answered: feature7 is already checked out/,
   );
   writeFileSync(join(wt7Path, "draft.txt"), "sent draft, then edited\n");
-  const keptSent = await runHost(syncHandlers.teardownSource(wt7Sent, pullCtx));
+  const keptSent = await runHost(syncHandlers.teardownSource(wt7Sent));
   assert.equal(keptSent.sourceRemoved, false);
   assert.match(keptSent.sourceError ?? "", /changed after/);
   assert.equal(existsSync(wt7Path), true, "a changed source must survive");
   writeFileSync(join(wt7Path, "draft.txt"), "sent draft\n");
-  const tornSent = await runHost(syncHandlers.teardownSource(wt7Sent, pullCtx));
+  const tornSent = await runHost(syncHandlers.teardownSource(wt7Sent));
   assert.equal(tornSent.sourceRemoved, true, tornSent.sourceError);
   assert.equal(existsSync(wt7Path), false);
 });
@@ -800,15 +783,12 @@ describe("cancelMove", () => {
     await assert.rejects(
       async () =>
         runHost(
-          syncHandlers.teardownSource(
-            {
-              direction: "send",
-              deviceId: LISTENER,
-              projectId: sourceProjectId,
-              worktreeId: wtCancel2Id,
-            },
-            pullCtx,
-          ),
+          syncHandlers.teardownSource({
+            direction: "send",
+            deviceId: LISTENER,
+            projectId: sourceProjectId,
+            worktreeId: wtCancel2Id,
+          }),
         ),
       /No send recorded/,
       "a cancelled send must leave no receipt to tear the source down on",

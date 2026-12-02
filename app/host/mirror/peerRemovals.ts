@@ -37,10 +37,7 @@ const deleteOriginals = (originals: readonly Taken[]) =>
       (original) =>
         Effect.flatMap(
           Effect.exit(
-            worktrees.remove(
-              { ...original, force: true, oneSide: true },
-              () => {},
-            ),
+            worktrees.remove({ ...original, force: true, oneSide: true }),
           ),
           (removed) => {
             const stayed = Exit.isFailure(removed)

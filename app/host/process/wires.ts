@@ -6,11 +6,13 @@ import * as Terrier from "@shigomori/engine/Terrier";
 import * as HostPushes from "@host/lib/HostPushes";
 import { join } from "node:path";
 import { LOOPBACK_FILE } from "@shigomori/contracts/link";
+import type { AccountState } from "@colibrii/sdk";
+import { accountContract } from "@shigomori/contracts/modules/account";
 import { hubContract } from "@shigomori/contracts/modules/hub";
+import { accountIdOf } from "@shared/account/handlers";
 import * as DirectPlane from "@shared/hub/directPlane";
 import type { HubHandlers } from "@shared/hub/bridgeHandlers";
 import { notStarted } from "@shared/hub/inertDevice";
-import { serviceConfigOf } from "@shared/account/hostShell";
 import { LayerDownError, layerLatch } from "@shared/layerLatch";
 import * as DeviceId from "@host/lib/config/DeviceId";
 import { dataDir } from "@shared/paths";
@@ -19,16 +21,19 @@ import * as PeerDevice from "@host/lib/PeerDevice";
 import * as Shell from "@host/lib/Shell";
 import * as Loopback from "@host/socket/Loopback";
 import * as DeviceLink from "@host/socket/DeviceLink";
-import { acceptsPeerCommands } from "./account";
+import {
+  acceptsPeerCommands,
+  noteDeviceAccount,
+  serviceConfig,
+} from "./account";
 import { hostFacts } from "./facts";
-import { noteDeviceAccount } from "./handlers";
 
 export const deviceLinkLayer = DeviceLink.layer({
   isCommandGranted: acceptsPeerCommands,
 });
 
 export const peerDeviceLayer = Layer.unwrap(
-  Effect.sync(() => PeerDevice.layer(serviceConfigOf(hostFacts().packaged))),
+  Effect.sync(() => PeerDevice.layer(serviceConfig())),
 );
 
 export const loopbackLayer = Layer.unwrap(
@@ -78,11 +83,25 @@ export const followDeviceAccount = Layer.effectDiscard(
   Effect.gen(function* () {
     const device = yield* PeerDevice.PeerDevice;
     const shell = yield* Shell.Shell;
+    const pushes = yield* HostPushes.HostPushes;
+    // The device reports its link's ups and downs too, which no window asks
+    // the account again for.
+    let told: string | null | undefined;
+    const tellWindows = (state: AccountState) =>
+      Effect.suspend(() => {
+        const accountId = accountIdOf(state);
+        if (accountId === told) return Effect.void;
+        told = accountId;
+        return pushes.publish(accountContract, "changed", { accountId });
+      });
     yield* device.account.pipe(
       Stream.filter((state) => state !== notStarted),
       Stream.runForEach((state) =>
+        // The shell drops what it keeps for a left account before the
+        // windows hear of the change.
         Effect.promise(() => noteDeviceAccount(state)).pipe(
           Effect.andThen(shell.account(state)),
+          Effect.andThen(tellWindows(state)),
         ),
       ),
       Effect.forkScoped,

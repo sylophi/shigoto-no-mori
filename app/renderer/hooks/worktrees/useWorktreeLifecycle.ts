@@ -14,7 +14,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Stream from "effect/Stream";
 import { forgetDeletedWorktrees } from "@/hooks/worktrees/useWorktreeMutations";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { queryKeysFor, worktreeQueriesOn } from "@/lib/queryKeys";
+import { hostKey, worktreeReadsOn } from "@/lib/queryKeys";
 import type { Api } from "@/lib/runtime/Api";
 import {
   accountsLeftAtom,
@@ -77,7 +77,7 @@ function followRemoval(
 ): void {
   if (removal.state === "removing") {
     void queryClient.cancelQueries({
-      predicate: worktreeQueriesOn(deviceId, removal.worktreeId),
+      predicate: worktreeReadsOn(deviceId, removal.worktreeId),
     });
   } else if (removal.state === "removed") {
     forgetDeletedWorktrees(queryClient, registry, deviceId, removal.projectId, [
@@ -93,12 +93,12 @@ function tellCarryOver(
 ): void {
   const removed = evt.removedCarryOverPaths ?? [];
   if (removed.length > 0) {
-    const keys = queryKeysFor(deviceId);
+    const project = { projectId: evt.projectId };
     void queryClient.invalidateQueries({
-      queryKey: keys.shigomoriConfig(evt.projectId),
+      queryKey: hostKey(deviceId, "shigomori", "read", project),
     });
     void queryClient.invalidateQueries({
-      queryKey: keys.worktreeIncludeStatus(evt.projectId),
+      queryKey: hostKey(deviceId, "projects", "worktreeIncludeStatus", project),
     });
     toast.info(
       `.worktreeinclude replaced ${pluralize(removed.length, "carry-over entry", "carry-over entries")}`,

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { BranchEntry } from "@shigomori/ui/views/shared/BranchComboboxView.tsx";
 import { useBranches } from "@/hooks/git/useBranches";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostKey } from "@/lib/queryKeys";
 import { useCheckoutBranch } from "@/hooks/worktrees/useWorktreeBranchOps";
 import { useWorktrees } from "@/hooks/worktrees/useWorktrees";
 import { localBranchOf } from "@shigomori/contracts/git/branches";
@@ -24,11 +25,13 @@ export function BranchSwitcher({
   const { data: peerWorktrees = [] } = useWorktrees(worktree.projectId);
   const checkout = useCheckoutBranch();
   const queryClient = useQueryClient();
-  const { keys } = useHostScope();
+  const { deviceId } = useHostScope();
   useEffect(() => {
     if (!open) return;
     void queryClient.invalidateQueries({
-      queryKey: keys.branches(worktree.projectId),
+      queryKey: hostKey(deviceId, "projects", "listBranches", {
+        projectId: worktree.projectId,
+      }),
     });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- on opening only
   }, [open]);

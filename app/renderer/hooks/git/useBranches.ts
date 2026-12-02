@@ -6,19 +6,18 @@ import {
   skipToken,
 } from "@tanstack/react-query";
 import { refreshQueries } from "@/lib/askAgain";
-import type { BranchList } from "@shigomori/contracts/schemas";
 import type * as Effect from "effect/Effect";
-import type { QueryKeyRegistry } from "@/lib/queryKeys";
+import { type CallInput, hostKey, hostRead } from "@/lib/queryKeys";
 import { useHostScope, type HostApi } from "@/hooks/remote/useHostScope";
 
 export function useBranches(projectId: string | null) {
-  const { api, keys } = useHostScope();
-  return useQuery<BranchList>({
-    queryKey: keys.branches(projectId),
-    queryFn:
-      projectId !== null
-        ? api.query(api.projects.listBranches({ projectId }))
-        : skipToken,
+  return useQuery({
+    ...hostRead(
+      useHostScope(),
+      "projects",
+      "listBranches",
+      projectId === null ? skipToken : { projectId },
+    ),
     meta: { errorTitle: "Couldn't list branches" },
   });
 }
@@ -26,11 +25,14 @@ export function useBranches(projectId: string | null) {
 // The default branch depends on which refs exist, so it goes with them.
 export function invalidateBranchState(
   queryClient: ReturnType<typeof useQueryClient>,
-  keys: QueryKeyRegistry,
+  deviceId: string,
   projectId: string,
 ) {
-  refreshQueries(queryClient, { queryKey: keys.branches(projectId) });
-  refreshQueries(queryClient, { queryKey: keys.defaultBranch(projectId) });
+  for (const call of ["listBranches", "defaultBranch"] as const) {
+    refreshQueries(queryClient, {
+      queryKey: hostKey(deviceId, "projects", call, { projectId }),
+    });
+  }
 }
 
 export function useBranchMutation<
@@ -41,51 +43,33 @@ export function useBranchMutation<
   meta: MutationMeta,
 ) {
   const queryClient = useQueryClient();
-  const { api, keys } = useHostScope();
+  const { api, deviceId } = useHostScope();
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess delegates to invalidateBranchState which fans out to two refreshQueries calls
   return useMutation<Result, Error, Input>({
     mutationFn: (input) => api.run(mutationFn(api, input)),
     onSuccess: (_data, vars) =>
-      invalidateBranchState(queryClient, keys, vars.projectId),
+      invalidateBranchState(queryClient, deviceId, vars.projectId),
     meta,
   });
 }
 
-interface CreateBranchInput {
-  projectId: string;
-  name: string;
-  base?: string;
-}
-
 export function useCreateBranch() {
-  return useBranchMutation<CreateBranchInput>(
+  return useBranchMutation<CallInput<"branches", "create">>(
     (api, input) => api.branches.create(input),
     { errorTitle: "Couldn't create branch" },
   );
 }
 
-interface RenameAnyBranchInput {
-  projectId: string;
-  oldName: string;
-  newName: string;
-}
-
 export function useRenameAnyBranch() {
-  return useBranchMutation<RenameAnyBranchInput>(
+  return useBranchMutation<CallInput<"branches", "rename">>(
     (api, input) => api.branches.rename(input),
     { errorTitle: "Couldn't rename the branch" },
   );
 }
 
-interface DeleteBranchInput {
-  projectId: string;
-  name: string;
-  force?: boolean;
-}
-
 export function useDeleteBranch() {
   // BranchRow's confirm modal swaps into a force-delete prompt on failure.
-  return useBranchMutation<DeleteBranchInput>(
+  return useBranchMutation<CallInput<"branches", "delete">>(
     (api, input) => api.branches.delete(input),
     { silentError: true },
   );

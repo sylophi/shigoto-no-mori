@@ -25,7 +25,7 @@ export function ScriptConsole({
   slot: ScriptSlot;
 }) {
   const { key, state, busy, canRun, disabledReason, start, stop, clear } =
-    useScriptRunner(worktree, slot, { follow: true });
+    useScriptRunner(worktree, slot);
   const scriptRuns = useScriptRuns();
   const deviceLabel = useScopedDeviceLabel();
   const { openUrl } = useOutside();
@@ -33,14 +33,13 @@ export function ScriptConsole({
   const { data: clientConfig } = useClientConfig();
   const { data: pkg } = usePackageScripts(worktree.projectId, worktree.id);
   const screen = useRef<TerminalScreen | null>(null);
+  const { runId } = state;
+  const live = state.status === "running" && state.interactive;
   const feed: TerminalFeed = (next) => {
     screen.current = next;
-    next.replay(scriptRuns.readOutput(key).join(""), true);
-    const unsubscribe = scriptRuns.subscribeOutput(key, ({ data, reset }) =>
-      reset ? next.replay(data, true) : next.write(data),
-    );
+    const unfollow = scriptRuns.follow(key, runId, next);
     return () => {
-      unsubscribe();
+      unfollow();
       screen.current = null;
     };
   };
@@ -62,19 +61,21 @@ export function ScriptConsole({
         <TerminalView
           // A rerun gets a fresh terminal: xterm applies writes later, so
           // the old run's tail could otherwise paint over the new one.
-          key={`${key}:${state.startedAt ?? 0}`}
+          key={`${key}:${runId ?? state.status}`}
           feed={feed}
           // A script runs in POSIX sh on every OS.
           syntax="posix"
-          live={state.status === "running" && state.interactive}
+          live={live}
           // A run with no PTY (a create's setup, an rm's teardown) writes to a
           // file.
           lineFeedsReturn={!state.interactive}
           fontSize={clientConfig?.terminalFontSize}
-          onInput={(data) => scriptRuns.write(key, data)}
+          onInput={(data) => {
+            if (live && runId !== null) scriptRuns.write(runId, data);
+          }}
           onFit={(cols, rows) => {
             screen.current?.resize(cols, rows);
-            scriptRuns.resize(key, cols, rows);
+            if (live && runId !== null) scriptRuns.resize(runId, cols, rows);
           }}
           onLink={openUrl}
         />

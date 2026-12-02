@@ -1,17 +1,9 @@
-import { FramedList } from "../primitives/framed-list.tsx";
-import { EditorFooterView } from "../views/shared/EditorFooterView.tsx";
 import { BranchComboboxView } from "../views/shared/BranchComboboxView.tsx";
-import {
-  DeviceTabBarView,
-  StaleDeviceNoteView,
-} from "../views/shared/DeviceTabBarView.tsx";
 import { ProjectIconView } from "../views/shared/ProjectIconView.tsx";
 import { WorktreeKindIconView } from "../views/shared/WorktreeKindIconView.tsx";
 import { ModalBox } from "../primitives/modal-shell.tsx";
 import { CarryOverRowView } from "../views/configure/CarryOverRowView.tsx";
-import { CarryOverSectionView } from "../views/configure/CarryOverSectionView.tsx";
 import { CarryOverTrailingView } from "../views/configure/CarryOverTrailingView.tsx";
-import { ConfigureFormView } from "../views/configure/ConfigureFormView.tsx";
 import {
   ConfigureLoadFailureView,
   ConfigureSharedView,
@@ -22,13 +14,8 @@ import {
   FoundOnDevicesView,
   OnlyInWorktreesView,
 } from "../views/configure/OnlyInWorktreesView.tsx";
-import { WorktreeLocationFieldView } from "../views/configure/WorktreeLocationFieldView.tsx";
 import { ConvertExternalView } from "../views/convertExternal/ConvertExternalView.tsx";
-import {
-  ProjectGridLayoutView,
-  ProjectGridView,
-  ProjectTileView,
-} from "../views/home/ProjectGridView.tsx";
+import { ProjectGridView } from "../views/home/ProjectGridView.tsx";
 import {
   BranchDeleteDialogView,
   BranchRowView,
@@ -39,20 +26,12 @@ import {
   RemoteBranchesView,
 } from "../views/manageBranches/ManageBranchesView.tsx";
 import { NewBranchFormView } from "../views/manageBranches/NewBranchFormView.tsx";
+import { FramedList } from "../primitives/framed-list.tsx";
 import { TidyConfirmView } from "../views/tidy/TidyConfirmView.tsx";
-import {
-  TidyBodyView,
-  TidyGroupView,
-  TidyPageView,
-} from "../views/tidy/TidyForestView.tsx";
-import { TidyGroupHeadingView } from "../views/tidy/TidyGroupHeadingView.tsx";
 import { TidyRowView } from "../views/tidy/TidyRowView.tsx";
 import {
   buildTidyEntries,
-  groupByProject,
   safeToRemove,
-  sortTidyEntries,
-  sumBytes,
   summarize,
 } from "../views/tidy/tidyModel.ts";
 import { LeaveOutPickerView } from "../views/worktreeDetail/flow/LeaveOutPickerView.tsx";
@@ -61,20 +40,16 @@ import {
   LocationPaneView,
   LocationSkeletonView,
 } from "../views/worktreeLocation/WorktreeLocationView.tsx";
-import { LAYOUT_OPTIONS } from "../views/worktreeLocation/layoutOptions.ts";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import {
   forests,
   LOCAL_DEVICE_ID,
-  repoDescriptionFor,
   MINI_ID,
   MACBOOK_ID,
 } from "../fixtures/fixtures.ts";
 import { fakeDiskUsage, fakeHygiene } from "../fixtures/tidyFixtures.ts";
-import { ScenePart, SceneWindowFrame } from "./frame.tsx";
-import { shigotoProjectPage } from "./shared.tsx";
-import { sceneGrid, SceneSidebar } from "./sidebar.tsx";
-import { deviceById, deviceTabs, noop, projectNamed } from "./world.ts";
+import { ScenePart } from "./frame.tsx";
+import { deviceById, noop, projectNamed } from "./world.ts";
 
 const HOME = "/Users/rin";
 const SM = projectNamed(LOCAL_DEVICE_ID, "shigoto-no-mori");
@@ -97,112 +72,13 @@ const icon = (name: string) => (
   <ProjectIconView src={null} name={name} className="size-3" />
 );
 
-export function ConfigureScene() {
-  return shigotoProjectPage({
-    title: "Configure",
-    allDevicesTab: true,
-    body: (
-      <>
-        <StaleDeviceNoteView note="Mini is offline, and its copy of this project loads when it reconnects." />
-        <ConfigureFormView
-          form={{
-            defaultBranch: "main",
-            setup: "pnpm install",
-            teardown: "",
-            launchers: [
-              {
-                id: "storybook",
-                label: "Storybook",
-                command: "pnpm storybook",
-              },
-            ],
-            carryOver: [
-              { path: ".env.local", mode: "copy" },
-              { path: "node_modules", mode: "symlink" },
-            ],
-            useWorktreeInclude: true,
-            showPrimaryInInbox: false,
-          }}
-          setForm={noop}
-          projectPath={SM.path}
-          home={HOME}
-          remote={false}
-          deviceLabel={deviceById(LOCAL_DEVICE_ID).label}
-          onReveal={noop}
-          onOpenLaunchTools={noop}
-          branchPicker={
-            <BranchComboboxView
-              id="default-branch"
-              branches={BRANCHES}
-              fetching={false}
-              onOpen={noop}
-              value="main"
-              onChange={noop}
-              placeholder="main"
-            />
-          }
-          location={
-            <WorktreeLocationFieldView
-              label={LAYOUT_OPTIONS[0]?.label}
-              description={LAYOUT_OPTIONS[0]?.description}
-              shownPath={null}
-              home={HOME}
-              blocked={false}
-              onChange={noop}
-            />
-          }
-          carryOver={
-            <CarryOverSectionView
-              entries={[
-                { path: ".env.local", mode: "copy" },
-                { path: "node_modules", mode: "symlink" },
-              ]}
-              includePaths={[".claude/settings.local.json"]}
-              stats={{
-                ".env.local": {
-                  isDirectory: false,
-                  inPrimary: true,
-                  worktrees: [],
-                },
-                node_modules: {
-                  isDirectory: true,
-                  inPrimary: false,
-                  worktrees: ["happy-hummingbird", "quiet-quail"],
-                },
-              }}
-              isCovered={() => false}
-              includeFileExists
-              noMatches={false}
-              useWorktreeInclude
-              onToggleUseWorktreeInclude={noop}
-              onChangeMode={noop}
-              onRemove={noop}
-              onPickPath={noop}
-              picker={null}
-            />
-          }
-          saveError={null}
-          footer={
-            <EditorFooterView
-              isDirty
-              isPending={false}
-              isSuccess={false}
-              onDiscard={noop}
-              onSave={noop}
-            />
-          }
-        />
-      </>
-    ),
-  });
-}
-
 export function ProjectPagesPartsScene() {
   const mini = deviceById(MINI_ID);
   const macbook = deviceById(MACBOOK_ID);
   const here = deviceById(LOCAL_DEVICE_ID);
   const external = WORKTREES.find((w) => w.isExternal) ?? WORKTREES[0];
   const tidy = tidyForest();
+  const failed = tidy.entries.find((e) => e.worktree.name === "quiet-quail");
   const branchRow = (name: string) => {
     const worktree = WORKTREES.find((w) => w.branch === name);
     return [
@@ -366,7 +242,7 @@ export function ProjectPagesPartsScene() {
             />
           )}
         </ScenePart>
-        <ScenePart label="Tidying" gap={3}>
+        <ScenePart label="Tidying, and a removal that failed" gap={3}>
           <ModalBox className="max-w-lg">
             <TidyConfirmView
               summary={summarize(tidy.entries, tidy.selected)}
@@ -376,6 +252,23 @@ export function ProjectPagesPartsScene() {
               onConfirm={noop}
             />
           </ModalBox>
+          {failed && (
+            <FramedList>
+              <TidyRowView
+                entry={failed}
+                checked={false}
+                status={{
+                  kind: "error",
+                  message: "Teardown script failed.",
+                  error: null,
+                }}
+                disabled={false}
+                onToggle={noop}
+                showProject
+                icon={icon(failed.project.name)}
+              />
+            </FramedList>
+          )}
         </ScenePart>
         <ScenePart label="Carry-over, loading and failing" gap={3}>
           <div className="flex flex-wrap items-center gap-2">
@@ -438,11 +331,10 @@ function tidyForest() {
     ]),
   );
   const all = [...byProject.values()].flat();
-  const merged = new Set(["fix-stale-locks"]);
   const entries = buildTidyEntries(
     projects,
     byProject,
-    new Map(all.map((w) => [w.id, fakeHygiene(w, merged)])),
+    new Map(all.map((w) => [w.id, fakeHygiene(w)])),
     new Map(all.map((w, i) => [w.id, fakeDiskUsage(w, i)])),
     new Set(),
   );
@@ -453,137 +345,6 @@ function tidyForest() {
     safe,
     selected: new Set(safe.map((entry) => entry.worktree.id)),
   };
-}
-
-export function TidyScene() {
-  const { entries, safe, selected } = tidyForest();
-  const groups = groupByProject(sortTidyEntries(entries, "project"));
-  return (
-    <SceneWindowFrame sidebar={<SceneSidebar view="inbox" />} pathname="/tidy">
-      <TidyPageView
-        tabs={
-          <DeviceTabBarView
-            tabs={deviceTabs([LOCAL_DEVICE_ID, MACBOOK_ID, MINI_ID])}
-            selectedId={LOCAL_DEVICE_ID}
-            onSelect={noop}
-          />
-        }
-      >
-        <TidyBodyView
-          disk={{
-            measuredBytes: sumBytes(entries),
-            measuredCount: entries.length,
-            totalCount: entries.length,
-            measuring: false,
-            partial: false,
-          }}
-          projectCount={groups.length}
-          worktreeCount={entries.length}
-          dirtyCount={
-            entries.filter((e) => e.worktree.changedCount !== 0).length
-          }
-          safeCount={safe.length}
-          reclaimable={sumBytes(safe)}
-          loading={false}
-          hygieneLoading={false}
-          noProjects={false}
-          sort="project"
-          onSort={noop}
-          selectedCount={selected.size}
-          batchRunning={false}
-          onToggleSelection={noop}
-          onBack={noop}
-          onRemove={noop}
-          lists={groups.map((group) => (
-            <TidyGroupView
-              key={group.project.id}
-              heading={
-                <TidyGroupHeadingView
-                  project={group.project}
-                  count={group.entries.length}
-                  bytes={group.bytes}
-                  icon={icon(group.project.name)}
-                />
-              }
-            >
-              <FramedList>
-                {group.entries.map((entry) => (
-                  <TidyRowView
-                    key={entry.worktree.id}
-                    entry={entry}
-                    checked={selected.has(entry.worktree.id)}
-                    status={
-                      entry.worktree.name === "quiet-quail"
-                        ? {
-                            kind: "error",
-                            message: "Teardown script failed.",
-                            error: null,
-                          }
-                        : { kind: "idle" }
-                    }
-                    disabled={false}
-                    onToggle={noop}
-                    showProject={false}
-                    icon={icon(entry.project.name)}
-                  />
-                ))}
-              </FramedList>
-            </TidyGroupView>
-          ))}
-          confirm={null}
-        />
-      </TidyPageView>
-    </SceneWindowFrame>
-  );
-}
-
-export function HomeScene() {
-  const { sections, work } = sceneGrid();
-  return (
-    <SceneWindowFrame sidebar={<SceneSidebar view="inbox" />} pathname="/">
-      <ProjectGridView
-        grid={
-          <ProjectGridLayoutView
-            sections={sections}
-            columns={2}
-            tiles={
-              new Map(
-                sections.flatMap((section) =>
-                  section.rows.map((row) => [
-                    row.key,
-                    <ProjectTileView
-                      key={row.key}
-                      row={row}
-                      work={work.get(row.groupKey)}
-                      showBadges
-                      description={repoDescriptionFor(row.project.name)}
-                      missing={row.project.pathExists === false}
-                      relocating={false}
-                      onLocate={undefined}
-                      unlisted={false}
-                      onOpen={noop}
-                      onHover={noop}
-                      triggerRef={{ current: null }}
-                      icon={
-                        <ProjectIconView
-                          src={null}
-                          name={row.project.name}
-                          className="size-8"
-                        />
-                      }
-                      actions={null}
-                      picker={null}
-                    />,
-                  ]),
-                ),
-              )
-            }
-          />
-        }
-        empty={null}
-      />
-    </SceneWindowFrame>
-  );
 }
 
 export function HomeEmptyScene() {

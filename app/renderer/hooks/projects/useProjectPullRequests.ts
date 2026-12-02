@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { githubCliContract } from "@shigomori/contracts/modules/githubCli";
 import type { Project } from "@shigomori/contracts/schemas";
 import * as Atom from "effect/reactivity/Atom";
-import type { QueryKeyRegistry } from "@/lib/queryKeys";
+import { hostKey } from "@/lib/queryKeys";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { hostViewAtom } from "@/lib/runtime/atoms";
 import {
@@ -12,14 +12,19 @@ import {
   viewsOf,
 } from "@/lib/runtime/viewHooks";
 
+// The project's map of them is a view, which the host keeps itself.
 export function invalidatePullRequestsForProject(
   qc: ReturnType<typeof useQueryClient>,
-  keys: QueryKeyRegistry,
+  deviceId: string,
   projectId: string,
 ) {
-  void qc.invalidateQueries({
-    queryKey: keys.pullRequestsForProject(projectId),
-  });
+  return Promise.all(
+    (["worktreePullRequest", "pullRequestCandidates"] as const).map((call) =>
+      qc.invalidateQueries({
+        queryKey: hostKey(deviceId, "githubCli", call, { projectId }),
+      }),
+    ),
+  );
 }
 
 const pullRequestsAtom = Atom.family((key: string) => {

@@ -14,13 +14,15 @@ import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-import { accountDevicesQueryOptions } from "@/hooks/account/useAccount";
+import {
+  accountDevicesKey,
+  accountDevicesQueryOptions,
+} from "@/hooks/account/useAccount";
 import { heard } from "@/lib/runtime/atoms";
 import type { RendererApi } from "@/lib/runtime/pageApi";
 import {
   hostKeyDeviceId,
   invalidateDeviceSession,
-  queryKeys,
   removeDeviceCache,
 } from "@/lib/queryKeys";
 import type { HostApi } from "@/lib/runtime/Api";
@@ -33,7 +35,7 @@ import type { RemoteDeviceStatus } from "@shigomori/ui/lib/deviceStatus.ts";
 
 export const hubStatusAtom = Atom.keepAlive(Atom.make<HubStatus | null>(null));
 
-const deviceListHash = hashKey(queryKeys.accountDevices());
+const deviceListHash = hashKey(accountDevicesKey);
 
 export type PeerFollower = {
   readonly sessionLanded: (deviceId: string) => void;
@@ -116,12 +118,12 @@ export function startRemoteDeviceSync({
     // inactive queries that never landed.
     const query = queryClient
       .getQueryCache()
-      .find({ queryKey: queryKeys.accountDevices(), exact: true });
+      .find({ queryKey: accountDevicesKey, exact: true });
     if (query !== undefined) fetchAgain(queryClient, query, false);
   };
 
   const cachedList = () =>
-    queryClient.getQueryData<readonly DeviceInfo[]>(queryKeys.accountDevices());
+    queryClient.getQueryData<readonly DeviceInfo[]>(accountDevicesKey);
 
   const fetchDeviceList = () =>
     throughCancel(() =>
@@ -174,10 +176,7 @@ export function startRemoteDeviceSync({
     watched.clear();
     liveSessions = new Set();
     lastSharing = {};
-    queryClient.removeQueries({
-      queryKey: queryKeys.accountDevices(),
-      exact: true,
-    });
+    queryClient.removeQueries({ queryKey: accountDevicesKey, exact: true });
     queryClient.removeQueries({
       predicate: (query) => {
         const deviceId = hostKeyDeviceId(query.queryKey);

@@ -69,70 +69,89 @@ export const makeRemoving = ({
     const reaping = new Set<string>();
 
     // Killing a dev server the user still uses is worse than leaving a stray
-    // one, so a worktree counts as removed only when git no longer lists it and
-    // its checkout is gone from disk. An unplugged drive reads as still there.
+    // one, so a worktree with a script up counts as removed only when git no
+    // longer lists it and its checkout is gone from disk. An unplugged drive
+    // reads as still there. One that only holds how its runs ended goes with
+    // git's word alone, since forgetting that costs nothing.
     const findRemoved = (
       project: Project,
-      candidates: readonly RunningScriptWorktree[],
+      running: readonly RunningScriptWorktree[],
+      ended: readonly string[],
     ) =>
       worktrees.identityList([project], { primaryRef: false }).pipe(
         Effect.flatMap(({ rows }) => {
           const liveIds = new Set(rows.map((identity) => identity.id));
           // A readable repo always lists its primary checkout. Empty means the
           // read failed (an unreachable repo, an index lock).
-          if (liveIds.size === 0) return Effect.succeed([]);
-          return Effect.filter(candidates, (candidate) =>
-            liveIds.has(candidate.worktreeId)
-              ? Effect.succeed(false)
-              : fs.exists(candidate.worktreePath).pipe(
-                  Effect.orElseSucceed(() => false),
-                  Effect.map((there) => !there),
-                ),
+          if (liveIds.size === 0)
+            return Effect.succeed({ running: [], ended: [] });
+          return Effect.map(
+            Effect.filter(running, (candidate) =>
+              liveIds.has(candidate.worktreeId)
+                ? Effect.succeed(false)
+                : fs.exists(candidate.worktreePath).pipe(
+                    Effect.orElseSucceed(() => false),
+                    Effect.map((there) => !there),
+                  ),
+            ),
+            (gone) => ({
+              running: gone,
+              ended: ended.filter((worktreeId) => !liveIds.has(worktreeId)),
+            }),
           );
         }),
       );
 
     // An sm rm in a terminal leaves a dev server running in a deleted cwd,
-    // holding its port. A script only runs in a worktree that existed when it
-    // started, so asks git nothing when nothing runs.
+    // holding its port, and what the host kept of the worktree's ended runs
+    // would pass to the next checkout at that path. Asks git nothing when no
+    // worktree has a run up or kept.
     const reapRemoved = Effect.gen(function* () {
       // An in-app delete or move already stopped its scripts under the
       // tombstone.
       const inflight = marks.deleteIds();
-      const candidates = runs
-        .worktrees()
-        .filter(
-          ({ worktreeId }) =>
-            !inflight.has(worktreeId) && !reaping.has(worktreeId),
-        );
-      if (candidates.length === 0) return [];
+      const free = ({ worktreeId }: { readonly worktreeId: string }) =>
+        !inflight.has(worktreeId) && !reaping.has(worktreeId);
+      const candidates = runs.worktrees().filter(free);
+      const up = new Set(candidates.map(({ worktreeId }) => worktreeId));
+      const kept = runs
+        .endedWorktrees()
+        .filter((worktree) => free(worktree) && !up.has(worktree.worktreeId));
+      if (candidates.length === 0 && kept.length === 0) return [];
       for (const { worktreeId } of candidates) reaping.add(worktreeId);
       return yield* Effect.gen(function* () {
         const projects = yield* registry.listed;
-        const byProject = new Map<string, RunningScriptWorktree[]>();
-        for (const candidate of candidates) {
-          const group = byProject.get(candidate.projectId);
-          if (group) group.push(candidate);
-          else byProject.set(candidate.projectId, [candidate]);
-        }
-        const removed = (yield* Effect.forEach(
-          byProject,
-          ([projectId, group]) => {
-            const project = projects.find((p) => p.id === projectId);
-            return project ? findRemoved(project, group) : Effect.succeed([]);
+        const removed = yield* Effect.forEach(
+          projects,
+          (project) => {
+            const here = <W extends { readonly projectId: string }>(
+              worktree: W,
+            ) => worktree.projectId === project.id;
+            const running = candidates.filter(here);
+            const ended = kept.filter(here).map((w) => w.worktreeId);
+            return running.length === 0 && ended.length === 0
+              ? Effect.succeed({ running: [], ended: [] })
+              : findRemoved(project, running, ended);
           },
           { concurrency: "unbounded" },
-        )).flat();
-        const removedIds = new Set(removed.map((w) => w.worktreeId));
+        );
+        const gone = removed.flatMap(({ running }) => running);
+        const removedIds = new Set(gone.map((w) => w.worktreeId));
         // Released now, so a later genuine removal isn't held behind this pass.
         for (const { worktreeId } of candidates) {
           if (!removedIds.has(worktreeId)) reaping.delete(worktreeId);
         }
-        yield* Effect.forEach(removed, (w) => runs.stopWorktree(w.worktreeId), {
+        yield* Effect.forEach(gone, (w) => runs.stopWorktree(w.worktreeId), {
           concurrency: "unbounded",
           discard: true,
         });
-        return removed;
+        for (const worktreeId of [
+          ...removedIds,
+          ...removed.flatMap(({ ended }) => ended),
+        ]) {
+          runs.forgetWorktree(worktreeId);
+        }
+        return gone;
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => {
@@ -147,7 +166,9 @@ export const makeRemoving = ({
     // the list read, so a project added again meanwhile keeps a run started
     // since.
     const reapRemovedProjects = Effect.gen(function* () {
-      const runsBefore = runs.list().filter(({ interactive }) => interactive);
+      const runsBefore = runs
+        .running()
+        .filter(({ interactive }) => interactive);
       const listing = yield* terrier.listing;
       const projects = yield* registry.listedOver(listing);
       const sourceOf = sources;
@@ -164,6 +185,7 @@ export const makeRemoving = ({
             .map(({ runId }) => runId),
         ),
       );
+      runs.forgetProjects(gone);
       yield* terminals.closeMissing(gone);
     }).pipe(Effect.withSpan("Scripts.reapRemovedProjects"));
 

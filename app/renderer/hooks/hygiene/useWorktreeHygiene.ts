@@ -6,6 +6,7 @@ import type {
   WorktreeHygiene,
 } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead } from "@/lib/queryKeys";
 
 export interface ProjectHygiene {
   byId: Map<string, WorktreeHygiene>;
@@ -28,11 +29,10 @@ function combineHygiene(
 export function useAllProjectHygiene(
   projects: readonly Project[],
 ): ProjectHygiene {
-  const { api, keys } = useHostScope();
+  const scope = useHostScope();
   return useQueries({
     queries: projects.map((project) => ({
-      queryKey: keys.worktreeHygiene(project.id),
-      queryFn: api.query(api.hygiene.list({ projectId: project.id })),
+      ...hostRead(scope, "hygiene", "list", { projectId: project.id }),
       // Matches host cache TTL to avoid probing every repo on focus. Removals
       // invalidate explicitly.
       staleTime: 60_000,
@@ -52,11 +52,10 @@ export interface DiskUsageTarget {
 export function useWorktreeDiskUsage(
   worktrees: DiskUsageTarget[],
 ): DiskUsageTotals {
-  const { api, keys } = useHostScope();
+  const scope = useHostScope();
   return useQueries({
     queries: worktrees.map(({ projectId, id }) => ({
-      queryKey: keys.worktreeDiskUsage(projectId, id),
-      queryFn: api.query(api.hygiene.diskUsage({ projectId, worktreeId: id })),
+      ...hostRead(scope, "hygiene", "diskUsage", { projectId, worktreeId: id }),
       // Matches host cache TTL.
       staleTime: 60_000,
       meta: { silentError: true },

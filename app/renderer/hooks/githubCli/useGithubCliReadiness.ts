@@ -1,12 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import type { GithubCliReadiness } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead } from "@/lib/queryKeys";
 
 export function useGithubCliReadiness() {
-  const { api, keys } = useHostScope();
-  return useQuery<GithubCliReadiness>({
-    queryKey: keys.githubCliReadiness(),
-    queryFn: api.query(api.githubCli.readiness()),
+  return useQuery({
+    ...hostRead(useHostScope(), "githubCli", "readiness"),
     meta: { errorTitle: "Couldn't check GitHub CLI status" },
   });
 }

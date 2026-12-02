@@ -10,7 +10,6 @@ import {
   useWorktreeImage,
 } from "@/hooks/worktrees/useWorktreeFile";
 import { formatBytes } from "@shigomori/ui/lib/formatBytes.ts";
-import { queryKeys } from "@/lib/queryKeys";
 import { revealInFolder } from "@/lib/openExternal";
 import type { WorktreeFile } from "@shigomori/contracts/schemas";
 import {
@@ -149,7 +148,7 @@ function CodeFile({ name, contents }: { name: string; contents: string }) {
   const { resolved } = useLook();
   const lang = getFiletypeFromFileName(name);
   const { isPending } = useQuery({
-    queryKey: queryKeys.codeHighlighter(lang),
+    queryKey: ["codeHighlighter", lang],
     queryFn: async () => {
       await preloadHighlighter({
         themes: Object.values(CODE_THEME.theme),

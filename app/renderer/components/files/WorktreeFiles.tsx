@@ -7,6 +7,7 @@ import { WorktreeMissingView } from "@shigomori/ui/views/shared/WorktreeMissingV
 import { useOpenInEditor } from "@/hooks/launchers/useLaunchers";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostKey } from "@/lib/queryKeys";
 import { usePhoneLayout } from "@/hooks/ui/useViewport";
 import { useRouteWorktree } from "@/hooks/worktrees/useRouteWorktree";
 import { useWarmFilesPage } from "@/hooks/worktrees/useWarmFilesPage";
@@ -48,7 +49,7 @@ function WorktreeFilesPage({
   onBack: () => void;
 }) {
   const nav = useWorktreeNav();
-  const { remote, keys } = useHostScope();
+  const { remote, deviceId } = useHostScope();
   const queryClient = useQueryClient();
   // A verdict in flight counts as granted, so only a peer that said no gets
   // the note instead of the tree.
@@ -84,11 +85,12 @@ function WorktreeFilesPage({
   };
   // Nothing watches plain files (focus refetches the rest).
   const refresh = () => {
+    const here = { projectId, worktreeId };
     void queryClient.invalidateQueries({
-      queryKey: keys.worktreeFolders(projectId, worktreeId),
+      queryKey: hostKey(deviceId, "sync", "worktreeFolder", here),
     });
     void queryClient.invalidateQueries({
-      queryKey: keys.worktreeFiles(projectId, worktreeId),
+      queryKey: hostKey(deviceId, "worktrees", "readFile", here),
     });
   };
 

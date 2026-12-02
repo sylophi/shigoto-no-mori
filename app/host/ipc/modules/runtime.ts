@@ -2,10 +2,12 @@ import { resolve } from "@shigomori/engine/canonicalPath";
 import { samePath } from "@shigomori/contracts/projectPaths";
 import { capitalized } from "@shigomori/contracts/words";
 import { runtimeContract } from "@shigomori/contracts/modules/runtime";
+import type { NukeReport } from "@shigomori/contracts/schemas";
 import { type HandlerContext, isRemoteCaller } from "@shared/ipc/transport";
 import type { EffectHandlers } from "@shigomori/contracts/types";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import { uninstallCliEverything } from "@host/lib/cli/install";
 import { messageOf } from "@shigomori/engine/errorDocument";
@@ -18,6 +20,7 @@ import { hostBusy } from "@host/lib/sync/MoveQueue";
 import { busyRemoteRefusal } from "@shared/busy";
 import { DataDirHolders } from "@host/lib/DataDirHolders";
 import * as HostPushes from "@host/lib/HostPushes";
+import * as PeerDevice from "@host/lib/PeerDevice";
 import * as Shell from "@host/lib/Shell";
 import * as Moves from "@host/lib/sync/Moves";
 import * as AccountPeers from "@host/lib/control/AccountPeers";
@@ -41,6 +44,25 @@ class MoveRefusedError extends Schema.TaggedError<MoveRefusedError>()(
   }
 }
 
+// A sign-out the service wasn't told of is owed until the device next reaches
+// it, which a nuked one never does.
+const leftAccount = Effect.map(
+  Effect.exit(
+    Effect.flatMap(PeerDevice.PeerDevice, (device) => device.signOut),
+  ),
+  (exit): NukeReport["left"] =>
+    Exit.isSuccess(exit) && exit.value
+      ? []
+      : [
+          {
+            what: "This device on your account",
+            why: Exit.isSuccess(exit)
+              ? "The account service couldn't be told this device signed out. Remove it from another device's account page."
+              : messageOf(Cause.squash(exit.cause)),
+          },
+        ],
+);
+
 export const nukeHost = Effect.gen(function* () {
   const terminals = yield* Terminals.Terminals;
   return yield* nukeEverything({
@@ -59,6 +81,7 @@ export const nukeHost = Effect.gen(function* () {
           "The agent hooks",
           Effect.flatMap(Agents.Agents, (agents) => agents.setHooks([], false)),
         ),
+        leftAccount,
       ]),
       (lists) => lists.flat(),
     ),

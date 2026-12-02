@@ -9,10 +9,7 @@ import type {
   accountContract,
 } from "@shigomori/contracts/modules/account";
 import type { LoginCode } from "@shigomori/contracts/modules/login";
-import type {
-  DeviceAccount,
-  DeviceData,
-} from "@shigomori/contracts/modules/session";
+import type { DeviceAccount } from "@shigomori/contracts/modules/session";
 import type { Handlers } from "@shigomori/contracts/types";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -21,6 +18,12 @@ import * as Predicate from "effect/Predicate";
 import { joinInFlight } from "@shared/inFlight";
 import { log } from "@shared/log";
 import type { Profile, ProfileStore } from "./profile";
+
+type DeviceData = {
+  // os.platform(), or "web".
+  readonly platform: string;
+  readonly icon: string;
+};
 
 export type DevicePort = {
   readonly account: () => Promise<DeviceAccount>;
@@ -56,18 +59,14 @@ export type AccountShell = {
   readonly sharedSignIn: () => boolean;
   readonly codeSignIn: boolean;
   readonly changed: () => Promise<void> | void;
-  readonly acceptsCommandsChanged: (
-    accountId: string | null,
-  ) => Promise<void> | void;
+  // After the profile holds the switch's new answer.
+  readonly acceptsCommandsChanged: () => Promise<void> | void;
 };
 
 export const accountIdOf = (state: DeviceAccount): string | null =>
   Predicate.isTagged(state, "SignedOut") ? null : state.accountId;
 
-export const switchFor = (
-  profile: Profile,
-  state: DeviceAccount,
-): string | null => {
+const switchFor = (profile: Profile, state: DeviceAccount): string | null => {
   const accountId = accountIdOf(state);
   return accountId !== null && profile.acceptsCommandsFor === accountId
     ? accountId
@@ -170,7 +169,7 @@ export function makeAccountHandlers(
     const { acceptsCommandsFor, ...profile } = shell.profile().read();
     if (acceptsCommandsFor !== undefined) {
       shell.profile().write(profile);
-      await shell.acceptsCommandsChanged(null);
+      await shell.acceptsCommandsChanged();
     }
     let name = profile.deviceName;
     if (name === undefined) {
@@ -192,7 +191,7 @@ export function makeAccountHandlers(
     const store = shell.profile();
     const { acceptsCommandsFor: _, ...rest } = store.read();
     store.write(rest);
-    await shell.acceptsCommandsChanged(null);
+    await shell.acceptsCommandsChanged();
     if (!(await shell.device.signOut())) {
       log.warn(
         "[account] the account service couldn't be told of this sign-out, so the device owes it until it next reaches the service",
@@ -312,7 +311,7 @@ export function makeAccountHandlers(
       const store = shell.profile();
       const { acceptsCommandsFor: _, ...rest } = store.read();
       store.write(enabled ? { ...rest, acceptsCommandsFor: accountId } : rest);
-      await shell.acceptsCommandsChanged(enabled ? accountId : null);
+      await shell.acceptsCommandsChanged();
     },
   };
 }

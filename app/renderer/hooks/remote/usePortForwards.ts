@@ -13,7 +13,7 @@ import {
   type PortForwardSummary,
   type PortForwardWorktree,
 } from "@shigomori/contracts/modules/portForward";
-import { queryKeys } from "@/lib/queryKeys";
+import { shellKey, shellRead } from "@/lib/queryKeys";
 import { notifyError } from "@/lib/toast";
 import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
 import { onHostReturn } from "@/lib/runtime/hostAnswering";
@@ -27,7 +27,9 @@ export function watchPortForwards(
   signal: AbortSignal,
 ): void {
   const refresh = () =>
-    refreshQueries(queryClient, { queryKey: queryKeys.portForwards() });
+    refreshQueries(queryClient, {
+      queryKey: shellKey("portForward", "list"),
+    });
   api.listen(api.pushes(portForwardContract, "changed"), refresh);
   onHostReturn(refresh, signal);
 }
@@ -39,8 +41,7 @@ function usePortForwardList<T = PortForwardList>(
 ) {
   const api = useApi();
   return useQuery({
-    queryKey: queryKeys.portForwards(),
-    queryFn: api.query(api.portForward.list()),
+    ...shellRead(api, "portForward", "list"),
     select,
     // Web clients have no local TCP listener host.
     enabled: api.isElectron,

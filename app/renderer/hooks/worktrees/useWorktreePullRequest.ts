@@ -9,10 +9,7 @@ import {
   matchesMapEntry,
   type PullRequestDetail,
 } from "@shigomori/contracts/schemas";
-import {
-  isWorktreePullRequestKey,
-  type QueryKeyRegistry,
-} from "@/lib/queryKeys";
+import { hostKey } from "@/lib/queryKeys";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { useProjectPullRequests } from "@/hooks/projects/useProjectPullRequests";
 import {
@@ -25,14 +22,26 @@ import {
 const SETTLE_POLL_MS = 3_000;
 const SETTLE_WINDOW_MS = 30_000;
 
+export const worktreePullRequestKey = (
+  deviceId: string,
+  projectId: string,
+  branch: string,
+) =>
+  hostKey(deviceId, "githubCli", "worktreePullRequest", { projectId, branch });
+
+// Held by a write to a pull request while it runs.
+export const pullRequestWriteKey = (deviceId: string) =>
+  ["pullRequestWrite", deviceId] as const;
+
 export function invalidateWorktreePullRequests(
   qc: QueryClient,
-  keys: QueryKeyRegistry,
+  deviceId: string,
   projectId: string,
 ) {
   refreshQueries(qc, {
-    queryKey: keys.pullRequestsForProject(projectId),
-    predicate: isWorktreePullRequestKey,
+    queryKey: hostKey(deviceId, "githubCli", "worktreePullRequest", {
+      projectId,
+    }),
   });
 }
 
@@ -44,10 +53,10 @@ export function useWorktreePullRequest(
   options: { enabled?: boolean } = {},
 ) {
   const queryClient = useQueryClient();
-  const { api, keys } = useHostScope();
+  const { api, deviceId } = useHostScope();
   const settlingSince = useRef<number | null>(null);
   const page = useQuery<PullRequestDetail | null>({
-    queryKey: keys.worktreePullRequest(projectId, branch),
+    queryKey: worktreePullRequestKey(deviceId, projectId, branch),
     queryFn: async ({ signal }) =>
       ownBranchPullRequest(
         await api.run(
@@ -65,7 +74,9 @@ export function useWorktreePullRequest(
         settlingSince.current = null;
         return false;
       }
-      if (queryClient.isMutating({ mutationKey: keys.pullRequestsAll() }))
+      if (
+        queryClient.isMutating({ mutationKey: pullRequestWriteKey(deviceId) })
+      )
         return false;
       if (settlingSince.current === null) {
         settlingSince.current = performance.now();
@@ -84,17 +95,14 @@ export function useWorktreePullRequest(
   // yet, and the mutation refreshes the page itself.
   const entry = useProjectPullRequests(projectId).data?.[branch];
   useEffect(() => {
-    const shown = queryClient.getQueryData<PullRequestDetail | null>(
-      keys.worktreePullRequest(projectId, branch),
-    );
+    const key = worktreePullRequestKey(deviceId, projectId, branch);
+    const shown = queryClient.getQueryData<PullRequestDetail | null>(key);
     if (shown === undefined || (shown !== null && entry === undefined)) return;
-    if (queryClient.isMutating({ mutationKey: keys.pullRequestsAll() })) return;
+    if (queryClient.isMutating({ mutationKey: pullRequestWriteKey(deviceId) }))
+      return;
     if (!matchesMapEntry(shown, entry)) {
-      refreshQueries(queryClient, {
-        queryKey: keys.worktreePullRequest(projectId, branch),
-        exact: true,
-      });
+      refreshQueries(queryClient, { queryKey: key, exact: true });
     }
-  }, [entry, queryClient, keys, projectId, branch]);
+  }, [entry, queryClient, deviceId, projectId, branch]);
   return page;
 }

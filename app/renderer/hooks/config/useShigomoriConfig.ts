@@ -6,7 +6,7 @@ import {
   forestRead,
   type HostForestScope,
 } from "@/hooks/remote/hostForestScope";
-import { queryKeysFor } from "@/lib/queryKeys";
+import { hostKey } from "@/lib/queryKeys";
 
 export function shigomoriConfigQueryOptions(
   projectId: string | null,
@@ -14,7 +14,12 @@ export function shigomoriConfigQueryOptions(
 ) {
   const { deviceId, api } = scope;
   return queryOptions<ShigomoriConfig | null>({
-    queryKey: queryKeysFor(deviceId).shigomoriConfig(projectId),
+    queryKey: hostKey(
+      deviceId,
+      "shigomori",
+      "read",
+      projectId === null ? null : { projectId },
+    ),
     queryFn: ({ signal }) => {
       if (!projectId || !api) return null;
       return forestRead(deviceId, () =>

@@ -36,7 +36,6 @@ import { stopMirror } from "../host/mirror/sessions.ts";
 import type { CopyExpects } from "../host/mirror/ledger/ends.ts";
 import { markMirrorMade } from "../host/mirror/gitState.ts";
 import { MIRROR_LABEL_LOCAL_PROJECT } from "../host/mirror/registry.ts";
-import type { HandlerContext } from "../shared/ipc/transport.ts";
 import { initDataDirAt } from "../shared/paths.ts";
 import { standInMirror, standInPeers } from "./lib/hostStandIns.mts";
 import { engineDataDir, hostContext, runHost } from "./lib/hostRuntime.mts";
@@ -73,11 +72,6 @@ afterAll(teardown);
 const quiet = {
   notifyPhase: () => {},
   notifyCarryOverComplete: () => {},
-  notifyScript: () => {},
-};
-const here: HandlerContext = {
-  notifier: () => () => {},
-  connection: new AbortController().signal,
 };
 
 const repoAt = async (name: string) => {
@@ -97,16 +91,13 @@ const repoAt = async (name: string) => {
 const create = async (
   project: Project,
   input: { worktreeName: string; branchName?: string; base?: string },
-  notifyScript: Scripts.NotifyScriptEvent = () => {},
 ): Promise<Worktree> =>
   (
     await runHost(
       Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
-        worktrees.create(
-          { projectId: project.id, ...input },
-          { ...quiet, notifyScript },
-          { resolveOn: "exit" },
-        ),
+        worktrees.create({ projectId: project.id, ...input }, quiet, {
+          resolveOn: "exit",
+        }),
       ),
     )
   ).worktree;
@@ -137,7 +128,6 @@ const runIn = (
           project: { id: project.id, path: project.path, name: project.name },
           ...scriptEnv,
         },
-        notify: () => {},
       }),
     ),
   );
@@ -253,10 +243,10 @@ const stackOf = async (
       ? readFileSync(teardowns, "utf8").split("\n").filter(Boolean)
       : [];
   const removeStack = () =>
-    worktreesHandlers.deleteStack(
-      { projectId: project.id, worktreeId: fox.id },
-      here,
-    );
+    worktreesHandlers.deleteStack({
+      projectId: project.id,
+      worktreeId: fox.id,
+    });
   return { project, bear, fox, run, listed, ran, removeStack };
 };
 
@@ -311,34 +301,28 @@ it("a setup script stopped from the app leaves nothing running in its worktree, 
       scripts: { setup: `sh '${childScript}' & wait` },
     }),
   );
-  let runId: string | undefined;
-  const created = create(project, { worktreeName: "busy" }, (event) => {
-    if (event.kind === "started") runId = event.runId;
-  });
+  const created = create(project, { worktreeName: "busy" });
   const child = () =>
     existsSync(childPid) ? pidIn(readFileSync(childPid, "utf8")) : undefined;
-  await waitFor(
-    () => runId !== undefined && child() !== undefined,
-    "the setup's child to start",
-  );
+  await waitFor(() => child() !== undefined, "the setup's child to start");
   const pid = child() as number;
   await runHost(
     Effect.flatMap(Scripts.Scripts, (scripts) =>
-      scripts.cancel(runId as string),
+      Effect.forEach(
+        scripts.running().filter(({ slot }) => slot.kind === "setup"),
+        ({ runId }) => scripts.cancel(runId),
+      ),
     ),
   );
   const worktree = await created;
   await waitFor(() => !isAlive(pid), "the setup's child to end");
   const removed = await runHost(
-    worktreesHandlers.delete(
-      {
-        projectId: project.id,
-        worktreeId: worktree.id,
-        force: true,
-        skipCleanup: true,
-      },
-      here,
-    ),
+    worktreesHandlers.delete({
+      projectId: project.id,
+      worktreeId: worktree.id,
+      force: true,
+      skipCleanup: true,
+    }),
   );
   assert.equal(removed.ok, true);
   assert.equal(existsSync(worktree.path), false);
@@ -402,16 +386,13 @@ const holding = (worktree: Worktree) => ({
 const takeCopy = (project: Project, worktree: Worktree, expects: CopyExpects) =>
   runHost(
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
-      worktrees.remove(
-        {
-          projectId: project.id,
-          worktreeId: worktree.id,
-          force: true,
-          oneSide: true,
-          ...expects,
-        },
-        () => {},
-      ),
+      worktrees.remove({
+        projectId: project.id,
+        worktreeId: worktree.id,
+        force: true,
+        oneSide: true,
+        ...expects,
+      }),
     ),
   ).then(
     () => "removed",
@@ -527,10 +508,12 @@ const mirroredFox = async (
   });
   const remove = (force: boolean, skipCleanup = false) =>
     runHost(
-      worktreesHandlers.delete(
-        { projectId: project.id, worktreeId: fox.id, force, skipCleanup },
-        here,
-      ),
+      worktreesHandlers.delete({
+        projectId: project.id,
+        worktreeId: fox.id,
+        force,
+        skipCleanup,
+      }),
     ).then(
       (result) => (result.ok ? "removed" : "kept"),
       () => "refused",
@@ -943,7 +926,7 @@ const removalAnnounced = (input: {
     Effect.scoped(
       Effect.gen(function* () {
         const pushes = yield* (yield* HostPushes.HostPushes).subscribe;
-        yield* worktreesHandlers.delete({ ...input, force: true }, here);
+        yield* worktreesHandlers.delete({ ...input, force: true });
         return yield* pushes.pipe(
           Stream.filter(
             ({ channel, payload }) =>

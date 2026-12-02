@@ -6,7 +6,6 @@ import {
   useRemoteDeviceLabel,
 } from "@/hooks/remote/useDevices";
 import { apiOf, isLiveStatus, remoteDeviceById } from "@/lib/remote/devices";
-import { queryKeysFor, type QueryKeyRegistry } from "@/lib/queryKeys";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 
 export type { HostApi };
@@ -16,7 +15,6 @@ export interface HostScope {
   remote: boolean;
   hasHost: boolean;
   api: HostApi;
-  keys: QueryKeyRegistry;
 }
 
 // Memoized per (page, deviceId) for referential stability in context and hook
@@ -37,7 +35,6 @@ function scopeFor(page: RendererApi, deviceId: string): HostScope {
       remote,
       hasHost: remote || page.isElectron,
       api: apiOf(page, deviceId),
-      keys: queryKeysFor(deviceId),
     };
     byDevice.set(deviceId, scope);
   }

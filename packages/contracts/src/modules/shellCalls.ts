@@ -62,7 +62,6 @@ export const shellCallsContract = defineContract(
   // Before the folder moves: the bridge `sm update` asks through stopped.
   invoke("stopUpdaterBridge", VoidSchema, VoidSchema),
   invoke("guide", GuideDrivePayloadSchema, GuideReplySchema),
-  invoke("setAcceptsCommands", Schema.Boolean, VoidSchema),
   invoke("keepReachable", VoidSchema, Schema.Boolean),
   invoke("account", DeviceAccountSchema, VoidSchema),
   // Null where the OS keychain has none: the store is then a file only its

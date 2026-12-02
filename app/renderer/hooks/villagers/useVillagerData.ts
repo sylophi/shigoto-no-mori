@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import type { VillagerDataStatus } from "@shigomori/contracts/schemas";
 import { useHasLocalHost } from "@/lib/localHost";
-import { queryKeysFor } from "@/lib/queryKeys";
+import { hostRead } from "@/lib/queryKeys";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 
 // Nothing else moves the status while a download runs.
@@ -24,9 +24,8 @@ export function useVillagerDataStatus({ enabled = true } = {}) {
 }
 
 export function villagerDataStatusQueryOptions(api: RendererApi) {
-  return queryOptions<VillagerDataStatus>({
-    queryKey: queryKeysFor(api.deviceId).villagerData(),
-    queryFn: api.query(api.villagers.status()),
+  return queryOptions({
+    ...hostRead({ deviceId: api.deviceId, api }, "villagers", "status"),
     meta: { silentError: true },
   });
 }
@@ -36,7 +35,10 @@ export function useVillagerData() {
   const queryClient = useQueryClient();
   const { data: status } = useVillagerDataStatus();
   const apply = (next: VillagerDataStatus) =>
-    queryClient.setQueryData(queryKeysFor(api.deviceId).villagerData(), next);
+    queryClient.setQueryData(
+      villagerDataStatusQueryOptions(api).queryKey,
+      next,
+    );
 
   const download = useMutation({
     mutationFn: () => api.run(api.villagers.download()),

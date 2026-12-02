@@ -3,7 +3,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FAKE_APP_VERSION } from "@shigomori/ui/fixtures/fixtures.ts";
-import { mergeConfig, type UserConfig } from "vite";
+import { mergeConfig, type Plugin, type UserConfig } from "vite";
 import {
   rendererTreeAliases,
   rendererTreeConfig,
@@ -45,4 +45,29 @@ export function fakeHostBaseConfig(opts: {
     cacheDir: resolve(appRoot, "node_modules", CACHE_DIRS[opts.portKey]),
     define: fixtureDefine,
   });
+}
+
+// vite's SPA fallback only serves index.html, the desktop entry.
+export function webShellFallback(
+  wanted: (search: URLSearchParams) => boolean,
+): Plugin {
+  return {
+    name: "fake-host-web-html-fallback",
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const [pathname, search] = (req.url ?? "/").split("?");
+        const wantsDocument =
+          req.headers.accept?.includes("text/html") === true;
+        if (
+          wantsDocument &&
+          pathname !== undefined &&
+          !pathname.includes(".") &&
+          wanted(new URLSearchParams(search))
+        ) {
+          req.url = `/web.html${search !== undefined ? `?${search}` : ""}`;
+        }
+        next();
+      });
+    },
+  };
 }

@@ -1,4 +1,3 @@
-import { devicePaths } from "../lib/devicePaths.ts";
 import { defaultBinding } from "../lib/keymap.ts";
 import { createRef, type ReactNode } from "react";
 import { FolderGit2, FolderPlus } from "lucide-react";
@@ -7,7 +6,6 @@ import {
   AddProjectNoDeviceView,
   type AddProjectMode,
 } from "../views/AddProjectModalView.tsx";
-import { AddExistingFormView } from "../views/addProject/AddExistingFormView.tsx";
 import { CloneFormView } from "../views/addProject/CloneFormView.tsx";
 import { CreateFormView } from "../views/addProject/CreateFormView.tsx";
 import { ProgressPanelView } from "../views/addProject/DialogPartsView.tsx";
@@ -21,12 +19,7 @@ import {
 } from "../views/newWorktree/NewWorktreeView.tsx";
 import { PullRequestSourceView } from "../views/newWorktree/PullRequestPickerView.tsx";
 import { BranchComboboxView } from "../views/shared/BranchComboboxView.tsx";
-import { BROWSE_VALUE_PREFIX } from "../views/shared/BrowseListPartsView.tsx";
 import { DeviceTabBarView } from "../views/shared/DeviceTabBarView.tsx";
-import {
-  VillagerFaceView,
-  VillagerSaysView,
-} from "../views/shared/VillagerSaysView.tsx";
 import { ModalBox } from "../primitives/modal-shell.tsx";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import {
@@ -36,9 +29,12 @@ import {
   MACBOOK_ID,
 } from "../fixtures/fixtures.ts";
 import { fakePullRequestCandidates } from "../fixtures/pullRequestFixtures.ts";
-import { SceneDialog, SceneWindowFrame } from "./frame.tsx";
 import { shigotoProjectPage } from "./shared.tsx";
-import { SceneSidebar } from "./sidebar.tsx";
+import {
+  VillagerFaceView,
+  VillagerSaysView,
+} from "../views/shared/VillagerSaysView.tsx";
+import { ScenePart } from "./frame.tsx";
 import { deviceTabs, FACE, noop, projectNamed } from "./world.ts";
 
 const HOME = "/Users/rin";
@@ -123,40 +119,6 @@ export function NewWorktreeScene() {
   );
 }
 
-export function NewWorktreeBranchScene() {
-  return newWorktreePage(
-    <NewWorktreeFormView
-      {...NEW_WORKTREE_FORM}
-      mode="branch-from"
-      sourcePicker={branchPicker}
-      prSource={null}
-      branchName="sheldon"
-      useBranchAsFolder={false}
-      prFolderFrom="branch"
-      folderName="sheldon"
-      folderSourceRaw="sheldon"
-      destPath={`${DEST_ROOT}/sheldon`}
-      villager={
-        <>
-          {" "}
-          <VillagerFaceView
-            face={FACE}
-            className="-my-1 mr-1 size-5 align-middle"
-          />
-          <VillagerSaysView
-            line={{
-              lead: "Sheldon is moving in",
-              tail: ", cardio!",
-              speaker: "Sheldon",
-            }}
-          />
-        </>
-      }
-      canSubmit
-    />,
-  );
-}
-
 const terrierOptIn = (
   <TerrierOptInView checked={false} onCheckedChange={noop} />
 );
@@ -182,57 +144,43 @@ function addProject(mode: AddProjectMode, body: ReactNode) {
   );
 }
 
-const FOLDERS = [
-  { name: "dotfiles", isGitRepo: true },
-  { name: "kawaii-cam", isGitRepo: true },
-  { name: "notes", isGitRepo: false },
-  { name: "shigoto-no-mori", isGitRepo: true },
-  { name: "sketches", isGitRepo: false },
-];
-
-export function AddProjectScene() {
+export function NewWorktreePartsScene() {
   return (
-    <SceneWindowFrame
-      sidebar={<SceneSidebar view="projects" open />}
-      pathname="/projects"
-      overlays={
-        <SceneDialog>
-          {addProject(
-            "existing",
-            <AddExistingFormView
-              query="~/dev/"
-              onQuery={noop}
-              onInputKeyDown={noop}
-              highlighted={`${BROWSE_VALUE_PREFIX}~/dev/kawaii-cam`}
-              onHighlight={noop}
-              browse={{
-                browseDir: "~/dev/",
-                leafFilter: "",
-                listingEnabled: true,
-                listing: { path: "/Users/rin/dev", entries: FOLDERS },
-                isLoading: false,
-                error: null,
-                filtered: FOLDERS,
-                browseTo: noop,
-                browseUp: noop,
-                volumes: [],
-                jumpTo: noop,
-                paths: devicePaths(null),
-              }}
-              registeredNames={new Set(["shigoto-no-mori"])}
-              targetIsGitRepo={false}
-              canPrimary
-              pending={false}
-              onPrimary={noop}
-              canBrowseUp
-              onAdd={noop}
-              onPickFolder={noop}
-              confirmKeys={defaultBinding("confirm").label}
-            />,
-          )}
-        </SceneDialog>
-      }
-    />
+    <div className="h-full bg-background p-6 text-foreground">
+      <ScenePart label="Named for a villager, who moves in">
+        <NewWorktreeBodyView>
+          <NewWorktreeFormView
+            {...NEW_WORKTREE_FORM}
+            mode="branch-from"
+            sourcePicker={branchPicker}
+            prSource={null}
+            branchName="sheldon"
+            useBranchAsFolder={false}
+            prFolderFrom="branch"
+            folderName="sheldon"
+            folderSourceRaw="sheldon"
+            destPath={`${DEST_ROOT}/sheldon`}
+            villager={
+              <>
+                {" "}
+                <VillagerFaceView
+                  face={FACE}
+                  className="-my-1 mr-1 size-5 align-middle"
+                />
+                <VillagerSaysView
+                  line={{
+                    lead: "Sheldon is moving in",
+                    tail: ", cardio!",
+                    speaker: "Sheldon",
+                  }}
+                />
+              </>
+            }
+            canSubmit
+          />
+        </NewWorktreeBodyView>
+      </ScenePart>
+    </div>
   );
 }
 

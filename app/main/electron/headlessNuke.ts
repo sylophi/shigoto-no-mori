@@ -47,9 +47,8 @@ export function finishHeadlessNuke(
 
 export async function runHeadlessNuke(): Promise<void> {
   try {
-    const host = await Effect.runPromise(hostRuntime().nuke());
-    const shell = await nukeShell();
-    const left = [...host.left, ...shell.left];
+    const { left } = await Effect.runPromise(hostRuntime().nuke());
+    nukeShell();
     for (const { what, why } of left)
       console.log(`[nuke] left: ${what}: ${why}`);
     await letHostGo();

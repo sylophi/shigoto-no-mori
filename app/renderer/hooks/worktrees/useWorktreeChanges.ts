@@ -4,18 +4,13 @@ import type {
   CommitChangesResult,
   CommitPicks,
   FileHunks,
-  CommitMessage,
 } from "@shigomori/contracts/schemas";
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import type * as Effect from "effect/Effect";
 import { useEffect } from "react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
-import {
-  useHostScope,
-  type HostApi,
-  type HostScope,
-} from "@/hooks/remote/useHostScope";
+import { useHostScope, type HostApi } from "@/hooks/remote/useHostScope";
 import { EMPTY_DRAFT, setCommitDraft } from "@/store/commitDraft";
 import { onWindowFocus } from "@/lib/focus";
 import {
@@ -25,6 +20,7 @@ import {
   useViewErrorToast,
 } from "@/lib/runtime/viewHooks";
 import { hostViewAtom } from "@/lib/runtime/atoms";
+import { hostRead, type ReadScope } from "@/lib/queryKeys";
 import { worktreeViewGeneration } from "@/hooks/worktrees/useWorktrees";
 
 type TreeView =
@@ -190,16 +186,17 @@ export function useRestoreDiscard() {
 }
 
 export function commitMessageQueryOptions(
-  { api, keys }: Pick<HostScope, "api" | "keys">,
+  scope: ReadScope,
   projectId: string,
   worktreeId: string,
   hash: string,
 ) {
-  return queryOptions<CommitMessage>({
-    queryKey: keys.commitMessage(projectId, worktreeId, hash),
-    queryFn: api.query(
-      api.worktrees.commitMessage({ projectId, worktreeId, hash }),
-    ),
+  return queryOptions({
+    ...hostRead(scope, "worktrees", "commitMessage", {
+      projectId,
+      worktreeId,
+      hash,
+    }),
     staleTime: Infinity,
     meta: { errorTitle: "Couldn't read the last commit's message" },
   });

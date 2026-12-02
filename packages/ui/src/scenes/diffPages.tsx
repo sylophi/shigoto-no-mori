@@ -9,10 +9,7 @@ import {
 import type { DiffChangesControls } from "../views/diff/changesControls.ts";
 import { defaultBinding } from "../lib/keymap.ts";
 import { CommitComposerView } from "../views/diff/CommitComposerView.tsx";
-import {
-  CommitDescriptionView,
-  CommitDetailsView,
-} from "../views/diff/CommitDetailsView.tsx";
+import { CommitDetailsView } from "../views/diff/CommitDetailsView.tsx";
 import {
   DiffFileIndexView,
   DiscardConfirmView,
@@ -32,12 +29,8 @@ import {
   WorktreeDiffSubtitleView,
 } from "../views/diff/DiffTitlesView.tsx";
 import { HunkBarView } from "../views/diff/HunkBarView.tsx";
-import { GitPageSidebarView } from "../views/worktreeDetail/git/GitPageSidebarView.tsx";
 import { LastCommitStripView } from "../views/diff/LastCommitStripView.tsx";
-import {
-  MediaDiffSideView,
-  MediaDiffView,
-} from "../views/diff/MediaDiffView.tsx";
+import { MediaDiffView } from "../views/diff/MediaDiffView.tsx";
 import {
   ChangesFooterView,
   CleanTreeMessageView,
@@ -46,17 +39,10 @@ import { ModalBox } from "../primitives/modal-shell.tsx";
 import { SidebarTakeoverView } from "../views/sidebar/SidebarTakeoverView.tsx";
 import { SyncActionButtonView } from "../views/worktreeDetail/SyncActionButtonView.tsx";
 import { peerReadOnlyNote } from "../lib/commandAccessCopy.ts";
-import {
-  changeEntries,
-  fileKey,
-  isMediaBinary,
-  patchEntries,
-} from "../lib/patchFiles.ts";
+import { changeEntries } from "../lib/patchFiles.ts";
 import { changeKey } from "@shigomori/contracts/schemas";
 import { createFakeChanges } from "../fixtures/changesFixtures.ts";
 import { COMMIT_AUTHOR, LOCAL_DEVICE_ID } from "../fixtures/fixtures.ts";
-import { fakeBlob } from "../fixtures/filesFixtures.ts";
-import { COMMIT_PATCH } from "../fixtures/patches.ts";
 import { ScenePart, SceneWindowFrame } from "./frame.tsx";
 import { SceneSidebar } from "./sidebar.tsx";
 import { noop, projectNamed, worktreeNamed } from "./world.ts";
@@ -134,9 +120,7 @@ function diffPage({
                 themeType="light"
                 hunks={hunks}
                 busy={false}
-                media={
-                  isMediaBinary(shown) && <SceneMediaDiff fileDiff={shown} />
-                }
+                media={false}
               />
             )}
           </DiffPaneView>
@@ -144,25 +128,6 @@ function diffPage({
         sheet={null}
       />
     </SceneWindowFrame>
-  );
-}
-
-function SceneMediaDiff({ fileDiff }: { fileDiff: FileDiffMetadata }) {
-  const sides = [
-    ["old", fileDiff.prevObjectId],
-    ["new", fileDiff.newObjectId],
-  ] as const;
-  return (
-    <MediaDiffView>
-      {sides.map(([side, oid]) => (
-        <MediaDiffSideView
-          key={side}
-          side={side}
-          file={oid === undefined ? undefined : fakeBlob(oid)}
-          reading={false}
-        />
-      ))}
-    </MediaDiffView>
   );
 }
 
@@ -270,84 +235,6 @@ export function ChangesPageScene() {
         changedCount={FILES.length}
         worktreeName={HUM.name}
       />,
-    ),
-  });
-}
-
-export function CommitPageScene() {
-  const commit = HUM.recentCommits[0];
-  const files = filesOf(COMMIT_PATCH);
-  return diffPage({
-    shown: files[0],
-    sidebar: (
-      <GitPageSidebarView
-        tab="history"
-        onTab={noop}
-        changedCount={FILES.length}
-        stashCount={0}
-        hasHistory
-        banner={null}
-        stashList={null}
-        historyList={null}
-        onBack={noop}
-        files={
-          <DiffFileIndexView
-            entries={patchEntries(files)}
-            query=""
-            onQueryChange={noop}
-            activeKey={files[0] ? fileKey(files[0]) : null}
-            onSelect={noop}
-            className="min-h-0 flex-1"
-          />
-        }
-      />
-    ),
-    header: pageHeader(
-      commit?.subject ?? "Commit",
-      <CommitBylineView
-        commit={commit}
-        author={COMMIT_AUTHOR}
-        hash={commit?.hash}
-      />,
-      {
-        details: (
-          <CommitDetailsView
-            hash={commit?.hash ?? ""}
-            description={
-              <CommitDescriptionView
-                description="The list keeps its order, so the filter is a plain substring match."
-                expanded={false}
-                onToggle={noop}
-                truncated={false}
-              />
-            }
-            onlyOn={undefined}
-            busy={false}
-            canAmend
-            onAmend={noop}
-            canReword
-            onReword={noop}
-            canSquash
-            onSquash={noop}
-            undoCount={1}
-            onUndo={noop}
-            canRevert
-            onRevert={noop}
-            pickTargets={[
-              {
-                id: "a10000000007",
-                branch: "port-pool-retry",
-                name: "quiet-quail",
-              },
-            ]}
-            onPick={noop}
-            canCommand
-            onNewWorktree={noop}
-            onHardReset={noop}
-            dialog={null}
-          />
-        ),
-      },
     ),
   });
 }

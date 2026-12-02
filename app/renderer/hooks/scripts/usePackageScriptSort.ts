@@ -1,9 +1,4 @@
-import {
-  skipToken,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   PackageScriptSortMode,
   PackageScriptsResult,
@@ -14,25 +9,32 @@ import {
 } from "@shigomori/ui/views/worktreeDetail/scripts/sortPackageScripts.ts";
 import { useOptimisticPreference } from "@/hooks/ui/useOptimisticPreference";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostKey, hostRead, type ReadScope } from "@/lib/queryKeys";
 
 const DEFAULT_MODE: PackageScriptSortMode = "frequent";
 
+const sortRead = (scope: ReadScope, projectId: string) =>
+  hostRead(scope, "packageScripts", "getSort", {
+    projectId,
+    knowsManual: true,
+  });
+
+const orderRead = (scope: ReadScope, projectId: string) =>
+  hostRead(scope, "packageScripts", "getOrder", { projectId });
+
 function usePackageScriptSort(projectId: string) {
-  const { api, keys } = useHostScope();
-  return useQuery<PackageScriptSortMode>({
-    queryKey: keys.packageScriptSort(projectId),
-    queryFn: api.query(
-      api.packageScripts.getSort({ projectId, knowsManual: true }),
-    ),
+  return useQuery({
+    ...sortRead(useHostScope(), projectId),
     staleTime: Number.POSITIVE_INFINITY,
     meta: { errorTitle: "Couldn't read script sort preference" },
   });
 }
 
 export function useSetPackageScriptSort(projectId: string) {
-  const { api, keys } = useHostScope();
+  const scope = useHostScope();
+  const { api } = scope;
   return useOptimisticPreference<PackageScriptSortMode>(
-    keys.packageScriptSort(projectId),
+    sortRead(scope, projectId).queryKey,
     async (mode) => {
       await api.run(api.packageScripts.setSort({ projectId, mode }));
     },
@@ -46,13 +48,9 @@ function usePackageScriptOrder(
   projectId: string,
   sortMode: PackageScriptSortMode,
 ) {
-  const { api, keys } = useHostScope();
-  return useQuery<readonly string[]>({
-    queryKey: keys.packageScriptOrder(projectId),
-    queryFn:
-      sortMode === "manual"
-        ? api.query(api.packageScripts.getOrder({ projectId }))
-        : skipToken,
+  return useQuery({
+    ...orderRead(useHostScope(), projectId),
+    enabled: sortMode === "manual",
     staleTime: Number.POSITIVE_INFINITY,
     meta: { errorTitle: "Couldn't read script order" },
   });
@@ -73,9 +71,10 @@ export function useSortedPackageScripts(
 // The arranged order is also the optimistic value. The refetch once the
 // write settles brings in names only other branches have.
 export function useSetPackageScriptOrder(projectId: string) {
-  const { api, keys } = useHostScope();
+  const scope = useHostScope();
+  const { api } = scope;
   return useOptimisticPreference<string[]>(
-    keys.packageScriptOrder(projectId),
+    orderRead(scope, projectId).queryKey,
     async (arranged) => {
       await api.run(api.packageScripts.setOrder({ projectId, arranged }));
     },
@@ -87,9 +86,9 @@ export function useSetPackageScriptOrder(projectId: string) {
 // each cached listing. Only the last write refetches: a refetch while another
 // toggle is in flight would drop that toggle's pin until it settles.
 export function useSetLaunchRowScript(projectId: string) {
-  const { api, keys } = useHostScope();
+  const { api, deviceId } = useHostScope();
   const queryClient = useQueryClient();
-  const queryKey = keys.packageScriptsAll(projectId);
+  const queryKey = hostKey(deviceId, "packageScripts", "list", { projectId });
   const mutationKey = ["setLaunchRow", ...queryKey];
   return useMutation<void, Error, { scriptName: string; onRow: boolean }>({
     mutationKey,

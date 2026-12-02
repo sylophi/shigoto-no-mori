@@ -24,9 +24,11 @@ import {
 } from "@shigomori/contracts/pullRequestStack";
 import { mergeWorktreePorts } from "@shared/ports/mergeWorktreePorts";
 import {
+  type EndedScript,
   isManagedWorktree,
   type Project,
   type RunningScript,
+  type ScriptFeedEvent,
   type SharedSettingsDoc,
   type ShigomoriWorktreeData,
   type Worktree,
@@ -107,6 +109,10 @@ import {
 import { createFakeChanges } from "@shigomori/ui/fixtures/changesFixtures.ts";
 import { COMMIT_PATCH } from "@shigomori/ui/fixtures/patches.ts";
 import {
+  fakeDiskUsage,
+  fakeHygiene,
+} from "@shigomori/ui/fixtures/tidyFixtures.ts";
+import {
   FAKE_TREE,
   fakeBlob,
   fakeFile,
@@ -124,6 +130,8 @@ import {
   WORK_IMAC_ID,
   accountDevices,
   forests,
+  fakeCarryOverCandidates,
+  fakeCommitDescriptions,
   fakeCustomPorts,
   fakeDisks,
   fakeGlobalConfig,
@@ -678,7 +686,17 @@ function hostHandlersFor(
     }),
     "projects:pickWorktreeName": () => "tender-tanuki",
     "projects:icon": () => null,
+    "projects:carryOverListing": () => fakeCarryOverCandidates,
     "worktrees:list": ({ projectId }) => forest.worktrees[projectId] ?? [],
+    "hygiene:list": ({ projectId }) =>
+      (forest.worktrees[projectId] ?? []).map(fakeHygiene),
+    "hygiene:diskUsage": ({ worktreeId }) => {
+      const linked = allWorktrees().filter((worktree) => !worktree.isPrimary);
+      const index = linked.findIndex((worktree) => worktree.id === worktreeId);
+      const worktree = linked[index];
+      if (worktree === undefined) throw new Error("Worktree not found.");
+      return fakeDiskUsage(worktree, index);
+    },
     "worktrees:relocationPlan": ({ projectId, layout, customPath }) => {
       const project = forest.projects.find(({ id }) => id === projectId);
       if (project === undefined) return [];
@@ -883,7 +901,7 @@ function hostHandlersFor(
       summary:
         findWorktree(worktreeId)?.recentCommits.find((c) => c.hash === hash)
           ?.subject ?? "",
-      description: "",
+      description: fakeCommitDescriptions[hash] ?? "",
     }),
     "worktrees:commitAuthorEmail": () => COMMIT_AUTHOR.email,
     "githubCli:commitLogin": () => COMMIT_AUTHOR.login,
@@ -1068,19 +1086,11 @@ function hostHandlersFor(
     }),
     "scripts:watch": () => ({
       runs: [...(fakeRunningScripts[forest.deviceId] ?? [])],
+      ended: [...(fakeEndedScripts[forest.deviceId] ?? [])],
     }),
-    "scripts:attach": ({ runId }) => {
-      const run = (fakeRunningScripts[forest.deviceId] ?? []).find(
-        (entry) => entry.runId === runId,
-      );
-      if (run === undefined) return null;
-      fakeScriptTicker(forest.deviceId, runId, emit);
-      return { output: fakeScriptLog(run), streaming: false };
-    },
     "packageScripts:run": ({ projectId, worktreeId, scriptName }) => {
-      const runId = `run-${Date.now().toString(36)}`;
       const run = {
-        runId,
+        runId: `run-${Date.now().toString(36)}`,
         projectId,
         worktreeId,
         slot: { kind: "package" as const, name: scriptName },
@@ -1091,28 +1101,27 @@ function hostHandlersFor(
         ...(fakeRunningScripts[forest.deviceId] ?? []),
         run,
       ];
-      emit("scripts:changed", undefined);
-      setTimeout(() => {
-        emit("scripts:event", {
-          runId,
-          kind: "data",
-          data: fakeScriptLog(run),
-        });
-        fakeScriptTicker(forest.deviceId, runId, emit);
-      }, 300);
-      return { runId };
+      fakeEndedScripts[forest.deviceId] = endedElsewhere(forest.deviceId, run);
+      return { runId: run.runId };
     },
     "scripts:cancel": ({ runId }) => {
       const runs = fakeRunningScripts[forest.deviceId] ?? [];
-      const cancelled = runs.some((run) => run.runId === runId);
+      const run = runs.find((entry) => entry.runId === runId);
+      if (run === undefined) return { cancelled: false };
       fakeRunningScripts[forest.deviceId] = runs.filter(
-        (run) => run.runId !== runId,
+        (entry) => entry !== run,
       );
-      if (cancelled) {
-        emit("scripts:event", { runId, kind: "exit", code: null });
-        emit("scripts:changed", undefined);
-      }
-      return { cancelled };
+      fakeEndedScripts[forest.deviceId] = [
+        ...endedElsewhere(forest.deviceId, run),
+        { ...run, code: null, endedAt: Date.now() },
+      ];
+      fakeScriptFeed(run).end();
+      return { cancelled: true };
+    },
+    "scripts:clear": ({ runId }) => {
+      fakeEndedScripts[forest.deviceId] = (
+        fakeEndedScripts[forest.deviceId] ?? []
+      ).filter((run) => run.runId !== runId);
     },
     "terminals:list": () => ({
       terminals: [...(fakeOpenTerminals[forest.deviceId] ?? [])],
@@ -1406,31 +1415,91 @@ function fakeScriptLog(run: RunningScript): string {
   return lines.join("\r\n") + "\r\n";
 }
 
-const fakeTickers = new Set<string>();
-function fakeScriptTicker(
-  deviceId: string,
-  runId: string,
-  emit: FixtureWire["emit"],
-) {
-  if (fakeTickers.has(runId)) return;
-  fakeTickers.add(runId);
-  const timer = setInterval(() => {
-    const live = (fakeRunningScripts[deviceId] ?? []).some(
-      (run) => run.runId === runId,
-    );
-    if (!live) {
-      clearInterval(timer);
-      fakeTickers.delete(runId);
-      return;
+const fakeEndedScripts: Record<string, EndedScript[]> = {};
+
+// A slot keeps one ended run, its last, as on the real host.
+const endedElsewhere = (deviceId: string, run: RunningScript) =>
+  (fakeEndedScripts[deviceId] ?? []).filter(
+    (ended) =>
+      ended.worktreeId !== run.worktreeId ||
+      JSON.stringify(ended.slot) !== JSON.stringify(run.slot),
+  );
+
+type FakeScriptFeed = {
+  readonly follow: Stream.Stream<ScriptFeedEvent>;
+  readonly end: () => void;
+};
+const fakeScriptFeeds = new Map<string, FakeScriptFeed>();
+
+// A run's output, made up when it is first asked for: its opening lines, then
+// a line every few seconds until it is stopped.
+function fakeScriptFeed(run: RunningScript): FakeScriptFeed {
+  const known = fakeScriptFeeds.get(run.runId);
+  if (known !== undefined) return known;
+  const chunks = [fakeScriptLog(run)];
+  const followers = new Set<Queue.Enqueue<ScriptFeedEvent, Cause.Done>>();
+  let ended = false;
+  const write = (data: string) => {
+    chunks.push(data);
+    for (const follower of followers) {
+      Queue.offerUnsafe(follower, {
+        kind: "output",
+        data,
+        seq: chunks.length,
+      });
     }
+  };
+  const ticker = setInterval(() => {
     const time = new Date().toLocaleTimeString();
-    emit("scripts:event", {
-      runId,
-      kind: "data",
-      data: `\x1b[2m${time}\x1b[0m \x1b[36m[vite]\x1b[0m hmr update \x1b[2m/src/App.tsx\x1b[0m\r\n`,
-    });
+    write(
+      `\x1b[2m${time}\x1b[0m \x1b[36m[vite]\x1b[0m hmr update \x1b[2m/src/App.tsx\x1b[0m\r\n`,
+    );
   }, 4_000);
+  const feed: FakeScriptFeed = {
+    follow: Stream.callback<ScriptFeedEvent>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          Queue.offerUnsafe(queue, {
+            kind: "history",
+            data: chunks.join(""),
+            seq: chunks.length,
+            reset: true,
+          });
+          if (ended) {
+            Queue.offerUnsafe(queue, { kind: "exit", code: null });
+            Queue.endUnsafe(queue);
+          } else followers.add(queue);
+        }),
+        () => Effect.sync(() => followers.delete(queue)),
+      ),
+    ),
+    end: () => {
+      clearInterval(ticker);
+      write("\r\n\x1b[2m── stopped ──\x1b[0m\r\n");
+      ended = true;
+      for (const follower of followers) {
+        Queue.offerUnsafe(follower, { kind: "exit", code: null });
+        Queue.endUnsafe(follower);
+      }
+      followers.clear();
+    },
+  };
+  fakeScriptFeeds.set(run.runId, feed);
+  return feed;
 }
+
+// The stream views a fake device serves itself.
+const hostViewsFor =
+  (deviceId: string) =>
+  (channel: string, input: unknown): Stream.Stream<unknown> | undefined => {
+    if (channel !== "scripts:follow") return undefined;
+    const { runId } = input as { runId: string };
+    const run = [
+      ...(fakeRunningScripts[deviceId] ?? []),
+      ...(fakeEndedScripts[deviceId] ?? []),
+    ].find((entry) => entry.runId === runId);
+    return run === undefined ? Stream.empty : fakeScriptFeed(run).follow;
+  };
 
 // One mirror world for the whole fake host: a session on Studio Mac and the
 // stream MacBook serves for it are two views of the same fact.
@@ -1835,6 +1904,8 @@ function initFresh(): void {
   if (local === undefined) return;
   local.projects.length = 0;
   for (const key of Object.keys(local.worktrees)) delete local.worktrees[key];
+  fakeRunningScripts[LOCAL_DEVICE_ID] = [];
+  fakeOpenTerminals[LOCAL_DEVICE_ID] = [];
 }
 
 function initCrowd(): void {
@@ -2030,11 +2101,14 @@ export function installFakeHostBridge(
     if (forest.deviceId === selfDeviceId) continue;
     peerWires.set(
       forest.deviceId,
-      createFixtureWire("host", (emit) =>
-        hostHandlersFor(forest, (channel, payload) => {
-          emit(channel, payload);
-          pushFromPeer(forest.deviceId, channel, payload);
-        }),
+      createFixtureWire(
+        "host",
+        (emit) =>
+          hostHandlersFor(forest, (channel, payload) => {
+            emit(channel, payload);
+            pushFromPeer(forest.deviceId, channel, payload);
+          }),
+        hostViewsFor(forest.deviceId),
       ),
     );
   }
@@ -2049,10 +2123,13 @@ export function installFakeHostBridge(
 
   const localForest = forests[LOCAL_DEVICE_ID];
   if (localForest === undefined) throw new Error("[fake-host] no local forest");
-  const localHost = createFixtureWire("host", (emit) =>
-    WEB_SHELL
-      ? sharedSettingsHandlersFor(WEB_DEVICE_ID, emit)
-      : hostHandlersFor(localForest, emit),
+  const localHost = createFixtureWire(
+    "host",
+    (emit) =>
+      WEB_SHELL
+        ? sharedSettingsHandlersFor(WEB_DEVICE_ID, emit)
+        : hostHandlersFor(localForest, emit),
+    hostViewsFor(LOCAL_DEVICE_ID),
   );
 
   const webDevice: DeviceInfo = {
@@ -2094,6 +2171,7 @@ export function installFakeHostBridge(
       },
     ],
   ]);
+  if (pose.get("fresh") === "1") forwards.clear();
   if (pose.get("liveEdge") === "1") {
     addLiveEdgeRuns();
     forwards.set("b7e0aa9c1d2f4e6081b3c5d7e9f1a2b4", {

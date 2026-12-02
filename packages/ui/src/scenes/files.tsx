@@ -1,145 +1,27 @@
 import type { ReactNode } from "react";
 import {
   FileTreeNoteView,
-  FileTreeRowsView,
   FileTreeView,
 } from "../views/files/FileTreeView.tsx";
 import {
-  CodeFileView,
   FileViewerView,
   MarkdownFileView,
   MediaFileView,
 } from "../views/files/FileViewerView.tsx";
 import { defaultBinding } from "../lib/keymap.ts";
-import {
-  FilesHeaderView,
-  FilesNoteView,
-  FilesPageView,
-  FilesTreeSheetView,
-  HideIgnoredToggleView,
-} from "../views/files/WorktreeFilesView.tsx";
-import { SidebarTakeoverView } from "../views/sidebar/SidebarTakeoverView.tsx";
+import { FilesNoteView } from "../views/files/WorktreeFilesView.tsx";
 import { peerFilesHiddenNote } from "../lib/commandAccessCopy.ts";
-import { FAKE_TREE, fakeFile } from "../fixtures/filesFixtures.ts";
-import { LOCAL_DEVICE_ID } from "../fixtures/fixtures.ts";
-import { SceneWindowFrame } from "./frame.tsx";
-import { SceneSidebar } from "./sidebar.tsx";
-import { noop, projectNamed, worktreeNamed } from "./world.ts";
+import { fakeFile } from "../fixtures/filesFixtures.ts";
+import { noop } from "./world.ts";
 
 const find = {
   open: false,
   keys: defaultBinding("find").label,
   onToggle: noop,
 };
-const HUM = worktreeNamed(
-  projectNamed(LOCAL_DEVICE_ID, "shigoto-no-mori"),
-  "happy-hummingbird",
-);
-const PICKED = "src/index.ts";
-const EXPANDED = new Set(["src"]);
+
 const LEAF =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#3a9a5b" d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15Z"/></svg>';
-
-function rows(parent: string, depth: number): ReactNode {
-  const entries = (FAKE_TREE[parent] ?? []).filter((e) => !e.ignored);
-  return (
-    <FileTreeRowsView
-      parent={parent}
-      entries={entries}
-      depth={depth}
-      selectedPath={PICKED}
-      expanded={EXPANDED}
-      tabStop={PICKED}
-      onToggleFolder={noop}
-      onSelectFile={noop}
-      renderFolder={(path) =>
-        FAKE_TREE[path] ? (
-          rows(path, depth + 1)
-        ) : (
-          <FileTreeNoteView depth={depth + 1} loading>
-            Loading…
-          </FileTreeNoteView>
-        )
-      }
-    />
-  );
-}
-
-function filesPage(body: ReactNode, tree: boolean) {
-  const toggle = <HideIgnoredToggleView hidden onToggle={noop} />;
-  return (
-    <SceneWindowFrame
-      sidebar={
-        <SceneSidebar
-          view="projects"
-          open
-          takeover={
-            <SidebarTakeoverView
-              back={{ label: HUM.name, onClick: noop }}
-              actions={tree && toggle}
-            >
-              {tree && (
-                <FileTreeView
-                  expanded={EXPANDED}
-                  onToggleFolder={noop}
-                  className="min-h-0 flex-1"
-                >
-                  {() => rows("", 0)}
-                </FileTreeView>
-              )}
-            </SidebarTakeoverView>
-          }
-        />
-      }
-      pathname="/projects"
-    >
-      <FilesPageView
-        takeover={null}
-        header={
-          <FilesHeaderView
-            worktreeName={HUM.name}
-            controls={
-              tree
-                ? { onBrowse: null, hideIgnored: null, onRefresh: noop }
-                : null
-            }
-          />
-        }
-        body={body}
-        sheet={
-          <FilesTreeSheetView open={false} onOpenChange={noop}>
-            {null}
-          </FilesTreeSheetView>
-        }
-      />
-    </SceneWindowFrame>
-  );
-}
-
-export function FilesPageScene() {
-  const file = fakeFile(PICKED);
-  return filesPage(
-    <FileViewerView
-      path={PICKED}
-      size={file.kind === "text" ? file.size : null}
-      shown={null}
-      onReveal={noop}
-      reading={false}
-      message={null}
-      find={find}
-      findBar={null}
-    >
-      {file.kind === "text" && (
-        <CodeFileView
-          name="index.ts"
-          contents={file.contents}
-          themeType="light"
-        />
-      )}
-    </FileViewerView>,
-    true,
-  );
-}
 
 function Part({ label, children }: { label: string; children: ReactNode }) {
   return (

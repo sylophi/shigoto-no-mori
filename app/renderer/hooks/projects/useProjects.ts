@@ -17,7 +17,7 @@ import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { reorderProjects } from "@shared/reorder";
-import { worktreeQueriesOn } from "@/lib/queryKeys";
+import { projectReadsOn } from "@/lib/queryKeys";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { useAbortableMutation } from "@/lib/cancellable";
 import { noteProjects } from "@/lib/viewFeed";
@@ -121,7 +121,7 @@ export function useRemoveProject(deleteFiles = false) {
       // Cancel in-flight fetches so they do not reject with "Unknown project"
       // and toast.
       await queryClient.cancelQueries({
-        predicate: worktreeQueriesOn(deviceId, id),
+        predicate: projectReadsOn(deviceId, id),
       });
     },
     onSuccess: async (_data, id) => {
@@ -135,7 +135,7 @@ export function useRemoveProject(deleteFiles = false) {
       // trigger a refetch.
       queryClient.removeQueries({
         type: "inactive",
-        predicate: worktreeQueriesOn(deviceId, id),
+        predicate: projectReadsOn(deviceId, id),
       });
     },
     meta: {
@@ -154,7 +154,7 @@ export function useRelocateProject(id: string) {
     mutationFn: (path) => api.run(api.projects.relocate({ id, path })),
     onSuccess: () =>
       queryClient.invalidateQueries({
-        predicate: worktreeQueriesOn(deviceId, id),
+        predicate: projectReadsOn(deviceId, id),
       }),
     meta: { errorTitle: "Couldn't locate the project" },
   });

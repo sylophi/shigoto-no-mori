@@ -1,9 +1,9 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type {
   BranchHistory,
   CommitSummary,
 } from "@shigomori/contracts/schemas";
-import type { QueryKeyRegistry } from "@/lib/queryKeys";
+import { hostKey, hostRead } from "@/lib/queryKeys";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { useTreeView } from "@/hooks/worktrees/useWorktreeChanges";
 
@@ -24,28 +24,34 @@ export function useBranchCommits(
   headHash: string | undefined,
   opts: { query?: string; from?: string; after?: number } = {},
 ) {
-  const { api, keys } = useHostScope();
+  const { api, deviceId } = useHostScope();
+  const page = {
+    projectId,
+    worktreeId,
+    count: BRANCH_COMMITS_PAGE_SIZE,
+    query: opts.query,
+    from: opts.from,
+  };
   return useInfiniteQuery<
     readonly CommitSummary[],
     Error,
     { pages: (readonly CommitSummary[])[]; pageParams: number[] },
-    ReturnType<QueryKeyRegistry["branchCommits"]>,
+    readonly unknown[],
     number
   >({
-    queryKey: keys.branchCommits(projectId, worktreeId, headHash, opts),
+    queryKey: hostKey(
+      deviceId,
+      "worktrees",
+      "listCommits",
+      page,
+      headHash,
+      opts.after ?? 0,
+    ),
     initialPageParam: opts.after ?? 0,
     queryFn: ({ pageParam, signal }) =>
-      api.run(
-        api.worktrees.listCommits({
-          projectId,
-          worktreeId,
-          skip: pageParam,
-          count: BRANCH_COMMITS_PAGE_SIZE,
-          query: opts.query,
-          from: opts.from,
-        }),
-        { signal },
-      ),
+      api.run(api.worktrees.listCommits({ ...page, skip: pageParam }), {
+        signal,
+      }),
     getNextPageParam: (lastPage, _pages, skipped) =>
       lastPage.length < BRANCH_COMMITS_PAGE_SIZE
         ? undefined
@@ -61,23 +67,17 @@ export function useCommitSummary(
   hash: string,
   enabled: boolean,
 ) {
-  const { api, keys } = useHostScope();
   return useQuery({
-    queryKey: keys.commitSummary(projectId, worktreeId, hash),
-    queryFn: async ({ signal }) => {
-      const [commit] = await api.run(
-        api.worktrees.listCommits({
-          projectId,
-          worktreeId: worktreeId ?? "",
-          skip: 0,
-          count: 1,
-          from: hash,
-        }),
-        { signal },
-      );
-      return commit ?? null;
-    },
-    enabled: enabled && worktreeId !== undefined,
+    ...hostRead(
+      useHostScope(),
+      "worktrees",
+      "listCommits",
+      worktreeId === undefined
+        ? skipToken
+        : { projectId, worktreeId, skip: 0, count: 1, from: hash },
+    ),
+    select: ([commit]) => commit ?? null,
+    enabled,
     staleTime: Infinity,
     meta: { errorTitle: "Couldn't read the commit" },
   });
@@ -90,24 +90,19 @@ export function useCommitAuthor(
   worktreeId: string | undefined,
   hash: string,
 ): { email: string | undefined; login: string | null | undefined } {
-  const { api, keys } = useHostScope();
+  const scope = useHostScope();
   const { data: email } = useQuery({
-    queryKey: keys.commitAuthorEmail(projectId, worktreeId, hash),
-    queryFn: api.query(
-      api.worktrees.commitAuthorEmail({
-        projectId,
-        worktreeId: worktreeId ?? "",
-        hash,
-      }),
+    ...hostRead(
+      scope,
+      "worktrees",
+      "commitAuthorEmail",
+      worktreeId === undefined ? skipToken : { projectId, worktreeId, hash },
     ),
-    enabled: worktreeId !== undefined,
     staleTime: Infinity,
     meta: { silentError: true },
   });
   const { data: login } = useQuery({
-    queryKey: keys.commitLogin(projectId, hash),
-    queryFn: ({ signal }) =>
-      api.run(api.githubCli.commitLogin({ projectId, hash }), { signal }),
+    ...hostRead(scope, "githubCli", "commitLogin", { projectId, hash }),
     staleTime: (query) => (query.state.data ? Infinity : 60_000),
     meta: { silentError: true },
   });

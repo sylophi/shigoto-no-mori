@@ -70,11 +70,10 @@ export function scriptEventOf(
 
 export const bookingScripts = <A, E, R>(
   scripts: Scripts.Scripts["Service"],
-  notify: Scripts.NotifyScriptEvent,
   use: (reporter: EngineWorktrees.Reporter) => Effect.Effect<A, E, R>,
 ) =>
   Effect.acquireUseRelease(
-    scripts.lifecycleRuns(notify),
+    scripts.lifecycleRuns,
     (runs) =>
       use({
         report: (event) =>

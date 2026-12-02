@@ -63,7 +63,11 @@ type Streams<M extends ContractModule> = {
   ) => Stream.Stream<ViewValue<N, K>, unknown>;
 };
 
-export type HostApi = EffectApi<HostModule> & Streams<HostModule> & Runner;
+export type HostCalls = EffectApi<HostModule>;
+
+export type ShellCalls = Omit<EffectApi<AllContractModule>, keyof HostCalls>;
+
+export type HostApi = HostCalls & Streams<HostModule> & Runner;
 
 export type ClientApi = EffectApi<AllContractModule> &
   Streams<AllContractModule> &

@@ -1,35 +1,17 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { app, dialog, shell } from "electron";
-import type { NukeReport } from "@shigomori/contracts/schemas";
 import { errorMessageOf } from "@shigomori/contracts/errors";
 import { NUKE_MARKER, nukedPaths, writeNukeMarker } from "@shared/nuke";
 import { names } from "../flavor";
 import { showInFileManager } from "./fileManager";
-import { signOutForNuke } from "./account";
 import { setsLoginItem } from "./liveness";
 
-export async function nukeShell(): Promise<NukeReport> {
-  const left: NukeReport["left"][number][] = [];
-  try {
-    const failure = await signOutForNuke();
-    if (failure !== null) {
-      left.push({
-        what: "This device on your account",
-        why: `${failure} Remove it from another device's account page.`,
-      });
-    }
-  } catch (error) {
-    left.push({
-      what: "This device on your account",
-      why: errorMessageOf(error),
-    });
-  }
+export function nukeShell(): void {
   if (setsLoginItem()) {
     app.setLoginItemSettings({ openAtLogin: false });
   }
   writeNukeMarker(app.getPath("userData"), nukedPaths(app.getPath("logs")));
-  return { left };
 }
 
 export async function openPastStuckNuke(

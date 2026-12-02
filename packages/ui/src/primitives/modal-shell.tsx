@@ -23,7 +23,7 @@ function fadeOut(ghost: HTMLElement) {
   );
 }
 
-export const MODAL_BACKDROP =
+const MODAL_BACKDROP =
   "inset-0 z-50 flex flex-col items-center bg-background/40 p-4 backdrop-blur-[2px] before:h-[calc(10cqh-1rem)]";
 
 interface ModalShellProps {
