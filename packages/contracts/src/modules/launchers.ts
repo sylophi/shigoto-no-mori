@@ -15,7 +15,6 @@ const LaunchersForProjectSchema = Schema.Struct({
   // Lets the row tell "nothing installed" from "you hid it all".
   hiddenCount: Schema.Natural,
 });
-export type LaunchersForProject = typeof LaunchersForProjectSchema.Type;
 
 // Tagged host: a GUI app it starts opens on the machine with the files.
 export const launchersContract = defineContract(

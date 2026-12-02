@@ -1,15 +1,12 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { useHostScope, type HostScope } from "@/hooks/remote/useHostScope";
+import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead, type ReadScope } from "@/lib/queryKeys";
 
 // Shared with the add-project flow's Enter, which asks outside a hook when
 // the hint hasn't caught up with the input yet.
-export function fsIsGitRepoQueryOptions(
-  path: string,
-  { api, keys }: Pick<HostScope, "api" | "keys">,
-) {
-  return queryOptions<boolean>({
-    queryKey: keys.fsIsGitRepo(path),
-    queryFn: api.query(api.fs.isGitRepo({ path })),
+export function fsIsGitRepoQueryOptions(path: string, scope: ReadScope) {
+  return queryOptions({
+    ...hostRead(scope, "fs", "isGitRepo", { path }),
     meta: { silentError: true },
   });
 }

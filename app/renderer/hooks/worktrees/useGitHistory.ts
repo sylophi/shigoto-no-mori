@@ -3,12 +3,12 @@ import type {
   GitOperationState,
   MergeBranchResult,
   IntegrateMethod,
-  MergePreview,
   ResetHardResult,
   StashEntry,
   Worktree,
 } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead } from "@/lib/queryKeys";
 import {
   useRefreshTree,
   useTreeView,
@@ -129,26 +129,17 @@ export function useMergePreview(
   ref: string,
   countsOnly = false,
 ) {
-  const { api, keys } = useHostScope();
   const { projectId, id: worktreeId } = worktree;
-  return useQuery<MergePreview>({
-    queryKey: keys.mergePreview(
-      projectId,
-      worktreeId,
-      ref,
-      worktree.recentCommits[0]?.hash,
-      countsOnly,
-    ),
-    queryFn: ref
-      ? api.query(
-          api.worktrees.mergePreview({
-            projectId,
-            worktreeId,
-            ref,
-            countsOnly,
-          }),
-        )
-      : skipToken,
+  const preview = hostRead(
+    useHostScope(),
+    "worktrees",
+    "mergePreview",
+    ref ? { projectId, worktreeId, ref, countsOnly } : skipToken,
+  );
+  return useQuery({
+    ...preview,
+    // HEAD's hash, so a commit drops the preview made before it.
+    queryKey: [...preview.queryKey, worktree.recentCommits[0]?.hash],
     retry: false,
     meta: { silentError: true },
   });

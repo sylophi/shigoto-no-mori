@@ -1,5 +1,6 @@
 import { queryOptions, useQuery, skipToken } from "@tanstack/react-query";
-import { type HostScope, useHostScope } from "@/hooks/remote/useHostScope";
+import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead, type ReadScope } from "@/lib/queryKeys";
 import { type ChangedFile, isUntracked } from "@shigomori/contracts/schemas";
 import { changedFilePaths } from "@shigomori/ui/views/diff/changesControls.ts";
 import { useTreeView } from "@/hooks/worktrees/useWorktreeChanges";
@@ -30,17 +31,20 @@ export function useFileDiff(
 }
 
 export function commitDiffQuery(
-  { api, keys }: Pick<HostScope, "api" | "keys">,
+  scope: ReadScope,
   projectId: string,
   worktreeId: string | undefined,
   hash: string,
 ) {
-  return queryOptions<string>({
-    queryKey: keys.commitDiff(projectId, worktreeId, hash),
-    queryFn:
+  return queryOptions({
+    ...hostRead(
+      scope,
+      "worktrees",
+      "commitDiff",
       worktreeId && hash.length > 0
-        ? api.query(api.worktrees.commitDiff({ projectId, worktreeId, hash }))
+        ? { projectId, worktreeId, hash }
         : skipToken,
+    ),
     staleTime: Infinity,
     meta: { errorTitle: "Couldn't compute diff" },
   });
@@ -60,29 +64,31 @@ export function useBranchDiff(
   worktreeId: string | undefined,
   base: string | undefined,
 ) {
-  const { api, keys } = useHostScope();
-  return useQuery<string>({
-    queryKey: keys.branchDiff(projectId, worktreeId ?? "", base),
-    queryFn: worktreeId
-      ? api.query(api.worktrees.branchDiff({ projectId, worktreeId, base }))
-      : skipToken,
+  return useQuery({
+    ...hostRead(
+      useHostScope(),
+      "worktrees",
+      "branchDiff",
+      worktreeId ? { projectId, worktreeId, base } : skipToken,
+    ),
     staleTime: 0,
     meta: { errorTitle: "Couldn't compute diff" },
   });
 }
 
 export function stashDiffQuery(
-  { api, keys }: Pick<HostScope, "api" | "keys">,
+  scope: ReadScope,
   projectId: string,
   worktreeId: string | undefined,
   hash: string,
 ) {
-  return queryOptions<string>({
-    queryKey: keys.stashDiff(projectId, worktreeId ?? "", hash),
-    queryFn:
-      worktreeId && hash
-        ? api.query(api.worktrees.stashDiff({ projectId, worktreeId, hash }))
-        : skipToken,
+  return queryOptions({
+    ...hostRead(
+      scope,
+      "worktrees",
+      "stashDiff",
+      worktreeId && hash ? { projectId, worktreeId, hash } : skipToken,
+    ),
     staleTime: Infinity,
     meta: { errorTitle: "Couldn't read the stash" },
   });

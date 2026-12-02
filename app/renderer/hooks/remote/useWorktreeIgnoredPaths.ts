@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import type { SyncIgnoredPathsResult } from "@shigomori/contracts/modules/sync";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead } from "@/lib/queryKeys";
 
 // Read once: the dialog's two steps share the answer, and it crosses the
 // device link.
@@ -10,10 +10,11 @@ export function useWorktreeIgnoredPaths(
   // The walk covers the whole checkout, over the device link on a peer.
   { enabled }: { enabled: boolean },
 ) {
-  const { api, keys } = useHostScope();
-  return useQuery<SyncIgnoredPathsResult>({
-    queryKey: keys.worktreeIgnored(projectId, worktreeId),
-    queryFn: api.query(api.sync.ignoredPaths({ projectId, worktreeId })),
+  return useQuery({
+    ...hostRead(useHostScope(), "sync", "ignoredPaths", {
+      projectId,
+      worktreeId,
+    }),
     enabled,
     staleTime: Infinity,
     meta: { silentError: true },

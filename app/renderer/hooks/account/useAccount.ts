@@ -22,7 +22,7 @@ import {
 } from "@shigomori/contracts/deviceIcon";
 import { type Deadline, deadlineIn, deadlinePassed } from "@/lib/deadline";
 import { useHasLocalHost } from "@/lib/localHost";
-import { queryKeys } from "@/lib/queryKeys";
+import { shellKey, shellRead } from "@/lib/queryKeys";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 import * as Atom from "effect/reactivity/Atom";
 import { clientAtoms, shellState } from "@/lib/runtime/atoms";
@@ -35,10 +35,8 @@ import {
 // Infinite staleTime avoids keychain reads on window focus. account:changed
 // handles updates.
 export function useAccountStatus() {
-  const api = useApi();
-  return useQuery<AccountStatus>({
-    queryKey: queryKeys.accountStatus(),
-    queryFn: api.query(api.account.status()),
+  return useQuery({
+    ...shellRead(useApi(), "account", "status"),
     staleTime: Infinity,
     meta: { errorTitle: "Couldn't read account status" },
   });
@@ -69,9 +67,11 @@ const listRefusals = new WeakMap<
   { readonly until: Deadline; readonly error: HubRateLimitedError }
 >();
 
+export const accountDevicesKey = shellKey("account", "listDevices");
+
 export const accountDevicesQueryOptions = (api: RendererApi) =>
   queryOptions<readonly DeviceInfo[]>({
-    queryKey: queryKeys.accountDevices(),
+    queryKey: accountDevicesKey,
     queryFn: async ({ signal, client }) => {
       const refused = listRefusals.get(client);
       if (refused !== undefined && !deadlinePassed(refused.until)) {
@@ -105,7 +105,7 @@ export function useWatchAccountChanges(): void {
   useEffect(
     () =>
       api.listen(api.pushes(accountContract, "changed"), () => {
-        refreshQueries(queryClient, { queryKey: queryKeys.account() });
+        refreshQueries(queryClient, { queryKey: shellKey("account") });
       }),
     [queryClient, api],
   );

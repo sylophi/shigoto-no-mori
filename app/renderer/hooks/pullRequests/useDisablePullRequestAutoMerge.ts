@@ -1,5 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import {
+  pullRequestWriteKey,
+  worktreePullRequestKey,
+} from "@/hooks/worktrees/useWorktreePullRequest";
 import { optimisticPullRequestDetail } from "./optimisticPullRequestDetail";
 
 interface DisableAutoMergeVariables {
@@ -10,21 +14,21 @@ interface DisableAutoMergeVariables {
 
 export function useDisablePullRequestAutoMerge() {
   const qc = useQueryClient();
-  const { api, keys } = useHostScope();
+  const { api, deviceId } = useHostScope();
   return useMutation({
-    mutationKey: keys.pullRequestsAll(),
+    mutationKey: pullRequestWriteKey(deviceId),
     mutationFn: ({ projectId, number }: DisableAutoMergeVariables) =>
       api.run(api.githubCli.disablePullRequestAutoMerge({ projectId, number })),
     ...optimisticPullRequestDetail<DisableAutoMergeVariables>(
       qc,
-      keys,
+      deviceId,
       (prev) => ({ ...prev, autoMerge: null }),
     ),
     // The sidebar's slim map doesn't carry the flag, so only this PR's page
     // re-reads.
     onSettled: (_data, _err, { projectId, branch }) => {
       void qc.invalidateQueries({
-        queryKey: keys.worktreePullRequest(projectId, branch),
+        queryKey: worktreePullRequestKey(deviceId, projectId, branch),
       });
     },
     meta: { silentError: true },

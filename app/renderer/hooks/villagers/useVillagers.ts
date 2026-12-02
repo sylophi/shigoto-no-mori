@@ -1,7 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { VillagerProfiles } from "@shigomori/contracts/schemas";
 import { useVillageLife } from "@/hooks/config/useVillageLife";
-import { queryKeysFor } from "@/lib/queryKeys";
+import { hostRead } from "@/lib/queryKeys";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 
 export function useVillagerFace(slug: string | null): string | null {
@@ -25,8 +25,7 @@ export function useVillagerProfiles(): VillagerProfiles | undefined {
 // Shared with callers outside React, so both use one cache entry.
 export function villagerFaceQueryOptions(api: RendererApi, slug: string) {
   return queryOptions({
-    queryKey: queryKeysFor(api.deviceId).villagerFace(slug),
-    queryFn: api.query(api.villagers.face({ slug })),
+    ...hostRead({ deviceId: api.deviceId, api }, "villagers", "face", { slug }),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
     meta: { silentError: true },
@@ -35,8 +34,7 @@ export function villagerFaceQueryOptions(api: RendererApi, slug: string) {
 
 export function villagerProfilesQueryOptions(api: RendererApi) {
   return queryOptions({
-    queryKey: queryKeysFor(api.deviceId).villagerProfiles(),
-    queryFn: api.query(api.villagers.profiles()),
+    ...hostRead({ deviceId: api.deviceId, api }, "villagers", "profiles"),
     staleTime: Number.POSITIVE_INFINITY,
     meta: { silentError: true },
   });

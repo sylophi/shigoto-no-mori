@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { useRuntimeInfo } from "@/hooks/system/useRuntimeInfo";
 import { gatedHostReadMeta } from "@/lib/queryClientOptions";
+import { hostKey, hostRead } from "@/lib/queryKeys";
 import type {
   CliStatus,
   ShellIntegrationStatus,
@@ -15,18 +16,19 @@ import { PeerReadError, peerStaleTime } from "./peerReads";
 // A peer refuses the status read without the command grant, and the section
 // then renders nothing rather than toasting a permission state.
 export function CliSection() {
-  const { api, keys, remote } = useHostScope();
+  const scope = useHostScope();
+  const { api, remote } = scope;
   const queryClient = useQueryClient();
   const { data: runtime } = useRuntimeInfo();
-  const { data: status, error } = useQuery<CliStatus>({
-    queryKey: keys.cli(),
-    queryFn: api.query(api.cli.status()),
+  const read = hostRead(scope, "cli", "status");
+  const { data: status, error } = useQuery({
+    ...read,
     staleTime: peerStaleTime(remote),
     meta: gatedHostReadMeta(remote, "Couldn't check the CLI install"),
   });
 
   const applyStatus = (next: CliStatus) => {
-    queryClient.setQueryData(keys.cli(), next);
+    queryClient.setQueryData(read.queryKey, next);
   };
   const install = useMutation({
     mutationFn: (payload: { force: boolean }) =>
@@ -39,7 +41,9 @@ export function CliSection() {
     onSuccess: (next) => {
       applyStatus(next);
       // CLI uninstall sweeps the shell hooks too.
-      void queryClient.invalidateQueries({ queryKey: keys.cliShell() });
+      void queryClient.invalidateQueries({
+        queryKey: hostKey(scope.deviceId, "cli", "shellStatus"),
+      });
     },
     meta: { errorTitle: "Couldn't uninstall the CLI" },
   });
@@ -67,19 +71,20 @@ export function CliSection() {
 }
 
 function ShellIntegrationBlock({ name }: { name: string }) {
-  const { api, keys, remote } = useHostScope();
+  const scope = useHostScope();
+  const { api, remote } = scope;
   const queryClient = useQueryClient();
   const { data: runtime } = useRuntimeInfo();
   const home = runtime?.homedir ?? null;
-  const { data: status, error } = useQuery<ShellIntegrationStatus>({
-    queryKey: keys.cliShell(),
-    queryFn: api.query(api.cli.shellStatus()),
+  const read = hostRead(scope, "cli", "shellStatus");
+  const { data: status, error } = useQuery({
+    ...read,
     staleTime: peerStaleTime(remote),
     meta: gatedHostReadMeta(remote, "Couldn't check shell integration"),
   });
 
   const applyStatus = (next: ShellIntegrationStatus) => {
-    queryClient.setQueryData(keys.cliShell(), next);
+    queryClient.setQueryData(read.queryKey, next);
   };
   const enable = useMutation({
     mutationFn: () => api.run(api.cli.shellInstall()),

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { pullRequestWriteKey } from "@/hooks/worktrees/useWorktreePullRequest";
 import { invalidatePullRequestsForProject } from "../projects/useProjectPullRequests";
 import { optimisticPullRequestDetail } from "./optimisticPullRequestDetail";
 
@@ -12,14 +13,14 @@ interface SetDraftVariables {
 
 export function useSetPullRequestDraft() {
   const qc = useQueryClient();
-  const { api, keys } = useHostScope();
+  const { api, deviceId } = useHostScope();
   return useMutation({
-    mutationKey: keys.pullRequestsAll(),
+    mutationKey: pullRequestWriteKey(deviceId),
     mutationFn: ({ projectId, number, draft }: SetDraftVariables) =>
       api.run(api.githubCli.setPullRequestDraft({ projectId, number, draft })),
     ...optimisticPullRequestDetail<SetDraftVariables>(
       qc,
-      keys,
+      deviceId,
       (prev, { draft }) => ({
         ...prev,
         isDraft: draft,
@@ -29,7 +30,7 @@ export function useSetPullRequestDraft() {
       }),
     ),
     onSettled: (_data, _err, vars) => {
-      invalidatePullRequestsForProject(qc, keys, vars.projectId);
+      void invalidatePullRequestsForProject(qc, deviceId, vars.projectId);
     },
     meta: { silentError: true },
   });

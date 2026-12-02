@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { isGitHubRateLimitedError } from "@shigomori/contracts/errors";
-import type { Release } from "@shigomori/contracts/schemas";
-import { queryKeys } from "@/lib/queryKeys";
+import { shellRead } from "@/lib/queryKeys";
 import { useApi } from "@/lib/runtime/pageApi";
 
 // GitHub allows 60 unauthenticated calls an hour per address, shared with
@@ -11,10 +10,8 @@ import { useApi } from "@/lib/runtime/pageApi";
 const HALF_HOUR_MS = 30 * 60 * 1000;
 
 export function useReleases() {
-  const api = useApi();
-  return useQuery<readonly Release[]>({
-    queryKey: queryKeys.releases(),
-    queryFn: api.query(api.releases.list()),
+  return useQuery({
+    ...shellRead(useApi(), "releases", "list"),
     staleTime: HALF_HOUR_MS,
     gcTime: HALF_HOUR_MS,
     retry: (failures, error) =>

@@ -2,7 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { CarryOverCandidate } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { type HostForestScope } from "@/hooks/remote/hostForestScope";
-import { queryKeysFor } from "@/lib/queryKeys";
+import { hostKey } from "@/lib/queryKeys";
 
 // Unioned across the primary and every worktree on one device.
 export function carryOverListingQueryOptions(
@@ -12,22 +12,12 @@ export function carryOverListingQueryOptions(
   { ruleIgnored = false }: { ruleIgnored?: boolean } = {},
 ) {
   const { deviceId, api } = scope;
+  const input = { projectId, relative, ...(ruleIgnored && { ruleIgnored }) };
   return queryOptions<readonly CarryOverCandidate[]>({
-    queryKey: queryKeysFor(deviceId).carryOverListing(
-      projectId,
-      relative,
-      ruleIgnored,
-    ),
+    queryKey: hostKey(deviceId, "projects", "carryOverListing", input),
     queryFn: ({ signal }) => {
       if (!api) return [];
-      return api.run(
-        api.projects.carryOverListing({
-          projectId,
-          relative,
-          ...(ruleIgnored && { ruleIgnored }),
-        }),
-        { signal },
-      );
+      return api.run(api.projects.carryOverListing(input), { signal });
     },
     enabled: api !== undefined && deviceId !== "",
     // Each fetch walks every checkout's ignored tree, so Cmd-Tabbing while

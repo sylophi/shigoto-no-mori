@@ -7,6 +7,7 @@ import {
 } from "@shigomori/contracts/schemas";
 import { useHostScope, type HostApi } from "@/hooks/remote/useHostScope";
 import { useAbortableMutation } from "@/lib/cancellable";
+import { hostRead } from "@/lib/queryKeys";
 import { toast } from "@/lib/toast";
 import { dropPullRequestDraft } from "@/store/pullRequestDrafts";
 import { invalidatePullRequestsForProject } from "../projects/useProjectPullRequests";
@@ -14,16 +15,14 @@ import { invalidatePullRequestsForProject } from "../projects/useProjectPullRequ
 // Read once: it seeds the form, and a later answer must not move what was
 // typed.
 export function usePullRequestDraft(worktree: Worktree) {
-  const { api, keys } = useHostScope();
-  const input = { projectId: worktree.projectId, worktreeId: worktree.id };
+  const draft = hostRead(useHostScope(), "githubCli", "pullRequestDraft", {
+    projectId: worktree.projectId,
+    worktreeId: worktree.id,
+  });
   return useQuery({
-    queryKey: keys.pullRequestDraft(
-      input.projectId,
-      input.worktreeId,
-      worktree.branch,
-      worktree.base?.branch,
-    ),
-    queryFn: api.query(api.githubCli.pullRequestDraft(input)),
+    ...draft,
+    // The branch and its base are what it is written from.
+    queryKey: [...draft.queryKey, worktree.branch, worktree.base?.branch],
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
@@ -31,15 +30,12 @@ export function usePullRequestDraft(worktree: Worktree) {
 
 // Not refetched on focus: the diff behind it costs on a big branch.
 export function usePullRequestCompare(worktree: Worktree, base: string) {
-  const { api, keys } = useHostScope();
-  const { projectId, id: worktreeId } = worktree;
   return useQuery({
-    queryKey: keys.pullRequestCompare(projectId, worktreeId, base),
-    queryFn: ({ signal }) =>
-      api.run(
-        api.githubCli.pullRequestCompare({ projectId, worktreeId, base }),
-        { signal },
-      ),
+    ...hostRead(useHostScope(), "githubCli", "pullRequestCompare", {
+      projectId: worktree.projectId,
+      worktreeId: worktree.id,
+      base,
+    }),
     enabled: base !== "",
     placeholderData: (previous) => previous,
     refetchOnWindowFocus: false,
@@ -47,10 +43,10 @@ export function usePullRequestCompare(worktree: Worktree, base: string) {
 }
 
 export function usePullRequestOptions(projectId: string) {
-  const { api, keys } = useHostScope();
   return useQuery({
-    queryKey: keys.pullRequestOptions(projectId),
-    queryFn: api.query(api.githubCli.pullRequestOptions({ projectId })),
+    ...hostRead(useHostScope(), "githubCli", "pullRequestOptions", {
+      projectId,
+    }),
     staleTime: 5 * 60_000,
     meta: { silentError: true },
   });
@@ -119,7 +115,7 @@ export function readDataUrl(blob: Blob): Promise<string> {
 // Done on the hook so it happens even once the dialog is closed.
 export function useCreatePullRequest() {
   const qc = useQueryClient();
-  const { api, keys, deviceId } = useHostScope();
+  const { api, deviceId } = useHostScope();
   // `cancel` ends the host's push or gh, and a PR gh already made stays.
   return useAbortableMutation<
     CreatePullRequestResult,
@@ -129,7 +125,7 @@ export function useCreatePullRequest() {
     mutationFn: ({ branch: _, ...input }, signal) =>
       api.run(api.githubCli.createPullRequest(input), { signal }),
     onSuccess: ({ warning }, { projectId, worktreeId, branch }) => {
-      invalidatePullRequestsForProject(qc, keys, projectId);
+      void invalidatePullRequestsForProject(qc, deviceId, projectId);
       dropPullRequestDraft({ deviceId, projectId, worktreeId }, branch);
       if (warning) {
         toast.warning("Some attachments didn't upload", {

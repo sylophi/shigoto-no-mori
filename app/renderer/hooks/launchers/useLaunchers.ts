@@ -1,14 +1,12 @@
 import { useMutation, useQuery, skipToken } from "@tanstack/react-query";
-import type { LaunchersForProject } from "@shigomori/contracts/modules/launchers";
-import type { DetectedLauncher, Launched } from "@shigomori/contracts/schemas";
+import type { Launched } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { type CallInput, hostRead } from "@/lib/queryKeys";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 
 export function useDetectedLaunchers() {
-  const { api, keys } = useHostScope();
-  return useQuery<readonly DetectedLauncher[]>({
-    queryKey: keys.detectedLaunchers(),
-    queryFn: api.query(api.launchers.detect()),
+  return useQuery({
+    ...hostRead(useHostScope(), "launchers", "detect"),
     // Detection spawns ~15 `which` calls and only changes when an app is
     // installed or removed.
     staleTime: Number.POSITIVE_INFINITY,
@@ -20,13 +18,13 @@ export function useDetectedLaunchers() {
 const LAUNCHER_ROW_STALE_MS = 5 * 60_000;
 
 export function useLauncherForProject(projectId: string | null) {
-  const { api, keys } = useHostScope();
-  return useQuery<LaunchersForProject>({
-    queryKey: keys.projectLaunchers(projectId),
-    queryFn:
-      projectId !== null
-        ? api.query(api.launchers.forProject({ projectId }))
-        : skipToken,
+  return useQuery({
+    ...hostRead(
+      useHostScope(),
+      "launchers",
+      "forProject",
+      projectId === null ? skipToken : { projectId },
+    ),
     // The order holds while the user works, so the list doesn't reshuffle.
     staleTime: LAUNCHER_ROW_STALE_MS,
     refetchOnWindowFocus: false,
@@ -35,11 +33,7 @@ export function useLauncherForProject(projectId: string | null) {
   });
 }
 
-interface LaunchInput {
-  projectId: string;
-  worktreeId: string;
-  launcherId: string;
-}
+type LaunchInput = CallInput<"launchers", "launch">;
 
 export function useShowAppTerminal() {
   const { deviceId } = useHostScope();
