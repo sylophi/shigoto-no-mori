@@ -133,10 +133,19 @@ export const windows = {
   },
   // A query that finds a project, a page, worktrees and a branch to create.
   palette: { path: "/", steps: [...palette("or"), { expect: "Pages" }] },
-  // A worktree with a script running.
   palettePicked: {
     path: "/",
-    steps: [...palette("stale"), { press: "Tab" }, { expect: "Copy path" }],
+    steps: [...palette("stale"), { press: "Tab" }, { expect: "Open changes" }],
+  },
+  // The end of its actions, where its scripts are, one of them running.
+  palettePickedScripts: {
+    path: "/",
+    steps: [
+      ...palette("stale"),
+      { press: "Tab" },
+      { press: "ArrowUp" },
+      { expect: "Running" },
+    ],
   },
   paletteEmpty: {
     path: "/",

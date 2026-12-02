@@ -174,7 +174,12 @@ async function loadPage(
   for (let tries = 1; ; tries += 1) {
     let cancelled = 0;
     const count = (request: Request) => {
-      if (request.failure()?.errorText === cancelledBy) cancelled += 1;
+      if (
+        request.resourceType() === "script" &&
+        request.failure()?.errorText === cancelledBy
+      ) {
+        cancelled += 1;
+      }
     };
     page.on("requestfailed", count);
     const failure = await page
@@ -195,7 +200,7 @@ async function loadPage(
     if (!wasCancelled || tries === 3) {
       throw new Error(`the page did not come up (${failure})`);
     }
-    note(`load ${tries} had ${cancelled} requests cancelled (${failure})`);
+    note(`load ${tries} had ${cancelled} scripts cancelled (${failure})`);
   }
 }
 
