@@ -116,6 +116,29 @@ it("opens a store a data-folder move retired still refusing writes", async () =>
   assert.equal(await writes(), false);
 });
 
+// Without them the store opens with the migration unapplied. Migration 18 is
+// taken back first, so this build owes the store one.
+it("migrates a store a data-folder move left refusing writes, which refuses still", async () => {
+  await query((sql) =>
+    Effect.gen(function* () {
+      yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id >= 18`;
+      yield* Effect.provideService(retireStore, SqlClient.SqlClient, sql);
+    }),
+  );
+  const applied = await query(
+    (sql) => sql<{ latest: number }>`
+      SELECT max(migration_id) AS latest FROM effect_sql_migrations`,
+  );
+  assert.equal(applied[0]?.latest, 18);
+  assert.equal(
+    await query((sql) => sql`UPDATE changes SET version = version + 1`).then(
+      () => "written",
+      () => "refused",
+    ),
+    "refused",
+  );
+});
+
 it("refuses a store a newer version of the app migrated, and writes nothing to it", async () => {
   await query(
     (sql) =>
