@@ -143,6 +143,28 @@ async function shotsOf(page: Page, origin: string): Promise<Map<string, Shot>> {
   return shots;
 }
 
+// With two pages loading at once, the browser now and then drops every module
+// request of one of them and leaves it blank, and the load after that can be
+// aborted as well. So a page is loaded until the app is up in it.
+async function loadPage(page: Page, url: string): Promise<void> {
+  for (let tries = 1; ; tries += 1) {
+    const up = await page
+      .goto(url)
+      .then(() =>
+        page
+          .locator("#root > *")
+          .first()
+          .waitFor({ state: "attached", timeout: 5_000 }),
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    if (up) return;
+    if (tries === 3) throw new Error(`${url} stayed blank`);
+  }
+}
+
 async function settled(page: Page): Promise<void> {
   await page
     .waitForLoadState("networkidle", { timeout: 10_000 })
@@ -163,56 +185,31 @@ async function run(page: Page, step: WindowStep): Promise<void> {
   else await page.getByText(step.expect).first().waitFor();
 }
 
-// From an empty profile: the app keeps its sidebar, recents and drafts in the
-// page's storage, where the window shot before would leave them.
 async function openWindow(
   page: Page,
   origin: string,
   window: Extract<Shot, { kind: "window" }>,
   theme: string,
 ): Promise<void> {
-  await page.goto("about:blank");
-  const devtools = await page.context().newCDPSession(page);
-  await devtools.send("Storage.clearDataForOrigin", {
-    origin,
-    storageTypes: "local_storage,session_storage",
-  });
-  await devtools.detach();
   await page.setViewportSize(window.size);
   const url = new URL(window.path, origin);
   url.searchParams.set("theme", theme);
-  await page.goto(url.href);
+  await loadPage(page, url.href);
   await settled(page);
-  for (const step of window.steps) await run(page, step);
+  for (const step of window.steps) {
+    // Named, since Playwright's first line says only that it timed out.
+    await run(page, step).catch((error: unknown) => {
+      throw new Error(`the step ${JSON.stringify(step)} failed`, {
+        cause: error,
+      });
+    });
+  }
   // Off whatever the last click left it over, which would draw hovered.
   await page.mouse.move(0, 0);
 }
 
-const SHOT_TIMEOUT_MS = 60_000;
-
 // Headless Chrome draws the terminal's WebGL blank, so its canvas is masked.
-// A page that never settles (its fonts still loading, say) would hold the run
-// for good, so a shot has a minute.
-function shoot(
-  page: Page,
-  origin: string,
-  name: string,
-  shot: Shot,
-  theme: string,
-): Promise<Buffer> {
-  let late: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([
-    capture(page, origin, name, shot, theme),
-    new Promise<never>((_resolve, reject) => {
-      late = setTimeout(
-        () => reject(new Error("the page did not settle within a minute")),
-        SHOT_TIMEOUT_MS,
-      );
-    }),
-  ]).finally(() => clearTimeout(late));
-}
-
-async function capture(
+async function shoot(
   page: Page,
   origin: string,
   name: string,
@@ -222,7 +219,7 @@ async function capture(
   if (shot.kind === "window") await openWindow(page, origin, shot, theme);
   else {
     await page.setViewportSize(SCENE_VIEWPORT);
-    await page.goto(`${origin}/scenes.html?scene=${name}&theme=${theme}`);
+    await loadPage(page, `${origin}/scenes.html?scene=${name}&theme=${theme}`);
   }
   await settled(page);
   await page.waitForTimeout(300);
@@ -354,11 +351,24 @@ try {
     viewport: SCENE_VIEWPORT,
     reducedMotion: "reduce",
   });
+  // The dev server's reload socket, opened and left silent. With two pages
+  // loading at once the real one can drop, and Vite's client then reloads
+  // the page under the shot, which leaves it loading for good.
+  await context.routeWebSocket(/./, () => {});
   const [basePage, headPage, diffPage] = await Promise.all([
     context.newPage(),
     context.newPage(),
     context.newPage(),
   ]);
+  // Every load starts from an empty profile: the app keeps its sidebar,
+  // recents and drafts in the page's storage, where the shot before would
+  // leave them.
+  for (const page of [basePage, headPage]) {
+    await page.addInitScript(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+  }
   const [baseShots, headShots] = await Promise.all([
     shotsOf(basePage, baseOrigin),
     shotsOf(headPage, headOrigin),
