@@ -9,7 +9,6 @@ import type {
   ScriptGroup,
 } from "@shigomori/contracts/schemas";
 import * as EngineScripts from "@shigomori/engine/Scripts";
-import { scriptEventNotifier } from "../scriptRun";
 import type { HostServices } from "@host/process/services";
 import * as Effect from "effect/Effect";
 
@@ -79,13 +78,12 @@ export const packageScriptsHandlers = {
       ),
     ).pipe(Effect.asVoid),
 
-  run: ({ projectId, worktreeId, scriptName }, handlerCtx) =>
+  run: ({ projectId, worktreeId, scriptName }) =>
     Effect.gen(function* () {
       const located = yield* findProjectAndWorktree(projectId, worktreeId);
       const runId = yield* (yield* Scripts.Scripts).startPackage(
         located,
         scriptName,
-        scriptEventNotifier(handlerCtx),
       );
       return { runId };
     }),

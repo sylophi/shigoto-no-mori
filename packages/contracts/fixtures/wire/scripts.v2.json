@@ -1,10 +1,4 @@
 {
-  "scripts:attach": {
-    "payload": {
-      "runId": " "
-    },
-    "success": null
-  },
   "scripts:cancel": {
     "payload": {
       "runId": ">"
@@ -14,9 +8,17 @@
     }
   },
   "scripts:changed": {},
-  "scripts:event": {
+  "scripts:clear": {
+    "payload": {
+      "runId": "/"
+    }
+  },
+  "scripts:follow": {
     "payload": {
       "runId": "0",
+      "after": 0
+    },
+    "success": {
       "kind": "exit",
       "code": null
     }
@@ -52,7 +54,21 @@
   },
   "scripts:watch": {
     "success": {
-      "runs": []
+      "runs": [],
+      "ended": [
+        {
+          "runId": "r",
+          "projectId": "p",
+          "worktreeId": "w",
+          "slot": {
+            "kind": "setup"
+          },
+          "startedAt": 1,
+          "interactive": false,
+          "code": 1,
+          "endedAt": 2
+        }
+      ]
     }
   },
   "scripts:write": {

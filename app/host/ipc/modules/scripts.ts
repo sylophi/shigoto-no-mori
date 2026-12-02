@@ -2,6 +2,7 @@ import { lifecycleSlot } from "@shigomori/contracts/schemas";
 import { lifecycleCommand } from "@shigomori/contracts/lifecycleScripts";
 import { scriptsContract } from "@shigomori/contracts/modules/scripts";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
+import * as Stream from "effect/Stream";
 import * as Views from "@host/lib/Views";
 import { findProjectAndWorktree } from "@host/lib/projects";
 import * as EngineConfig from "@shigomori/engine/Config";
@@ -9,7 +10,6 @@ import * as EngineWorktrees from "@shigomori/engine/Worktrees";
 import * as Scripts from "@host/lib/Scripts";
 import * as OrphanSweep from "@host/lib/scripts/OrphanSweep";
 import type { HandlerContext } from "@shared/ipc/transport";
-import { scriptEventNotifier } from "../scriptRun";
 import type { HostServices } from "@host/process/services";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -30,14 +30,17 @@ export const scriptsViews: ViewHandlers<
   watch: () =>
     Views.view(
       "scripts:watch",
-      () =>
-        Effect.map(Scripts.Scripts, (scripts) => ({ runs: scripts.list() })),
+      () => Effect.map(Scripts.Scripts, (scripts) => scripts.list()),
       Views.pushed(scriptsContract, "changed"),
+    ),
+  follow: ({ runId, after }) =>
+    Stream.unwrap(
+      Effect.map(Scripts.Scripts, (scripts) => scripts.follow(runId, after)),
     ),
 };
 
 export const scriptsHandlers = {
-  run: ({ projectId, worktreeId, script }, handlerCtx: HandlerContext) =>
+  run: ({ projectId, worktreeId, script }) =>
     Effect.gen(function* () {
       const located = yield* findProjectAndWorktree(projectId, worktreeId);
       const [config, context] = yield* Effect.all(
@@ -65,7 +68,6 @@ export const scriptsHandlers = {
         command,
         slot,
         context,
-        notify: scriptEventNotifier(handlerCtx),
       });
       return { runId };
     }),
@@ -84,10 +86,8 @@ export const scriptsHandlers = {
   orphanReport: () =>
     Effect.flatMap(OrphanSweep.OrphanSweep, (sweep) => sweep.takeReport),
 
-  attach: ({ runId }, handlerCtx: HandlerContext) =>
-    Effect.map(Scripts.Scripts, (scripts) =>
-      scripts.attach(runId, scriptEventNotifier(handlerCtx)),
-    ),
+  clear: ({ runId }) =>
+    Effect.map(Scripts.Scripts, (scripts) => scripts.clear(runId)),
 } satisfies EffectHandlers<
   typeof scriptsContract,
   HandlerContext,

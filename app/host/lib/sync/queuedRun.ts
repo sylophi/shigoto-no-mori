@@ -109,7 +109,7 @@ const sendQueued = Effect.fnUntraced(function* (
     move,
     move.deviceId,
     result,
-    sendSettle(move, worktree, unattended),
+    sendSettle(move, worktree),
   );
 });
 
@@ -161,7 +161,7 @@ const pullQueued = Effect.fnUntraced(function* (
     },
     unattended,
   );
-  return yield* settled(move, here, pulled, pullSettle(move, unattended));
+  return yield* settled(move, here, pulled, pullSettle(move));
 });
 
 export const runQueued = (move: SyncQueueMovePayload) => {

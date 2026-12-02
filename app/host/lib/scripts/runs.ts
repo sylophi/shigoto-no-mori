@@ -1,24 +1,29 @@
 import { randomUUID } from "node:crypto";
 import { messageOf } from "@shigomori/engine/errorDocument";
 import {
+  type EndedScript,
   type RunningScript,
   runScriptName,
   type ScriptEvent,
+  type ScriptFeedEvent,
   scriptErrorLine,
   type ScriptRunSlot,
 } from "@shigomori/contracts/schemas";
 import { scriptEnvOf, UNATTENDED_ENV } from "@shigomori/contracts/scriptEnv";
 import * as Shells from "@shigomori/engine/Shells";
+import type * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+import { makeHistory } from "../terminals/history";
 import type { Marks } from "./marks";
 import { OrphanSweep } from "./OrphanSweep";
 import * as ProcessTrees from "./ProcessTrees";
 import { ScriptChanges } from "./ScriptChanges";
 import { type PtyHandle, ScriptRuns, UNKILLABLE_WAIT_MS } from "./ScriptRuns";
 import {
-  type NotifyScriptEvent,
   type RunArgs,
   type RunningScriptWorktree,
   ScriptRefusedError,
@@ -29,109 +34,120 @@ const DEFAULT_COLS = 120;
 const DEFAULT_ROWS = 40;
 const OUTPUT_FLUSH_MS = 16;
 const OUTPUT_FLUSH_BYTES = 64 * 1024;
-const BACKLOG_BYTES = 256 * 1024;
+// A follower this far behind loses its oldest chunks and attaches again after
+// the last one it got.
+const FOLLOWER_BACKLOG = 512;
 
-interface RunStream {
-  emit: (event: ScriptEvent) => void;
-  attach: (watcher: NotifyScriptEvent) => {
-    output: string;
-    streaming: boolean;
-  };
+function exitSentinel(code: number | null): string {
+  if (code === null) return "\r\n\x1b[2m── stopped ──\x1b[0m\r\n";
+  if (code === 0) return "\r\n\x1b[2m── done ──\x1b[0m\r\n";
+  return `\r\n\x1b[31m── exit ${code} ──\x1b[0m\r\n`;
 }
 
-function createRunStream(starter: NotifyScriptEvent): RunStream {
-  const chunks: string[] = [];
-  let bytes = 0;
-  const watchers = new Map<
-    AbortSignal,
-    { notify: NotifyScriptEvent; unlisten: () => void }
-  >();
-  const keep = (data: string) => {
-    chunks.push(data);
-    bytes += data.length;
-    let drop = 0;
-    while (bytes > BACKLOG_BYTES && drop < chunks.length - 1) {
-      bytes -= chunks[drop]?.length ?? 0;
-      drop++;
+interface Feed {
+  write: (data: string) => void;
+  end: (code: number | null) => void;
+  follow: (after: number | undefined) => Stream.Stream<ScriptFeedEvent>;
+}
+
+// Followers join and chunks land in the same turn, so a follower's history
+// and what it hears after meet with no gap and no repeat.
+function makeFeed(): Feed {
+  const history = makeHistory(0);
+  const followers = new Set<Queue.Enqueue<ScriptFeedEvent, Cause.Done>>();
+  let seq = 0;
+  let exit: Extract<ScriptFeedEvent, { kind: "exit" }> | undefined;
+  const write = (data: string) => {
+    seq += 1;
+    history.append(seq, data);
+    for (const follower of followers) {
+      Queue.offerUnsafe(follower, { kind: "output", data, seq });
     }
-    if (drop > 0) chunks.splice(0, drop);
   };
   return {
-    emit: (event) => {
-      if (event.kind === "data") keep(event.data);
-      if (event.kind === "error") keep(scriptErrorLine(event.data));
-      starter(event);
-      for (const { notify } of watchers.values()) {
-        try {
-          notify(event);
-        } catch {}
+    write,
+    end: (code) => {
+      write(exitSentinel(code));
+      exit = { kind: "exit", code };
+      for (const follower of followers) {
+        Queue.offerUnsafe(follower, exit);
+        Queue.endUnsafe(follower);
       }
-      if (event.kind === "exit") {
-        for (const { unlisten } of watchers.values()) unlisten();
-        watchers.clear();
-        chunks.length = 0;
-      }
+      followers.clear();
     },
-    attach: (watcher) => {
-      const output = chunks.join("");
-      const signal = watcher.connection;
-      if (
-        signal === undefined ||
-        signal === starter.connection ||
-        watchers.has(signal)
-      ) {
-        return { output, streaming: signal !== undefined };
-      }
-      if (!signal.aborted) {
-        const drop = () => watchers.delete(signal);
-        signal.addEventListener("abort", drop, { once: true });
-        watchers.set(signal, {
-          notify: watcher,
-          unlisten: () => signal.removeEventListener("abort", drop),
-        });
-      }
-      return { output, streaming: false };
-    },
+    follow: (after) =>
+      Stream.callback<ScriptFeedEvent>(
+        (queue) =>
+          Effect.acquireRelease(
+            Effect.sync(() => {
+              const since =
+                after === undefined ? undefined : history.since(after);
+              Queue.offerUnsafe(queue, {
+                kind: "history",
+                ...(since ?? history.all()),
+                reset: since === undefined,
+              });
+              if (exit === undefined) followers.add(queue);
+              else {
+                Queue.offerUnsafe(queue, exit);
+                Queue.endUnsafe(queue);
+              }
+            }),
+            () => Effect.sync(() => followers.delete(queue)),
+          ),
+        { bufferSize: FOLLOWER_BACKLOG, strategy: "sliding" },
+      ),
   };
 }
 
-interface Killable {
-  runId: string;
+interface Run {
+  readonly runId: string;
+  readonly projectId: string;
+  readonly worktreeId: string;
+  readonly slot: ScriptRunSlot;
+  readonly startedAt: number;
+  readonly interactive: boolean;
+  readonly feed: Feed;
   exited: boolean;
   cancelling: boolean;
   done: Promise<void>;
-  stream: RunStream;
   stop: (graceMs: number) => Effect.Effect<unknown>;
   stopNow: Effect.Effect<void>;
-  // Call before emitting other events so they stay ordered after buffered
+  // Call before writing anything else so it stays ordered after buffered
   // output.
   flushOutput: () => void;
 }
 
-interface RunRecord extends Killable {
+interface PtyRun extends Run {
   pty: PtyHandle;
-  projectId: string;
-  worktreeId: string;
-  slot: ScriptRunSlot;
   // Stored alongside the hash-derived id so deleted worktrees can still be
   // named and probed.
   worktreeName: string;
   worktreePath: string;
-  startedAt: number;
 }
 
-interface LifecycleRun extends Killable {
+interface LifecycleRun extends Run {
   settle: () => void;
-  projectId: string;
-  worktreeId: string;
-  slot: ScriptRunSlot;
-  startedAt: number;
 }
+
+type Ended = EndedScript & { readonly feed: Feed };
 
 export interface LifecycleRuns {
   readonly forward: (event: ScriptEvent) => void;
   readonly end: () => void;
 }
+
+const listed = (run: Run): RunningScript => ({
+  runId: run.runId,
+  projectId: run.projectId,
+  worktreeId: run.worktreeId,
+  slot: run.slot,
+  startedAt: run.startedAt,
+  interactive: run.interactive,
+});
+
+const slotOf = (run: Pick<Run, "worktreeId" | "slot">) =>
+  `${run.worktreeId} ${run.slot.kind} ${runScriptName(run.slot)}`;
 
 export const makeRuns = ({
   marks,
@@ -146,12 +162,38 @@ export const makeRuns = ({
     const { announce } = yield* ScriptChanges;
     const trees = yield* ProcessTrees.ProcessTrees;
     const shells = yield* Shells.Shells;
-    const ptyRuns = new Map<string, RunRecord>();
+    const clock = yield* Clock.Clock;
+    const ptyRuns = new Map<string, PtyRun>();
     const lifecycle = new Map<string, LifecycleRun>();
+    // The last run of each slot, once it ended.
+    const ended = new Map<string, Ended>();
     const runFork = yield* FiberSet.makeRuntime<never>();
 
+    const began = (run: Run) => {
+      ended.delete(slotOf(run));
+      announce();
+    };
+    const finished = (run: Run, code: number | null) => {
+      run.exited = true;
+      run.feed.end(code);
+      ended.set(slotOf(run), {
+        ...listed(run),
+        code,
+        endedAt: clock.currentTimeMillisUnsafe(),
+        feed: run.feed,
+      });
+      announce();
+    };
+    const forget = (gone: (run: Ended) => boolean) => {
+      let forgot = false;
+      for (const [slot, run] of ended) {
+        if (gone(run)) forgot = ended.delete(slot);
+      }
+      if (forgot) announce();
+    };
+
     const killRecord = Effect.fnUntraced(function* (
-      record: Killable,
+      record: Run,
       opts: { readonly graceMs?: number; readonly reason: string },
     ) {
       if (record.exited) return;
@@ -166,23 +208,15 @@ export const makeRuns = ({
       }
       record.cancelling = true;
       record.flushOutput();
-      record.stream.emit({
-        runId: record.runId,
-        kind: "data",
-        data: `\r\n\x1b[2m[${opts.reason}]\x1b[0m\r\n`,
-      });
+      record.feed.write(`\r\n\x1b[2m[${opts.reason}]\x1b[0m\r\n`);
       yield* record.stop(opts.graceMs ?? DEFAULT_GRACE_MS);
     });
 
-    const lifecycleRuns = Effect.fn("Scripts.lifecycleRuns")(function* (
-      notify: NotifyScriptEvent,
-    ) {
-      const clock = yield* Clock.Clock;
+    const lifecycleRuns = Effect.sync((): LifecycleRuns => {
       const own = new Set<string>();
       const drop = (runId: string): LifecycleRun | undefined => {
         const run = lifecycle.get(runId);
         if (!run) return undefined;
-        run.exited = true;
         run.settle();
         lifecycle.delete(runId);
         own.delete(runId);
@@ -190,38 +224,42 @@ export const makeRuns = ({
       };
       return {
         forward: (event) => {
-          if (event.kind === "started" && event.pid !== undefined) {
-            const pid = event.pid;
-            const startedAt = clock.currentTimeMillisUnsafe();
+          if (event.kind === "started") {
+            const { pid } = event;
             let settle!: () => void;
             const done = new Promise<void>((resolve) => {
               settle = resolve;
             });
-            const tree = { pid, ownGroup: false };
-            lifecycle.set(event.runId, {
+            // One that never spawned has nothing to stop.
+            const tree = pid === undefined ? null : { pid, ownGroup: false };
+            const run: LifecycleRun = {
               runId: event.runId,
-              exited: false,
-              cancelling: false,
-              done,
-              stream: createRunStream(notify),
-              stop: (graceMs) =>
-                trees.stop(tree, {
-                  how: "stop",
-                  graceMs,
-                  endMs: UNKILLABLE_WAIT_MS,
-                  exited: Effect.promise(() => done),
-                  name: "lifecycle script",
-                }),
-              stopNow: trees.stopNow(tree),
-              flushOutput: () => {},
-              settle,
               projectId: event.projectId,
               worktreeId: event.worktreeId,
               slot: event.slot,
-              startedAt,
-            });
+              startedAt: clock.currentTimeMillisUnsafe(),
+              interactive: false,
+              feed: makeFeed(),
+              exited: false,
+              cancelling: false,
+              done,
+              stop: (graceMs) =>
+                tree === null
+                  ? Effect.void
+                  : trees.stop(tree, {
+                      how: "stop",
+                      graceMs,
+                      endMs: UNKILLABLE_WAIT_MS,
+                      exited: Effect.promise(() => done),
+                      name: "lifecycle script",
+                    }),
+              stopNow: tree === null ? Effect.void : trees.stopNow(tree),
+              flushOutput: () => {},
+              settle,
+            };
+            lifecycle.set(event.runId, run);
             own.add(event.runId);
-            if (event.command !== undefined) {
+            if (pid !== undefined && event.command !== undefined) {
               runFork(
                 sweep.record(
                   {
@@ -236,27 +274,26 @@ export const makeRuns = ({
                 ),
               );
             }
-            announce();
-            notify(event);
+            began(run);
             return;
           }
           const run = lifecycle.get(event.runId);
-          if (event.kind === "exit" && run) {
+          if (!run) return;
+          if (event.kind === "data") run.feed.write(event.data);
+          else if (event.kind === "error") {
+            run.feed.write(scriptErrorLine(event.data));
+          } else {
             drop(event.runId);
-            if (run.cancelling) event = { ...event, code: null };
-            announce();
+            finished(run, run.cancelling ? null : event.code);
           }
-          (run?.stream.emit ?? notify)(event);
         },
         end: () => {
-          if (own.size === 0) return;
           for (const runId of own) {
             const run = drop(runId);
-            run?.stream.emit({ runId, kind: "exit", code: null });
+            if (run) finished(run, null);
           }
-          announce();
         },
-      } satisfies LifecycleRuns;
+      };
     });
 
     const start = Effect.fn("Scripts.start")(function* (args: RunArgs) {
@@ -303,7 +340,7 @@ export const makeRuns = ({
         return yield* new ScriptRefusedError({ reason: refusedNow });
       }
 
-      const stream = createRunStream(args.notify);
+      const feed = makeFeed();
       let pendingOutput = "";
       let flushTimer: NodeJS.Timeout | null = null;
       const flushOutput = () => {
@@ -314,7 +351,7 @@ export const makeRuns = ({
         if (!pendingOutput) return;
         const data = pendingOutput;
         pendingOutput = "";
-        stream.emit({ runId, kind: "data", data });
+        feed.write(data);
       };
 
       let resolveDone: () => void;
@@ -322,7 +359,7 @@ export const makeRuns = ({
         resolveDone = resolve;
       });
 
-      const record: RunRecord = {
+      const record: PtyRun = {
         runId,
         pty,
         projectId: project.id,
@@ -331,16 +368,17 @@ export const makeRuns = ({
         worktreeName: worktree.name,
         worktreePath: worktree.path,
         startedAt,
+        interactive: true,
         exited: false,
         cancelling: false,
         done,
-        stream,
+        feed,
         stop: (graceMs) => close({ graceMs, wait: true }),
         stopNow: Effect.suspend(() => close({ graceMs: 0, wait: false })),
         flushOutput,
       };
       ptyRuns.set(runId, record);
-      announce();
+      began(record);
 
       pty.onData((data) => {
         pendingOutput += data;
@@ -352,7 +390,7 @@ export const makeRuns = ({
 
       pty.onError((error) => {
         flushOutput();
-        stream.emit({ runId, kind: "error", data: messageOf(error) });
+        feed.write(scriptErrorLine(messageOf(error)));
       });
 
       pty.onExit(({ exitCode, signal }) => {
@@ -361,11 +399,9 @@ export const makeRuns = ({
         const wasSignal = signal !== undefined && signal !== 0;
         const reported = record.cancelling || wasSignal ? null : exitCode;
         flushOutput();
-        stream.emit({ runId, kind: "exit", code: reported });
-        record.exited = true;
-        resolveDone();
         ptyRuns.delete(runId);
-        announce();
+        finished(record, reported);
+        resolveDone();
       });
 
       // Record after attaching listeners because a fast command can exit before
@@ -407,13 +443,13 @@ export const makeRuns = ({
     const live = () => [...ptyRuns.values()];
     // Include lifecycle runs because their shells are not group leaders and
     // would orphan children.
-    const everyRun = (): ReadonlyArray<Killable> => [
+    const everyRun = (): ReadonlyArray<Run> => [
       ...live(),
       ...lifecycle.values(),
     ];
 
     const stopEach = (
-      records: ReadonlyArray<Killable>,
+      records: ReadonlyArray<Run>,
       reason: string,
       graceMs?: number,
     ) =>
@@ -423,7 +459,7 @@ export const makeRuns = ({
         { concurrency: "unbounded", discard: true },
       );
     const stopMatching = (
-      predicate: (record: RunRecord) => boolean,
+      predicate: (record: PtyRun) => boolean,
       reason: string,
     ) => stopEach(live().filter(predicate), reason);
 
@@ -442,40 +478,43 @@ export const makeRuns = ({
       return [...byWorktree.values()];
     };
 
-    const list = (): ReadonlyArray<RunningScript> =>
-      [
-        ...live().map((record) => ({
-          runId: record.runId,
-          projectId: record.projectId,
-          worktreeId: record.worktreeId,
-          slot: record.slot,
-          startedAt: record.startedAt,
-          interactive: true,
-        })),
-        ...[...lifecycle.values()].map((run) => ({
-          runId: run.runId,
-          projectId: run.projectId,
-          worktreeId: run.worktreeId,
-          slot: run.slot,
-          startedAt: run.startedAt,
-          interactive: false,
-        })),
-      ].toSorted((a, b) => a.startedAt - b.startedAt);
-
-    const attach = (runId: string, notify: NotifyScriptEvent) => {
-      const run = ptyRuns.get(runId) ?? lifecycle.get(runId);
-      if (!run) return null;
-      return run.stream.attach(notify);
-    };
+    const running = (): ReadonlyArray<RunningScript> =>
+      everyRun()
+        .map(listed)
+        .toSorted((a, b) => a.startedAt - b.startedAt);
 
     return {
       start,
       write,
       resize,
       cancel,
-      attach,
-      list,
+      running,
+      list: () => ({
+        runs: running(),
+        ended: [...ended.values()].map(({ feed: _feed, ...run }) => run),
+      }),
+      // Empty for a run this host does not know.
+      follow: (runId: string, after: number | undefined) =>
+        (
+          ptyRuns.get(runId) ??
+          lifecycle.get(runId) ??
+          [...ended.values()].find((run) => run.runId === runId)
+        )?.feed.follow(after) ?? Stream.empty,
+      clear: (runId: string) => forget((run) => run.runId === runId),
+      // Its checkout is gone, and another at that path would take its id.
+      forgetWorktree: (worktreeId: string) =>
+        forget((run) => run.worktreeId === worktreeId),
+      forgetProjects: (gone: (projectId: string) => boolean) =>
+        forget((run) => gone(run.projectId)),
       worktrees,
+      endedWorktrees: () => [
+        ...new Map(
+          [...ended.values()].map(({ projectId, worktreeId }) => [
+            worktreeId,
+            { projectId, worktreeId },
+          ]),
+        ).values(),
+      ],
       runningIn: (worktreeId: string) =>
         live().filter((record) => record.worktreeId === worktreeId).length,
       lifecycleRuns,

@@ -26,6 +26,7 @@ export type History = {
   readonly since: (
     after: number,
   ) => { readonly data: string; readonly seq: number } | undefined;
+  readonly all: () => { readonly data: string; readonly seq: number };
 };
 
 export function makeHistory(seq: number): History {
@@ -57,5 +58,9 @@ export function makeHistory(seq: number): History {
         seq: last,
       };
     },
+    all: () => ({
+      data: chunks.map((chunk) => chunk.data).join(""),
+      seq: last,
+    }),
   };
 }

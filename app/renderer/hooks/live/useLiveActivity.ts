@@ -1,5 +1,3 @@
-import { scriptsContract } from "@shigomori/contracts/modules/scripts";
-import * as Atom from "effect/reactivity/Atom";
 import type {
   MirrorDaemonStatus,
   MirrorListResult,
@@ -10,13 +8,12 @@ import type { RunningScript, Terminal } from "@shigomori/contracts/schemas";
 import type { HostApi } from "@/hooks/remote/useHostScope";
 import { useEveryHostMirrors } from "@/hooks/remote/useMirrors";
 import { usePortForwardCount } from "@/hooks/remote/usePortForwards";
-import { useDeviceCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useHostDevices } from "@/hooks/remote/useDevices";
 import { commandAccessOf, liveApi } from "@/lib/remote/devices";
+import { scriptsListAtom } from "@/hooks/scripts/scriptRuns";
 import { terminalsAtom } from "@/hooks/terminals/useTerminals";
-import { hostViewAtom } from "@/lib/runtime/atoms";
 import { useApi } from "@/lib/runtime/pageApi";
-import { useView, useViews, viewsOf } from "@/lib/runtime/viewHooks";
+import { useViews, viewsOf } from "@/lib/runtime/viewHooks";
 
 export type HostScripts = {
   deviceId: string;
@@ -24,25 +21,7 @@ export type HostScripts = {
   loading: boolean;
 };
 
-const runningScriptsAtom = Atom.family((deviceId: string) =>
-  hostViewAtom({
-    deviceId,
-    view: (api) => api.view(scriptsContract, "watch", undefined),
-  }),
-);
-
-// A peer that refuses commands from here lists none, settled, rather than
-// a view the refusal keeps asking.
-export function useDeviceRunningScripts(
-  deviceId: string,
-  api: HostApi | undefined,
-): readonly RunningScript[] | undefined {
-  const access = useDeviceCommandAccess(deviceId);
-  const reads = api !== undefined && access.canCommand;
-  return useView(reads ? runningScriptsAtom(deviceId) : null).data?.runs;
-}
-
-const hostsScriptsAtom = viewsOf((deviceId) => runningScriptsAtom(deviceId));
+const hostsScriptsAtom = viewsOf((deviceId) => scriptsListAtom(deviceId));
 const hostsTerminalsAtom = viewsOf((deviceId) => terminalsAtom(deviceId));
 
 // A peer out of reach lists none: its last list could name a dev server that

@@ -59,7 +59,6 @@ import {
   stopMirror as stopMirrorSession,
 } from "@host/mirror/sessions";
 import { syncHandlers } from "@host/ipc/modules/sync";
-import { scriptEventNotifier } from "@host/ipc/scriptRun";
 import * as Worktrees from "@host/lib/Worktrees";
 import * as EngineWorktrees from "@shigomori/engine/Worktrees";
 import {
@@ -393,7 +392,6 @@ export const send = settled<"send">((input, ctx) =>
           worktreeId: worktree.id,
         },
         worktree,
-        ctx,
       ),
     };
   }),
@@ -527,7 +525,7 @@ export const bring = settled<"bring">((input, ctx) =>
     };
     return {
       moved: { ...pulled, device: found.device, copySide: "local" as const },
-      settle: pullSettle(sourceRef, ctx),
+      settle: pullSettle(sourceRef),
     };
   }),
 );
@@ -605,7 +603,7 @@ export const mirrors: Handler["mirrors"] = () =>
 
 // The registry is read beside the stop, not after it, since the names are only
 // for the answer.
-export const mirrorStop = (({ force, ...target }, ctx) =>
+export const mirrorStop = (({ force, ...target }) =>
   Effect.gen(function* () {
     const registry = yield* Effect.forkChild(registryUnlessRateLimited);
     const answer = (
@@ -654,16 +652,13 @@ export const mirrorStop = (({ force, ...target }, ctx) =>
       (before === undefined || unmoved(yield* head))
     ) {
       const removed = yield* (yield* Worktrees.Worktrees)
-        .remove(
-          {
-            projectId: target.projectId,
-            worktreeId: target.worktreeId,
-            force: true,
-            expectHead: before,
-            mirrorCopy: force,
-          },
-          scriptEventNotifier(ctx),
-        )
+        .remove({
+          projectId: target.projectId,
+          worktreeId: target.worktreeId,
+          force: true,
+          expectHead: before,
+          mirrorCopy: force,
+        })
         .pipe(
           Effect.catchTag("NotMirrorCopyError", () =>
             Effect.succeed({ ok: false }),

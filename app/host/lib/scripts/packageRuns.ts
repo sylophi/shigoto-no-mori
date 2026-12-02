@@ -3,7 +3,6 @@ import * as EngineScripts from "@shigomori/engine/Scripts";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import type { NotifyScriptEvent } from "./documents";
 import type { Runs } from "./runs";
 
 export class UndefinedScriptError extends Schema.TaggedError<UndefinedScriptError>()(
@@ -23,7 +22,6 @@ export const makePackageRuns = (runs: Runs) =>
     const startPackage = Effect.fn("Scripts.startPackage")(function* (
       located: Worktrees.Located,
       scriptName: string,
-      notify: NotifyScriptEvent,
     ) {
       // Checked here too so a missing script fails the call rather than show as
       // error output in a console run already open.
@@ -52,7 +50,6 @@ export const makePackageRuns = (runs: Runs) =>
         command: [program, ...args].map(shellQuote).join(" "),
         slot: { kind: "package", name: scriptName },
         context,
-        notify,
       });
     });
 
