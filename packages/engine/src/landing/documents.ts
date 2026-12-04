@@ -296,6 +296,7 @@ export type DoneError =
   | DoneUnfinished
   | MergeUnverified
   | Git.GitError
+  | Git.GitRefusedError
   | Git.BranchNotMergedError;
 export type RemoveStackError =
   | DoneError

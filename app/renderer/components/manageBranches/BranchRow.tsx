@@ -25,14 +25,15 @@ export function BranchRow({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [editing, setEditing] = useState(false);
 
-  // Sticky, so a transient force failure doesn't drop back to the safe stage.
-  // Close is ignored mid-delete: the mutation's toast is silenced in favor of
-  // the inline banner, so dismissing would swallow the failure.
-  const [needsForce, setNeedsForce] = useState(false);
+  // The tip git refused, which the force deletes at. Sticky, so a transient
+  // force failure doesn't drop back to the safe stage. Close is ignored
+  // mid-delete: the mutation's toast is silenced in favor of the inline
+  // banner, so dismissing would swallow the failure.
+  const [forceAt, setForceAt] = useState<string | null>(null);
   const closeDelete = () => {
     if (del.isPending) return;
     setConfirmingDelete(false);
-    setNeedsForce(false);
+    setForceAt(null);
     del.reset();
   };
 
@@ -63,7 +64,7 @@ export function BranchRow({
           >
             <BranchDeleteDialogView
               name={name}
-              needsForce={needsForce}
+              needsForce={forceAt !== null}
               error={
                 del.isError
                   ? {
@@ -76,11 +77,13 @@ export function BranchRow({
               onCancel={closeDelete}
               onDelete={() =>
                 del.mutate(
-                  { projectId, name, force: needsForce },
+                  forceAt === null
+                    ? { projectId, name }
+                    : { projectId, name, tip: forceAt },
                   {
                     onSuccess: closeDelete,
                     onError: (err) => {
-                      if (isBranchNotMergedError(err)) setNeedsForce(true);
+                      if (isBranchNotMergedError(err)) setForceAt(err.tip);
                     },
                   },
                 )

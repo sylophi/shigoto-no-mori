@@ -264,3 +264,35 @@ esac`,
     );
   });
 });
+
+// The checkout runs the user's hooks after the merge was verified.
+it("done keeps a branch the checkout's hook committed to", async () => {
+  const upstream = box.repo("upstream", { "README.md": "hi\n" });
+  const repo = join(box.home, "repo");
+  execFileSync("git", ["clone", "-q", upstream, repo]);
+  box.git(repo, "checkout", "-q", "-b", "fox");
+  const located = (await box.engine(
+    Effect.gen(function* () {
+      yield* (yield* Registry.Registry).register({ name: "repo", path: repo });
+      const worktrees = yield* Worktrees.Worktrees;
+      return yield* worktrees.resolve(yield* worktrees.here(repo), {});
+    }),
+  )) as Worktrees.Located;
+  const hook = join(repo, ".git", "hooks", "post-checkout");
+  writeFileSync(
+    hook,
+    `#!/bin/sh
+git update-ref refs/heads/fox "$(git commit-tree -p fox -m late 'fox^{tree}')"
+`,
+    { mode: 0o755 },
+  );
+
+  const done = (await box.engine(
+    Effect.flatMap(Effect.service(Landing.Landing), (landing) =>
+      landing.done(located, { force: false }),
+    ),
+  )) as Record<string, unknown>;
+  assert.equal(done["deletedBranch"], undefined, JSON.stringify(done));
+  assert.equal(box.git(repo, "branch", "--show-current").trim(), "main");
+  assert.match(box.git(repo, "log", "-1", "--format=%s", "fox"), /^late/);
+});

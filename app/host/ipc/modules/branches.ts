@@ -30,13 +30,13 @@ export const branchesHandlers = {
       yield* branchesMoved(projectId);
     }),
 
-  delete: ({ projectId, name, force }) =>
+  delete: ({ projectId, name, tip }) =>
     Effect.gen(function* () {
       const project = yield* findProject(projectId);
       yield* (yield* Git.Git).deleteBranch({
         repo: project.path,
         name,
-        force: force ?? false,
+        at: tip,
       });
       yield* branchesMoved(projectId);
     }),

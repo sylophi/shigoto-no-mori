@@ -1,6 +1,9 @@
 import * as Schema from "effect/Schema";
 import { isSafeRelPath } from "../predicates/relPath.ts";
-import { WorktreeScopedPayloadSchema } from "./payloads.ts";
+import {
+  ProjectScopedPayloadSchema,
+  WorktreeScopedPayloadSchema,
+} from "./payloads.ts";
 import { GitRefNameSchema } from "./project.ts";
 import { CommitHashSchema, WorktreeSchema } from "./worktree.ts";
 
@@ -75,6 +78,13 @@ export const CommitMessageSchema = Schema.Struct({
   description: Schema.String,
 });
 export type CommitMessage = typeof CommitMessageSchema.Type;
+
+// With `tip`, the branch goes unmerged, and only while it is still there.
+export const DeleteBranchPayloadSchema = Schema.Struct({
+  ...ProjectScopedPayloadSchema.fields,
+  name: GitRefNameSchema,
+  tip: Schema.optional(CommitHashSchema),
+});
 
 // `target` must sit on HEAD's own history: behind it (an undo), or ahead
 // when `expectHead` names where HEAD must still be (a redo).

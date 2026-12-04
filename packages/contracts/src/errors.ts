@@ -93,7 +93,8 @@ export const isWorktreeSettingUpError = Schema.is(WorktreeSettingUpError);
 
 export class BranchNotMergedError extends Schema.TaggedError<BranchNotMergedError>()(
   "BranchNotMergedError",
-  { branch: Schema.String },
+  // The tip git found unmerged, which a forced delete then sends back.
+  { branch: Schema.String, tip: Schema.String },
 ) {
   override get message(): string {
     return `Branch '${this.branch}' has unmerged commits.`;

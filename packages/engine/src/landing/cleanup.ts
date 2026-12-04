@@ -43,7 +43,7 @@ export const makeCleanup = ({
     // read.
     const commitsBeyond = (
       repo: string,
-      branch: string,
+      tip: string,
       head: string,
       remote: string,
     ) =>
@@ -62,7 +62,7 @@ export const makeCleanup = ({
         const logged = yield* git.run(repo, [
           "log",
           "--format=%h %s",
-          `${head}..refs/heads/${branch}`,
+          `${head}..${tip}`,
         ]);
         return Option.some(logged.split("\n").filter((line) => line !== ""));
       });
@@ -86,7 +86,12 @@ export const makeCleanup = ({
       verb: LandingRefused["verb"],
     ) =>
       Effect.gen(function* () {
-        const beyond = yield* commitsBeyond(repo, branch, head, remote);
+        const beyond = yield* commitsBeyond(
+          repo,
+          `refs/heads/${branch}`,
+          head,
+          remote,
+        );
         if (Option.isNone(beyond)) {
           return yield* refuse(
             verb,
@@ -175,14 +180,16 @@ export const makeCleanup = ({
         };
       });
 
-    // The checkout frees the branch first, since git refuses to delete one
-    // that is out. The pull comes last and doesn't fail it: before the
-    // delete, its failure would leave the branch for good.
+    // The checkout frees the branch first, since a branch that is out can't
+    // be deleted. The pull comes last and doesn't fail it: before the delete,
+    // its failure would leave the branch for good. The branch goes only from
+    // `tip`, the one the caller checked, so a commit the checkout's hooks make
+    // keeps it. Without `tip` it stays.
     const execDone = (
       project: RegisteredProject,
       target: Worktrees.PrimaryTarget,
       worktree: Worktrees.WorktreeIdentity,
-      deleteBranch: boolean,
+      tip: string | undefined,
     ) =>
       Effect.gen(function* () {
         // The checkout stays interruptible, since it runs the user's hooks.
@@ -210,17 +217,25 @@ export const makeCleanup = ({
                 ),
                 Effect.orElseSucceed(() => false),
               );
-            const deletes =
-              freed && deleteBranch && worktree.branch !== target.primaryBranch;
-            const removed = deletes
-              ? yield* Effect.exit(
-                  git.deleteBranch({
-                    repo: project.path,
-                    name: worktree.branch,
-                    force: true,
-                  }),
-                )
-              : Exit.void;
+            const removed =
+              freed &&
+              tip !== undefined &&
+              worktree.branch !== target.primaryBranch
+                ? yield* Effect.exit(
+                    git
+                      .deleteBranch({
+                        repo: project.path,
+                        name: worktree.branch,
+                        at: tip,
+                      })
+                      .pipe(
+                        Effect.as(true),
+                        Effect.catchTag("BranchMovedError", () =>
+                          Effect.succeed(false),
+                        ),
+                      ),
+                  )
+                : Exit.succeed(false);
             // One error, the checkout's failure first, since a report shows
             // a cause's first. An interrupt stays one.
             if (Exit.isFailure(checkedOut)) {
@@ -243,7 +258,7 @@ export const makeCleanup = ({
             if (Exit.isFailure(removed)) {
               return yield* Effect.failCause(removed.cause);
             }
-            return deletes;
+            return removed.value;
           }),
         );
         if (target.remote === "") return { deleted };
@@ -285,7 +300,14 @@ export const makeCleanup = ({
             project,
             target.success,
             worktree,
-            !options.keepBranch,
+            options.keepBranch
+              ? undefined
+              : Option.getOrUndefined(
+                  yield* git.refTip(
+                    project.path,
+                    `refs/heads/${worktree.branch}`,
+                  ),
+                ),
           );
           const listed = yield* worktrees.identities(project);
           const row = yield* describeAfterDone(project, worktree, listed);

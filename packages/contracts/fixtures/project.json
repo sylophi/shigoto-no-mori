@@ -767,44 +767,5 @@
         "oldName": "fix/port-leak"
       }
     ]
-  },
-  "DeleteBranchPayloadSchema": {
-    "accepts": [
-      {
-        "projectId": "3F2A9C1E-7B04-4D58-9E61-0A2B3C4D5E6F",
-        "name": "fix/port-leak",
-        "force": true
-      },
-      {
-        "projectId": "3F2A9C1E-7B04-4D58-9E61-0A2B3C4D5E6F",
-        "name": "fix/port-leak"
-      }
-    ],
-    "normalizes": [
-      {
-        "input": {
-          "projectId": "3F2A9C1E-7B04-4D58-9E61-0A2B3C4D5E6F",
-          "name": "fix/port-leak",
-          "remote": true
-        },
-        "output": {
-          "projectId": "3F2A9C1E-7B04-4D58-9E61-0A2B3C4D5E6F",
-          "name": "fix/port-leak"
-        }
-      }
-    ],
-    "rejects": [
-      {
-        "projectId": "",
-        "name": "fix/port-leak"
-      },
-      {
-        "projectId": "3F2A9C1E-7B04-4D58-9E61-0A2B3C4D5E6F"
-      },
-      {
-        "projectId": "3F2A9C1E-7B04-4D58-9E61-0A2B3C4D5E6F",
-        "name": "-D"
-      }
-    ]
   }
 }

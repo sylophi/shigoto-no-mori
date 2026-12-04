@@ -18,6 +18,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { log } from "@shared/log";
 import * as Engine from "../Engine";
@@ -248,17 +249,25 @@ export const makeCreating = (removing: {
     const undo = (worktree: Worktree) =>
       Effect.gen(function* () {
         const project = yield* findProject(worktree.projectId);
+        const git = yield* Git.Git;
+        // Read before the teardown, which may commit to it.
+        const tip = yield* git.refTip(
+          project.path,
+          `refs/heads/${worktree.branch}`,
+        );
         yield* removing.forceRemove({
           projectId: project.id,
           worktreeId: worktree.id,
         });
-        yield* Effect.ignore(
-          (yield* Git.Git).deleteBranch({
-            repo: project.path,
-            name: worktree.branch,
-            force: true,
-          }),
-        );
+        if (Option.isSome(tip)) {
+          yield* Effect.ignore(
+            git.deleteBranch({
+              repo: project.path,
+              name: worktree.branch,
+              at: tip.value,
+            }),
+          );
+        }
       }).pipe(
         Effect.catch((error) =>
           Effect.logWarning(

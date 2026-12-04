@@ -543,19 +543,22 @@ export const makeVerbs = ({
       const { project, worktree } = located;
       const branch = yield* branchOf(located, "done");
       const target = yield* primaryTargetOf(project, "done");
-      // `branch -D` needs proof the branch is merged. A squash merge leaves
+      // The checks and the delete read one tip, so a commit made after it
+      // keeps the branch. In full, since git reads a bare name as a tag first.
+      const tip =
+        branch === target.primaryBranch
+          ? undefined
+          : Option.getOrUndefined(
+              yield* git.refTip(project.path, `refs/heads/${branch}`),
+            );
+      // The delete needs proof the branch is merged. A squash merge leaves
       // no ancestry, and the branch may have moved on since or reuse an
-      // older PR's name. Both refs in full, since git reads a bare name as a
-      // tag first.
+      // older PR's name.
       if (
-        branch !== target.primaryBranch &&
+        tip !== undefined &&
         !options.force &&
         !(yield* git
-          .isAncestor(
-            project.path,
-            `refs/heads/${branch}`,
-            target.primaryFullRef,
-          )
+          .isAncestor(project.path, tip, target.primaryFullRef)
           .pipe(Effect.orElseSucceed(() => false)))
       ) {
         const heads = yield* github
@@ -575,7 +578,7 @@ export const makeVerbs = ({
         for (const { head } of heads) {
           const beyond = yield* commitsBeyond(
             project.path,
-            branch,
+            tip,
             head,
             target.remote,
           );
@@ -601,7 +604,7 @@ export const makeVerbs = ({
         project,
         target,
         worktree,
-        true,
+        tip,
       );
       const row = yield* describeAfterDone(
         project,

@@ -19,8 +19,9 @@ import {
 } from "../gitParse.ts";
 import { isNotFound } from "../platformErrors.ts";
 import {
+  BranchMovedError,
   BranchNotMergedError,
-  GitCommandError,
+  GitRefusedError,
   stderrOf,
 } from "./documents.ts";
 import type { RunningArea } from "./running.ts";
@@ -43,6 +44,7 @@ export const makeBranches = ({
     const { run, gitPath } = running;
     const {
       listRemotes,
+      listWorktrees,
       localBranchExists,
       remoteRefExists,
       resolveCheckoutRef,
@@ -275,26 +277,54 @@ export const makeBranches = ({
       yield* moveChildBases(input.repo, input.from, input.to);
     });
 
+    // Without `at`, git refuses a branch that isn't merged, and the refusal
+    // names the tip it read. With `at`, the branch goes merged or not, but only
+    // from that tip, through git's compare-and-swap. Its config goes too, as
+    // with `branch -D`.
     const deleteBranch = Effect.fn("Git.deleteBranch")(function* (input: {
       readonly repo: string;
       readonly name: string;
-      readonly force: boolean;
+      readonly at?: string | undefined;
     }) {
-      yield* run(input.repo, [
-        "branch",
-        input.force ? "-D" : "-d",
-        "--",
-        input.name,
-      ]).pipe(
-        Effect.catchTags({
-          GitCommandError: (
-            error,
-          ): Effect.Effect<never, GitCommandError | BranchNotMergedError> =>
-            !input.force && /not fully merged/.test(stderrOf(error))
-              ? Effect.fail(new BranchNotMergedError({ branch: input.name }))
+      const ref = `refs/heads/${input.name}`;
+      if (input.at === undefined) {
+        const tip = (yield* run(input.repo, [
+          "rev-parse",
+          "--verify",
+          "--end-of-options",
+          ref,
+        ])).trim();
+        yield* run(input.repo, ["branch", "-d", "--", input.name]).pipe(
+          Effect.catchTag("GitCommandError", (error) =>
+            /not fully merged/.test(stderrOf(error))
+              ? Effect.fail(
+                  new BranchNotMergedError({ branch: input.name, tip }),
+                )
               : Effect.fail(error),
-        }),
+          ),
+        );
+        return;
+      }
+      const out = (yield* listWorktrees(input.repo)).find(
+        (worktree) => worktree.branch === ref,
       );
+      if (out !== undefined) {
+        return yield* new GitRefusedError({
+          reason: `${input.name} is checked out at ${out.path}.`,
+        });
+      }
+      yield* run(input.repo, ["update-ref", "-d", ref, input.at]).pipe(
+        Effect.catchTag("GitCommandError", (error) =>
+          /but expected|unable to resolve/.test(stderrOf(error))
+            ? Effect.fail(new BranchMovedError())
+            : Effect.fail(error),
+        ),
+      );
+      yield* run(input.repo, [
+        "config",
+        "--remove-section",
+        `branch.${input.name}`,
+      ]).pipe(Effect.ignore);
     });
 
     // `--directory` collapses a fully ignored directory into one
