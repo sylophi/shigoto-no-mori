@@ -24,8 +24,9 @@ import {
 import { VoidSchema } from "../src/schemas/void.ts";
 import { json, wireForms } from "./wireForms.ts";
 
-type Part = "payload" | "success";
-type Sample = Partial<Record<Part, unknown>>;
+// A call's parts are its payload and success. Each line of a module's
+// lines entry is a part of that entry.
+type Sample = Partial<Record<string, unknown>>;
 
 const dir = join(import.meta.dirname, "../fixtures/wire");
 
@@ -45,11 +46,13 @@ const modulesDir = join(import.meta.dirname, "../src/modules");
 const modules = (await Promise.all(
   readdirSync(modulesDir).map((name) => import(join(modulesDir, name))),
 )) as Record<string, unknown>[];
-const calls = new Map<string, [Part, ContractSchema][]>();
+const calls = new Map<string, [string, ContractSchema][]>();
+const lines = new Set<string>();
 const fileOfChannel = new Map<string, string>();
 const files = new Map<string, string[]>();
 const rpcs: ContractCall[] = [];
 for (const module of modules) {
+  let moduleFile: string | undefined;
   for (const [exported, value] of Object.entries(module)) {
     if (!exported.endsWith("Contract")) continue;
     for (const call of callsOf(value as ContractModule)) {
@@ -57,9 +60,10 @@ for (const module of modules) {
       assert.ok(!calls.has(channel), `${channel} is defined twice`);
       rpcs.push(call);
       const file = fileOf(call);
+      moduleFile = file;
       fileOfChannel.set(channel, file);
       files.set(file, [...(files.get(file) ?? []), channel]);
-      const parts: [Part, ContractSchema][] = isPush(call)
+      const parts: [string, ContractSchema][] = isPush(call)
         ? [["payload", payloadOf(call)]]
         : [
             ["payload", inputOf(call)],
@@ -70,6 +74,19 @@ for (const module of modules) {
         parts.filter(([, schema]) => !isVoid(schema)),
       );
     }
+  }
+  // JSON lines that a module's calls trade on a byte channel, held to the
+  // module's version under the name they are exported by.
+  for (const [exported, value] of Object.entries(module)) {
+    if (!exported.endsWith("Lines")) continue;
+    assert.ok(moduleFile !== undefined, `${exported} is in no contract's file`);
+    lines.add(exported);
+    calls.set(
+      exported,
+      Object.entries(value as Record<string, ContractSchema>),
+    );
+    fileOfChannel.set(exported, moduleFile);
+    files.set(moduleFile, [...(files.get(moduleFile) ?? []), exported]);
   }
 }
 
@@ -247,6 +264,10 @@ it("the hub hop carries a void call's answer", () => {
   }
 });
 
+// A line is written as JSON.stringify of its value and read with its schema.
+const lineForm = (schema: ContractSchema, value: unknown) =>
+  json(Schema.encodeSync(schema)(Schema.decodeSync(schema)(value)));
+
 describe.each([...calls])("%s", (channel, parts) => {
   it("reads its samples back unchanged, decoded and encoded", () => {
     const sample = sampleOf(channel) ?? {};
@@ -257,7 +278,10 @@ describe.each([...calls])("%s", (channel, parts) => {
     );
     for (const [part, schema] of parts) {
       const bridged = !channel.startsWith("link:");
-      for (const form of wireForms(schema, sample[part], { bridged })) {
+      const forms = lines.has(channel)
+        ? [lineForm(schema, sample[part])]
+        : wireForms(schema, sample[part], { bridged });
+      for (const form of forms) {
         assert.equal(form, json(sample[part]), part);
       }
     }

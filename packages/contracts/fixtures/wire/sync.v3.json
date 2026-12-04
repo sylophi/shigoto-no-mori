@@ -255,5 +255,44 @@
       "ruleIgnored": true
     },
     "success": []
+  },
+  "syncSourceLines": {
+    "tipAsk": {
+      "ask": "tip",
+      "branch": "|"
+    },
+    "captureAsk": {
+      "ask": "capture"
+    },
+    "cloneAsk": {
+      "ask": "clone"
+    },
+    "bundleAsk": {
+      "ask": "bundle",
+      "refs": ["refs/heads/main", "refs/shigomori/dirty/0123456789ab"],
+      "haves": ["b2ee"]
+    },
+    "ok": {
+      "ok": "R}"
+    },
+    "error": {
+      "error": "I,"
+    },
+    "bundleHeader": {
+      "bundle": {
+        "bytes": 2
+      }
+    },
+    "tip": {
+      "commit": "b2ee"
+    },
+    "capture": {
+      "captured": true
+    },
+    "cloneFacts": {
+      "branch": "main",
+      "ref": "refs/heads/main",
+      "remoteUrl": null
+    }
   }
 }

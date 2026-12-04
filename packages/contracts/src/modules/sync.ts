@@ -182,6 +182,82 @@ export const SyncPullProgressSchema = strict(
 );
 export type SyncPullProgress = typeof SyncPullProgressSchema.Type;
 
+// The JSON lines a move's two ends trade on the byte channel that
+// openSource and receiveWorktree hand over. The destination asks, the
+// source answers each ask with one line, and a bundle's bytes follow its
+// header raw.
+const SyncSourceTipAskSchema = strict(
+  Schema.Struct({
+    ask: Schema.Literal("tip"),
+    branch: SyncPullWorktreePayloadSchema.struct.fields.branch,
+  }),
+);
+const SyncSourceCaptureAskSchema = strict(
+  Schema.Struct({ ask: Schema.Literal("capture") }),
+);
+const SyncSourceCloneAskSchema = strict(
+  Schema.Struct({ ask: Schema.Literal("clone") }),
+);
+const SyncSourceBundleAskSchema = strict(
+  Schema.Struct({
+    ask: Schema.Literal("bundle"),
+    refs: Schema.Array(SyncBundleRefSchema).check(
+      Schema.isBetweenLength(1, 64),
+    ),
+    haves: Schema.Array(CommitHashSchema).check(Schema.isMaxLength(256)),
+  }),
+);
+export const SyncSourceAskSchema = Schema.Union([
+  SyncSourceTipAskSchema,
+  SyncSourceCaptureAskSchema,
+  SyncSourceCloneAskSchema,
+  SyncSourceBundleAskSchema,
+]);
+export type SyncSourceAsk = typeof SyncSourceAskSchema.Type;
+
+const SyncSourceOkSchema = strict(Schema.Struct({ ok: Schema.Unknown }));
+const SyncSourceErrorSchema = strict(Schema.Struct({ error: Schema.String }));
+const SyncSourceBundleHeaderSchema = strict(
+  Schema.Struct({
+    bundle: strict(Schema.Struct({ bytes: Schema.Natural })),
+  }),
+);
+export const SyncSourceAnswerSchema = Schema.Union([
+  SyncSourceOkSchema,
+  SyncSourceErrorSchema,
+  SyncSourceBundleHeaderSchema,
+]);
+
+// What `ok` holds, by ask. A bundle ask is answered by its header.
+export const SyncSourceTipSchema = strict(
+  Schema.Struct({
+    commit: Schema.NullOr(CommitHashSchema),
+  }),
+);
+export const SyncSourceCloneFactsSchema = strict(
+  Schema.Struct({
+    branch: GitRefNameSchema,
+    ref: SyncBundleRefSchema,
+    remoteUrl: Schema.NullOr(Schema.String),
+  }),
+);
+export type SyncSourceCloneFacts = typeof SyncSourceCloneFactsSchema.Type;
+
+// Every line and answer above, sampled in this module's wire samples.
+/** @public the wire fixtures find it by its name */
+export const syncSourceLines = {
+  tipAsk: SyncSourceTipAskSchema,
+  captureAsk: SyncSourceCaptureAskSchema,
+  cloneAsk: SyncSourceCloneAskSchema,
+  bundleAsk: SyncSourceBundleAskSchema,
+  ok: SyncSourceOkSchema,
+  error: SyncSourceErrorSchema,
+  bundleHeader: SyncSourceBundleHeaderSchema,
+  tip: SyncSourceTipSchema,
+  capture: SyncCaptureSchema,
+  cloneFacts: SyncSourceCloneFactsSchema,
+};
+
 export const SyncPullWorktreeResultSchema = strict(
   Schema.Struct({
     worktree: WorktreeSchema,
