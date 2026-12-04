@@ -14,7 +14,6 @@ import type {
   SyncQueuedMove,
   SyncQueueMovePayload,
 } from "@shigomori/contracts/modules/sync";
-import type { HandlerContext } from "@shared/ipc/transport";
 import * as Git from "@shigomori/engine/Git";
 import * as DeviceId from "@host/lib/config/DeviceId";
 import { peerSyncFor, peerWorktree } from "@host/ipc/PeerReach";
@@ -39,10 +38,7 @@ type QueuedOutcome = Omit<
   "status"
 >;
 
-const unattended: HandlerContext = {
-  notifier: () => () => {},
-  connection: new AbortController().signal,
-};
+const unwatched = () => {};
 
 const choiceOf = (
   move: SyncQueueMovePayload,
@@ -95,7 +91,7 @@ const sendQueued = Effect.fnUntraced(function* (
     ...choiceOf(move, selection, patterns),
   };
   if (move.kind === "mirror") {
-    const sent = yield* startMirrorTo(payload, unattended);
+    const sent = yield* startMirrorTo(payload, unwatched);
     return {
       landed: {
         deviceId: move.deviceId,
@@ -104,7 +100,7 @@ const sendQueued = Effect.fnUntraced(function* (
       },
     } satisfies QueuedOutcome;
   }
-  const { result } = yield* sendWorktree(payload, unattended);
+  const { result } = yield* sendWorktree(payload, unwatched);
   return yield* settled(
     move,
     move.deviceId,
@@ -141,7 +137,7 @@ const pullQueued = Effect.fnUntraced(function* (
   if (move.kind === "mirror") {
     const copied = yield* startMirrorFrom(
       { ...sourceOf, ...choice },
-      unattended,
+      unwatched,
     );
     return {
       landed: {
@@ -159,7 +155,7 @@ const pullQueued = Effect.fnUntraced(function* (
       worktreeName: pullWorktreeName(source),
       ...choice,
     },
-    unattended,
+    unwatched,
   );
   return yield* settled(move, here, pulled, pullSettle(move));
 });

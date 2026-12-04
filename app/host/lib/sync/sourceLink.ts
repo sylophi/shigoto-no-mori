@@ -665,13 +665,9 @@ export type WorktreeSource = SourceFacts<never> & {
     unknown,
     SourceServices
   >;
-  report(frame: ProgressFrame): void;
 };
 
-function askSource(
-  linkOf: Effect.Effect<Link, unknown>,
-  relay: ((frame: ProgressFrame) => void) | null,
-): WorktreeSource {
+function askSource(linkOf: Effect.Effect<Link, unknown>): WorktreeSource {
   const answer = (link: Link, message: unknown) =>
     Effect.gen(function* () {
       yield* link.write(message);
@@ -748,9 +744,6 @@ function askSource(
           }),
         );
       }),
-    report(frame) {
-      relay?.(frame);
-    },
   };
 }
 
@@ -782,17 +775,12 @@ export const peerSource = (
         else attached?.reset();
       }),
     );
-    return askSource(linkOf, null);
+    return askSource(linkOf);
   });
 
 export const linkSource = (link: Link) =>
   Effect.acquireRelease(
-    Effect.sync(() =>
-      // Skip byte counts because serveSource emits them while sending.
-      askSource(Effect.succeed(link), (frame) => {
-        if (frame.bytes === undefined) link.post({ progress: frame });
-      }),
-    ),
+    Effect.sync(() => askSource(Effect.succeed(link))),
     (_, exit) =>
       Effect.sync(() => {
         if (Exit.isSuccess(exit)) link.end();

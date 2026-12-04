@@ -1,4 +1,5 @@
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
+import { syncContract } from "@shigomori/contracts/modules/sync";
 import type { HandlerContext } from "@shared/ipc/transport";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import * as Effect from "effect/Effect";
@@ -27,8 +28,14 @@ export const mirrorViews: ViewHandlers<typeof mirrorContract, HostServices> = {
 
 export const mirrorHandlers = {
   list: () => Effect.flatMap(MirrorLedger, (ledger) => ledger.list()),
-  startTo: (input, ctx) => startMirrorTo(input, ctx),
-  startFrom: (input, ctx) => startMirrorFrom(input, ctx),
+  startTo: (input, ctx) =>
+    startMirrorTo(
+      input,
+      ctx.notifier(syncContract, "pullProgress"),
+      ctx.callerDeviceId,
+    ),
+  startFrom: (input, ctx) =>
+    startMirrorFrom(input, ctx.notifier(syncContract, "pullProgress")),
   stop: ({ session, force }) => stopMirror(session, force === true),
   pause: ({ session }) => pauseOrResume(session, "pause"),
   resume: ({ session }) => pauseOrResume(session, "resume"),

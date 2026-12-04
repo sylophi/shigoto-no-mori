@@ -20,6 +20,7 @@ import type { HostServices } from "@host/process/services";
 import { cloneDestination } from "@host/lib/sync/cloneFromPeer";
 import { landForSender } from "@host/lib/sync/landing";
 import { pullWorktree, sendWorktree } from "@host/lib/sync/move";
+import { worktreeNotifiers } from "@host/ipc/worktreeNotifiers";
 import { teardownMoveSource } from "@host/lib/sync/receipts";
 
 export const syncViews: ViewHandlers<typeof syncContract, HostServices> = {
@@ -85,9 +86,10 @@ export const syncHandlers = {
 
   cancelMove: ({ sourceWorktreeId }, ctx) =>
     Effect.flatMap(Moves.Moves, (moves) =>
-      Effect.map(moves.cancel(ctx, sourceWorktreeId), (cancelled) => ({
-        cancelled,
-      })),
+      Effect.map(
+        moves.cancel(sourceWorktreeId, ctx.callerDeviceId),
+        (cancelled) => ({ cancelled }),
+      ),
     ),
 
   receiveBundle: ({ projectId, refs, haves, channelId }, ctx) =>
@@ -103,10 +105,18 @@ export const syncHandlers = {
       );
     }),
 
-  pullWorktree,
+  pullWorktree: (input, ctx) =>
+    pullWorktree(
+      input,
+      ctx.notifier(syncContract, "pullProgress"),
+      worktreeNotifiers(ctx),
+    ),
 
   sendWorktree: (input, ctx) =>
-    Effect.map(sendWorktree(input, ctx), ({ result }) => result),
+    Effect.map(
+      sendWorktree(input, ctx.notifier(syncContract, "pullProgress")),
+      ({ result }) => result,
+    ),
 
   queueMove: (move) =>
     Effect.flatMap(MoveQueue.MoveQueue, (queue) => queue.queue(move)),

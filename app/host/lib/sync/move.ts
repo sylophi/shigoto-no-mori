@@ -4,12 +4,11 @@ import * as Schema from "effect/Schema";
 import {
   pullBringsIgnoredFiles,
   type SyncCheckout,
+  type SyncPullProgress,
   type SyncPullWorktreePayloadSchema,
   SyncReceiveWorktreeResultSchema,
   type SyncSendWorktreePayloadSchema,
-  syncContract,
 } from "@shigomori/contracts/modules/sync";
-import type { HandlerContext } from "@shared/ipc/transport";
 import { isContractError } from "@shigomori/contracts/errors";
 import { messageOf } from "@shigomori/engine/errorDocument";
 import {
@@ -35,7 +34,7 @@ import {
   type ProgressFrame,
 } from "@host/lib/sync/sourceLink";
 import { log } from "@shared/log";
-import { landWorktree, moveAttributes } from "./landing";
+import { landWorktree, type LandingNotifiers, moveAttributes } from "./landing";
 
 class MoveRefusedError extends Schema.TaggedError<MoveRefusedError>()(
   "MoveRefusedError",
@@ -59,13 +58,11 @@ const decodeReceiveWorktreeResult = Schema.decodeUnknownSync(
 
 // Keyed by the source worktree id, the only id the caller holds until the
 // create lands. Frames are droppable presence, the result is the truth.
-export function progressTo(
-  ctx: HandlerContext,
-  sourceWorktreeId: string,
-): (frame: ProgressFrame) => void {
-  const notify = ctx.notifier(syncContract, "pullProgress");
-  return (frame) => notify({ sourceWorktreeId, ...frame });
-}
+export type MoveProgress = (frame: SyncPullProgress) => void;
+
+export const keyedProgress =
+  (report: MoveProgress, sourceWorktreeId: string) => (frame: ProgressFrame) =>
+    report({ sourceWorktreeId, ...frame });
 
 // A cancel during the files step removes the landed worktree: the move is
 // one thing to the user, and half its files is not it.
@@ -82,9 +79,10 @@ export const pullWorktree = (
     ignores,
     cloneInto,
   }: typeof SyncPullWorktreePayloadSchema.Type,
-  ctx: HandlerContext,
+  report: MoveProgress,
+  notify?: LandingNotifiers,
 ) => {
-  const progress = progressTo(ctx, sourceWorktreeId);
+  const progress = keyedProgress(report, sourceWorktreeId);
   const pull = Effect.gen(function* () {
     const move = yield* Effect.scope;
     const { receipt, keep, ...landed } = yield* peerSource(sourceDeviceId, {
@@ -105,9 +103,9 @@ export const pullWorktree = (
             cloneInto,
             sourceWorktreeId,
           },
-          ctx,
           progress,
           move,
+          notify,
         ),
       ),
       Effect.scoped,
@@ -189,7 +187,7 @@ export const pullWorktree = (
     }),
   );
   return Effect.flatMap(Moves.Moves, (moves) =>
-    moves.run(ctx, sourceWorktreeId, counted(pull, {}, "bring")),
+    moves.run(sourceWorktreeId, counted(pull, {}, "bring")),
   );
 };
 
@@ -235,7 +233,7 @@ const fromPeer = <A, E, R>(answer: Effect.Effect<A, E, R>) =>
 // create there dies with its setup script and the copy goes.
 export const sendWorktree = (
   input: typeof SyncSendWorktreePayloadSchema.Type,
-  ctx: HandlerContext,
+  progress: MoveProgress,
   // Only the mirror start's send may take a primary checkout (it lands as
   // mirror/<branch>). A plain send moves a worktree, and the primary is the
   // project itself.
@@ -244,7 +242,7 @@ export const sendWorktree = (
     onCopy,
   }: { mirror?: SyncCheckout; onCopy?: (worktreeId: string) => void } = {},
 ) => {
-  const send = sendWorktreeEffect(input, ctx, mirror, onCopy).pipe(
+  const send = sendWorktreeEffect(input, progress, mirror, onCopy).pipe(
     Effect.scoped,
     (sending) =>
       counted(
@@ -261,9 +259,7 @@ export const sendWorktree = (
   );
   return mirror !== undefined
     ? send
-    : Effect.flatMap(Moves.Moves, (moves) =>
-        moves.run(ctx, input.worktreeId, send),
-      );
+    : Effect.flatMap(Moves.Moves, (moves) => moves.run(input.worktreeId, send));
 };
 
 // The peer's ordinary delete, so a peer set to keep branches keeps this one
@@ -301,12 +297,12 @@ const sendWorktreeEffect = (
     ignores,
     cloneInto,
   }: typeof SyncSendWorktreePayloadSchema.Type,
-  ctx: HandlerContext,
+  report: MoveProgress,
   mirror: SyncCheckout | undefined,
   onCopy: ((worktreeId: string) => void) | undefined,
 ) =>
   Effect.gen(function* () {
-    const progress = progressTo(ctx, worktreeId);
+    const progress = keyedProgress(report, worktreeId);
 
     const { project, worktree } = yield* findProjectAndWorktree(
       projectId,

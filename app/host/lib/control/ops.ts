@@ -1,7 +1,7 @@
-// Each op hands the run to the same orchestrator a dialog calls, with the
-// caller's context, so progress streams back down the control wire and a closed
-// socket aborts like a closed window. Nothing here moves a byte or touches git
-// itself.
+// Each op hands the run to the same orchestrator a dialog calls, with a
+// progress callback that streams back down the control wire. A closed socket
+// interrupts the op like a closed window. Nothing here moves a byte or touches
+// git itself.
 import type { HostServices } from "@host/process/services";
 import { type CallFailure, callFailureOf } from "@shigomori/contracts/errors";
 import * as Effect from "effect/Effect";
@@ -49,7 +49,12 @@ import {
   listWorktrees,
 } from "@host/lib/projects";
 import { clonePeerProject } from "@host/lib/sync/cloneFromPeer";
-import { progressTo } from "@host/lib/sync/move";
+import {
+  keyedProgress,
+  type MoveProgress,
+  pullWorktree,
+  sendWorktree,
+} from "@host/lib/sync/move";
 import { pullSettle, sendSettle, settleSource } from "@host/lib/sync/receipts";
 import * as SharedSettingsStore from "@host/lib/sharedSettings/store";
 import { MirrorLedger } from "@host/mirror/MirrorLedger";
@@ -101,7 +106,7 @@ type Handler = EffectHandlers<
 
 type TransferOp<K extends "send" | "bring"> = (
   input: Parameters<ViewHandlers<typeof controlContract, never>[K]>[0],
-  ctx: HandlerContext,
+  progress: MoveProgress,
 ) => Effect.Effect<ControlTransferResult, CallFailure, HostServices>;
 
 const planned = <A>(decide: () => A) =>
@@ -169,7 +174,7 @@ const settled =
   <K extends "send" | "bring">(
     transfer: (
       input: Parameters<TransferOp<K>>[0],
-      ctx: HandlerContext,
+      progress: MoveProgress,
     ) => Effect.Effect<
       | { readonly done: ControlTransferResult }
       | {
@@ -180,9 +185,9 @@ const settled =
       HostServices
     >,
   ): TransferOp<K> =>
-  (input, ctx) =>
+  (input, progress) =>
     Effect.gen(function* () {
-      const moved = yield* transfer(input, ctx).pipe(
+      const moved = yield* transfer(input, progress).pipe(
         Effect.mapError(hostCallFailure),
       );
       if ("done" in moved) return moved.done;
@@ -329,7 +334,7 @@ export const peerWorktrees: Handler["peerWorktrees"] = ({
     };
   });
 
-export const send = settled<"send">((input, ctx) =>
+export const send = settled<"send">((input, progress) =>
   Effect.gen(function* () {
     const { project, worktree } = yield* findProjectAndWorktree(
       input.projectId,
@@ -376,12 +381,12 @@ export const send = settled<"send">((input, ctx) =>
         session,
         crlfScripts: _crlfScripts,
         ...sent
-      } = yield* startMirrorTo(payload, ctx);
+      } = yield* startMirrorTo(payload, progress);
       return {
         done: { ...sent, device, copySide: "remote" as const, session },
       };
     }
-    const sent = yield* syncHandlers.sendWorktree(payload, ctx);
+    const { result: sent } = yield* sendWorktree(payload, progress);
     return {
       moved: { ...sent, device, copySide: "remote" as const },
       settle: sendSettle(
@@ -397,7 +402,7 @@ export const send = settled<"send">((input, ctx) =>
   }),
 );
 
-export const bring = settled<"bring">((input, ctx) =>
+export const bring = settled<"bring">((input, progress) =>
   Effect.gen(function* () {
     const project = yield* findProject(input.projectId);
     const { identity, standings } = yield* candidates(project, input.device, {
@@ -494,7 +499,7 @@ export const bring = settled<"bring">((input, ctx) =>
           sourceWorktreeId: found.worktree.id,
           ...choice,
         },
-        ctx,
+        progress,
       );
       return {
         done: {
@@ -505,7 +510,7 @@ export const bring = settled<"bring">((input, ctx) =>
         },
       };
     }
-    const pulled = yield* syncHandlers.pullWorktree(
+    const pulled = yield* pullWorktree(
       {
         sourceDeviceId: found.device.deviceId,
         sourceProjectId: found.projectId,
@@ -515,7 +520,7 @@ export const bring = settled<"bring">((input, ctx) =>
         worktreeName: pullWorktreeName(found.worktree),
         ...choice,
       },
-      ctx,
+      progress,
     );
     const sourceRef = {
       direction: "pull" as const,
@@ -532,7 +537,7 @@ export const bring = settled<"bring">((input, ctx) =>
 
 export const clone = (
   input: Parameters<ViewHandlers<typeof controlContract, never>["clone"]>[0],
-  ctx: HandlerContext,
+  progress: MoveProgress,
 ): Effect.Effect<ControlCloneResult, CallFailure, HostServices> =>
   Effect.gen(function* () {
     if ("projectId" in input) {
@@ -571,7 +576,7 @@ export const clone = (
       device.deviceId,
       project,
       input.cloneInto,
-      progressTo(ctx, worktreeIdFromPath(project.path)),
+      keyedProgress(progress, worktreeIdFromPath(project.path)),
     );
     return {
       ...cloned,

@@ -18,7 +18,6 @@ import {
   type SyncMoveRef,
   type SyncReceipt,
 } from "@shigomori/contracts/modules/sync";
-import type { HandlerContext } from "@shared/ipc/transport";
 
 export class MoveCancelledError extends Schema.TaggedError<MoveCancelledError>()(
   "MoveCancelledError",
@@ -38,21 +37,19 @@ class MoveBusyError extends Schema.TaggedError<MoveBusyError>()(
   }
 }
 
-type Caller = Pick<HandlerContext, "callerDeviceId">;
-
 export class Moves extends Context.Service<
   Moves,
   {
     // One move per key: a second by the same key while one runs is a bug worth
     // refusing over, not a cancel of the first.
     readonly run: <A, E, R>(
-      caller: Caller,
       sourceWorktreeId: string,
       move: Effect.Effect<A, E, R>,
+      forPeer?: string,
     ) => Effect.Effect<A, E | MoveBusyError | MoveCancelledError, R>;
     readonly cancel: (
-      caller: Caller,
       sourceWorktreeId: string,
+      forPeer?: string,
     ) => Effect.Effect<boolean>;
     readonly fork: <A, E, R>(
       work: Effect.Effect<A, E, R>,
@@ -78,8 +75,8 @@ export type MovesUnderWay = {
   readonly bringing: ReadonlyArray<string>;
 };
 
-const keyOf = (caller: Caller, sourceWorktreeId: string) =>
-  `${caller.callerDeviceId ?? ""}:${sourceWorktreeId}`;
+const keyOf = (sourceWorktreeId: string, forPeer: string | undefined) =>
+  `${forPeer ?? ""}:${sourceWorktreeId}`;
 
 // Read by the teardown, so the data-loss rule runs on the hosts' own facts.
 // Ephemeral by design (a restart forgets, and the teardown then refuses).
@@ -104,11 +101,11 @@ const make = Effect.gen(function* () {
   const admission = yield* Semaphore.make(1);
 
   const run = <A, E, R>(
-    caller: Caller,
     sourceWorktreeId: string,
     move: Effect.Effect<A, E, R>,
+    forPeer?: string,
   ): Effect.Effect<A, E | MoveBusyError | MoveCancelledError, R> => {
-    const key = keyOf(caller, sourceWorktreeId);
+    const key = keyOf(sourceWorktreeId, forPeer);
     // Only the wait is interruptible, so a move once started always has its
     // call's interrupt to follow.
     return Effect.uninterruptibleMask((restore) =>
@@ -137,10 +134,10 @@ const make = Effect.gen(function* () {
   };
 
   const cancel = Effect.fn("Moves.cancel")(function* (
-    caller: Caller,
     sourceWorktreeId: string,
+    forPeer?: string,
   ) {
-    const fiber = FiberMap.getUnsafe(moves, keyOf(caller, sourceWorktreeId));
+    const fiber = FiberMap.getUnsafe(moves, keyOf(sourceWorktreeId, forPeer));
     if (Option.isNone(fiber)) return false;
     yield* Effect.forkIn(Fiber.interrupt(fiber.value), scope);
     return true;

@@ -117,6 +117,10 @@ export const moveAttributes = (
   peer: string | undefined,
 ) => ({ direction, peer });
 
+// The window that asked for a pull sees the new worktree's create phases in
+// its list.
+export type LandingNotifiers = ReturnType<typeof worktreeNotifiers>;
+
 export type Landing = {
   identity: string;
   branch: string;
@@ -133,9 +137,9 @@ export type Landing = {
 export const landWorktree = (
   source: WorktreeSource,
   landing: Landing,
-  ctx: HandlerContext,
   progress: (frame: ProgressFrame) => void,
   move: Scope.Scope,
+  notify?: LandingNotifiers,
 ) =>
   Effect.gen(function* () {
     const { branch, landBranch, sourceWorktreeId } = landing;
@@ -246,9 +250,9 @@ export const landWorktree = (
               ? { sourceWorktreeId, commit: captureCommit }
               : undefined,
         },
-        ctx,
         progress,
         move,
+        notify,
       );
       if (landing.checkout !== undefined) {
         yield* markMirrorMade(worktree.path, landBranch);
@@ -296,9 +300,12 @@ export const landForSender: EffectHandlers<
     const { receipt, keep, ...landed } = yield* landWorktree(
       source,
       { ...landing, landBranch: landBranch ?? landing.branch },
-      ctx,
-      (frame) => source.report(frame),
+      // The sender counts the bundle's bytes itself as it sends them.
+      (frame) => {
+        if (frame.bytes === undefined) link.post({ progress: frame });
+      },
       move,
+      worktreeNotifiers(ctx),
     );
     yield* keep;
     return { ...landed, receipt };
@@ -338,14 +345,14 @@ type IncomingProgress = (
 const landIncoming = (
   project: Project,
   input: IncomingInput,
-  ctx: HandlerContext,
   progress: IncomingProgress,
   move: Scope.Scope,
+  notify: LandingNotifiers | undefined,
 ) =>
   // Hold as one change so a data-dir move cannot re-key the worktree before the
   // capture ref moves.
   changing(
-    landWhole(project, input, ctx, progress, move),
+    landWhole(project, input, progress, move, notify),
     { projectId: project.id },
     "land",
   ).pipe(
@@ -358,15 +365,14 @@ const landIncoming = (
 const landWhole = (
   project: Project,
   input: IncomingInput,
-  ctx: HandlerContext,
   progress: IncomingProgress,
   move: Scope.Scope,
+  notify: LandingNotifiers | undefined,
 ) =>
   Effect.gen(function* () {
     // Leave checkout unset so the worktree creates branch instead of detaching
     // on incomingRef.
     progress({ step: "create" });
-    const notify = worktreeNotifiers(ctx);
     const { worktree, keep } = yield* (yield* Worktrees.Worktrees)
       .createHeld(
         {
@@ -379,11 +385,12 @@ const landWhole = (
           checkoutConfig: input.checkoutConfig,
         },
         {
-          ...notify,
+          notifyCarryOverComplete: (payload) =>
+            notify?.notifyCarryOverComplete(payload),
           notifyCreated: (made) =>
             progress({ step: "create", worktreeId: made.id }),
           notifyPhase: (payload) => {
-            notify.notifyPhase(payload);
+            notify?.notifyPhase(payload);
             if (payload.phase !== "idle") {
               progress({ step: "create", createPhase: payload.phase });
             }
