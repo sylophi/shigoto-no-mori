@@ -41,7 +41,6 @@ import { remoteDeviceById } from "./lib/remote/devices";
 import { startRemoteSweepRequests } from "./lib/remote/remoteSweep";
 import { openExternalUrl, revealInFolder } from "./lib/openExternal";
 import { documentFocused, onWindowFocus, setWindowFocused } from "./lib/focus";
-import { startSharedSettingsSync } from "./lib/remote/sharedSettingsSync";
 import { startThemeRotation } from "./lib/themeRotation";
 import { toast } from "./lib/toast";
 import { createAppRouter, type AppRouter } from "./router";
@@ -127,7 +126,6 @@ export function startApp({ api }: { api: RendererApi }): AppClient {
     },
     followers: [
       peerAtoms,
-      startSharedSettingsSync(api),
       startRemoteSweepRequests(api, registry, page.signal),
     ],
     signal: page.signal,

@@ -231,6 +231,7 @@ function bridgeTo(
       localAppVersion: "1.0.0",
       broadcastStatus: () => {},
       broadcastPeerPush: onPeerPush,
+      sharedSettings: { merge: Effect.succeed },
     }).pipe(Scope.provide(scope)),
   );
   track(() => Effect.runPromise(Scope.close(scope, Exit.void)));

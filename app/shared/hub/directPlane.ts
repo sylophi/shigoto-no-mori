@@ -14,6 +14,7 @@ import type {
 } from "@shigomori/contracts/modules/hub";
 import type { HubHandlers } from "@shared/hub/bridgeHandlers";
 import * as DirectKeeper from "@shared/hub/directKeeper";
+import * as SharedSettings from "@shared/hub/sharedSettings";
 import { type DialedDevice, peerLink } from "@shared/remote/deviceLink";
 import { decodeWelcome, encodeHello } from "@shared/remote/greeting";
 import { RemoteDisconnectedError } from "@shared/remote/rpcTransport";
@@ -70,6 +71,7 @@ export type DirectPlaneDeps = {
   readonly localAppVersion: string;
   broadcastStatus(status: HubStatus): void;
   broadcastPeerPush(push: HubPeerPush): void;
+  readonly sharedSettings: SharedSettings.LocalSharedSettings;
   readonly tunnel?: Stream.Stream<TunnelState>;
 };
 
@@ -123,6 +125,7 @@ export const make = (
           setPeerFact(deviceId, "sharesData", shares.success);
         }
       }
+      sharedSettings.pushed(channel, payload);
       deps.broadcastPeerPush({ deviceId, channel, payload });
     };
 
@@ -154,7 +157,11 @@ export const make = (
       peerCoreOutdated: keeper.coreOutdated(),
       ...(deps.tunnel === undefined ? {} : { tunnel }),
     });
-    const notifyStatusChanged = () => deps.broadcastStatus(status());
+    const notifyStatusChanged = () => {
+      const now = status();
+      sharedSettings.statusChanged(now);
+      deps.broadcastStatus(now);
+    };
 
     const run = yield* FiberSet.makeRuntime<never>();
     type PeerEntry = {
@@ -261,6 +268,24 @@ export const make = (
     const dialPeer = (deviceId: string) =>
       Effect.suspend(() => Deferred.await(openPeer(deviceId).connection));
 
+    const invokeOnPeer: HubHandlers["invokeOnPeer"] = (
+      deviceId,
+      channel,
+      input,
+    ) =>
+      Effect.flatMap(requirePeer(deviceId), (peer) =>
+        peer.link
+          .call(channel, input)
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.fail(sessionFailure(deviceId, cause)),
+            ),
+          ),
+      );
+    const sharedSettings = yield* SharedSettings.follow(deps.sharedSettings, {
+      invokeOnPeer,
+    });
+
     const directPeers = () => {
       const peerAppVersions: Record<string, string> = {};
       const peerAcceptsCommands: Record<string, boolean> = {};
@@ -358,16 +383,7 @@ export const make = (
 
     return {
       status,
-      invokeOnPeer: (deviceId, channel, input) =>
-        Effect.flatMap(requirePeer(deviceId), (peer) =>
-          peer.link
-            .call(channel, input)
-            .pipe(
-              Effect.catchCause((cause) =>
-                Effect.fail(sessionFailure(deviceId, cause)),
-              ),
-            ),
-        ),
+      invokeOnPeer,
       watchPeer: ({ deviceId, channel, input }) =>
         Stream.unwrap(
           Effect.map(requirePeer(deviceId), (peer) =>

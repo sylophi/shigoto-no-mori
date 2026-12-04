@@ -99,7 +99,6 @@ export async function runHost<E>(root: {
   >;
   readonly openSpans: Observability.OpenSpans;
   readonly loopback?: HostRpc.HandlerLayer;
-  readonly follows?: Layer.Layer<never, never, Graph.GraphServices>;
   readonly ready: (address: {
     readonly port: number;
     readonly token: string;
@@ -129,7 +128,6 @@ export async function runHost<E>(root: {
   const migration = await Effect.runPromise(Migration.make);
   const graph = ManagedRuntime.make(
     Graph.layer.pipe(
-      Layer.provideMerge(root.follows ?? Layer.empty),
       Layer.provideMerge(
         HostLayer.layer({
           hurried: () => hurried,
