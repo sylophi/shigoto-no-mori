@@ -379,6 +379,15 @@ const make = Effect.gen(function* () {
       );
     }
     yield* releaseHolders({ projectId: project.id });
+    // The teardowns and the holders let go since the check, and either may
+    // have written to the primary.
+    const primary = checkouts.find(({ checkout }) => checkout.isPrimary);
+    if (primary?.there && (yield* git.changedCount(project.path)) > 0) {
+      return yield* new DeleteRefused({
+        reason: "uncommitted",
+        paths: [project.path],
+      });
+    }
     yield* fs.remove(project.path, { recursive: true, force: true });
     yield* registry.unregister(project);
   });
