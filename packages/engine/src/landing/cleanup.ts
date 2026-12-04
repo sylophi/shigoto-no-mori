@@ -77,6 +77,7 @@ export const makeCleanup = ({
           ? Effect.succeed(!options.keepBranch)
           : worktrees.deletesBranch(located, options.keepBranch);
 
+    // Answers the tip it checked, the only one the branch may then go from.
     const guardCommits = (
       repo: string,
       branch: string,
@@ -86,12 +87,9 @@ export const makeCleanup = ({
       verb: LandingRefused["verb"],
     ) =>
       Effect.gen(function* () {
-        const beyond = yield* commitsBeyond(
-          repo,
-          `refs/heads/${branch}`,
-          head,
-          remote,
-        );
+        const tip = yield* git.refTip(repo, `refs/heads/${branch}`);
+        if (Option.isNone(tip)) return undefined;
+        const beyond = yield* commitsBeyond(repo, tip.value, head, remote);
         if (Option.isNone(beyond)) {
           return yield* refuse(
             verb,
@@ -108,6 +106,7 @@ export const makeCleanup = ({
             [branch, named(beyond.value)],
           );
         }
+        return tip.value;
       });
 
     // Refuses unless that checkout is on `branch`: a fast-forward merge
@@ -283,7 +282,8 @@ export const makeCleanup = ({
         return yield* worktrees.row({ project, worktree: fresh });
       });
 
-    // The removal guards ran before the merge.
+    // The removal guards ran before the merge. `tip` is the one the commits
+    // guard checked.
     const landCleanup = (
       located: Worktrees.Located,
       base: string,
@@ -291,6 +291,7 @@ export const makeCleanup = ({
       options: RemoveOptions,
       stack: StackCleanup | undefined,
       reporter: Reporter,
+      tip: string | undefined,
     ) =>
       Effect.gen(function* () {
         const { project, worktree } = located;
@@ -300,14 +301,18 @@ export const makeCleanup = ({
             project,
             target.success,
             worktree,
+            // Forced, nothing was guarded, and the branch goes from where it
+            // is.
             options.keepBranch
               ? undefined
-              : Option.getOrUndefined(
-                  yield* git.refTip(
-                    project.path,
-                    `refs/heads/${worktree.branch}`,
-                  ),
-                ),
+              : options.force
+                ? Option.getOrUndefined(
+                    yield* git.refTip(
+                      project.path,
+                      `refs/heads/${worktree.branch}`,
+                    ),
+                  )
+                : tip,
           );
           const listed = yield* worktrees.identities(project);
           const row = yield* describeAfterDone(project, worktree, listed);
@@ -343,7 +348,11 @@ export const makeCleanup = ({
             );
         if (reporter.caughtUp !== undefined) yield* reporter.caughtUp(caught);
         const result = yield* worktrees
-          .remove(located, { ...options, preflighted: true }, reporter)
+          .remove(
+            located,
+            { ...options, preflighted: true, branchTip: tip },
+            reporter,
+          )
           .pipe(Effect.result);
         if (Result.isFailure(result)) {
           return {
@@ -381,6 +390,7 @@ export const makeCleanup = ({
       headOf: (number: number) => Effect.Effect<string, E>,
     ) =>
       Effect.gen(function* () {
+        const tips = new Map<string, string>();
         for (const other of others) {
           const guarded = yield* worktrees
             .checkRemovable(
@@ -405,7 +415,7 @@ export const makeCleanup = ({
               options,
             ))
           ) {
-            yield* guardCommits(
+            const tip = yield* guardCommits(
               located.project.path,
               other.branch,
               layer.number,
@@ -413,8 +423,10 @@ export const makeCleanup = ({
               remote,
               "land",
             );
+            if (tip !== undefined) tips.set(other.branch, tip);
           }
         }
+        return tips;
       });
 
     const planStackCleanup = (
@@ -449,7 +461,14 @@ export const makeCleanup = ({
             !other.detached &&
             !other.isPrimary,
         );
-        yield* guardOthers(located, chain, others, options, remote, headOf);
+        const tips = yield* guardOthers(
+          located,
+          chain,
+          others,
+          options,
+          remote,
+          headOf,
+        );
         // The primary checkout stays, where `done` can land it back on the
         // trunk.
         const primary = located.worktree.isPrimary
@@ -457,7 +476,7 @@ export const makeCleanup = ({
           : listed.find(
               (other) => other.isPrimary && landing.has(other.branch),
             );
-        return { landing, others, primary };
+        return { landing, others, primary, tips };
       });
 
     // The catch-up targets the branch the stack landed on, the bottom's base.
@@ -470,6 +489,7 @@ export const makeCleanup = ({
       target: Worktrees.PrimaryTarget,
       options: RemoveOptions,
       reporter: Reporter,
+      tip: string | undefined,
     ) =>
       Effect.gen(function* () {
         const landed = chain.filter(
@@ -489,7 +509,11 @@ export const makeCleanup = ({
           const result = yield* worktrees
             .remove(
               { project: located.project, worktree: other },
-              { ...options, preflighted: true },
+              {
+                ...options,
+                preflighted: true,
+                branchTip: plan.tips.get(other.branch),
+              },
               reporter,
             )
             .pipe(Effect.result);
@@ -513,6 +537,7 @@ export const makeCleanup = ({
           options,
           stack,
           reporter,
+          tip,
         );
       });
 
