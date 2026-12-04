@@ -100,7 +100,7 @@ export function ProjectHeaderView({
         onContextMenu={onContextMenu}
         className={cn(
           baseClass,
-          "text-muted-foreground/60 transition-colors hover:text-muted-foreground",
+          "text-muted-foreground/60 transition-colors hover:bg-accent/60 hover:text-muted-foreground",
         )}
       >
         {missingBody}

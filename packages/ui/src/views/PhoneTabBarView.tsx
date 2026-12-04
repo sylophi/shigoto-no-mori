@@ -90,7 +90,7 @@ export function PhoneTabBarView({
             onClick={() => onNavigate(to)}
             aria-current={isCurrent ? "page" : undefined}
             className={cn(
-              "flex min-w-0 flex-1 flex-col items-center gap-1 pt-2 pb-1.5 text-2xs font-medium transition-colors",
+              "group/tab flex min-w-0 flex-1 flex-col items-center gap-1 pt-2 pb-1.5 text-2xs font-medium transition-colors",
               isCurrent
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground",
@@ -100,7 +100,9 @@ export function PhoneTabBarView({
               data-slot="phone-tab-pill"
               className={cn(
                 "relative flex h-8 w-16 items-center justify-center rounded-full transition-[background-color,color,transform]",
-                isCurrent && "bg-accent text-accent-foreground",
+                isCurrent
+                  ? "bg-accent text-accent-foreground"
+                  : "group-hover/tab:bg-accent/60",
               )}
             >
               <Icon aria-hidden className="size-5" />

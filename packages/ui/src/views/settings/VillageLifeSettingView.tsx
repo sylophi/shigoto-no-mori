@@ -2,6 +2,7 @@ import { Info } from "lucide-react";
 import { ToggleRowView } from "../shared/ToggleRowView.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import type { ReactNode } from "react";
+import { IconButton } from "../../primitives/icon-button.tsx";
 import acNotice from "../../lib/acNotice.json";
 import type { villageLifeRow } from "./villagerDataView.ts";
 
@@ -36,14 +37,13 @@ export function VillageLifeSettingView({
               {/* A button, so the icon is focusable and a click on it
                   doesn't flip the row's switch. */}
               <SimpleTooltip tip={AC_NOTICE} delay={0}>
-                <button
-                  type="button"
+                <IconButton
+                  size="xs"
                   aria-label={AC_NOTICE}
                   onClick={(e) => e.preventDefault()}
-                  className="inline-flex rounded-sm text-muted-foreground hover:text-foreground"
                 >
                   <Info aria-hidden className="size-3.5" />
-                </button>
+                </IconButton>
               </SimpleTooltip>
             </span>
           }

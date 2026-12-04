@@ -23,7 +23,7 @@ export function FoldHeaderView({
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="mt-2 flex w-full items-center gap-2 px-2 py-1 text-left text-muted-foreground transition-colors hover:text-foreground"
+      className="mt-2 flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
     >
       {Icon && <Icon aria-hidden className="size-3 shrink-0" />}
       <SimpleTooltip whenTruncated tip={text}>

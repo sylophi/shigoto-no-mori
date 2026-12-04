@@ -10,6 +10,7 @@ import {
 import type { DeviceIcon } from "@shigomori/contracts/deviceIcon";
 import { DeviceMarkView } from "../shared/DeviceGlyphView.tsx";
 import { BranchLabel } from "../../primitives/branch-label.tsx";
+import { Button } from "../../primitives/button.tsx";
 import { ChipButton } from "../../primitives/chip-button.tsx";
 import { ExternalLink } from "../../primitives/external-link.tsx";
 import { Skeleton } from "../../primitives/skeleton.tsx";
@@ -200,13 +201,14 @@ export function PortsStripView({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
       {children}
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="xs"
         onClick={onAllPorts}
-        className="ml-auto rounded-sm transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="-my-1 -mr-2 ml-auto font-normal"
       >
         All ports
-      </button>
+      </Button>
       {dialog}
     </div>
   );

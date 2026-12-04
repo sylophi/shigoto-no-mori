@@ -7,6 +7,7 @@ An oxlint plugin ([`shigomori.mts`](shigomori.mts), loaded by [`.oxlintrc.json`]
 | `no-double-cast` | No `x as unknown as T`. |
 | `no-native-tooltip` | No `title` on a DOM element and no SVG `<title>` (use SimpleTooltip instead). |
 | `no-native-choice` | No `<input type="checkbox">` or `<input type="radio">` (use Checkbox, Switch, OptionCard, or SegmentedControl instead). |
+| `hover-has-fill` | A raw `<button>` or `<a>` whose hover only moves its text between greys (`text-muted-foreground` to `text-foreground`) needs a hover fill too, per [`app/DESIGN.md`](../app/DESIGN.md)'s "Hover has one fill". Underlined links and `group` elements are left alone. |
 | `ui-words` | Strings and JSX text in `packages/ui/src` and `app/renderer` must follow the spellings in [`app/DESIGN.md`](../app/DESIGN.md)'s "Words", and must not type a key glyph literally (the keymap or `lib/keys.ts` supplies it). |
 | `disable-needs-reason` | Every suppression must explain why: `-- <reason>` after an oxlint or eslint directive, or text after a `@ts-expect-error`, `@ts-ignore`, or `@ts-nocheck`. |
 | `effect-namespace-imports` | Effect modules must be imported as namespaces from their subpath, e.g. `import * as Effect from "effect/Effect"`. |

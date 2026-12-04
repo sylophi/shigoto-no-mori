@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Button } from "../../../primitives/button.tsx";
 import { Skeleton } from "../../../primitives/skeleton.tsx";
 import { ScriptListView } from "./ScriptListView.tsx";
 
@@ -35,13 +36,14 @@ export function ScriptsSectionView({
       )}
 
       {lifecycle.length === 0 && onConfigure && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="xs"
           onClick={onConfigure}
-          className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className="-ml-2 font-normal text-muted-foreground"
         >
           Configure setup or teardown scripts →
-        </button>
+        </Button>
       )}
     </div>
   );

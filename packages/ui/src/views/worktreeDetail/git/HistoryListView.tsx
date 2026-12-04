@@ -180,7 +180,7 @@ export function EarlierToggleView({
       type="button"
       aria-expanded={open}
       onClick={onToggle}
-      className="flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
+      className="flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
     >
       Earlier commits
       <ChevronRight
@@ -203,7 +203,7 @@ export function ShowMoreView({
       type="button"
       disabled={pending}
       onClick={onLoad}
-      className="px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+      className="rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
     >
       {pending ? "Loading…" : "Show more"}
     </button>

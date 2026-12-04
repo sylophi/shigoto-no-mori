@@ -28,6 +28,7 @@
     "shigomori/disable-needs-reason": "error",
     "shigomori/no-native-tooltip": "error",
     "shigomori/no-native-choice": "error",
+    "shigomori/hover-has-fill": "error",
     "shigomori/ui-words": "error",
     "shigomori/effect-namespace-imports": "error",
     "shigomori/no-runtime-in-service": "error",
