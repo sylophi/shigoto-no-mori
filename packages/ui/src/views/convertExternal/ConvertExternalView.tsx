@@ -63,14 +63,15 @@ export function ConvertExternalView({
         ) : (
           <>
             <div className="flex items-center justify-between">
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="xs"
                 onClick={onToggleAll}
                 disabled={batchRunning}
-                className="text-xs text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                className="-ml-2 font-normal text-muted-foreground"
               >
                 {allSelected ? "Deselect all" : "Select all"}
-              </button>
+              </Button>
               <span className="text-xs text-muted-foreground">
                 {selected.size} of {selectableCount} selected
               </span>

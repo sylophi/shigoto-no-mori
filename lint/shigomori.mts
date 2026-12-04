@@ -1,6 +1,7 @@
 import disableNeedsReason from "./rules/disable-needs-reason.mts";
 import effectFnServiceMethods from "./rules/effect-fn-service-methods.mts";
 import effectNamespaceImports from "./rules/effect-namespace-imports.mts";
+import hoverHasFill from "./rules/hover-has-fill.mts";
 import noDoubleCast from "./rules/no-double-cast.mts";
 import noEnvInService from "./rules/no-env-in-service.mts";
 import noNativeChoice from "./rules/no-native-choice.mts";
@@ -18,6 +19,7 @@ export default {
     "disable-needs-reason": disableNeedsReason,
     "effect-fn-service-methods": effectFnServiceMethods,
     "effect-namespace-imports": effectNamespaceImports,
+    "hover-has-fill": hoverHasFill,
     "no-double-cast": noDoubleCast,
     "no-env-in-service": noEnvInService,
     "no-native-choice": noNativeChoice,

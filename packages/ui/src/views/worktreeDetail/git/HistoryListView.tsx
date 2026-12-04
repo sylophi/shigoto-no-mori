@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronRight, Layers, Loader2, Search } from "lucide-react";
+import { Button } from "../../../primitives/button.tsx";
 import { Input } from "../../../primitives/input.tsx";
 import { SegmentedControl } from "../../../primitives/segmented-control.tsx";
 import { SHOWS_LATE } from "../../../primitives/skeleton.tsx";
@@ -180,7 +181,7 @@ export function EarlierToggleView({
       type="button"
       aria-expanded={open}
       onClick={onToggle}
-      className="flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
+      className="flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
     >
       Earlier commits
       <ChevronRight
@@ -199,14 +200,15 @@ export function ShowMoreView({
   onLoad: () => void;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="xs"
       disabled={pending}
       onClick={onLoad}
-      className="px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+      className="font-normal text-muted-foreground"
     >
       {pending ? "Loading…" : "Show more"}
-    </button>
+    </Button>
   );
 }
 
