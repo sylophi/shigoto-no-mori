@@ -321,7 +321,7 @@ function LineLink({
       size="xs"
       onClick={onOpen}
       {...warmOnRest(warm)}
-      className="gap-0.5 font-normal"
+      className="font-normal"
     >
       {children}
       <ChevronRight
