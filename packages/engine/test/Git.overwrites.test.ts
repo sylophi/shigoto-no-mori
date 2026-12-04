@@ -136,31 +136,48 @@ it("a discard with a nested repository among its paths refuses before discarding
   assert.ok(existsSync(join(nested, ".git")));
 });
 
-it("a forced branch delete goes only from the tip it was given, never from a checkout, and takes the branch's config with it", async () => {
+it("a forced branch delete goes only from the tip it was given, never from a branch in use, and takes the branch's config with it", async () => {
   const repo = box.repo("repo", { "a.txt": "a\n" });
   box.git(repo, "branch", "fox");
   box.git(repo, "config", "branch.fox.gh-merge-base", "main");
   const seen = box.git(repo, "rev-parse", "fox").trim();
-  box.git(repo, "commit", "-q", "--allow-empty", "-m", "late");
-  box.git(repo, "branch", "-f", "fox", "HEAD");
-  const tip = box.git(repo, "rev-parse", "fox").trim();
   const remove = (at: string) =>
     withGit((git) => git.deleteBranch({ repo, name: "fox", at })) as Promise<
       { ok?: boolean } | undefined
     >;
 
-  const moved = await remove(seen);
-  assert.equal(moved?.ok, false, JSON.stringify(moved));
-  assert.equal(box.git(repo, "rev-parse", "fox").trim(), tip);
-
+  // A rebase paused on a conflict leaves the worktree's HEAD detached.
   const checkout = join(dirname(repo), "fox");
   box.git(repo, "worktree", "add", "-q", checkout, "fox");
-  const out = await remove(tip);
-  assert.equal(out?.ok, false, JSON.stringify(out));
-  assert.equal(box.git(repo, "rev-parse", "fox").trim(), tip);
-  box.git(repo, "worktree", "remove", checkout);
+  writeFileSync(join(checkout, "a.txt"), "fox\n");
+  box.git(checkout, "commit", "-q", "-am", "fox");
+  writeFileSync(join(repo, "a.txt"), "main\n");
+  box.git(repo, "commit", "-q", "-am", "main");
+  assert.throws(() => box.git(checkout, "rebase", "-q", "main"));
+  const tip = box.git(repo, "rev-parse", "fox").trim();
 
+  const moved = await remove(seen);
+  assert.equal(moved?.ok, false, JSON.stringify(moved));
+  const rebasing = await remove(tip);
+  assert.equal(rebasing?.ok, false, JSON.stringify(rebasing));
+  assert.equal(box.git(repo, "rev-parse", "fox").trim(), tip);
+
+  box.git(checkout, "rebase", "--abort");
+  box.git(repo, "worktree", "remove", checkout);
   assert.equal(await remove(tip), undefined);
   assert.equal(box.git(repo, "branch", "--list", "fox"), "");
   assert.doesNotMatch(box.git(repo, "config", "--list"), /^branch\.fox\./m);
+});
+
+it("a forced delete of a symbolic branch leaves the branch it points at", async () => {
+  const repo = box.repo("repo", { "a.txt": "a\n" });
+  box.git(repo, "symbolic-ref", "refs/heads/alias", "refs/heads/main");
+  const tip = box.git(repo, "rev-parse", "main").trim();
+
+  const removed = await withGit((git) =>
+    git.deleteBranch({ repo, name: "alias", at: tip }),
+  );
+  assert.equal(removed, undefined, JSON.stringify(removed));
+  assert.equal(box.git(repo, "rev-parse", "refs/heads/main").trim(), tip);
+  assert.equal(box.git(repo, "branch", "--list", "alias"), "");
 });

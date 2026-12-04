@@ -44,7 +44,6 @@ export const makeBranches = ({
     const { run, gitPath } = running;
     const {
       listRemotes,
-      listWorktrees,
       localBranchExists,
       remoteRefExists,
       resolveCheckoutRef,
@@ -277,6 +276,43 @@ export const makeBranches = ({
       yield* moveChildBases(input.repo, input.from, input.to);
     });
 
+    // Git's own test of a branch in use, which `update-ref` skips: some
+    // worktree's HEAD, or the branch a paused rebase or bisect returns to.
+    // Answers that worktree's folder.
+    const worktreeUsing = Effect.fn("Git.worktreeUsing")(function* (
+      repo: string,
+      ref: string,
+    ) {
+      const common = path.resolve(
+        repo,
+        (yield* run(repo, ["rev-parse", "--git-common-dir"])).trim(),
+      );
+      const linked = yield* fs
+        .readDirectory(path.join(common, "worktrees"))
+        .pipe(Effect.orElseSucceed((): string[] => []));
+      const read = (dir: string, file: string) =>
+        fs.readFileString(path.join(dir, file)).pipe(
+          Effect.map((text) => text.trim()),
+          Effect.orElseSucceed(() => ""),
+        );
+      for (const dir of [
+        common,
+        ...linked.map((name) => path.join(common, "worktrees", name)),
+      ]) {
+        if (
+          (yield* read(dir, "HEAD")) === `ref: ${ref}` ||
+          (yield* read(dir, "rebase-merge/head-name")) === ref ||
+          (yield* read(dir, "rebase-apply/head-name")) === ref ||
+          `refs/heads/${yield* read(dir, "BISECT_START")}` === ref
+        ) {
+          return dir === common
+            ? path.dirname(common)
+            : path.dirname(yield* read(dir, "gitdir"));
+        }
+      }
+      return undefined;
+    });
+
     // Without `at`, git refuses a branch that isn't merged, and the refusal
     // names the tip it read. With `at`, the branch goes merged or not, but only
     // from that tip, through git's compare-and-swap. Its config goes too, as
@@ -305,15 +341,21 @@ export const makeBranches = ({
         );
         return;
       }
-      const out = (yield* listWorktrees(input.repo)).find(
-        (worktree) => worktree.branch === ref,
-      );
-      if (out !== undefined) {
+      const using = yield* worktreeUsing(input.repo, ref);
+      if (using !== undefined) {
         return yield* new GitRefusedError({
-          reason: `${input.name} is checked out at ${out.path}.`,
+          reason: `${input.name} is checked out, or being rebased or bisected, in ${using}.`,
         });
       }
-      yield* run(input.repo, ["update-ref", "-d", ref, input.at]).pipe(
+      // Without --no-deref a symbolic branch would delete the branch it
+      // points at.
+      yield* run(input.repo, [
+        "update-ref",
+        "--no-deref",
+        "-d",
+        ref,
+        input.at,
+      ]).pipe(
         Effect.catchTag("GitCommandError", (error) =>
           /but expected|unable to resolve/.test(stderrOf(error))
             ? Effect.fail(new BranchMovedError())
