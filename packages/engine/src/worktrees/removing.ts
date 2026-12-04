@@ -464,17 +464,20 @@ export const makeRemoving = ({
               options.expectHead?.tip ??
               options.expect?.branchTip;
             yield* Effect.gen(function* () {
-              const tip = yield* git.refTip(
-                project.path,
-                `refs/heads/${worktree.branch}`,
-              );
-              if (held !== undefined && Option.getOrNull(tip) !== held) return;
-              yield* git.run(project.path, [
-                "branch",
-                "-D",
-                "--",
-                worktree.branch,
-              ]);
+              const at =
+                held ??
+                Option.getOrUndefined(
+                  yield* git.refTip(
+                    project.path,
+                    `refs/heads/${worktree.branch}`,
+                  ),
+                );
+              if (at === undefined) return;
+              yield* git.deleteBranch({
+                repo: project.path,
+                name: worktree.branch,
+                at,
+              });
             }).pipe(Effect.ignore);
           }
           return outcome;

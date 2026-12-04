@@ -40,7 +40,7 @@ import { makeRewriting } from "./git/rewriting.ts";
 import type { SyncConflictsError } from "@shigomori/contracts/errors";
 import type { CloneProgress } from "@shigomori/contracts/modules/projects";
 import {
-  BranchMovedError,
+  type BranchMovedError,
   BranchNotMergedError,
   CloneDestinationError,
   type CommitRequest,
@@ -58,7 +58,6 @@ import {
 } from "./git/documents.ts";
 export {
   GitRefusedError,
-  BranchMovedError,
   BranchNotMergedError,
   GitCommandError,
   RefUnreadable,
@@ -349,7 +348,7 @@ export class Git extends Context.Service<
       readonly at?: string | undefined;
     }) => Effect.Effect<
       void,
-      GitError | BranchNotMergedError | BranchMovedError | GitRefusedError
+      GitError | BranchNotMergedError | BranchMovedError
     >;
     readonly listIgnoredPaths: (
       repo: string,
