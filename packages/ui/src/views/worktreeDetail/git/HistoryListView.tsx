@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronRight, Layers, Loader2, Search } from "lucide-react";
+import { Button } from "../../../primitives/button.tsx";
 import { Input } from "../../../primitives/input.tsx";
 import { SegmentedControl } from "../../../primitives/segmented-control.tsx";
 import { SHOWS_LATE } from "../../../primitives/skeleton.tsx";
@@ -199,14 +200,15 @@ export function ShowMoreView({
   onLoad: () => void;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="xs"
       disabled={pending}
       onClick={onLoad}
-      className="rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+      className="font-normal text-muted-foreground"
     >
       {pending ? "Loading…" : "Show more"}
-    </button>
+    </Button>
   );
 }
 
