@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronRight, FileDiff, FileQuestionMark } from "lucide-react";
+import { Button } from "../../../primitives/button.tsx";
 import { DiffStats } from "../../../primitives/diff-stats.tsx";
 import { RelativeDate } from "../../../primitives/relative-date.tsx";
 import { SectionHeading } from "../../../primitives/section-heading.tsx";
@@ -295,7 +296,7 @@ function HistoryLine({
           {behind > 0 && `, ${behind} behind`}
         </span>
       )}
-      <span className="ml-auto flex items-center gap-3">
+      <span className="-my-1 -mr-1.5 ml-auto flex items-center gap-1">
         <LineLink onOpen={onHistory} warm={warmHistory}>
           All history
         </LineLink>
@@ -315,15 +316,20 @@ function LineLink({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="xs"
       onClick={onOpen}
       {...warmOnRest(warm)}
-      className="inline-flex items-center gap-0.5 hover:text-foreground"
+      className="font-normal"
     >
       {children}
-      <ChevronRight aria-hidden className="size-3.5 opacity-60" />
-    </button>
+      <ChevronRight
+        aria-hidden
+        data-icon="inline-end"
+        className="size-3.5 opacity-60"
+      />
+    </Button>
   );
 }
 
