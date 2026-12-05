@@ -6,7 +6,11 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { HostApi } from "@/hooks/remote/useHostScope";
 import { invalidateWorktreePullRequests } from "@/hooks/worktrees/useWorktreePullRequest";
 import { refreshQueries } from "@/lib/askAgain";
-import { hostKey } from "@/lib/queryKeys";
+import { projectReadsOn } from "@/lib/queryKeys";
+
+// Asked on their own clocks: an answer costs a `gh` call or a walk of the
+// project's checkouts.
+const dear = new Set<unknown>(["githubCli", "hygiene"]);
 
 export type WatchedHostApi = Pick<HostApi, "pushes" | "listen">;
 
@@ -17,16 +21,13 @@ export function watchHost(
 ): () => void {
   const { listen, pushes } = api;
   const unsubscribes = [
-    // The reads of a checkout's files: a pull or a switch replaced them.
+    // Every request that names the project: a pull, a commit or a switch can
+    // change any of them.
     listen(pushes(gitContract, "projectChanged"), ({ projectId }) => {
-      const project = { projectId };
-      for (const queryKey of [
-        hostKey(deviceId, "worktrees", "readFile", project),
-        hostKey(deviceId, "sync", "worktreeFolder", project),
-        hostKey(deviceId, "projects", "icon", project),
-      ]) {
-        refreshQueries(queryClient, { queryKey });
-      }
+      const ofProject = projectReadsOn(deviceId, projectId);
+      refreshQueries(queryClient, {
+        predicate: (query) => ofProject(query) && !dear.has(query.queryKey[2]),
+      });
     }),
     // The open worktree pages' PRs: the project's PR map carries no
     // mergeability. Scoped to the project, since the sweep broadcasts per
