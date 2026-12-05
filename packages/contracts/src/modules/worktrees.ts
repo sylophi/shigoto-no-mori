@@ -68,8 +68,7 @@ import {
   StashEntrySchema,
   WorktreeCarryOverCompleteSchema,
   WorktreeFileSchema,
-  WorktreeLifecyclePhaseSchema,
-  WorktreeRemovalSchema,
+  WorktreeRemovedSchema,
   WorktreeSchema,
   WorktreeScopedPayloadSchema,
   VoidSchema,
@@ -88,7 +87,7 @@ const worktreeMutation = <const Key extends string>(
 
 export const worktreesContract = defineContract(
   "worktrees",
-  { scope: "host", version: 1 },
+  { scope: "host", version: 2 },
   // A mirror into this device looks its copy up here.
   invoke(
     "list",
@@ -317,13 +316,10 @@ export const worktreesContract = defineContract(
   worktreeMutation("pullAndPush", "pullAndPush"),
   worktreeMutation("syncWithPrimary", "pull"),
   worktreeMutation("switchToPrimaryAndDeleteBranch", "finish"),
-  push("lifecyclePhase", WorktreeLifecyclePhaseSchema, { remote: true }),
   push("carryOverComplete", WorktreeCarryOverCompleteSchema, {
     remote: true,
   }),
-  push("removal", WorktreeRemovalSchema, {
-    remote: true,
-  }),
+  push("removed", WorktreeRemovedSchema, { remote: true }),
   // The host's own signal to its views.
   push("filesChanged", ProjectScopedPayloadSchema),
 );

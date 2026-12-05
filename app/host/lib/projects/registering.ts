@@ -17,7 +17,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Projects from "@shigomori/engine/Projects";
 import * as Registry from "@shigomori/engine/Registry";
-import { changing } from "@host/lib/Engine";
+import { changing, EngineChanges } from "@host/lib/Engine";
 import { messageOf } from "@shigomori/engine/errorDocument";
 import { GithubCli } from "@host/lib/githubCli/GithubCli";
 import * as Scripts from "@host/lib/Scripts";
@@ -147,11 +147,10 @@ const removing = Effect.fnUntraced(function* <E, R>(
 ) {
   if (!(yield* listedProjects).some((p) => p.id === id)) return;
   const scripts = yield* Scripts.Scripts;
-  yield* scripts.removingProject(
-    id,
-    Effect.andThen(removal(scripts), scripts.reapRemovedProjects),
-  );
-});
+  yield* (yield* EngineChanges).hold([{ projectId: id }], "remove");
+  yield* removal(scripts);
+  yield* scripts.reapRemovedProjects;
+}, Effect.scoped);
 
 export const removeProject = Effect.fn("projects.remove")((id: string) =>
   removing(id, () =>

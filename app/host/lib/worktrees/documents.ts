@@ -2,11 +2,29 @@ import { listed, plural, pluralize } from "@shigomori/contracts/words";
 import {
   type ScriptEvent,
   ScriptEventSchema,
+  type Worktree,
 } from "@shigomori/contracts/schemas";
 import type * as EngineWorktrees from "@shigomori/engine/Worktrees";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as Scripts from "../Scripts";
+import * as Views from "../Views";
+
+export const listView = (projectId: string) => `worktrees:watch:${projectId}`;
+
+// A change shows what it left before it answers (EFFECT.md, section 10): its
+// row goes into the project's list as a hint. A removal or a move lays it
+// before its hold ends, so no list between the two shows the old row free.
+export const showRow = (row: Worktree, replaces = row.id) =>
+  Views.put<readonly Worktree[]>(listView(row.projectId), (list) => {
+    const at = list.findIndex((w) => w.id === row.id || w.id === replaces);
+    return at === -1 ? [...list, row] : list.with(at, row);
+  });
+
+export const dropRows = (projectId: string, ids: readonly string[]) =>
+  Views.put<readonly Worktree[]>(listView(projectId), (list) =>
+    list.filter((w) => !ids.includes(w.id)),
+  );
 
 const counted = (n: number, noun: string) =>
   n === 0 ? [] : [pluralize(n, noun)];

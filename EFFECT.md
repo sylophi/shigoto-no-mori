@@ -171,6 +171,7 @@ A host view (a streaming RPC) reaches a container as an atom on the client's run
 A change is shown by the host that made it. A handler whose call changes what a view serves emits the view's new value before the call answers, so a container never patches a view with a call's answer and never asks the host to read again after a call:
 
 - The handler lays the row it holds into the list that serves it (`Views.put`). A put is a hint: the view reads again after every put, and a read that a put crossed shows nothing, so what a read answers is what stays.
+- A removal and a move lay theirs from the service, before their hold on the worktree ends. What the host is doing to a worktree (`EngineChanges` in [`app/host/lib/Engine.ts`](app/host/lib/Engine.ts)) is on its row as `busy` for as long as the hold lasts, so every window and every peer reads it as state.
 - The handler reads the changed worktree's views again and waits for them (`Views.reread`) for at most two seconds, so a stalled read delays an answer and never withholds it.
 - A view no handler names follows the store's and git's watchers, as it does for a change made in a terminal.
 

@@ -26,6 +26,7 @@ import { mirrorsOnDelete } from "@host/mirror/onDelete";
 import { isMirrorCopy } from "@host/mirror/gitState";
 import {
   bookingScripts,
+  dropRows,
   NotMirrorCopyError,
   ScriptsRunningError,
 } from "./documents";
@@ -140,17 +141,14 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
     const ledger = yield* MirrorLedger;
     const fs = yield* FileSystem.FileSystem;
 
-    const announce = (
-      projectId: string,
-      worktreeId: string,
-      state: "removing" | "removed" | "kept",
-    ) =>
+    // Whichever way it went: a delete, a mirror's stop, a transplant's
+    // teardown.
+    const gone = (projectId: string, worktreeId: string) =>
       Effect.suspend(() => {
-        if (state === "removed") scripts.forgetWorktree(worktreeId);
-        return HostPushes.push(worktreesContract, "removal", {
+        scripts.forgetWorktree(worktreeId);
+        return HostPushes.push(worktreesContract, "removed", {
           projectId,
           worktreeId,
-          state,
         });
       });
 
@@ -216,11 +214,7 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
           return yield* new ScriptsRunningError({ scripts: running });
         }
       }
-      // Refused before it is announced, so a second caller's "kept" can't close
-      // the first one's removal under every viewer.
       const busy = "This worktree is already being removed.";
-      yield* scripts.assertWorktreeMutable(worktreeId, busy);
-      yield* announce(input.projectId, worktreeId, "removing");
       let removed = false;
       const oneSide = input.expect !== undefined || input.oneSide === true;
       return yield* scripts
@@ -240,11 +234,12 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
               reporter,
             ).pipe(oneSide ? thisSideOnly : (deleting) => deleting),
           ).pipe(
-            Effect.tap((outcome) =>
-              Effect.sync(() => {
-                removed = outcome.ok;
-              }),
-            ),
+            Effect.tap((outcome) => {
+              removed = outcome.ok;
+              return removed
+                ? dropRows(input.projectId, [worktreeId])
+                : Effect.void;
+            }),
           ),
           (outcome) =>
             outcome.ok && oneSide ? stopMirrors([worktreeId]) : Effect.void,
@@ -252,11 +247,7 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
         .pipe(
           Effect.ensuring(
             Effect.suspend(() =>
-              announce(
-                input.projectId,
-                worktreeId,
-                removed ? "removed" : "kept",
-              ),
+              removed ? gone(input.projectId, worktreeId) : Effect.void,
             ),
           ),
         );
@@ -281,10 +272,8 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
       );
       const ids = removal.worktrees.map(({ id }) => id);
       const busy = "A worktree of this stack is already being removed.";
-      for (const id of ids) yield* scripts.assertWorktreeMutable(id, busy);
-      for (const id of ids) yield* announce(project.id, id, "removing");
-      // Each as it goes, so an interrupt between two removals announces the one
-      // already gone as removed.
+      // Each as it goes, so an interrupt between two removals tells of the one
+      // already gone.
       const removed = new Set<string>();
       return yield* scripts
         .withDeletesInflight(
@@ -308,22 +297,18 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
                 for (const id of outcome.removed) removed.add(id);
               }),
             ),
+            Effect.ensuring(
+              Effect.suspend(() => dropRows(project.id, [...removed])),
+            ),
           ),
           () => Effect.void,
         )
         .pipe(
           Effect.ensuring(
             Effect.suspend(() =>
-              Effect.forEach(
-                ids,
-                (id) =>
-                  announce(
-                    project.id,
-                    id,
-                    removed.has(id) ? "removed" : "kept",
-                  ),
-                { discard: true },
-              ),
+              Effect.forEach(removed, (id) => gone(project.id, id), {
+                discard: true,
+              }),
             ),
           ),
         );
@@ -340,7 +325,6 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
         input.projectId,
         input.worktreeId,
       );
-      yield* announce(input.projectId, worktreeId, "removing");
       let removed = false;
       const once = (options: { readonly skipCleanup: boolean }) =>
         bookingScripts(scripts, (reporter) =>
@@ -375,17 +359,14 @@ export const makeRemoving = <H>(host: Context.Context<H>) =>
                   Effect.succeed({ ok: true }),
                 ),
               )).ok;
+            if (removed) yield* dropRows(input.projectId, [worktreeId]);
           }),
           () => (removed ? stopMirrors([worktreeId]) : Effect.void),
         )
         .pipe(
           Effect.ensuring(
             Effect.suspend(() =>
-              announce(
-                input.projectId,
-                worktreeId,
-                removed ? "removed" : "kept",
-              ),
+              removed ? gone(input.projectId, worktreeId) : Effect.void,
             ),
           ),
         );

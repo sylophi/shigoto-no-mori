@@ -4,13 +4,12 @@ import {
   isWorktreeSettingUpError,
 } from "@shigomori/contracts/errors";
 import { notifyError } from "@/lib/toast";
-import { useWorktreeSettingUp } from "@/hooks/worktrees/useWorktreeLifecycle";
 import { useDeleteWorktree } from "@/hooks/worktrees/useWorktreeMutations";
 import type { CleanupError, Worktree } from "@shigomori/contracts/schemas";
 
 // The host refuses to race a delete with the create run.
-export function useDeleteBlockedReason(worktree: Worktree): string | undefined {
-  return useWorktreeSettingUp(worktree)
+export function deleteBlockedReason(worktree: Worktree): string | undefined {
+  return worktree.busy?.kind === "create"
     ? "Can't delete while the worktree is being set up"
     : undefined;
 }
@@ -30,7 +29,6 @@ export type DeleteStall =
 // (`WorktreeDetail`), which a delete's answer doesn't have to outlive.
 export function useWorktreeDelete(worktree: Worktree) {
   const deleteMutation = useDeleteWorktree();
-  const deleteBlockedReason = useDeleteBlockedReason(worktree);
   const [stall, setStall] = useState<DeleteStall | null>(null);
 
   const runDelete = (opts: DeleteOpts = {}) => {
@@ -69,7 +67,7 @@ export function useWorktreeDelete(worktree: Worktree) {
     deleteMutation,
     stall,
     runDelete,
-    deleteBlockedReason,
+    deleteBlockedReason: deleteBlockedReason(worktree),
     retryCleanup: () => runDelete({ force: cleanupForce }),
     skipCleanup: () => runDelete({ force: cleanupForce, skipCleanup: true }),
     dismiss: () => setStall(null),

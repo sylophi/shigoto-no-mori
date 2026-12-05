@@ -62,7 +62,7 @@ export const layer = Layer.effectDiscard(
     const removals = yield* FiberSet.make();
     const peerPushes = yield* HostPushes.payloads(hubContract, "peerPush");
     yield* peerPushes.pipe(
-      Stream.filter((push) => push.channel === "worktrees:removal"),
+      Stream.filter((push) => push.channel === "worktrees:removed"),
       Stream.runForEach((push) =>
         FiberSet.run(
           removals,

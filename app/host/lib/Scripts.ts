@@ -8,7 +8,6 @@ import type {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
 import type * as EngineScripts from "@shigomori/engine/Scripts";
 import type { NoScriptShell } from "@shigomori/engine/Shells";
@@ -20,7 +19,6 @@ import type {
   ScriptRefusedError,
   WorktreeBusyError,
 } from "./scripts/documents";
-import { type MarkKind, makeMarks } from "./scripts/marks";
 import {
   makePackageRuns,
   type UndefinedScriptError,
@@ -65,8 +63,6 @@ export class Scripts extends Context.Service<
     readonly stopWorktree: (worktreeId: string) => Effect.Effect<void>;
     readonly stopProject: (projectId: string) => Effect.Effect<void>;
     readonly stopAll: () => Effect.Effect<void>;
-    readonly markCreate: (worktreeId: string) => void;
-    readonly clearCreate: (worktreeId: string) => void;
     readonly assertWorktreeMutable: (
       worktreeId: string,
       busyMessage: string,
@@ -81,17 +77,6 @@ export class Scripts extends Context.Service<
       E | E2 | WorktreeBusyError | WorktreeSettingUpError,
       R | R2
     >;
-    // For a removal or move that stops their scripts itself (a nuke, a data-
-    // folder move).
-    readonly deleting: (
-      worktreeIds: readonly string[],
-      kind: MarkKind,
-    ) => Effect.Effect<void, never, Scope.Scope>;
-    readonly deleteIds: () => ReadonlySet<string>;
-    readonly removingProject: <A, E, R>(
-      projectId: string,
-      effect: Effect.Effect<A, E, R>,
-    ) => Effect.Effect<A, E, R>;
     readonly busy: Effect.Effect<ScriptsBusy>;
     readonly refuseNew: Effect.Effect<void>;
     readonly reapRemoved: Effect.Effect<ReadonlyArray<RunningScriptWorktree>>;
@@ -107,11 +92,10 @@ type Options = {
 
 const make = (options: Options) =>
   Effect.gen(function* () {
-    const marks = yield* makeMarks;
-    const runs = yield* makeRuns({ marks, env: options.env });
-    const removing = yield* makeRemoving({ marks, runs });
+    const runs = yield* makeRuns({ env: options.env });
+    const removing = yield* makeRemoving(runs);
     const packageRuns = yield* makePackageRuns(runs);
-    const { busy, quit } = yield* makeUnderWay({ marks, runs });
+    const { busy, quit } = yield* makeUnderWay(runs);
     yield* Effect.addFinalizer(() =>
       Effect.suspend(() => quit(options.hurried())).pipe(
         Effect.withSpan("Lifetime.stop", {
@@ -121,13 +105,6 @@ const make = (options: Options) =>
     );
     return Scripts.of({
       ...runs,
-      assertWorktreeMutable: marks.assertMutable,
-      markCreate: marks.markCreate,
-      clearCreate: marks.clearCreate,
-      deleting: marks.deleting,
-      deleteIds: marks.deleteIds,
-      removingProject: marks.removingProject,
-      refuseNew: marks.refuseNew,
       ...removing,
       ...packageRuns,
       busy,

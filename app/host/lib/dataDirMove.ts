@@ -16,7 +16,7 @@ import { busyRefusal } from "@shared/busy";
 import { fsStep } from "./dataDirMove/files";
 import { posix } from "./dataDirMove/posix";
 import { windows } from "./dataDirMove/windows";
-import { hostCallFailure } from "./Engine";
+import { EngineChanges, hostCallFailure } from "./Engine";
 import * as Scripts from "./Scripts";
 import {
   canonicalDataDirName,
@@ -122,6 +122,7 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
   // In-flight deletes and delegated engine runs are mid-write inside the data
   // dir and can't be safely killed or moved under.
   const scripts = yield* Scripts.Scripts;
+  const changes = yield* EngineChanges;
   const refused = busyRefusal({
     ...(yield* scripts.busy),
     runningScripts: 0,
@@ -185,7 +186,11 @@ export const moveDataDir = Effect.fnUntraced(function* <E, R>(
     {
       ready,
       // So no script run lands in a directory mid-move.
-      holding: (ids) => scripts.deleting(ids, "move"),
+      holding: (ids) =>
+        changes.hold(
+          ids.map((worktreeId) => ({ worktreeId })),
+          "move",
+        ),
       releasing: opts.beforeMove,
       copy: (from: string, to: string, landsAt: string) =>
         Effect.gen(function* () {

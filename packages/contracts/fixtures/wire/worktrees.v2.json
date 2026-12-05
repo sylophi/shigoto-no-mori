@@ -604,13 +604,6 @@
       "autoPull": false
     }
   },
-  "worktrees:lifecyclePhase": {
-    "payload": {
-      "projectId": "{",
-      "worktreeId": "0",
-      "phase": "setup"
-    }
-  },
   "worktrees:list": {
     "payload": {
       "projectId": "U3"
@@ -1150,11 +1143,10 @@
       }
     ]
   },
-  "worktrees:removal": {
+  "worktrees:removed": {
     "payload": {
-      "projectId": "\\z",
-      "worktreeId": "-1",
-      "state": "removing"
+      "projectId": "\u0000",
+      "worktreeId": "\n"
     }
   },
   "worktrees:rename": {
@@ -1898,7 +1890,8 @@
         "isExternal": true,
         "detached": true,
         "shelved": true,
-        "autoPull": true
+        "autoPull": true,
+        "busy": { "kind": "create", "phase": "setup" }
       },
       {
         "id": "\t",
