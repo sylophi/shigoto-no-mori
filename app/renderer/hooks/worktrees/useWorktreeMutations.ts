@@ -1,5 +1,4 @@
 import {
-  useIsMutating,
   useMutation,
   useQueryClient,
   useMutationState,
@@ -31,7 +30,6 @@ import {
 } from "@/hooks/worktrees/useWorktrees";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
 import { scriptRunsOf } from "@/hooks/scripts/scriptRuns";
-import { useWorktreeRemoving } from "@/hooks/worktrees/useWorktreeLifecycle";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import { isOwnPullRequest } from "@shigomori/ui/lib/worktreeTitle.ts";
 import type { QueryClient } from "@tanstack/react-query";
@@ -217,27 +215,9 @@ interface DeleteWorktreeInput {
   skipCleanup?: boolean;
 }
 
-// Device-scoped because worktree ids are path hashes that can collide across
-// machines.
-const deleteWorktreeMutationKey = (deviceId: string) =>
-  ["delete-worktree", deviceId] as const;
-
-type DeleteVariables = { worktreeId?: string; worktreeIds?: readonly string[] };
-
-const deleteFilters = (deviceId: string, worktreeId: string) => ({
-  mutationKey: deleteWorktreeMutationKey(deviceId),
-  predicate: (m: { state: { variables: unknown } }) => {
-    const variables = m.state.variables as DeleteVariables | undefined;
-    return (
-      variables?.worktreeId === worktreeId ||
-      (variables?.worktreeIds?.includes(worktreeId) ?? false)
-    );
-  },
-});
-
-// Called on a removal's confirmed answer and again as the host announces it
-// (`followRemoval`): the push is not replayed to a link that was down for it,
-// and forgetting twice changes nothing.
+// Called on a removal's confirmed answer and again as the host tells of it
+// (`worktreeLifecycleAtom`): the push is not replayed to a link that was down
+// for it, and forgetting twice changes nothing.
 export function forgetDeletedWorktrees(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
@@ -293,7 +273,6 @@ export function useDeleteWorktree() {
   const registry = useRegistry();
   const { api, deviceId } = useHostScope();
   return useMutation<DeleteWorktreeResult, Error, DeleteWorktreeInput>({
-    mutationKey: deleteWorktreeMutationKey(deviceId),
     mutationFn: async (input) => {
       const result = await api.run(api.worktrees.delete(input));
       if (result.ok) {
@@ -325,9 +304,6 @@ export interface StackCleanupOutcome {
 
 export interface StackCleanupInput {
   devices: readonly ReadyStackCleanupDevice[];
-  // Used by deleteFilters via mutation variables to match pending stack deletes
-  // on this device.
-  worktreeIds: readonly string[];
   force?: boolean;
   skipCleanup?: boolean;
 }
@@ -335,9 +311,7 @@ export interface StackCleanupInput {
 export function useDeleteStackWorktrees() {
   const queryClient = useQueryClient();
   const registry = useRegistry();
-  const { deviceId } = useHostScope();
   return useMutation<StackCleanupOutcome, Error, StackCleanupInput>({
-    mutationKey: deleteWorktreeMutationKey(deviceId),
     mutationFn: async ({ devices, force, skipCleanup }) => {
       const outcome: StackCleanupOutcome = { removed: new Map(), failures: [] };
       await Promise.all(
@@ -379,16 +353,6 @@ export function useDeleteStackWorktrees() {
     },
     meta: { silentError: true },
   });
-}
-
-export function useIsDeletingWorktree(
-  worktreeId: string,
-  deviceId?: string,
-): boolean {
-  const scope = useHostScope();
-  const onDevice = deviceId ?? scope.deviceId;
-  const removing = useWorktreeRemoving(worktreeId, onDevice);
-  return useIsMutating(deleteFilters(onDevice, worktreeId)) > 0 || removing;
 }
 
 type WorktreeVars = { projectId: string; worktreeId: string };

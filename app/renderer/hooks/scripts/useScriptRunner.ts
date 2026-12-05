@@ -2,7 +2,6 @@ import { useScopedDeviceLabel } from "@/hooks/remote/useHostScope";
 import type { ScriptRunState } from "@shigomori/ui/lib/scriptRun.ts";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { useWorktreeSettingUp } from "@/hooks/worktrees/useWorktreeLifecycle";
 import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
 import { scriptKey, type ScriptKey, type ScriptSlot } from "@/store/scriptSlot";
 import {
@@ -25,7 +24,7 @@ export interface ScriptRunner {
 }
 
 export function useScriptRunner(
-  worktree: Pick<Worktree, "projectId" | "id">,
+  worktree: Pick<Worktree, "projectId" | "id" | "busy">,
   slot: ScriptSlot,
 ): ScriptRunner {
   const { api } = useHostScope();
@@ -35,7 +34,7 @@ export function useScriptRunner(
   const key = scriptKey(worktree.projectId, worktree.id, slot);
   const state = useScriptRunState(key);
   const busy = state.status === "starting" || state.status === "running";
-  const settingUp = useWorktreeSettingUp(worktree);
+  const settingUp = worktree.busy?.kind === "create";
   const disabledReason = !canRun
     ? peerReadOnlyNote(deviceLabel)
     : settingUp && !busy

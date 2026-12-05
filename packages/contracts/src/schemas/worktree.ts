@@ -46,6 +46,21 @@ const WorktreeBaseSchema = Schema.Struct({
   branch: Schema.String,
 });
 
+// Ordered. Phases with no work are skipped.
+export const CreatePhaseSchema = Schema.Literals([
+  "carryOver",
+  "setup",
+  "portPoolProvision",
+]);
+export type CreatePhase = typeof CreatePhaseSchema.Type;
+
+// A create holds its worktree for its phases only.
+const WorktreeBusySchema = Schema.Struct({
+  kind: Schema.Literals(["create", "remove", "move"]),
+  phase: Schema.optional(CreatePhaseSchema),
+});
+export type WorktreeBusy = typeof WorktreeBusySchema.Type;
+
 export const WorktreeSchema = Schema.Struct({
   id: Schema.String,
   projectId: Schema.NonEmptyString,
@@ -84,6 +99,8 @@ export const WorktreeSchema = Schema.Struct({
   agentSessions: Schema.optional(Schema.Array(AgentSessionSchema)),
   title: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
+  // What the host is doing to it, which a second change of it is refused for.
+  busy: Schema.optional(WorktreeBusySchema),
 });
 export type Worktree = typeof WorktreeSchema.Type;
 
@@ -264,20 +281,6 @@ export const CreateWorktreeResultSchema = Schema.Struct({
 });
 export type CreateWorktreeResult = typeof CreateWorktreeResultSchema.Type;
 
-// Ordered. Phases with no work are skipped.
-export const CreatePhaseSchema = Schema.Literals([
-  "carryOver",
-  "setup",
-  "portPoolProvision",
-]);
-export type CreatePhase = typeof CreatePhaseSchema.Type;
-
-export const WorktreeLifecyclePhaseSchema = Schema.Struct({
-  ...WorktreeScopedPayloadSchema.fields,
-  phase: Schema.Union([CreatePhaseSchema, Schema.Literal("idle")]),
-});
-export type WorktreeLifecyclePhase = typeof WorktreeLifecyclePhaseSchema.Type;
-
 const MovedSourceSchema = Schema.Struct({
   branch: GitRefNameSchema,
   branchTip: CommitHashSchema,
@@ -291,12 +294,11 @@ const ExpectedHeadSchema = Schema.Struct({
 });
 export type ExpectedHead = typeof ExpectedHeadSchema.Type;
 
-export const WorktreeRemovalSchema = Schema.Struct({
+// expect is a mirror's copy asking for its original to go too.
+export const WorktreeRemovedSchema = Schema.Struct({
   ...WorktreeScopedPayloadSchema.fields,
-  state: Schema.Literals(["removing", "removed", "kept"]),
   expect: Schema.optional(MovedSourceSchema),
 });
-export type WorktreeRemoval = typeof WorktreeRemovalSchema.Type;
 
 export const WorktreeCarryOverCompleteSchema = Schema.Struct({
   ...WorktreeScopedPayloadSchema.fields,

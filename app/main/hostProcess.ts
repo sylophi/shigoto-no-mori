@@ -101,8 +101,6 @@ const CRASHES_ALLOWED = 3;
 type HostBusy = Effect.Success<ReturnType<ReturnType<typeof host>["busy"]>>;
 const IDLE: HostBusy = {
   runningScripts: 0,
-  inflightDeletes: 0,
-  inflightMoves: 0,
   engineChanges: [],
   busyTerminals: 0,
   queuedMoves: 0,

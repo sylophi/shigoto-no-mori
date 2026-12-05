@@ -9,10 +9,7 @@ import { useRuntimeInfo } from "@/hooks/system/useRuntimeInfo";
 import { useWorktreeDeletionFooter } from "@/hooks/worktrees/useWorktreeDeletionFooter";
 import { useTakeWorktreeDialog } from "@/hooks/worktrees/useWorktreeNav";
 import { useWorktreeTitle } from "@/hooks/worktrees/useWorktreeTitle";
-import {
-  CREATE_PHASE_LABEL,
-  useWorktreeCreatePhase,
-} from "@/hooks/worktrees/useWorktreeLifecycle";
+import { CREATE_PHASE_LABEL } from "@/hooks/worktrees/useWorktreeLifecycle";
 import type { Project, Worktree } from "@shigomori/contracts/schemas";
 import { BirthdayPartyView } from "@shigomori/ui/views/villagers/BirthdayPartyView.tsx";
 import { ResidentFaceView } from "@shigomori/ui/views/villagers/ResidentFaceView.tsx";
@@ -79,7 +76,7 @@ export function WorktreeDetailInner({ worktree, project }: InnerProps) {
 
   // Setup scripts can run alongside the user, so they only get a banner.
   // Carry-over moves real files, so it locks the page.
-  const createPhase = useWorktreeCreatePhase(worktree);
+  const createPhase = worktree.busy?.phase;
   const bannerLabel =
     limboLabel ?? (createPhase ? CREATE_PHASE_LABEL[createPhase] : null);
   const locked = inLimbo || createPhase === "carryOver";

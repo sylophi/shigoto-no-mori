@@ -310,9 +310,7 @@
   "session:busy": {
     "success": {
       "runningScripts": 3,
-      "inflightDeletes": 1,
-      "inflightMoves": 1,
-      "engineChanges": ["pull", "push"],
+      "engineChanges": ["pull", "push", "remove", "move"],
       "busyTerminals": 1,
       "queuedMoves": 1
     }

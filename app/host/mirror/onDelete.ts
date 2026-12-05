@@ -66,10 +66,9 @@ export const mirrorsOnDelete = (sides: "both" | "this") =>
                 releaseRoots();
                 return;
               }
-              yield* pushes.publish(worktreesContract, "removal", {
+              yield* pushes.publish(worktreesContract, "removed", {
                 projectId,
                 worktreeId,
-                state: "removed",
                 ...(original === undefined ? {} : { expect: original }),
               });
               // Fork remote copy deletion so local delete does not wait on the

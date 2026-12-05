@@ -97,6 +97,8 @@ export class ViewShares extends Context.Service<
       key: string,
       edit: (value: never) => unknown,
     ) => Effect.Effect<void>;
+    // What a live view shows now, which a subscriber may not have got yet.
+    readonly showing: (key: string) => unknown;
   }
 >()("sm/host/ViewShares") {}
 
@@ -179,6 +181,7 @@ const makeShares = Effect.gen(function* () {
       if (hearer.shows !== NOTHING) show(hearer, edit(hearer.shows as never));
       yield* ask(hearer);
     }),
+    showing: (key) => hearers.get(key)?.shows,
   });
 });
 

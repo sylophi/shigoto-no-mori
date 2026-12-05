@@ -25,6 +25,7 @@ import { MirrorLedger } from "@host/mirror/MirrorLedger";
 import type * as Engine from "./Engine";
 import * as HostPushes from "./HostPushes";
 import * as Scripts from "./Scripts";
+import * as Views from "./Views";
 import type { WorktreeBusyError } from "./scripts/documents";
 import {
   type CarryOverCheckout,
@@ -43,6 +44,7 @@ import {
   type CreateNotifiers,
   makeCreating,
 } from "./worktrees/creating";
+export { listView, showRow } from "./worktrees/documents";
 import { makeMoving } from "./worktrees/moving";
 import { makeRemoving, type RemoveInput } from "./worktrees/removing";
 
@@ -156,6 +158,7 @@ const make = Effect.gen(function* () {
     MirrorLedger,
     PeerReach,
     Scripts.Scripts,
+    Views.ViewShares,
   )(
     yield* Effect.context<
       | HostPushes.HostPushes
@@ -163,6 +166,7 @@ const make = Effect.gen(function* () {
       | MirrorLedger
       | PeerReach
       | Scripts.Scripts
+      | Views.ViewShares
     >(),
   );
   const removing = yield* makeRemoving(host);

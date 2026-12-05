@@ -7,18 +7,18 @@ import * as Terrier from "@shigomori/engine/Terrier";
 import * as Worktrees from "@shigomori/engine/Worktrees";
 import { MirrorLedger } from "@host/mirror/MirrorLedger";
 import { Terminals } from "../terminals/Terminals";
-import type { Mark, RunningScriptWorktree } from "./documents";
-import type { Marks } from "./marks";
+import { WorktreeSettingUpError } from "@shigomori/contracts/errors";
+import { EngineChanges } from "../Engine";
+import {
+  type Mark,
+  type RunningScriptWorktree,
+  WorktreeBusyError,
+} from "./documents";
 import type { Runs } from "./runs";
 
-export const makeRemoving = ({
-  marks,
-  runs,
-}: {
-  readonly marks: Marks;
-  readonly runs: Runs;
-}) =>
+export const makeRemoving = (runs: Runs) =>
   Effect.gen(function* () {
+    const changes = yield* EngineChanges;
     const terminals = yield* Terminals;
     const fs = yield* FileSystem.FileSystem;
     const worktrees = yield* Worktrees.Worktrees;
@@ -27,6 +27,18 @@ export const makeRemoving = ({
     const ledger = yield* MirrorLedger;
     // For a project gone from a list terrier couldn't answer for.
     let sources = sourcesOf(yield* registry.listed);
+
+    // A create run in progress counts too: removing or moving the folder would
+    // pull the checkout out from under it.
+    const assertWorktreeMutable = Effect.fn("Scripts.assertWorktreeMutable")(
+      function* (worktreeId: string, busyMessage: string) {
+        const hold = changes.holding({ worktreeId });
+        if (hold === undefined) return;
+        return yield* hold.busy.kind === "create"
+          ? new WorktreeSettingUpError()
+          : new WorktreeBusyError({ reason: busyMessage });
+      },
+    );
 
     // Scripts stop before the mutation, or a dev server outlives its worktree
     // or keeps running in the old path. A delete's mirrors stop right before
@@ -41,9 +53,12 @@ export const makeRemoving = ({
       ) {
         const { busy } = mark;
         if (busy !== undefined) {
-          for (const id of worktreeIds) yield* marks.assertMutable(id, busy);
+          for (const id of worktreeIds) yield* assertWorktreeMutable(id, busy);
         }
-        yield* marks.deleting(worktreeIds, mark.kind);
+        yield* changes.hold(
+          worktreeIds.map((worktreeId) => ({ worktreeId })),
+          mark.kind,
+        );
         // The roots vanish under the mutation, so mirror bookkeeping must not
         // read a move as a removal.
         yield* Effect.acquireRelease(
@@ -109,9 +124,9 @@ export const makeRemoving = ({
     const reapRemoved = Effect.gen(function* () {
       // An in-app delete or move already stopped its scripts under the
       // tombstone.
-      const inflight = marks.deleteIds();
       const free = ({ worktreeId }: { readonly worktreeId: string }) =>
-        !inflight.has(worktreeId) && !reaping.has(worktreeId);
+        changes.holding({ worktreeId }) === undefined &&
+        !reaping.has(worktreeId);
       const candidates = runs.worktrees().filter(free);
       const up = new Set(candidates.map(({ worktreeId }) => worktreeId));
       const kept = runs
@@ -190,6 +205,7 @@ export const makeRemoving = ({
     }).pipe(Effect.withSpan("Scripts.reapRemovedProjects"));
 
     return {
+      assertWorktreeMutable,
       withDeletesInflight,
       reapRemovedProjects,
       reapRemoved,

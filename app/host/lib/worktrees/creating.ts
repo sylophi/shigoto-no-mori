@@ -4,10 +4,10 @@ import {
   type UnknownWorktreeError,
 } from "@shigomori/contracts/errors";
 import type {
+  CreatePhase,
   CreateWorktreeResult,
   Worktree,
   WorktreeCarryOverComplete,
-  WorktreeLifecyclePhase,
 } from "@shigomori/contracts/schemas";
 import { codeOf } from "@shigomori/engine/errorDocument";
 import * as Git from "@shigomori/engine/Git";
@@ -27,7 +27,7 @@ import { scriptEventOf } from "./documents";
 
 export type CreateNotifiers = {
   readonly notifyCreated?: (worktree: Worktree) => void;
-  readonly notifyPhase: (payload: WorktreeLifecyclePhase) => void;
+  readonly notifyPhase?: (phase: CreatePhase) => void;
   readonly notifyCarryOverComplete: (
     payload: WorktreeCarryOverComplete,
   ) => void;
@@ -103,23 +103,17 @@ export const makeCreating = (removing: {
     ) {
       const { projectId } = ids;
       const { scope } = yield* Engine.EngineRuns;
+      const changes = yield* Engine.EngineChanges;
       const made = yield* Deferred.make<Worktree, CreateFailure>();
       let created: Worktree | null = null;
       const booked = yield* scripts.lifecycleRuns;
-      // The create mark opens and closes with the phases the page disables its
-      // buttons on, so the two agree. A run that dies mid-lifecycle never sends
-      // "idle", so the end closes an open phase itself.
-      let phaseOpen = false;
-      const setPhase = (id: string, phase: WorktreeLifecyclePhase["phase"]) => {
-        if (phase === "idle") {
-          if (!phaseOpen) return;
-          phaseOpen = false;
-          scripts.clearCreate(id);
-        } else if (!phaseOpen) {
-          phaseOpen = true;
-          scripts.markCreate(id);
-        }
-        notify.notifyPhase({ projectId, worktreeId: id, phase });
+      // The worktree is held for its phases, which its row shows. A run that
+      // dies mid-lifecycle never sends "idle", so the end closes an open phase
+      // itself.
+      const setPhase = (worktreeId: string, phase: CreatePhase | "idle") => {
+        const open = phase === "idle" ? undefined : phase;
+        changes.setUp({ projectId, worktreeId }, open);
+        if (open !== undefined) notify.notifyPhase?.(open);
       };
       const onEvent = (event: EngineWorktrees.WorktreeEvent) => {
         switch (event.event) {
@@ -177,7 +171,7 @@ export const makeCreating = (removing: {
           Effect.sync(() => {
             booked.end();
             // Before the run ends, so a caller sequencing work after it finds
-            // the mark cleared.
+            // the hold gone.
             if (created !== null) {
               setPhase(created.id, "idle");
               return;

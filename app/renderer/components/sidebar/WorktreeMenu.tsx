@@ -25,10 +25,9 @@ import {
   CONFIRM_DESTRUCTIVE_MS,
   useConfirmTwice,
 } from "@/hooks/ui/useConfirmTwice";
-import { useDeleteBlockedReason } from "@/hooks/worktrees/useWorktreeDelete";
+import { deleteBlockedReason } from "@/hooks/worktrees/useWorktreeDelete";
 import {
   useDeleteWorktree,
-  useIsDeletingWorktree,
   useWorktreeSwitches,
 } from "@/hooks/worktrees/useWorktreeMutations";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
@@ -154,9 +153,9 @@ function ManageItems({
   deleteArm: DeleteArm;
 }) {
   const deleteWorktree = useDeleteWorktree();
-  const deleting = useIsDeletingWorktree(worktree.id);
+  const deleting = deleteWorktree.isPending || worktree.busy?.kind === "remove";
   const switches = useWorktreeSwitches(worktree, deleting);
-  const deleteBlocked = useDeleteBlockedReason(worktree) !== undefined;
+  const deleteBlocked = deleteBlockedReason(worktree) !== undefined;
   const target = { projectId: worktree.projectId, worktreeId: worktree.id };
 
   // Answered off the promise: the list unmounts as the menu closes,

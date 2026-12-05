@@ -382,12 +382,8 @@ const landWhole = (
           ...notify,
           notifyCreated: (made) =>
             progress({ step: "create", worktreeId: made.id }),
-          notifyPhase: (payload) => {
-            notify.notifyPhase(payload);
-            if (payload.phase !== "idle") {
-              progress({ step: "create", createPhase: payload.phase });
-            }
-          },
+          notifyPhase: (createPhase) =>
+            progress({ step: "create", createPhase }),
         },
       )
       .pipe(Effect.withSpan("Landing.create"), Scope.provide(move));

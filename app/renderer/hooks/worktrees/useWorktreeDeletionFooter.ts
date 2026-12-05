@@ -10,7 +10,6 @@ import {
   useScriptRunState,
 } from "@/hooks/scripts/useScriptRuns";
 import { useWorktreeDelete } from "@/hooks/worktrees/useWorktreeDelete";
-import { useIsDeletingWorktree } from "@/hooks/worktrees/useWorktreeMutations";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import { scriptKey, type ScriptSlot } from "@/store/scriptSlot";
 
@@ -25,6 +24,7 @@ export function useWorktreeDeletionFooter(worktree: Worktree): {
   const { toScript } = useWorktreeNav();
   const scriptRuns = useScriptRuns();
   const {
+    deleteMutation,
     stall,
     runDelete,
     deleteBlockedReason,
@@ -46,9 +46,9 @@ export function useWorktreeDeletionFooter(worktree: Worktree): {
   const releaseState = useScriptRunState(releaseKey);
 
   const cleanupRunning = live(teardownState) || live(releaseState);
-  // A removal the host announced (a mirror stop, a peer's transplant) puts
-  // the page into limbo too, instead of standing until the row vanishes.
-  const busy = useIsDeletingWorktree(worktree.id);
+  // Whoever removes it (a mirror stop, a peer's transplant) puts the page
+  // into limbo, instead of standing until the row vanishes.
+  const busy = deleteMutation.isPending || worktree.busy?.kind === "remove";
   const cleanupCancelling = teardownState.cancelling || releaseState.cancelling;
 
   const openCleanupConsole = () => {

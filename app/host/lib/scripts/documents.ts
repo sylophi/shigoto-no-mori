@@ -1,7 +1,6 @@
 import type { ScriptRunSlot } from "@shigomori/contracts/schemas";
 import type * as Lifecycle from "@shigomori/engine/Lifecycle";
 import * as Schema from "effect/Schema";
-import type { MarkKind } from "./marks";
 
 export class ScriptRefusedError extends Schema.TaggedError<ScriptRefusedError>()(
   "ScriptRefusedError",
@@ -22,7 +21,7 @@ export class WorktreeBusyError extends Schema.TaggedError<WorktreeBusyError>()(
 }
 
 export type Mark = {
-  readonly kind: MarkKind;
+  readonly kind: "remove" | "move";
   readonly busy: string | undefined;
 };
 

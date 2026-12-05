@@ -51,7 +51,10 @@ import {
   scriptRunsOf,
   watchScriptRuns,
 } from "./hooks/scripts/scriptRuns";
-import { worktreeLifecycleAtom } from "./hooks/worktrees/useWorktreeLifecycle";
+import {
+  stopReadsOfRemoved,
+  worktreeLifecycleAtom,
+} from "./hooks/worktrees/useWorktreeLifecycle";
 import "./app.css";
 import { pluralize } from "@shigomori/contracts/words";
 
@@ -136,6 +139,7 @@ export function startApp({ api }: { api: RendererApi }): AppClient {
   startVillagerMoves(api, queryClient, registry, page.signal);
 
   startAgentWatch(api, registry, page.signal);
+  page.signal.addEventListener("abort", stopReadsOfRemoved(queryClient));
 
   const paletteTurned = startThemeRotation(api, registry, page.signal);
 
