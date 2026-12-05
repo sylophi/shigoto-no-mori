@@ -146,7 +146,7 @@ export const worktreesViews: ViewHandlers<
         const changes = yield* Engine.EngineChanges;
         const shares = yield* Views.ViewShares;
         const held = (row: Worktree): Worktree => {
-          const hold = changes.holding({ worktreeId: row.id });
+          const hold = changes.holding({ projectId, worktreeId: row.id });
           return hold === undefined ? row : { ...row, busy: hold.busy };
         };
         return Stream.zipLatestWith(rows(projectId), changes.held, () =>
