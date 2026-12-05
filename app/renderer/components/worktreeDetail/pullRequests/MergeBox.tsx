@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ClosePullRequestDialog } from "./ClosePullRequestDialog";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import type { PullRequestStack } from "@shigomori/contracts/pullRequestStack";
@@ -32,22 +32,15 @@ export function MergeBox({
     lastMergeMethod,
     stack,
   });
-  const canMerge = controls !== null;
   const { canCommand } = useCommandAccess();
-  const rowRef = useRef<HTMLDivElement>(null);
-  const verdict = describeMergeVerdict(pr, status, mode === "armed");
-  const reviewsSaid = verdict.by === "reviews";
-  const compact = useCompactChips(rowRef, reviewsSaid, canMerge && canCommand);
   const [closing, setClosing] = useState(false);
 
   return (
     <>
       <MergeBoxView
         pr={pr}
-        hasMethod={canMerge}
-        verdict={verdict}
-        compact={compact}
-        rowRef={rowRef}
+        hasMethod={controls !== null}
+        verdict={describeMergeVerdict(pr, status, mode === "armed")}
         merge={
           controls && canCommand
             ? { ...controls, onClosePullRequest: () => setClosing(true) }
@@ -63,64 +56,4 @@ export function MergeBox({
       )}
     </>
   );
-}
-
-// When the row can't hold everything on one line, the reviews' words go
-// first, then the status's. Widths are kept from when each last showed, so
-// the answer doesn't flip back and forth as the words come and go.
-function useCompactChips(
-  rowRef: React.RefObject<HTMLElement | null>,
-  reviewsSaid: boolean,
-  present: boolean,
-): { reviews: boolean; status: boolean } {
-  const [level, setLevel] = useState(0);
-  const widths = useRef({ reviews: 0, status: 0 });
-  useLayoutEffect(() => {
-    const row = rowRef.current;
-    if (!row) return;
-    const gapOf = (el: Element) =>
-      parseFloat(getComputedStyle(el).columnGap) || 0;
-    const check = () => {
-      const label = (key: "reviews" | "status") =>
-        row.querySelector<HTMLElement>(`[data-${key}-label]`);
-      for (const key of ["reviews", "status"] as const) {
-        const el = label(key);
-        if (el?.parentElement) {
-          widths.current[key] = el.scrollWidth + gapOf(el.parentElement);
-        }
-      }
-      const reviews = reviewsSaid ? 0 : widths.current.reviews;
-      const status = widths.current.status;
-      const items = [...row.children] as HTMLElement[];
-      const full =
-        items.reduce((sum, el) => sum + el.offsetWidth, 0) +
-        gapOf(row) * (items.length - 1) +
-        (label("reviews") ? 0 : reviews) +
-        (label("status") ? 0 : status);
-      const room = row.clientWidth;
-      setLevel(full <= room ? 0 : full - reviews <= room ? 1 : 2);
-    };
-    const resize = new ResizeObserver(check);
-    const watch = () => {
-      resize.disconnect();
-      resize.observe(row);
-      for (const child of row.children) resize.observe(child);
-      check();
-    };
-    watch();
-    // A chip that swaps its element or its words resizes nothing already
-    // watched, and nor does a font loading.
-    const mutations = new MutationObserver(watch);
-    mutations.observe(row, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-    void document.fonts.ready.then(check);
-    return () => {
-      resize.disconnect();
-      mutations.disconnect();
-    };
-  }, [rowRef, reviewsSaid, present]);
-  return { reviews: level >= 1, status: level >= 2 };
 }
