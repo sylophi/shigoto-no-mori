@@ -1,6 +1,5 @@
-// Works on the same files under the data dir as the app and a v2 Go sm, so
-// any of them picks up where another left off. Every verification failure
-// refuses the update.
+// Works on the same files under the data dir as the app, so either picks up
+// where the other left off. Every verification failure refuses the update.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

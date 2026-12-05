@@ -53,7 +53,6 @@ type GitHubRelease = typeof GitHubRelease.Type;
 
 export const ReleaseList = Schema.NullOr(Schema.Array(GitHubRelease));
 
-// In the shape a 2.x sm keeps it.
 export const ReleaseListCache = Schema.Struct({
   // A stand-in's list never answers for the real endpoint, or the reverse.
   url: Schema.String,
