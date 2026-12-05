@@ -1,6 +1,7 @@
 import { packageScriptsContract } from "@shigomori/contracts/modules/packageScripts";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import { gitContract } from "@shigomori/contracts/modules/git";
+import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import { findProject, findProjectAndWorktree } from "@host/lib/projects";
 import * as Views from "@host/lib/Views";
 import * as Scripts from "@host/lib/Scripts";
@@ -61,6 +62,9 @@ export const packageScriptsViews: ViewHandlers<
         Views.wrote("script_sort", "script_lists"),
         Views.pushed(gitContract, "projectChanged", (moved) => {
           return moved.projectId === projectId;
+        }),
+        Views.pushed(worktreesContract, "filesChanged", (changed) => {
+          return changed.projectId === projectId;
         }),
       ),
     ),
