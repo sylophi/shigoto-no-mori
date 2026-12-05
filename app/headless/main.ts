@@ -60,7 +60,13 @@ async function main(): Promise<void> {
       followAccountDevices();
       if (nuking) await runNuke(facts);
     },
-    failed: async () => process.exit(CANT_START_EXIT),
+    failed: async (failure) => {
+      log.error(
+        "[host] could not start:",
+        failure.store?.report ?? failure.message,
+      );
+      process.exit(CANT_START_EXIT);
+    },
   });
 }
 
