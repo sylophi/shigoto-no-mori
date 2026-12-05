@@ -3,10 +3,17 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as Cause from "effect/Cause";
+import * as Equal from "effect/Equal";
 import * as AsyncResultValue from "effect/reactivity/AsyncResult";
 import { use, useEffect, useEffectEvent } from "react";
 import { notifyError } from "@/lib/toast";
-import { noView, type ViewState, viewStateOf } from "./atoms";
+import {
+  noView,
+  type optimisticView,
+  type ViewState,
+  viewStateOf,
+} from "./atoms";
 
 export type LiveViewState<A> = ViewState<A> & {
   readonly refetch: () => void;
@@ -81,6 +88,39 @@ export function whenViewShows<A>(
     );
     if (done) unsubscribe();
   });
+}
+
+// Shows the edit over the view (`shown` is what the window reads) while the
+// call runs, then until this window's view shows what the edit anticipated,
+// which the call's answer alone doesn't promise.
+export async function showing<A, E, R>(
+  registry: AtomRegistry.AtomRegistry,
+  view: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+  shown: ReturnType<typeof optimisticView<A, E>>,
+  edit: (value: A) => A,
+  call: () => Promise<R>,
+): Promise<R> {
+  const current = registry.get(shown);
+  if (!AsyncResultValue.isSuccess(current)) return call();
+  const laid = Atom.make<
+    AsyncResult.AsyncResult<AsyncResult.AsyncResult<A, E>, unknown>
+  >(
+    AsyncResultValue.success<AsyncResult.AsyncResult<A, E>, unknown>(
+      AsyncResultValue.success(edit(current.value)),
+      { waiting: true },
+    ),
+  );
+  registry.set(shown, laid);
+  try {
+    const answer = await call();
+    void whenViewShows(registry, view, (value) =>
+      Equal.equals(edit(value), value),
+    ).then(() => registry.set(laid, AsyncResultValue.success(current)));
+    return answer;
+  } catch (error) {
+    registry.set(laid, AsyncResultValue.failure(Cause.fail(error)));
+    throw error;
+  }
 }
 
 export function useRegistry(): AtomRegistry.AtomRegistry {

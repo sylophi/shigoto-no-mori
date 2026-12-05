@@ -1,12 +1,12 @@
 {
-  "portPool:isActive": {
+  "portPool:isInstalled": {
+    "success": false
+  },
+  "portPool:watchActive": {
     "payload": {
       "projectId": "Wo",
       "worktreeId": "\udc00"
     },
     "success": true
-  },
-  "portPool:isInstalled": {
-    "success": false
   }
 }

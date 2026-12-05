@@ -61,7 +61,7 @@ export type CloneFromDeviceProgress = typeof CloneFromDeviceProgressSchema.Type;
 
 export const projectsContract = defineContract(
   "projects",
-  { scope: "host", version: 1 },
+  { scope: "host", version: 2 },
   invoke("list", VoidSchema, Schema.Array(ProjectSchema), ungated),
   view("watch", VoidSchema, Schema.Array(ProjectSchema), ungated),
   invoke("add", AddProjectPayloadSchema, ProjectSchema, gatedBy("browseFiles")),
@@ -120,8 +120,13 @@ export const projectsContract = defineContract(
   push("usageBumped", ProjectScopedPayloadSchema, {
     remote: true,
   }),
-  invoke("defaultBranch", ProjectScopedPayloadSchema, Schema.String, ungated),
-  invoke("listBranches", ProjectScopedPayloadSchema, BranchListSchema, ungated),
+  view(
+    "watchDefaultBranch",
+    ProjectScopedPayloadSchema,
+    Schema.String,
+    ungated,
+  ),
+  view("watchBranches", ProjectScopedPayloadSchema, BranchListSchema, ungated),
   invoke(
     "pickWorktreeName",
     ProjectScopedPayloadSchema,

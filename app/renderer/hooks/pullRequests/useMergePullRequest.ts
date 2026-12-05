@@ -5,12 +5,10 @@ import type {
   PullRequestDetail,
 } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { hostKey } from "@/lib/queryKeys";
 import {
   pullRequestWriteKey,
   worktreePullRequestKey,
 } from "@/hooks/worktrees/useWorktreePullRequest";
-import { invalidateBranchState } from "../git/useBranches";
 import { invalidatePullRequestsForProject } from "../projects/useProjectPullRequests";
 
 interface MergeVariables {
@@ -45,10 +43,6 @@ export function useMergePullRequest() {
       qc.setQueryData<PullRequestDetail | null>(key, next);
     },
     onSettled: (data, _err, { projectId, branch }) => {
-      // The project config carries the new lastMergeMethod either way.
-      void qc.invalidateQueries({
-        queryKey: hostKey(deviceId, "shigomori", "read", { projectId }),
-      });
       if (data?.outcome === "auto-merge") {
         // The sidebar's slim map doesn't carry the flag.
         void qc.invalidateQueries({
@@ -58,7 +52,6 @@ export function useMergePullRequest() {
       }
       // A failure re-reads the same, since gh may have merged before erroring.
       void invalidatePullRequestsForProject(qc, deviceId, projectId);
-      invalidateBranchState(qc, deviceId, projectId);
     },
     // The section shows failures inline.
     meta: { silentError: true },

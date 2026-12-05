@@ -39,19 +39,7 @@ const ScriptGroupSchema = Schema.Struct({
 });
 export type ScriptGroup = typeof ScriptGroupSchema.Type;
 
-// package.json's by their own names, then "just <recipe>" and
-// "make <target>".
-export const PackageScriptsResultSchema = Schema.Struct({
-  scripts: Schema.Record(Schema.String, Schema.String),
-  packageManager: PackageManagerSchema,
-  groups: Schema.Array(ScriptGroupSchema),
-  usage: Schema.Record(Schema.String, PackageScriptUsageSchema),
-  // Project-wide.
-  launchRow: Schema.Array(Schema.String),
-});
-export type PackageScriptsResult = typeof PackageScriptsResultSchema.Type;
-
-export const PackageScriptSortModeSchema = Schema.Literals([
+const PackageScriptSortModeSchema = Schema.Literals([
   "manifest",
   "alphabetical",
   "recent",
@@ -59,6 +47,22 @@ export const PackageScriptSortModeSchema = Schema.Literals([
   "manual",
 ]);
 export type PackageScriptSortMode = typeof PackageScriptSortModeSchema.Type;
+
+// package.json's by their own names, then "just <recipe>" and
+// "make <target>".
+export const PackageScriptsResultSchema = Schema.Struct({
+  scripts: Schema.Record(Schema.String, Schema.String),
+  packageManager: PackageManagerSchema,
+  groups: Schema.Array(ScriptGroupSchema),
+  usage: Schema.Record(Schema.String, PackageScriptUsageSchema),
+  // Project-wide, as the two below are.
+  launchRow: Schema.Array(Schema.String),
+  sort: PackageScriptSortModeSchema,
+  // A name a worktree lacks is skipped, and a script it doesn't name trails
+  // in file order.
+  order: Schema.Array(Schema.String),
+});
+export type PackageScriptsResult = typeof PackageScriptsResultSchema.Type;
 
 /** @public the wire fixtures read it, through the barrel */
 export const PackageScriptsDocSchema = Schema.Struct({
@@ -88,20 +92,9 @@ export const SetPackageScriptSortPayloadSchema = Schema.Struct({
   mode: PackageScriptSortModeSchema,
 });
 
-// A client from before "manual" has no case for it, so getSort answers
-// it only to a caller that says it knows the mode.
-export const GetPackageScriptSortPayloadSchema = Schema.Struct({
-  ...ProjectScopedPayloadSchema.fields,
-  knowsManual: Schema.optional(Schema.Boolean),
-});
-
-// Project-wide while scripts are per worktree: a name a worktree lacks
-// is skipped, and a script it doesn't name trails in file order.
-export const PackageScriptOrderSchema = Schema.Array(Schema.NonEmptyString);
-
 export const SetPackageScriptOrderPayloadSchema = Schema.Struct({
   ...ProjectScopedPayloadSchema.fields,
-  arranged: PackageScriptOrderSchema,
+  arranged: Schema.Array(Schema.NonEmptyString),
 });
 
 export const SetPackageScriptLaunchRowPayloadSchema = Schema.Struct({

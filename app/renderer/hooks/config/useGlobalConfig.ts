@@ -37,8 +37,7 @@ export function useLocalGlobalConfig() {
   return useView(api.isElectron ? globalConfigAtom(api.deviceId) : null);
 }
 
-// The push watch's externalChange leaves gh's keys out for their cost, so
-// gh's answers are read again here when the `githubCli` switch moves.
+// gh's answers are read again when the `githubCli` switch moves.
 export function followDeviceSettings(
   registry: AtomRegistry.AtomRegistry,
   queryClient: QueryClient,

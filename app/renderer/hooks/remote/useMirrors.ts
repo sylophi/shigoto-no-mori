@@ -40,7 +40,7 @@ import {
 import { deviceStatusView } from "@shigomori/ui/lib/deviceStatus.ts";
 import { useHasLocalHost } from "@/lib/localHost";
 import { useViewsWanted } from "@/hooks/remote/useRemoteForests";
-import { hostRead, invalidateHostDevice } from "@/lib/queryKeys";
+import { hostRead } from "@/lib/queryKeys";
 import { forgetDeletedWorktrees } from "@/hooks/worktrees/useWorktreeMutations";
 import { notifyError, toast } from "@/lib/toast";
 import { useApi } from "@/lib/runtime/pageApi";
@@ -373,8 +373,6 @@ export function useMirrorControls() {
           session.projectId,
           [session.worktreeId],
         );
-      } else {
-        invalidateHostDevice(queryClient, session.deviceId);
       }
     },
     meta: { silentError: true },

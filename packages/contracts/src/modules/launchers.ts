@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { defineContract, invoke, ungated } from "../contract.ts";
+import { defineContract, invoke, view, ungated } from "../contract.ts";
 import {
   DetectedLauncherSchema,
   LaunchedSchema,
@@ -19,10 +19,10 @@ const LaunchersForProjectSchema = Schema.Struct({
 // Tagged host: a GUI app it starts opens on the machine with the files.
 export const launchersContract = defineContract(
   "launchers",
-  { scope: "host", version: 1 },
+  { scope: "host", version: 2 },
   invoke("detect", VoidSchema, Schema.Array(DetectedLauncherSchema), ungated),
-  invoke(
-    "forProject",
+  view(
+    "watchForProject",
     ProjectScopedPayloadSchema,
     LaunchersForProjectSchema,
     ungated,

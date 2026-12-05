@@ -21,7 +21,7 @@ import { DeviceScope, useScopedDeviceLabel } from "@/hooks/remote/useHostScope";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
 import { usePackageScripts } from "@/hooks/scripts/usePackageScripts";
-import { useSortedPackageScripts } from "@/hooks/scripts/usePackageScriptSort";
+import { sortedScripts } from "@/hooks/scripts/usePackageScriptSort";
 import { useScriptRunner } from "@/hooks/scripts/useScriptRunner";
 import { useSyncMoveMutations } from "@/hooks/worktrees/useWorktreeSync";
 import { rankByScore } from "@shigomori/ui/lib/fuzzyMatch.ts";
@@ -290,8 +290,11 @@ function ScriptVerbs({
 }) {
   const { worktree } = entry;
   const { data: pkg } = usePackageScripts(worktree.projectId, worktree.id);
-  const { sorted } = useSortedPackageScripts(worktree.projectId, pkg);
-  const scripts = rankByScore(query, sorted, (script) => script.name);
+  const scripts = rankByScore(
+    query,
+    sortedScripts(pkg),
+    (script) => script.name,
+  );
   if (scripts.length === 0) return null;
   return (
     <PaletteGroupView heading="Scripts">

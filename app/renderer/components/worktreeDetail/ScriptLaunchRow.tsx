@@ -2,7 +2,7 @@ import { isModClick } from "@shigomori/ui/lib/keys.ts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useLocalGlobalConfig } from "@/hooks/config/useGlobalConfig";
 import { usePackageScripts } from "@/hooks/scripts/usePackageScripts";
-import { useSortedPackageScripts } from "@/hooks/scripts/usePackageScriptSort";
+import { sortedScripts } from "@/hooks/scripts/usePackageScriptSort";
 import { useScriptRunner } from "@/hooks/scripts/useScriptRunner";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import { useHasLocalHost } from "@/lib/localHost";
@@ -42,7 +42,6 @@ export function useScriptLaunchCandidates(worktree: Worktree): {
     worktree.projectId,
     worktree.id,
   );
-  const { sortMode, sorted } = useSortedPackageScripts(worktree.projectId, pkg);
 
   // Wait for config to load so the row does not flash on when disabled.
   const enabled = hasLocalHost
@@ -52,7 +51,8 @@ export function useScriptLaunchCandidates(worktree: Worktree): {
   if (!enabled || !pkg) {
     return { candidates: [], loading: enabled && isPending, pinned: false };
   }
-  const pinned = pinnedEntries(sorted, sortMode, pkg.launchRow);
+  const sorted = sortedScripts(pkg);
+  const pinned = pinnedEntries(sorted, pkg.sort, pkg.launchRow);
   return {
     candidates: pinned ?? sorted.slice(0, MAX_CANDIDATES),
     loading: false,

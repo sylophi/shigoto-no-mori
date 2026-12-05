@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { DeviceIdSchema } from "../hubProtocol.ts";
-import { push, defineContract, invoke } from "../contract.ts";
+import { push, defineContract, invoke, view } from "../contract.ts";
 import { HexId32Schema } from "../schemas/hexId.ts";
 import {
   PortNumberSchema,
@@ -68,7 +68,7 @@ export const portForwardContract = defineContract(
   "client",
   invoke("start", PortForwardStartPayloadSchema, PortForwardStartResultSchema),
   invoke("stop", PortForwardStopPayloadSchema, VoidSchema),
-  invoke("list", VoidSchema, PortForwardListResultSchema),
-  // Payload-free: the list read is cheap.
+  view("watch", VoidSchema, PortForwardListResultSchema),
+  // What the view reads again on.
   push("changed", VoidSchema),
 );

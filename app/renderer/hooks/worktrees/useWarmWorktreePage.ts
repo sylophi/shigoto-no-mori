@@ -1,10 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { hostScopeOf } from "@/hooks/remote/useHostScope";
 import { worktreePortsView } from "@/hooks/ports/useWorktreePorts";
-import { packageScriptsQuery } from "@/hooks/scripts/usePackageScripts";
-import { treeView } from "@/hooks/worktrees/useWorktreeChanges";
-import { prefetchAhead } from "@/lib/queryClientOptions";
+import { hostView } from "@/hooks/remote/useHostView";
+import { scriptsAtom, scriptsKey } from "@/hooks/scripts/usePackageScripts";
+import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import { useRegistry } from "@/lib/runtime/viewHooks";
 import { useApi } from "@/lib/runtime/pageApi";
 
@@ -13,19 +12,18 @@ import { useApi } from "@/lib/runtime/pageApi";
 export function useWarmWorktreePage() {
   const page = useApi();
   const registry = useRegistry();
-  const queryClient = useQueryClient();
   return (deviceId: string | undefined, worktree: Worktree) => {
     const on = deviceId ?? page.deviceId;
     const scope = hostScopeOf(page, registry, on);
     if (!scope?.hasHost) return;
     const { projectId, id: worktreeId } = worktree;
     registry.mount(
-      treeView(on, "watchBranchHistory", { projectId, worktreeId }),
+      hostView(on, worktreesContract, "watchBranchHistory", {
+        projectId,
+        worktreeId,
+      }),
     )();
     registry.mount(worktreePortsView(on, worktree))();
-    prefetchAhead(
-      queryClient,
-      packageScriptsQuery(scope, projectId, worktreeId),
-    );
+    registry.mount(scriptsAtom(scriptsKey(on, projectId, worktreeId)))();
   };
 }

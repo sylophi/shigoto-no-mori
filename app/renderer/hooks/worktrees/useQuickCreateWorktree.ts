@@ -1,6 +1,9 @@
+import { projectsContract } from "@shigomori/contracts/modules/projects";
 import { notifyError } from "@/lib/toast";
 import { useProjectNav } from "@/hooks/projects/useProjectNav";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostView } from "@/hooks/remote/useHostView";
+import { firstValueOf, useRegistry } from "@/lib/runtime/viewHooks";
 import { useCreateWorktree } from "./useWorktreeMutations";
 import { useWorktreeNav } from "./useWorktreeNav";
 
@@ -11,7 +14,8 @@ export const wantsCreateForm = (event: {
 }) => event.shiftKey || event.metaKey || event.ctrlKey;
 
 export function useQuickCreateWorktree() {
-  const { api } = useHostScope();
+  const { deviceId } = useHostScope();
+  const registry = useRegistry();
   const { toWorktree } = useWorktreeNav();
   const { toProjectPage } = useProjectNav();
   const create = useCreateWorktree();
@@ -24,14 +28,17 @@ export function useQuickCreateWorktree() {
     base?: string,
   ): Promise<boolean> => {
     if (create.isPending) return false;
-    let from = base;
+    const from =
+      base ??
+      (await firstValueOf(
+        registry,
+        hostView(deviceId, projectsContract, "watchDefaultBranch", {
+          projectId,
+        }),
+      ));
     if (from === undefined) {
-      try {
-        from = await api.run(api.projects.defaultBranch({ projectId }));
-      } catch (err) {
-        notifyError("Couldn't resolve the default branch", err);
-        return false;
-      }
+      notifyError("Couldn't resolve the default branch");
+      return false;
     }
     try {
       const { worktree } = await create.mutateAsync({

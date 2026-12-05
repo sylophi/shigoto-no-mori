@@ -37,6 +37,19 @@ const checkoutsOf = (projectId: string) =>
       worktrees.carryOverCheckouts(project.id, project.path),
   );
 
+export const branchesView = (projectId: string) =>
+  `projects:watchBranches:${projectId}`;
+
+const refsMoved = (projectId: string) =>
+  Views.either(
+    Views.pushed(gitContract, "projectChanged", (moved) => {
+      return moved.projectId === projectId;
+    }),
+    Views.pushed(gitContract, "refsRefreshed", (fetched) => {
+      return fetched.projectId === projectId;
+    }),
+  );
+
 export const projectsViews: ViewHandlers<
   typeof projectsContract,
   Views.Services | Engine.Services
@@ -55,6 +68,27 @@ export const projectsViews: ViewHandlers<
         ),
         Views.pushed(gitContract, "projectChanged"),
       ),
+    ),
+  // Which branch is the default depends on which refs exist.
+  watchDefaultBranch: ({ projectId }) =>
+    Views.view(
+      `projects:watchDefaultBranch:${projectId}`,
+      () =>
+        Effect.map(
+          Effect.flatMap(findProject(projectId), defaultBranchOf),
+          ({ ref }) => ref,
+        ),
+      Views.either(refsMoved(projectId), Views.wrote("project_config")),
+    ),
+  watchBranches: ({ projectId }) =>
+    Views.view(
+      branchesView(projectId),
+      () =>
+        Effect.gen(function* () {
+          const project = yield* findProject(projectId);
+          return yield* (yield* Git.Git).listBranches(project.path);
+        }),
+      refsMoved(projectId),
     ),
 };
 
@@ -80,19 +114,8 @@ export const projectsHandlers = {
 
   relocate: ({ id, path }) => relocateProject(id, expandHome(path)),
 
-  reorder: (input) => reorderProject(input),
-
-  defaultBranch: ({ projectId }) =>
-    Effect.map(
-      Effect.flatMap(findProject(projectId), defaultBranchOf),
-      ({ ref }) => ref,
-    ),
-
-  listBranches: ({ projectId }) =>
-    Effect.gen(function* () {
-      const project = yield* findProject(projectId);
-      return yield* (yield* Git.Git).listBranches(project.path);
-    }),
+  reorder: (input) =>
+    Effect.andThen(reorderProject(input), Views.reread("projects:watch")),
 
   pickWorktreeName: ({ projectId }) =>
     Effect.gen(function* () {

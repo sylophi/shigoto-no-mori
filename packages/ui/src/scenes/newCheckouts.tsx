@@ -80,7 +80,6 @@ const branchPicker = (
     id="branch-base"
     branches={{ local: ["main"], remote: ["origin/main"] }}
     fetching={false}
-    onOpen={noop}
     value="main"
     onChange={noop}
     placeholder="main"

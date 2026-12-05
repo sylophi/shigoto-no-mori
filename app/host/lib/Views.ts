@@ -274,14 +274,14 @@ export const either =
   (signal: Signal): boolean =>
     whens.some((when) => when(signal));
 
-export const refresh = (prefix: string) =>
-  Effect.flatMap(ViewShares, (shares) => shares.refresh(prefix));
-
 // For a handler whose call changed what the views under `prefix` serve
 // (EFFECT.md, section 10). Bounded, so a read that stalls on a locked index or
 // an unmounted volume delays the answer and never withholds it.
 export const reread = (prefix: string) =>
-  refresh(prefix).pipe(Effect.timeoutOption("2 seconds"), Effect.asVoid);
+  Effect.flatMap(ViewShares, (shares) => shares.refresh(prefix)).pipe(
+    Effect.timeoutOption("2 seconds"),
+    Effect.asVoid,
+  );
 
 export const put = <A>(key: string, edit: (value: A) => A) =>
   Effect.flatMap(ViewShares, (shares) => shares.put(key, edit));

@@ -284,11 +284,6 @@
     "success": " "
   },
   "portForward:changed": {},
-  "portForward:list": {
-    "success": {
-      "forwards": []
-    }
-  },
   "portForward:start": {
     "payload": {
       "deviceId": "\udc00",
@@ -302,6 +297,11 @@
   "portForward:stop": {
     "payload": {
       "forwardId": "71b7de0064798ee08c59f5d3e0c3f67e"
+    }
+  },
+  "portForward:watch": {
+    "success": {
+      "forwards": []
     }
   },
   "releases:list": {

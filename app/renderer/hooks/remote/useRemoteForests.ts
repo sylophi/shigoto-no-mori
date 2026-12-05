@@ -1,7 +1,9 @@
 import type { ForestItem } from "@shigomori/ui/lib/forest.ts";
-import { useQueries } from "@tanstack/react-query";
 import type { Project } from "@shigomori/contracts/schemas";
-import { shigomoriConfigQueryOptions } from "@/hooks/config/useShigomoriConfig";
+import {
+  projectConfigKey,
+  someProjectConfigsAtom,
+} from "@/hooks/config/useShigomoriConfig";
 import { showPrimaryInInbox } from "@shigomori/ui/lib/showPrimaryInInbox.ts";
 import {
   pullRequestsKey,
@@ -9,8 +11,7 @@ import {
 } from "@/hooks/projects/useProjectPullRequests";
 import { projectsAtom } from "@/hooks/projects/useProjects";
 import { deviceStatusView } from "@shigomori/ui/lib/deviceStatus.ts";
-import { type Device, isLive, liveApi } from "@/lib/remote/devices";
-import { combineFanOut } from "@/hooks/remote/hostForestScope";
+import { type Device, isLive } from "@/lib/remote/devices";
 import {
   someWorktreesAtom,
   worktreeListKey,
@@ -18,7 +19,6 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { hostSessionAtom } from "@/lib/runtime/atoms";
-import { useApi } from "@/lib/runtime/pageApi";
 import { useViews, viewsOf } from "@/lib/runtime/viewHooks";
 import { useDevices, usePeers } from "./useDevices";
 
@@ -96,7 +96,6 @@ export function useRemoteProjects(): {
 export function useRemoteForests(
   options: RemoteForestsOptions = {},
 ): RemoteForests {
-  const page = useApi();
   const { inboxFacts = false } = options;
   const { pairs, loading: projectsLoading, failed } = useRemoteProjects();
   const worktreeQueries = useViews(
@@ -111,20 +110,12 @@ export function useRemoteForests(
       pullRequestsKey(device.deviceId, project.id),
     ),
   );
-  const configQueries = useQueries({
-    queries: pairs.map(({ device, project }) => ({
-      ...shigomoriConfigQueryOptions(project.id, {
-        deviceId: device.deviceId,
-        api: liveApi(page, device),
-      }),
-      staleTime: Infinity,
-      refetchOnWindowFocus: false,
-      refetchOnMount: false,
-      meta: { silentError: true },
-      ...(inboxFacts ? {} : { enabled: false }),
-    })),
-    combine: combineFanOut,
-  });
+  const configQueries = useViews(
+    someProjectConfigsAtom,
+    pairs.map(({ device, project }) =>
+      inboxFacts ? projectConfigKey(device.deviceId, project.id) : null,
+    ),
+  );
   return {
     items: pairs.map(({ device, project }, index) => {
       const { reachable, tone } = deviceStatusView(device.status);

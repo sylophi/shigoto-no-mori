@@ -30,6 +30,7 @@ import {
   type RunningScript,
   type ScriptFeedEvent,
   type SharedSettingsDoc,
+  type PackageScriptsResult,
   type ShigomoriWorktreeData,
   type Worktree,
   patchedPorts,
@@ -421,6 +422,10 @@ function hostHandlersFor(
   const worktreeData = new Map<string, ShigomoriWorktreeData>(
     Object.entries(fakeCustomPorts).map(([id, ports]) => [id, { ports }]),
   );
+  let scriptArrangement: Pick<
+    PackageScriptsResult,
+    "sort" | "order" | "launchRow"
+  > = { sort: "manifest", order: [], launchRow: [] };
   const allWorktrees = () => Object.values(forest.worktrees).flat();
   let agentHarnesses = fakeAgentHarnesses(disk.home);
   let shellStatus = onWindows(disk)
@@ -679,8 +684,8 @@ function hostHandlersFor(
           : [],
       );
     },
-    "projects:defaultBranch": () => "main",
-    "projects:listBranches": () => ({
+    "projects:watchDefaultBranch": () => "main",
+    "projects:watchBranches": () => ({
       local: branchesOf(),
       remote: ["origin/main"],
     }),
@@ -867,7 +872,7 @@ function hostHandlersFor(
     "worktrees:pushForce": syncAfter(evened),
     "worktrees:overwrite": syncAfter(evened),
     "worktrees:commitDiff": () => fakePatch,
-    "worktrees:branchDiff": () => fakePatch,
+    "worktrees:watchBranchDiff": () => fakePatch,
     "worktrees:watchBranchHistory": ({ worktreeId }) => {
       const w = findWorktree(worktreeId);
       return {
@@ -931,7 +936,7 @@ function hostHandlersFor(
       ],
       launchers: [],
     }),
-    "portPool:isActive": () => true,
+    "portPool:watchActive": () => true,
     "sharing:watch": () => !notSharing.has(forest.deviceId),
     "sharing:set": (on) => {
       if (on) notSharing.delete(forest.deviceId);
@@ -963,13 +968,13 @@ function hostHandlersFor(
         ? { terminalId: openFakeTerminal(projectId, worktreeId) }
         : {},
     "launchers:openFile": () => ({}),
-    "launchers:forProject": () => ({
+    "launchers:watchForProject": () => ({
       entries: onWindows(disk)
         ? [...FAKE_WINDOWS_LAUNCHERS]
         : [...FAKE_LAUNCHERS],
       hiddenCount: 0,
     }),
-    "packageScripts:list": () => ({
+    "packageScripts:watch": () => ({
       scripts: {
         dev: "vite dev --port 5173",
         test: "vitest run",
@@ -986,10 +991,22 @@ function hostHandlersFor(
         dev: { lastUsed: Date.now() - 12 * 60_000, recentCount: 9 },
         test: { lastUsed: Date.now() - 26 * 60_000, recentCount: 3 },
       },
-      launchRow: [],
+      ...scriptArrangement,
     }),
-    "packageScripts:getSort": () => "manifest",
-    "packageScripts:getOrder": () => [],
+    "packageScripts:setSort": ({ mode }) => {
+      scriptArrangement = { ...scriptArrangement, sort: mode };
+    },
+    "packageScripts:setOrder": ({ arranged }) => {
+      scriptArrangement = { ...scriptArrangement, order: arranged };
+    },
+    "packageScripts:setLaunchRow": ({ scriptName, onRow }) => {
+      scriptArrangement = {
+        ...scriptArrangement,
+        launchRow: scriptArrangement.launchRow
+          .filter((name) => name !== scriptName)
+          .concat(onRow ? [scriptName] : []),
+      };
+    },
     "githubCli:readiness": () => {
       const gh = pose.get("gh");
       return {
@@ -1169,7 +1186,9 @@ function hostHandlersFor(
         copyForest.worktrees[entry.projectId] = (
           copyForest.worktrees[entry.projectId] ?? []
         ).filter((w) => w.id !== entry.worktreeId);
-        mirrorWires.get(entry.deviceId)?.("git:externalChange", undefined);
+        mirrorWires.get(entry.deviceId)?.("git:projectChanged", {
+          projectId: entry.projectId,
+        });
       }
       mirrorChanged();
     },
@@ -1353,7 +1372,7 @@ async function runFakeQueued(key: string) {
     } else if (move.kind === "transplant" && move.source === "shelve") {
       source.shelved = true;
     }
-    emit("git:externalChange", undefined);
+    emit("git:projectChanged", { projectId: move.projectId });
     settleFakeQueued(key, {
       status: "done",
       landed: {
@@ -1776,8 +1795,7 @@ async function fakeSyncPull(
     agentSessions: [],
   });
   (local.worktrees[project.id] ??= []).push(landed);
-  // As the real host broadcasts on a landing's store write.
-  emit("git:externalChange", undefined);
+  emit("git:projectChanged", { projectId: project.id });
   return {
     worktree: landed,
     captured: (sourceWorktree?.changedCount ?? 0) > 0,
@@ -2265,7 +2283,7 @@ export function installFakeHostBridge(
     },
     "shell:showItemInFolder": () => undefined,
     "releases:list": () => fakeReleases,
-    "portForward:list": () => ({ forwards: [...forwards.values()] }),
+    "portForward:watch": () => ({ forwards: [...forwards.values()] }),
     "portForward:start": async ({
       deviceId,
       remotePort,
@@ -2427,10 +2445,11 @@ export function installFakeHostBridge(
       } else {
         forest.worktrees[project.id] = list.filter((w) => w.name !== name);
       }
+      const moved = { projectId: project.id };
       if (deviceId === selfDeviceId) {
-        localHost.emit("git:externalChange", undefined);
+        localHost.emit("git:projectChanged", moved);
       } else {
-        mirrorWires.get(deviceId)?.("git:externalChange", undefined);
+        mirrorWires.get(deviceId)?.("git:projectChanged", moved);
       }
     },
     emitClient: client.emit,

@@ -194,6 +194,26 @@ export const worktreesViews: ViewHandlers<
         }),
       { refsOnly: true },
     ),
+  watchBranchDiff: (input) =>
+    treeView(input, `branchDiff:${input.base ?? ""}`, () =>
+      Effect.gen(function* () {
+        const identity = yield* findWorktreeIdentity(
+          input.projectId,
+          input.worktreeId,
+          { primaryRef: input.base === undefined },
+        );
+        const base = input.base ?? branchBaseOf(identity);
+        if (base === undefined) {
+          return yield* new Git.GitRefusedError({
+            reason: "This branch has no primary branch to compare with.",
+          });
+        }
+        return yield* (yield* Git.Git).branchDiff({
+          worktree: identity.path,
+          base,
+        });
+      }),
+    ),
   watchStashes: (input) =>
     treeView(
       input,
@@ -366,8 +386,6 @@ export const worktreesHandlers = {
   readBlob: ({ oid, path, ...input }) =>
     atPath(input, (root) => readGitBlob(root, oid, path)),
 
-  refreshChangeStatus: (input) => Views.refresh(treeViews(input)),
-
   discardHunks: (input) =>
     mutateAndDescribeWith(input, (wt) =>
       withGit((git) =>
@@ -445,25 +463,6 @@ export const worktreesHandlers = {
     atPath(input, (path) =>
       withGit((git) => git.listCommits(path, { skip, count, query, from })),
     ),
-
-  branchDiff: (input) =>
-    Effect.gen(function* () {
-      const identity = yield* findWorktreeIdentity(
-        input.projectId,
-        input.worktreeId,
-        { primaryRef: input.base === undefined },
-      );
-      const base = input.base ?? branchBaseOf(identity);
-      if (base === undefined) {
-        return yield* new Git.GitRefusedError({
-          reason: "This branch has no primary branch to compare with.",
-        });
-      }
-      return yield* (yield* Git.Git).branchDiff({
-        worktree: identity.path,
-        base,
-      });
-    }),
 
   revertCommit: (input) =>
     mutateAndDescribe(input, (wt) =>

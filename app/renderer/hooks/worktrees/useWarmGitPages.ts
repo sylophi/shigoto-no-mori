@@ -1,12 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import type { ChangedFile, Worktree } from "@shigomori/contracts/schemas";
 import { ticksByHunk } from "@shigomori/ui/views/diff/changesControls.ts";
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import {
-  commitMessageQueryOptions,
-  treeView,
-} from "@/hooks/worktrees/useWorktreeChanges";
+import { hostView } from "@/hooks/remote/useHostView";
+import { commitMessageQueryOptions } from "@/hooks/worktrees/useWorktreeChanges";
 import {
   commitDiffQuery,
   fileDiffInput,
@@ -28,15 +27,16 @@ export function useWarmGitPages(worktree: Worktree) {
   const file = (changed: ChangedFile) => {
     if (!hasHost) return;
     registry.mount(
-      treeView(
+      hostView(
         deviceId,
+        worktreesContract,
         "watchFileDiff",
         fileDiffInput(projectId, worktreeId, changed),
       ),
     )();
     if (canCommand && ticksByHunk(changed)) {
       registry.mount(
-        treeView(deviceId, "watchFileHunks", {
+        hostView(deviceId, worktreesContract, "watchFileHunks", {
           projectId,
           worktreeId,
           path: changed.path,
@@ -50,10 +50,14 @@ export function useWarmGitPages(worktree: Worktree) {
     // The changes page opens on the first changed file.
     changes: () => {
       if (!hasHost) return;
-      const status = treeView<readonly ChangedFile[]>(
+      const status = hostView(
         deviceId,
+        worktreesContract,
         "watchChangeStatus",
-        { projectId, worktreeId },
+        {
+          projectId,
+          worktreeId,
+        },
       );
       void firstValueOf(registry, status).then((files) => {
         const first = files?.[0];

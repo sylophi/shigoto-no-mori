@@ -1,10 +1,5 @@
 import { pullWorktreeName } from "@shigomori/contracts/git/branches";
-import {
-  type QueryClient,
-  useMutation,
-  type UseMutationResult,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, type UseMutationResult } from "@tanstack/react-query";
 import type { MirrorStartToPayload } from "@shigomori/contracts/modules/mirror";
 import type {
   SyncCloneInto,
@@ -14,19 +9,8 @@ import type {
 import type { MirrorIgnoreChoice } from "@shigomori/contracts/leaveOutRule";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { hostKey, invalidateHostDevice } from "@/lib/queryKeys";
 import { quietVillagerMoves } from "@/lib/villagers/moves";
 import { useApi } from "@/lib/runtime/pageApi";
-
-function invalidateLanded(
-  queryClient: QueryClient,
-  localDeviceId: string,
-  projectId: string,
-): void {
-  void queryClient.invalidateQueries({
-    queryKey: hostKey(localDeviceId, "projects", "listBranches", { projectId }),
-  });
-}
 
 type PullSource = {
   worktree: Worktree;
@@ -80,8 +64,6 @@ export function useMoveMutation<Result extends Landed>(
   },
 ): MoveMutation<Result> {
   const { deviceId } = useHostScope();
-  const localDeviceId = useApi().deviceId;
-  const queryClient = useQueryClient();
   const sourceWorktreeId =
     move.direction === "pull" ? move.source.worktree.id : move.worktree.id;
   const cancel = async () => (await land.cancel(sourceWorktreeId)).cancelled;
@@ -90,7 +72,7 @@ export function useMoveMutation<Result extends Landed>(
     mutationFn: async (choice: LandingChoice) => {
       if (move.direction === "pull") {
         const { worktree, sourceProjectId, sourceIdentity } = move.source;
-        const landed = await land.pull({
+        return land.pull({
           sourceDeviceId: deviceId,
           sourceProjectId,
           sourceWorktreeId: worktree.id,
@@ -99,19 +81,15 @@ export function useMoveMutation<Result extends Landed>(
           worktreeName: pullWorktreeName(worktree),
           ...choice,
         });
-        invalidateLanded(queryClient, localDeviceId, landed.worktree.projectId);
-        return landed;
       }
       const { worktree, targetDeviceId } = move;
       if (targetDeviceId === undefined) throw new Error(UNPICKED);
-      const landed = await land.send({
+      return land.send({
         targetDeviceId,
         projectId: worktree.projectId,
         worktreeId: worktree.id,
         ...choice,
       });
-      invalidateHostDevice(queryClient, targetDeviceId);
-      return landed;
     },
     // Dialog renders the outcome inline.
     meta: { silentError: true },
@@ -134,7 +112,6 @@ export function useMoveWorktree(move: Move) {
 export function useTeardownSource(move: Move) {
   const api = useApi();
   const { deviceId } = useHostScope();
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => {
       if (move.direction === "pull") {
@@ -156,13 +133,6 @@ export function useTeardownSource(move: Move) {
           worktreeId: move.worktree.id,
         }),
       );
-    },
-    onSuccess: () => {
-      if (move.direction === "pull") {
-        invalidateHostDevice(queryClient, deviceId);
-      } else {
-        invalidateLanded(queryClient, api.deviceId, move.worktree.projectId);
-      }
     },
     meta: { errorTitle: "Couldn't tear down the source worktree" },
   });

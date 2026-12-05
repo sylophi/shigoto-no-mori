@@ -1,6 +1,8 @@
-import { useMutation, useQuery, skipToken } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { launchersContract } from "@shigomori/contracts/modules/launchers";
 import type { Launched } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { useHostView } from "@/hooks/remote/useHostView";
 import { type CallInput, hostRead } from "@/lib/queryKeys";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 
@@ -15,22 +17,13 @@ export function useDetectedLaunchers() {
   });
 }
 
-const LAUNCHER_ROW_STALE_MS = 5 * 60_000;
-
 export function useLauncherForProject(projectId: string | null) {
-  return useQuery({
-    ...hostRead(
-      useHostScope(),
-      "launchers",
-      "forProject",
-      projectId === null ? skipToken : { projectId },
-    ),
-    // The order holds while the user works, so the list doesn't reshuffle.
-    staleTime: LAUNCHER_ROW_STALE_MS,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    meta: { errorTitle: "Couldn't load launchers" },
-  });
+  return useHostView(
+    launchersContract,
+    "watchForProject",
+    projectId === null ? null : { projectId },
+    "Couldn't load launchers",
+  );
 }
 
 type LaunchInput = CallInput<"launchers", "launch">;
@@ -51,7 +44,6 @@ export function useShowAppTerminal() {
 export function useLaunch() {
   const { api } = useHostScope();
   const show = useShowAppTerminal();
-  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- by design: useLauncherForProject holds its order for minutes so the visible list doesn't reshuffle mid-interaction when bumpUseCount fires
   return useMutation<void, Error, LaunchInput>({
     mutationFn: (input) =>
       api

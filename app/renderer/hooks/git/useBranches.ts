@@ -1,38 +1,17 @@
-import {
-  type MutationMeta,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  skipToken,
-} from "@tanstack/react-query";
-import { refreshQueries } from "@/lib/askAgain";
+import { type MutationMeta, useMutation } from "@tanstack/react-query";
+import { projectsContract } from "@shigomori/contracts/modules/projects";
 import type * as Effect from "effect/Effect";
-import { type CallInput, hostKey, hostRead } from "@/lib/queryKeys";
+import type { CallInput } from "@/lib/queryKeys";
 import { useHostScope, type HostApi } from "@/hooks/remote/useHostScope";
+import { useHostView } from "@/hooks/remote/useHostView";
 
 export function useBranches(projectId: string | null) {
-  return useQuery({
-    ...hostRead(
-      useHostScope(),
-      "projects",
-      "listBranches",
-      projectId === null ? skipToken : { projectId },
-    ),
-    meta: { errorTitle: "Couldn't list branches" },
-  });
-}
-
-// The default branch depends on which refs exist, so it goes with them.
-export function invalidateBranchState(
-  queryClient: ReturnType<typeof useQueryClient>,
-  deviceId: string,
-  projectId: string,
-) {
-  for (const call of ["listBranches", "defaultBranch"] as const) {
-    refreshQueries(queryClient, {
-      queryKey: hostKey(deviceId, "projects", call, { projectId }),
-    });
-  }
+  return useHostView(
+    projectsContract,
+    "watchBranches",
+    projectId === null ? null : { projectId },
+    "Couldn't list branches",
+  );
 }
 
 export function useBranchMutation<
@@ -42,13 +21,9 @@ export function useBranchMutation<
   mutationFn: (api: HostApi, input: Input) => Effect.Effect<Result, unknown>,
   meta: MutationMeta,
 ) {
-  const queryClient = useQueryClient();
-  const { api, deviceId } = useHostScope();
-  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess delegates to invalidateBranchState which fans out to two refreshQueries calls
+  const { api } = useHostScope();
   return useMutation<Result, Error, Input>({
     mutationFn: (input) => api.run(mutationFn(api, input)),
-    onSuccess: (_data, vars) =>
-      invalidateBranchState(queryClient, deviceId, vars.projectId),
     meta,
   });
 }

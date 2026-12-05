@@ -83,13 +83,6 @@
       "autoPull": false
     }
   },
-  "worktrees:branchDiff": {
-    "payload": {
-      "projectId": "\ud800",
-      "worktreeId": " "
-    },
-    "success": ""
-  },
   "worktrees:carryOverComplete": {
     "payload": {
       "projectId": "\u0000",
@@ -1096,12 +1089,6 @@
       "size": 8
     }
   },
-  "worktrees:refreshChangeStatus": {
-    "payload": {
-      "projectId": ",1",
-      "worktreeId": "-1"
-    }
-  },
   "worktrees:relocate": {
     "payload": {
       "projectId": "=#",
@@ -1940,6 +1927,13 @@
         "autoPull": true
       }
     ]
+  },
+  "worktrees:watchBranchDiff": {
+    "payload": {
+      "projectId": "\ud800",
+      "worktreeId": " "
+    },
+    "success": ""
   },
   "worktrees:watchBranchHistory": {
     "payload": {

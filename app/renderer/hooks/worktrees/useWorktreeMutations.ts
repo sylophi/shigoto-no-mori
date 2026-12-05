@@ -20,7 +20,7 @@ import {
 import type { ReadyStackCleanupDevice } from "@/hooks/pullRequests/useStackCleanup";
 import type * as Effect from "effect/Effect";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { hostKey, worktreeReadsOn } from "@/lib/queryKeys";
+import { worktreeReadsOn } from "@/lib/queryKeys";
 import { worktreePullRequestKey } from "@/hooks/worktrees/useWorktreePullRequest";
 import { useRegistry } from "@/lib/runtime/viewHooks";
 import { useShowAppTerminal } from "@/hooks/launchers/useLaunchers";
@@ -81,8 +81,7 @@ interface CreateWorktreeFromPullRequestInput {
 }
 
 export function useCreateWorktreeFromPullRequest() {
-  const queryClient = useQueryClient();
-  const { api, deviceId } = useHostScope();
+  const { api } = useHostScope();
   const whenListed = useWhenListed();
   return useMutation<
     CreateWorktreeResult,
@@ -105,12 +104,6 @@ export function useCreateWorktreeFromPullRequest() {
         )
         .then(whenListed((result) => result.worktree));
     },
-    onSuccess: (_result, vars) =>
-      queryClient.invalidateQueries({
-        queryKey: hostKey(deviceId, "projects", "listBranches", {
-          projectId: vars.projectId,
-        }),
-      }),
     meta: { errorTitle: "Couldn't check out pull request" },
   });
 }

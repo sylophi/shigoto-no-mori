@@ -23,7 +23,6 @@ import {
   ClerkGate,
   type ClerkProviderComponent,
 } from "./components/account/ClerkGate";
-import { watchPortForwards } from "./hooks/remote/usePortForwards";
 import { createAppQueryClient } from "./lib/queryClientOptions";
 import { watchHost } from "./lib/hostWatch";
 import {
@@ -238,7 +237,6 @@ function startLocalHost(
   watchScriptRuns(registry, api.deviceId);
   registry.mount(worktreeLifecycleAtom(api.deviceId));
   registry.mount(gitFetchingAtom(api.deviceId));
-  watchPortForwards(api, queryClient, signal);
 
   void api
     .run(api.scripts.orphanReport())

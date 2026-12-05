@@ -3,7 +3,8 @@ import { useHostScope } from "@/hooks/remote/useHostScope";
 import { hostRead, type ReadScope } from "@/lib/queryKeys";
 import { type ChangedFile, isUntracked } from "@shigomori/contracts/schemas";
 import { changedFilePaths } from "@shigomori/ui/views/diff/changesControls.ts";
-import { useTreeView } from "@/hooks/worktrees/useWorktreeChanges";
+import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
+import { useHostView } from "@/hooks/remote/useHostView";
 
 export function fileDiffInput(
   projectId: string,
@@ -23,7 +24,8 @@ export function useFileDiff(
   worktreeId: string,
   file: ChangedFile | null,
 ) {
-  return useTreeView<string>(
+  return useHostView(
+    worktreesContract,
     "watchFileDiff",
     file && fileDiffInput(projectId, worktreeId, file),
     "Couldn't compute diff",
@@ -58,22 +60,17 @@ export function useCommitDiff(
   return useQuery(commitDiffQuery(useHostScope(), projectId, worktreeId, hash));
 }
 
-// Read afresh on each visit: the branch moves.
 export function useBranchDiff(
   projectId: string,
   worktreeId: string | undefined,
   base: string | undefined,
 ) {
-  return useQuery({
-    ...hostRead(
-      useHostScope(),
-      "worktrees",
-      "branchDiff",
-      worktreeId ? { projectId, worktreeId, base } : skipToken,
-    ),
-    staleTime: 0,
-    meta: { errorTitle: "Couldn't compute diff" },
-  });
+  return useHostView(
+    worktreesContract,
+    "watchBranchDiff",
+    worktreeId ? { projectId, worktreeId, base } : null,
+    "Couldn't compute diff",
+  );
 }
 
 export function stashDiffQuery(
