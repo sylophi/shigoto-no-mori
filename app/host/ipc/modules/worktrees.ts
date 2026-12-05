@@ -99,7 +99,7 @@ const treeView = <A, R>(
         ? gitMoved(input.projectId)
         : Views.either(
             gitMoved(input.projectId),
-            filesChanged(input.projectId),
+            GitWatcher.filesChangedIn(input.projectId, input.worktreeId),
             Views.pushed(mirrorContract, "gitChanged", (staged) => {
               return staged.worktreeId === input.worktreeId;
             }),
@@ -123,11 +123,6 @@ const gitMoved = (projectId: string) =>
     }),
   );
 
-const filesChanged = (projectId: string) =>
-  Views.pushed(worktreesContract, "filesChanged", (changed) => {
-    return changed.projectId === projectId;
-  });
-
 export const worktreesViews: ViewHandlers<
   typeof worktreesContract,
   Views.Services | Engine.Services | ChildProcessSpawner.ChildProcessSpawner
@@ -148,7 +143,7 @@ export const worktreesViews: ViewHandlers<
           "device_config",
         ),
         gitMoved(projectId),
-        filesChanged(projectId),
+        GitWatcher.filesChangedIn(projectId),
         // Whichever way a worktree went: a delete, a mirror's stop, a move.
         Views.pushed(
           worktreesContract,

@@ -317,6 +317,13 @@ export const worktreesContract = defineContract(
   push("removal", WorktreeRemovalSchema, {
     remote: true,
   }),
-  // The host's own signal to its views.
-  push("filesChanged", ProjectScopedPayloadSchema),
+  // The host's own signal to its views. With no worktree, every checkout of
+  // the project may have changed.
+  push(
+    "filesChanged",
+    Schema.Struct({
+      ...ProjectScopedPayloadSchema.fields,
+      worktreeId: Schema.optional(Schema.NonEmptyString),
+    }),
+  ),
 );

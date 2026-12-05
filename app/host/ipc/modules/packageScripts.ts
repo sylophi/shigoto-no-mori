@@ -1,8 +1,8 @@
 import { packageScriptsContract } from "@shigomori/contracts/modules/packageScripts";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import { gitContract } from "@shigomori/contracts/modules/git";
-import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import { findProject, findProjectAndWorktree } from "@host/lib/projects";
+import * as GitWatcher from "@host/lib/GitWatcher";
 import * as Views from "@host/lib/Views";
 import * as Scripts from "@host/lib/Scripts";
 import type { HandlerContext } from "@shared/ipc/transport";
@@ -63,9 +63,7 @@ export const packageScriptsViews: ViewHandlers<
         Views.pushed(gitContract, "projectChanged", (moved) => {
           return moved.projectId === projectId;
         }),
-        Views.pushed(worktreesContract, "filesChanged", (changed) => {
-          return changed.projectId === projectId;
-        }),
+        GitWatcher.filesChangedIn(projectId, worktreeId),
       ),
     ),
 };

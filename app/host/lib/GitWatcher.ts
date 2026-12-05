@@ -18,9 +18,11 @@ import * as Git from "@shigomori/engine/Git";
 import type * as Registry from "@shigomori/engine/Registry";
 import { splitZ } from "@shigomori/engine/gitParse";
 import { isNotFound } from "@shigomori/engine/platformErrors";
+import { worktreeIdFromPath } from "@shigomori/engine/worktreeLayout";
 import { listedProjects } from "@host/lib/projects";
 import * as TreeWatch from "@host/lib/watchTree";
 import * as HostPushes from "./HostPushes";
+import * as Views from "./Views";
 
 const DEBOUNCE_MS = 300;
 const EDIT_WINDOW = "1 second";
@@ -214,13 +216,29 @@ export const indexWrittenIn = (projectId: string) =>
     }),
   );
 
+// A push that names no worktree is for every checkout of its project.
+export const filesChangedIn = (projectId: string, worktreeId?: string) =>
+  Views.pushed(
+    worktreesContract,
+    "filesChanged",
+    (changed) =>
+      changed.projectId === projectId &&
+      (worktreeId === undefined ||
+        changed.worktreeId === undefined ||
+        changed.worktreeId === worktreeId),
+  );
+
 type Moved = "git" | "index" | undefined;
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const pushes = yield* HostPushes.HostPushes;
-  const filesChanged = (projectId: string) =>
-    pushes.publish(worktreesContract, "filesChanged", { projectId });
+  const filesChanged = (projectId: string, checkout?: string) =>
+    pushes.publish(worktreesContract, "filesChanged", {
+      projectId,
+      worktreeId:
+        checkout === undefined ? undefined : worktreeIdFromPath(checkout),
+    });
   const paths = yield* Path.Path;
   const git = yield* Git.Git;
   const engine = yield* Effect.context<Registry.Registry>();
@@ -379,7 +397,9 @@ const make = Effect.gen(function* () {
     return { file, checkout, inCheckout: inCheckout.join("/") };
   };
 
-  const anyUnignored = (
+  // The checkouts with an edit git would show, "rules" when one changed what
+  // git ignores, or "all" when git could not say.
+  const editedCheckouts = (
     projectId: string,
     tree: string,
     edits: ReadonlyArray<string>,
@@ -400,13 +420,14 @@ const make = Effect.gen(function* () {
           return "rules" as const;
         }
       }
+      const edited: string[] = [];
       for (const [checkout, files] of byCheckout) {
         if (yield* unignoredAmong(checkout, verdicts, files)) {
-          return "edit" as const;
+          edited.push(checkout);
         }
       }
-      return null;
-    }).pipe(Effect.orElseSucceed(() => "edit" as const));
+      return edited;
+    }).pipe(Effect.orElseSucceed(() => "all" as const));
 
   const ignoredFolders =
     (projectId: string, tree: string): TreeWatch.LeaveOut =>
@@ -461,14 +482,20 @@ const make = Effect.gen(function* () {
       Stream.filter((event) => isWorkingTreeChange(event.path)),
       Stream.groupedWithin(Number.POSITIVE_INFINITY, EDIT_WINDOW),
       Stream.runForEach((events) =>
-        anyUnignored(
+        editedCheckouts(
           projectId,
           tree,
           events.map((event) => event.path),
         ).pipe(
           Effect.flatMap((seen) =>
             Effect.andThen(
-              seen === null ? Effect.void : filesChanged(projectId),
+              typeof seen === "string"
+                ? filesChanged(projectId)
+                : Effect.forEach(
+                    seen,
+                    (checkout) => filesChanged(projectId, checkout),
+                    { discard: true },
+                  ),
               // From a fiber of its own, since restarting the tree watch stops
               // this one.
               seen === "rules"
