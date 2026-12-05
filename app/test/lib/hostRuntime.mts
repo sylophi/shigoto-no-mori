@@ -130,8 +130,10 @@ export const hostContext = async () => {
   const sandbox = sandboxEngine();
   return sandbox === undefined ? context : Context.merge(context, sandbox);
 };
-export const runHost = async <A, E>(effect: Effect.Effect<A, E, Services>) =>
-  Effect.runPromiseWith(await hostContext())(effect);
+export const runHost = async <A, E>(
+  effect: Effect.Effect<A, E, Services>,
+  options?: Effect.RunOptions,
+) => Effect.runPromiseWith(await hostContext())(effect, options);
 
 export const startHost = () => runtime.context();
 export const disposeHost = async () => {

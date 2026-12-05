@@ -1,6 +1,6 @@
 import {
   SYNC_IGNORED_PATHS_LIMIT,
-  syncContract,
+  type syncContract,
 } from "@shigomori/contracts/modules/sync";
 import type { HandlerContext } from "@shared/ipc/transport";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
@@ -9,7 +9,6 @@ import * as Worktrees from "@host/lib/Worktrees";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { findProject, findWorktreePath } from "@host/lib/projects";
-import * as Moves from "@host/lib/sync/Moves";
 import * as MoveQueue from "@host/lib/sync/MoveQueue";
 import {
   attachLinkFarEnd,
@@ -19,12 +18,21 @@ import {
 import type { HostServices } from "@host/process/services";
 import { cloneDestination } from "@host/lib/sync/cloneFromPeer";
 import { landForSender } from "@host/lib/sync/landing";
-import { pullWorktree, sendWorktree } from "@host/lib/sync/move";
+import { transfer } from "@host/lib/sync/transfer";
+import { asEvents } from "@shared/transferEvents";
+import { worktreeNotifiers } from "@host/ipc/worktreeNotifiers";
 import { teardownMoveSource } from "@host/lib/sync/receipts";
 
-export const syncViews: ViewHandlers<typeof syncContract, HostServices> = {
+export const syncViews: ViewHandlers<
+  typeof syncContract,
+  HostServices,
+  [HandlerContext]
+> = {
   queued: () =>
     Stream.unwrap(Effect.map(MoveQueue.MoveQueue, (queue) => queue.watch)),
+  receiveWorktree: landForSender,
+  transfer: (move, ctx) =>
+    asEvents((progress) => transfer(move, progress, worktreeNotifiers(ctx))),
 };
 
 export const syncHandlers = {
@@ -81,15 +89,6 @@ export const syncHandlers = {
 
   openSource: (input, ctx) => serveOpened(ctx, input),
 
-  receiveWorktree: landForSender,
-
-  cancelMove: ({ sourceWorktreeId }, ctx) =>
-    Effect.flatMap(Moves.Moves, (moves) =>
-      Effect.map(moves.cancel(ctx, sourceWorktreeId), (cancelled) => ({
-        cancelled,
-      })),
-    ),
-
   receiveBundle: ({ projectId, refs, haves, channelId }, ctx) =>
     Effect.gen(function* () {
       const link = attachLinkFarEnd(ctx, channelId);
@@ -102,11 +101,6 @@ export const syncHandlers = {
         ),
       );
     }),
-
-  pullWorktree,
-
-  sendWorktree: (input, ctx) =>
-    Effect.map(sendWorktree(input, ctx), ({ result }) => result),
 
   queueMove: (move) =>
     Effect.flatMap(MoveQueue.MoveQueue, (queue) => queue.queue(move)),

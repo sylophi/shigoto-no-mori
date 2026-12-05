@@ -9,7 +9,6 @@ import { hygieneContract } from "@shigomori/contracts/modules/hygiene";
 import { launchersContract } from "@shigomori/contracts/modules/launchers";
 import { servedHub } from "@shared/hub/bridgeHandlers";
 import * as Effect from "effect/Effect";
-import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
@@ -98,32 +97,22 @@ const channelsFor = (deviceId: string) => () =>
 
 // Reuse the cached peer sessions from invokeOnPeer. A second link would
 // displace remote queries because a peer keeps only one link per device.
-const peerReachLayer = Layer.effect(
+const peerReachLayer = Layer.succeed(
   PeerReach.PeerReach,
-  Effect.gen(function* () {
-    const runFork = yield* FiberSet.makeRuntime<HostPushes.HostPushes>();
-    return PeerReach.make({
-      invoke: (deviceId, channel, input) =>
-        Effect.flatMap(bridge, (hub) =>
-          hub.invokeOnPeer(deviceId, channel, input),
+  PeerReach.make({
+    invoke: (deviceId, channel, input) =>
+      Effect.flatMap(bridge, (hub) =>
+        hub.invokeOnPeer(deviceId, channel, input),
+      ),
+    watch: (deviceId, channel, input) =>
+      Stream.unwrap(
+        Effect.map(bridge, (hub) =>
+          hub.watchPeer({ deviceId, channel, input }),
         ),
-      onPush: (deviceId, channel, handler) => {
-        const fiber = runFork(
-          Stream.unwrap(HostPushes.payloads(hubContract, "peerPush")).pipe(
-            Stream.filter(
-              (push) => push.deviceId === deviceId && push.channel === channel,
-            ),
-            Stream.runForEach((push) =>
-              Effect.sync(() => handler(push.payload)),
-            ),
-          ),
-        );
-        return () => fiber.interruptUnsafe();
-      },
-      channelsFor,
-      admissions: peerAdmissions.admissions,
-      admits: peerAdmissions.admits,
-    });
+      ),
+    channelsFor,
+    admissions: peerAdmissions.admissions,
+    admits: peerAdmissions.admits,
   }),
 );
 

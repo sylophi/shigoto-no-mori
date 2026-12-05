@@ -4,11 +4,7 @@ import { pullLandingBranch } from "@shigomori/contracts/git/branches";
 import type { MirrorSession } from "@shigomori/contracts/modules/mirror";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { DestinationProvider, DeviceScope } from "@/hooks/remote/useHostScope";
-import {
-  useCopyOff,
-  useMirrors,
-  useStartMirror,
-} from "@/hooks/remote/useMirrors";
+import { useCopyOff, useMirrors } from "@/hooks/remote/useMirrors";
 import { useApi } from "@/lib/runtime/pageApi";
 import { PullFlowFrame, usePullFlow } from "../flow/PullFlow";
 import { LandedPath } from "../flow/FlowChrome";
@@ -40,11 +36,10 @@ const TITLES: Record<FlowStage, string> = {
 };
 
 export function MirrorDialog(props: TransferDialogProps) {
-  const { picked, move, ends } = useFlowEnds(props);
-  const mirror = useStartMirror(move);
+  const { picked, ends } = useFlowEnds(props);
   return (
     <DestinationProvider peer={picked}>
-      <MirrorFlow {...props} {...ends} mirror={mirror} />
+      <MirrorFlow {...props} {...ends} />
     </DestinationProvider>
   );
 }
@@ -59,22 +54,19 @@ function MirrorFlow({
   landing,
   toPeer,
   waitsFor,
-  mirror,
   onClose,
-}: TransferDialogProps &
-  FlowEnds & { mirror: ReturnType<typeof useStartMirror> }) {
+}: TransferDialogProps & FlowEnds) {
   const flow = usePullFlow({
-    mutation: mirror,
     worktree,
     project,
     sourceIdentity,
     localProject,
     toPeer,
     waitsFor,
-    queueAs: { kind: "mirror" },
+    kind: "mirror",
     onClose,
   });
-  const { stage, progress, start, open, pull, target } = flow;
+  const { stage, progress, data, start, open, pull, target } = flow;
   const summary = selectionSummary(pull.selection);
   const landingBranch = pullLandingBranch(worktree);
   const finish = stage === "done" ? open : onClose;
@@ -116,7 +108,7 @@ function MirrorFlow({
               ? landing.onPeer
                 ? `Reaching ${thisDeviceLabel}.`
                 : "Reaching the source."
-              : progress.frame.step === "apply" && !mirror.isSuccess
+              : progress.frame.step === "apply" && data === undefined
                 ? "Opening the mirror."
                 : `${stepHeadline(progress.frame, sourceDeviceLabel, landing)}.`
           }
@@ -144,16 +136,16 @@ function MirrorFlow({
           onStart={start}
         />
       )}
-      {stage === "done" && mirror.data && (
+      {stage === "done" && data?.session !== undefined && (
         <RunnerScope runsHere={toPeer !== undefined}>
           <MirrorLive
-            session={mirror.data.session}
-            landed={mirror.data.worktree}
+            session={data.session}
+            landed={data.worktree}
             branch={landingBranch}
             sourceDeviceLabel={sourceDeviceLabel}
             thisDeviceLabel={thisDeviceLabel}
-            dirtyApplied={!mirror.data.captured || mirror.data.dirtyApplied}
-            crlfScripts={mirror.data.crlfScripts}
+            dirtyApplied={!data.captured || data.dirtyApplied}
+            crlfScripts={data.crlfScripts === true}
             onDone={finish}
           />
         </RunnerScope>

@@ -2,6 +2,7 @@
 // handler covers fall back to schema-derived stubs.
 import { normalizeRemoteUrl } from "@shigomori/contracts/predicates/remoteUrl";
 import {
+  callFailureOf,
   errorMessageOf,
   ModuleOutdatedError,
   NotSharingError,
@@ -61,11 +62,13 @@ import {
   summarizeIgnores,
 } from "@shigomori/contracts/modules/mirror";
 import {
-  MOVE_CANCELLED,
   pullBringsIgnoredFiles,
   queuedMoveKey,
+  type SyncPullProgress,
   type SyncQueuedMove,
+  type SyncQueueMovePayload,
 } from "@shigomori/contracts/modules/sync";
+import { asEvents } from "@shared/transferEvents";
 import {
   resolveIgnores,
   selectionOfPreset,
@@ -1194,15 +1197,8 @@ function hostHandlersFor(
       mirrorChanged();
       return { session: entry.session };
     },
-    "mirror:startTo": (input) => fakeMirrorStartTo(forest, input),
-    "sync:cancelMove": (input) => {
-      const move = posedMoves.get(input.sourceWorktreeId);
-      if (move !== undefined) move.cancelled = true;
-      return { cancelled: move !== undefined };
-    },
     ...(forest.deviceId === LOCAL_DEVICE_ID
       ? {
-          "sync:pullWorktree": (input) => fakeSyncPull(forest, emit, input),
           "sync:queued": () => [...fakeQueue.values()],
           "sync:queueMove": (input) => {
             const key = queuedMoveKey(input);
@@ -1211,20 +1207,6 @@ function hostHandlersFor(
           },
           "sync:dropQueuedMove": (ref) => {
             fakeQueue.delete(queuedMoveKey(ref));
-          },
-          "mirror:startFrom": (input) => {
-            const runner = forests[input.sourceDeviceId];
-            if (runner === undefined) {
-              throw new Error("[fake-host] no such device to mirror from");
-            }
-            return fakeMirrorStartTo(runner, {
-              targetDeviceId: LOCAL_DEVICE_ID,
-              projectId: input.sourceProjectId,
-              worktreeId: input.sourceWorktreeId,
-              runSetup: input.runSetup,
-              ignoreMode: input.ignoreMode,
-              ignores: input.ignores,
-            });
           },
           "sync:teardownSource": (input) => {
             const source =
@@ -1285,8 +1267,6 @@ function evened(worktree: FakeWorktree): void {
   pushed(worktree);
 }
 
-const posedMoves = new Map<string, { cancelled: boolean }>();
-
 const fakeQueue = new Map<string, SyncQueuedMove>();
 
 function settleFakeQueued(key: string, state: SyncQueuedMove["state"]) {
@@ -1296,63 +1276,79 @@ function settleFakeQueued(key: string, state: SyncQueuedMove["state"]) {
   mirrorWires.get(LOCAL_DEVICE_ID)?.("mirror:changed", undefined);
 }
 
-async function runFakeQueued(key: string) {
-  const move = fakeQueue.get(key);
+// One fake run of a transfer, a dialog's and the queue's alike.
+async function fakeTransfer(
+  move: SyncQueueMovePayload,
+  progress: (frame: SyncPullProgress) => void,
+  signal?: AbortSignal,
+) {
   const local = forests[LOCAL_DEVICE_ID];
-  const peer = move && forests[move.deviceId];
+  const peer = forests[move.deviceId];
   const emit = mirrorWires.get(LOCAL_DEVICE_ID);
-  if (move?.state.status !== "waiting" || !local || !peer || !emit) return;
-  settleFakeQueued(key, { status: "running" });
-  const send = move.direction === "send";
-  const [from, to] = send ? [local, peer] : [peer, local];
+  if (!local || !peer || !emit) throw new Error("[fake-host] no such device");
+  const [from, to] = move.direction === "send" ? [local, peer] : [peer, local];
   const source = (from.worktrees[move.projectId] ?? []).find(
     (entry) => entry.id === move.worktreeId,
   );
-  try {
-    if (source === undefined) {
-      throw new Error("The worktree is no longer on the other device.");
-    }
-    const rule = resolveIgnores(selectionOfPreset(move.rule), {
-      paths: [...FAKE_IGNORED_PATHS],
-      total: FAKE_IGNORED_PATHS.length,
-      patterns: [...FAKE_IGNORED_PATHS],
-    });
-    const landed =
-      move.kind === "mirror"
-        ? await fakeMirrorStartTo(from, {
+  if (source === undefined) {
+    throw new Error("The worktree is no longer on the other device.");
+  }
+  const rule = resolveIgnores(selectionOfPreset(move.rule), {
+    paths: [...FAKE_IGNORED_PATHS],
+    total: FAKE_IGNORED_PATHS.length,
+    patterns: [...FAKE_IGNORED_PATHS],
+  });
+  const landed =
+    move.kind === "mirror"
+      ? await fakeMirrorStartTo(
+          from,
+          {
             targetDeviceId: to.deviceId,
             projectId: move.projectId,
             worktreeId: move.worktreeId,
             runSetup: move.runSetup,
             ...rule,
-          })
-        : await fakeSyncPull(
-            to,
-            mirrorWires.get(to.deviceId) ?? emit,
-            {
-              sourceDeviceId: from.deviceId,
-              sourceProjectId: move.projectId,
-              sourceWorktreeId: move.worktreeId,
-              sourceIdentity: move.identity,
-              branch: source.branch,
-              worktreeName: pullWorktreeName(source),
-              runSetup: move.runSetup,
-              ignoreMode: rule.ignoreMode,
-            },
-            emit,
-          );
-    if (move.kind === "transplant" && move.source === "teardown") {
-      from.worktrees[move.projectId] = (
-        from.worktrees[move.projectId] ?? []
-      ).filter((entry) => entry.id !== move.worktreeId);
-    } else if (move.kind === "transplant" && move.source === "shelve") {
-      source.shelved = true;
-    }
-    emit("git:externalChange", undefined);
+          },
+          progress,
+          signal,
+        )
+      : await fakeSyncPull(
+          to,
+          mirrorWires.get(to.deviceId) ?? emit,
+          {
+            sourceDeviceId: from.deviceId,
+            sourceProjectId: move.projectId,
+            sourceWorktreeId: move.worktreeId,
+            sourceIdentity: move.identity,
+            branch: source.branch,
+            worktreeName: pullWorktreeName(source),
+            runSetup: move.runSetup,
+            ignoreMode: rule.ignoreMode,
+          },
+          progress,
+          signal,
+        );
+  if (move.kind === "transplant" && move.source === "teardown") {
+    from.worktrees[move.projectId] = (
+      from.worktrees[move.projectId] ?? []
+    ).filter((entry) => entry.id !== move.worktreeId);
+  } else if (move.kind === "transplant" && move.source === "shelve") {
+    source.shelved = true;
+  }
+  emit("git:externalChange", undefined);
+  return landed;
+}
+
+async function runFakeQueued(key: string) {
+  const move = fakeQueue.get(key);
+  if (move?.state.status !== "waiting") return;
+  settleFakeQueued(key, { status: "running" });
+  try {
+    const landed = await fakeTransfer(move, () => {});
     settleFakeQueued(key, {
       status: "done",
       landed: {
-        deviceId: to.deviceId,
+        deviceId: move.direction === "send" ? move.deviceId : LOCAL_DEVICE_ID,
         projectId: landed.worktree.projectId,
         worktreeId: landed.worktree.id,
       },
@@ -1486,7 +1482,19 @@ function fakeScriptFeed(run: RunningScript): FakeScriptFeed {
 // The stream views a fake device serves itself.
 const hostViewsFor =
   (deviceId: string) =>
-  (channel: string, input: unknown): Stream.Stream<unknown> | undefined => {
+  (
+    channel: string,
+    input: unknown,
+  ): Stream.Stream<unknown, unknown> | undefined => {
+    if (channel === "sync:transfer" && deviceId === LOCAL_DEVICE_ID) {
+      return asEvents((progress) =>
+        Effect.tryPromise({
+          try: (signal) =>
+            fakeTransfer(input as SyncQueueMovePayload, progress, signal),
+          catch: callFailureOf,
+        }),
+      );
+    }
     if (channel !== "scripts:follow") return undefined;
     const { runId } = input as { runId: string };
     const run = [
@@ -1564,6 +1572,8 @@ async function fakeMirrorStartTo(
     ignoreMode: MirrorSession["ignoreMode"];
     ignores: readonly string[];
   },
+  progress: (frame: SyncPullProgress) => void = () => {},
+  signal?: AbortSignal,
 ) {
   const target = forests[input.targetDeviceId];
   const emit = mirrorWires.get(input.targetDeviceId);
@@ -1597,7 +1607,8 @@ async function fakeMirrorStartTo(
       worktreeName: pullWorktreeName(sourceWorktree),
       runSetup: input.runSetup,
     },
-    mirrorWires.get(LOCAL_DEVICE_ID),
+    progress,
+    signal,
   );
   const tip = sourceWorktree.recentCommits[0]?.hash.slice(0, 7) ?? "58c21fe";
   const session: FakeMirrorSession = {
@@ -1689,17 +1700,14 @@ async function fakeSyncPull(
     runSetup?: boolean;
     ignoreMode?: MirrorSession["ignoreMode"];
   },
-  report: FixtureWire["emit"] = emit,
+  report: (frame: SyncPullProgress) => void,
+  signal?: AbortSignal,
 ) {
-  const progress = (frame: Record<string, unknown>) =>
-    report("sync:pullProgress", {
-      sourceWorktreeId: input.sourceWorktreeId,
-      ...frame,
-    });
-  const move = { cancelled: false };
+  const progress = (frame: Omit<SyncPullProgress, "sourceWorktreeId">) =>
+    report({ sourceWorktreeId: input.sourceWorktreeId, ...frame });
   const wait = async (ms: number) => {
     await sleep(ms);
-    if (move.cancelled) throw new Error(MOVE_CANCELLED);
+    if (signal?.aborted) throw new Error("[fake-host] the transfer was ended");
   };
   const countUp = async (
     step: "transfer" | "files",
@@ -1714,28 +1722,23 @@ async function fakeSyncPull(
     progress({ step, bytes: totalBytes, totalBytes });
   };
   const files = pullBringsIgnoredFiles(input.ignoreMode);
-  posedMoves.set(input.sourceWorktreeId, move);
-  try {
-    progress({ step: "capture" });
-    await wait(900);
-    await countUp("transfer", 4_820_000, 640_000, 220);
-    progress({ step: "create" });
-    await wait(600);
-    const phases = [
-      "carryOver",
-      ...(input.runSetup === false ? [] : ["setup"]),
-      "portPoolProvision",
-    ];
-    for (const createPhase of phases) {
-      progress({ step: "create", createPhase });
-      await wait(700);
-    }
-    progress({ step: "apply" });
+  progress({ step: "capture" });
+  await wait(900);
+  await countUp("transfer", 4_820_000, 640_000, 220);
+  progress({ step: "create" });
+  await wait(600);
+  const phases = [
+    "carryOver",
+    ...(input.runSetup === false ? [] : (["setup"] as const)),
+    "portPoolProvision",
+  ] as const;
+  for (const createPhase of phases) {
+    progress({ step: "create", createPhase });
     await wait(700);
-    if (files) await countUp("files", 92_400_000, 11_550_000, 200);
-  } finally {
-    posedMoves.delete(input.sourceWorktreeId);
   }
+  progress({ step: "apply" });
+  await wait(700);
+  if (files) await countUp("files", 92_400_000, 11_550_000, 200);
   const project = local.projects.find(
     (entry) => entry.identity === input.sourceIdentity,
   );

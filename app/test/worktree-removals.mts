@@ -502,7 +502,7 @@ const mirroredFox = async (
                 },
                 catch: callFailureOf,
               }),
-    onPush: () => () => {},
+    watch: () => Stream.empty,
     channelsFor: link.channels,
     admits: () => true,
   });
@@ -1006,7 +1006,7 @@ it("a copy's delete takes both sides only of a mirror in step, expecting what th
         : channel === "sync:openSource"
           ? link.open()
           : Effect.fail(new RemoteCallError({ text: "not here" })),
-    onPush: () => () => {},
+    watch: () => Stream.empty,
     channelsFor: link.channels,
   });
   await runHost(

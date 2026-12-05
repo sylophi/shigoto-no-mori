@@ -54,12 +54,15 @@ type Invoke = (
   input: unknown,
   ctx: HandlerContext,
 ) => Effect.Effect<unknown, unknown, HostServices>;
-type View = (input: unknown) => Stream.Stream<unknown, unknown, HostServices>;
+type View = (
+  input: unknown,
+  ctx: HandlerContext,
+) => Stream.Stream<unknown, unknown, HostServices>;
 
 export const handlers = <M extends ContractModule>(
   module: M,
   invokes: NoInfer<EffectHandlers<M, HandlerContext, HostServices>>,
-  views?: NoInfer<ViewHandlers<M, HostServices>>,
+  views?: NoInfer<ViewHandlers<M, HostServices, [HandlerContext]>>,
 ): HandlerLayer => {
   const byKey = { ...invokes, ...views } as Record<string, Invoke | View>;
   const served = callsOf(module).filter(
@@ -109,8 +112,16 @@ export const handlers = <M extends ContractModule>(
 
       const view = (fn: View) => (payload: unknown) =>
         Stream.unwrap(
-          Effect.map(graph, (services) =>
-            fn(payload).pipe(Stream.provideContext(services)),
+          Effect.map(Effect.all([LinkPeer, graph]), ([peer, services]) =>
+            fn(payload, contextOf(peer)).pipe(
+              // As an invoke's store errors are.
+              Stream.catchDefect((defect) =>
+                storeErrorOf(defect) === undefined
+                  ? Stream.die(defect)
+                  : Stream.fail(defect),
+              ),
+              Stream.provideContext(services),
+            ),
           ),
         ).pipe(Stream.mapError(hostCallFailure), boundedMessages);
 

@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 import {
   syncContract,
   type SyncMoveRef,
+  type SyncQueueMovePayload,
 } from "@shigomori/contracts/modules/sync";
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import { WorktreeSchema } from "@shigomori/contracts/schemas";
@@ -23,8 +24,10 @@ import {
   standInPeers,
 } from "./lib/hostStandIns.mts";
 import { inertMirrorImpl, rawMirrorSession } from "./lib/mirrorFakes.mts";
-import { runQueued } from "@host/lib/sync/queuedRun";
-import { syncHandlers } from "@host/ipc/modules/sync";
+import { transfer } from "@host/lib/sync/transfer";
+import { syncHandlers, syncViews } from "@host/ipc/modules/sync";
+import * as Move from "@host/lib/sync/move";
+import { followed } from "@shared/transferEvents";
 import { worktreesHandlers } from "@host/ipc/modules/worktrees";
 import { runHost } from "./lib/hostRuntime.mts";
 import * as Effect from "effect/Effect";
@@ -55,11 +58,17 @@ const writeWorktreeData = (
 const writeProjectConfig = (
   ...args: Parameters<typeof Fixtures.writeProjectConfig>
 ) => runHost(Fixtures.writeProjectConfig(...args));
-const pullWorktree = (...args: Parameters<typeof syncHandlers.pullWorktree>) =>
-  runHost(syncHandlers.pullWorktree(...args));
-const sendWorktreeHere = (
-  ...args: Parameters<typeof syncHandlers.sendWorktree>
-) => runHost(syncHandlers.sendWorktree(...args));
+const pullWorktree = (input: Parameters<typeof Move.pullWorktree>[0]) =>
+  runHost(Move.pullWorktree(input, () => {}));
+const sendWorktreeHere = async (
+  input: Parameters<typeof Move.sendWorktree>[0],
+) => (await runHost(Move.sendWorktree(input, () => {}))).result;
+// As a window runs one: the host's stream, ended by the signal.
+const transferring = (move: SyncQueueMovePayload, signal: AbortSignal) =>
+  runHost(
+    followed(syncViews.transfer(move, handlerCtx()), () => {}),
+    { signal },
+  );
 const repoIdentityOf = (path: string) => runHost(Fixtures.repoIdentity(path));
 
 const fixture = cliSandbox("sm-sync-check-");
@@ -79,16 +88,13 @@ let sourceRepo: string;
 let targetRepo: string;
 let targetProjectId: string;
 let sourceProjectId: string;
-let pullCtx: ReturnType<typeof handlerCtx>;
 let identity: string;
 let wt3Id: string;
 
 const { track, teardown } = makeTracker();
 
-const transplant = async (
-  input: Parameters<typeof syncHandlers.pullWorktree>[0],
-) => {
-  const pulled = await pullWorktree(input, pullCtx);
+const transplant = async (input: Parameters<typeof Move.pullWorktree>[0]) => {
+  const pulled = await pullWorktree(input);
   const torn = await runHost(
     syncHandlers.teardownSource({
       direction: "pull",
@@ -118,7 +124,7 @@ beforeAll(async () => {
 
   const { listener, toListener } = await bootDirectWire(track, {
     contracts: [
-      [syncContract, syncHandlers],
+      [syncContract, syncHandlers, syncViews],
       [worktreesContract, worktreesHandlers],
     ],
   });
@@ -170,7 +176,6 @@ beforeAll(async () => {
     },
   });
   standInDeviceId(DIALER);
-  pullCtx = handlerCtx();
   const repoIdentity = await repoIdentityOf(sourceRepo);
   assert.ok(repoIdentity, "fixture repos should carry a non-null identity");
   identity = repoIdentity;
@@ -410,16 +415,13 @@ it("teardownSource: refuses without a receipt, refuses a source that changed aft
     projectId: sourceProjectId,
     worktreeId: wt6Id,
   };
-  const latePull = await pullWorktree(
-    {
-      sourceDeviceId: LISTENER,
-      sourceProjectId,
-      sourceWorktreeId: wt6Id,
-      sourceIdentity: identity,
-      branch: "feature6",
-    },
-    pullCtx,
-  );
+  const latePull = await pullWorktree({
+    sourceDeviceId: LISTENER,
+    sourceProjectId,
+    sourceWorktreeId: wt6Id,
+    sourceIdentity: identity,
+    branch: "feature6",
+  });
   assert.equal(latePull.captured, true);
   assert.equal(latePull.dirtyApplied, true);
   writeFileSync(join(wt6Path, "draft.txt"), "draft, then edited\n");
@@ -449,16 +451,13 @@ it("teardownSource: a source edited while its cleanup runs is kept, the check ma
   const wt8Id = wt8.id;
   await commitFile(wt8Path, "eighth.txt", "eighth\n", "eighth feature");
   writeFileSync(join(wt8Path, "draft.txt"), "draft\n");
-  const pulled = await pullWorktree(
-    {
-      sourceDeviceId: LISTENER,
-      sourceProjectId,
-      sourceWorktreeId: wt8Id,
-      sourceIdentity: identity,
-      branch: "feature8",
-    },
-    pullCtx,
-  );
+  const pulled = await pullWorktree({
+    sourceDeviceId: LISTENER,
+    sourceProjectId,
+    sourceWorktreeId: wt8Id,
+    sourceIdentity: identity,
+    branch: "feature8",
+  });
   assert.equal(pulled.dirtyApplied, true);
   const gate = join(sourceRepo, "..", "teardown-gate");
   mkdirSync(gate, { recursive: true });
@@ -531,7 +530,7 @@ it("sendWorktree: a dirty worktree lands on the peer with its commit and its unc
     async () => runHost(syncHandlers.teardownSource(wt7Sent)),
     /No send recorded/,
   );
-  const sent = await sendWorktreeHere(wt7, pullCtx);
+  const sent = await sendWorktreeHere(wt7);
   assert.equal(sent.captured, true);
   assert.equal(sent.dirtyApplied, true);
   assert.equal(sent.worktree.projectId, targetProjectId);
@@ -557,7 +556,7 @@ it("sendWorktree: a dirty worktree lands on the peer with its commit and its unc
     "the peer's incoming ref must be swept",
   );
   await assert.rejects(
-    async () => sendWorktreeHere(wt7, pullCtx),
+    async () => sendWorktreeHere(wt7),
     /The other device answered: feature7 is already checked out/,
   );
   writeFileSync(join(wt7Path, "draft.txt"), "sent draft, then edited\n");
@@ -595,27 +594,30 @@ it("queued transplant: ignored files the copy couldn't write keep the source its
     }),
   );
   const outcome = await runHost(
-    runQueued({
-      direction: "pull",
-      deviceId: LISTENER,
-      projectId: sourceProjectId,
-      worktreeId: worktreeIdFromPath(heldPath),
-      kind: "transplant",
-      branch: "held",
-      identity,
-      rule: { base: "everything", leftOut: [], brought: [] },
-      runSetup: false,
-      source: "teardown",
-    }),
+    transfer(
+      {
+        direction: "pull",
+        deviceId: LISTENER,
+        projectId: sourceProjectId,
+        worktreeId: worktreeIdFromPath(heldPath),
+        kind: "transplant",
+        branch: "held",
+        identity,
+        rule: { base: "everything", leftOut: [], brought: [] },
+        runSetup: false,
+        source: "teardown",
+      },
+      () => {},
+    ),
   ).finally(() => standInMirror(inertMirrorImpl()));
   assert.equal(
-    outcome.sourceError,
+    outcome.source?.error,
     "its ignored files didn't make it across: 1 file couldn't be copied (notes?.md).",
   );
   assert.equal(existsSync(heldPath), true, "the source must survive");
 });
 
-describe("cancelMove", () => {
+describe("a transfer whose stream ends", () => {
   let targetConfigBefore: ShigomoriConfig | null;
   const setupPidPath = join(sandbox, "setup.pid");
   const setupPid = () =>
@@ -686,62 +688,58 @@ describe("cancelMove", () => {
     await sm("config", "set", "deleteBranchOnRemove", "true");
   });
 
-  it("cancelMove (pull): the hung setup script dies, the worktree, branch and incoming ref are gone, the source survives, a second cancel finds nothing, and a retry lands", async () => {
-    const wtCancelPath = await addWorktree(sourceRepo, "wt-cancel", "cancel1");
-    const wtCancelId = worktreeIdFromPath(wtCancelPath);
-    writeFileSync(join(wtCancelPath, "draft.txt"), "pull draft\n");
-    const cancelledPull = Promise.resolve(
-      pullWorktree(
-        {
-          sourceDeviceId: LISTENER,
-          sourceProjectId,
-          sourceWorktreeId: wtCancelId,
-          sourceIdentity: identity,
-          branch: "cancel1",
-        },
-        pullCtx,
-      ),
+  const cancellable = (
+    move: Pick<SyncQueueMovePayload, "direction" | "worktreeId" | "branch">,
+    runSetup: boolean,
+    signal = new AbortController().signal,
+  ) =>
+    transferring(
+      {
+        ...move,
+        deviceId: LISTENER,
+        projectId: sourceProjectId,
+        kind: "transplant",
+        identity,
+        rule: { base: "gitignored", leftOut: [], brought: [] },
+        runSetup,
+      },
+      signal,
     );
+
+  it("ended stream (pull): the hung setup script dies, the worktree, branch and incoming ref are gone, the source survives, a second run meanwhile is refused, and a retry lands", async () => {
+    const wtCancelPath = await addWorktree(sourceRepo, "wt-cancel", "cancel1");
+    const move = {
+      direction: "pull",
+      worktreeId: worktreeIdFromPath(wtCancelPath),
+      branch: "cancel1",
+    } as const;
+    writeFileSync(join(wtCancelPath, "draft.txt"), "pull draft\n");
+    const stop = new AbortController();
+    const cancelledPull = cancellable(move, true, stop.signal);
     cancelledPull.catch(() => {});
     const pullSetupPid = await setupStarted();
     assert.equal(isAlive(pullSetupPid), true);
-    const cancelledAt = Date.now();
-    assert.deepEqual(
-      await runHost(
-        syncHandlers.cancelMove({ sourceWorktreeId: wtCancelId }, pullCtx),
-      ),
-      { cancelled: true },
+    await assert.rejects(
+      cancellable(move, false),
+      /already being moved/,
+      "one source worktree moves once at a time",
     );
-    await assert.rejects(cancelledPull, /The move was cancelled/);
+    const cancelledAt = Date.now();
+    stop.abort();
+    // Settles once the run has unwound.
+    await assert.rejects(cancelledPull);
     assert.ok(
       Date.now() - cancelledAt < 20_000,
       "the cancel took longer than the rollback should",
     );
     await waitFor(() => !isAlive(pullSetupPid), "the setup script to die");
     await landedNothing("cancel1", wtCancelPath);
-    assert.deepEqual(
-      await runHost(
-        syncHandlers.cancelMove({ sourceWorktreeId: wtCancelId }, pullCtx),
-      ),
-      { cancelled: false },
-      "a move that is over is not cancellable",
-    );
-    const retried = await pullWorktree(
-      {
-        sourceDeviceId: LISTENER,
-        sourceProjectId,
-        sourceWorktreeId: wtCancelId,
-        sourceIdentity: identity,
-        branch: "cancel1",
-        runSetup: false,
-      },
-      pullCtx,
-    );
+    const retried = await cancellable(move, false);
     assert.equal(retried.worktree.branch, "cancel1");
     assert.equal(retried.dirtyApplied, true);
   });
 
-  it("cancelMove (send): the peer's landing is cancelled by the link torn down under it, its setup script dies, the copy goes, and no receipt is kept", async () => {
+  it("ended stream (send): the peer's landing is cancelled by the link torn down under it, its setup script dies, the copy goes, and no receipt is kept", async () => {
     const wtCancel2Path = await addWorktree(
       sourceRepo,
       "wt-cancel2",
@@ -749,25 +747,16 @@ describe("cancelMove", () => {
     );
     const wtCancel2Id = worktreeIdFromPath(wtCancel2Path);
     writeFileSync(join(wtCancel2Path, "draft.txt"), "send draft\n");
-    const cancelledSend = Promise.resolve(
-      sendWorktreeHere(
-        {
-          targetDeviceId: LISTENER,
-          projectId: sourceProjectId,
-          worktreeId: wtCancel2Id,
-        },
-        pullCtx,
-      ),
+    const stop = new AbortController();
+    const cancelledSend = cancellable(
+      { direction: "send", worktreeId: wtCancel2Id, branch: "cancel2" },
+      true,
+      stop.signal,
     );
     cancelledSend.catch(() => {});
     const sendSetupPid = await setupStarted();
-    assert.deepEqual(
-      await runHost(
-        syncHandlers.cancelMove({ sourceWorktreeId: wtCancel2Id }, pullCtx),
-      ),
-      { cancelled: true },
-    );
-    await assert.rejects(cancelledSend, /The move was cancelled/);
+    stop.abort();
+    await assert.rejects(cancelledSend);
     await waitFor(
       () => !isAlive(sendSetupPid),
       "the peer's setup script to die",

@@ -32,7 +32,6 @@ import {
   findProjectByIdentityOrFail,
 } from "@host/lib/projects";
 import { cloneCheckoutFromPeer } from "@host/lib/sync/cloneFromPeer";
-import { MoveCancelledError } from "@host/lib/sync/Moves";
 import {
   attachLinkFarEnd,
   linkSource,
@@ -45,7 +44,8 @@ import {
   refuseUnmakeableSymlinks,
 } from "@host/mirror/checkout";
 import { markMirrorMade } from "@host/mirror/gitState";
-import type { EffectHandlers } from "@shigomori/contracts/types";
+import type { ViewHandlers } from "@shigomori/contracts/types";
+import { asEvents } from "@shared/transferEvents";
 import type { HostServices } from "@host/process/services";
 
 class SourceBranchGoneError extends Schema.TaggedError<SourceBranchGoneError>()(
@@ -117,6 +117,10 @@ export const moveAttributes = (
   peer: string | undefined,
 ) => ({ direction, peer });
 
+// The window that asked for a pull sees the new worktree's create phases in
+// its list.
+export type LandingNotifiers = ReturnType<typeof worktreeNotifiers>;
+
 export type Landing = {
   identity: string;
   branch: string;
@@ -133,9 +137,9 @@ export type Landing = {
 export const landWorktree = (
   source: WorktreeSource,
   landing: Landing,
-  ctx: HandlerContext,
   progress: (frame: ProgressFrame) => void,
   move: Scope.Scope,
+  notify?: LandingNotifiers,
 ) =>
   Effect.gen(function* () {
     const { branch, landBranch, sourceWorktreeId } = landing;
@@ -246,9 +250,9 @@ export const landWorktree = (
               ? { sourceWorktreeId, commit: captureCommit }
               : undefined,
         },
-        ctx,
         progress,
         move,
+        notify,
       );
       if (landing.checkout !== undefined) {
         yield* markMirrorMade(worktree.path, landBranch);
@@ -284,39 +288,36 @@ export const landWorktree = (
     );
   });
 
-export const landForSender: EffectHandlers<
+// The sender cancels by resetting the channel, which stops the landing here
+// whether or not its call is still heard.
+export const landForSender: ViewHandlers<
   typeof syncContract,
-  HandlerContext,
-  HostServices
+  HostServices,
+  [HandlerContext]
 >["receiveWorktree"] = ({ channelId, landBranch, ...landing }, ctx) => {
   const link = attachLinkFarEnd(ctx, channelId);
-  return Effect.gen(function* () {
-    const move = yield* Effect.scope;
-    const source = yield* linkSource(link);
-    const { receipt, keep, ...landed } = yield* landWorktree(
-      source,
-      { ...landing, landBranch: landBranch ?? landing.branch },
-      ctx,
-      (frame) => source.report(frame),
-      move,
-    );
-    yield* keep;
-    return { ...landed, receipt };
-  }).pipe(
-    Effect.scoped,
-    Effect.withSpan("Sync.receive", {
-      attributes: moveAttributes("send", ctx.callerDeviceId),
-    }),
-    Effect.raceFirst(
-      Effect.andThen(
-        Deferred.await(link.closed),
-        Effect.fail(new MoveCancelledError()),
-      ),
-    ),
-    Effect.catch((error) =>
-      Effect.flatMap(Deferred.isDone(link.closed), (cancelled) =>
-        Effect.fail(cancelled ? new MoveCancelledError() : error),
-      ),
+  return asEvents((report) =>
+    Effect.gen(function* () {
+      const move = yield* Effect.scope;
+      const source = yield* linkSource(link);
+      const { receipt, keep, ...landed } = yield* landWorktree(
+        source,
+        { ...landing, landBranch: landBranch ?? landing.branch },
+        (frame) =>
+          report({ sourceWorktreeId: landing.sourceWorktreeId, ...frame }),
+        move,
+        worktreeNotifiers(ctx),
+      );
+      yield* keep;
+      return { ...landed, receipt };
+    }).pipe(
+      Effect.scoped,
+      Effect.withSpan("Sync.receive", {
+        attributes: moveAttributes("send", ctx.callerDeviceId),
+      }),
+      Effect.raceFirst(Deferred.await(link.closed)),
+      // A call that changes code gets this from its wrapper. A view has none.
+      (receive) => changing(receive, {}, "land"),
     ),
   );
 };
@@ -338,14 +339,14 @@ type IncomingProgress = (
 const landIncoming = (
   project: Project,
   input: IncomingInput,
-  ctx: HandlerContext,
   progress: IncomingProgress,
   move: Scope.Scope,
+  notify: LandingNotifiers | undefined,
 ) =>
   // Hold as one change so a data-dir move cannot re-key the worktree before the
   // capture ref moves.
   changing(
-    landWhole(project, input, ctx, progress, move),
+    landWhole(project, input, progress, move, notify),
     { projectId: project.id },
     "land",
   ).pipe(
@@ -358,15 +359,14 @@ const landIncoming = (
 const landWhole = (
   project: Project,
   input: IncomingInput,
-  ctx: HandlerContext,
   progress: IncomingProgress,
   move: Scope.Scope,
+  notify: LandingNotifiers | undefined,
 ) =>
   Effect.gen(function* () {
     // Leave checkout unset so the worktree creates branch instead of detaching
     // on incomingRef.
     progress({ step: "create" });
-    const notify = worktreeNotifiers(ctx);
     const { worktree, keep } = yield* (yield* Worktrees.Worktrees)
       .createHeld(
         {
@@ -379,11 +379,12 @@ const landWhole = (
           checkoutConfig: input.checkoutConfig,
         },
         {
-          ...notify,
+          notifyCarryOverComplete: (payload) =>
+            notify?.notifyCarryOverComplete(payload),
           notifyCreated: (made) =>
             progress({ step: "create", worktreeId: made.id }),
           notifyPhase: (payload) => {
-            notify.notifyPhase(payload);
+            notify?.notifyPhase(payload);
             if (payload.phase !== "idle") {
               progress({ step: "create", createPhase: payload.phase });
             }

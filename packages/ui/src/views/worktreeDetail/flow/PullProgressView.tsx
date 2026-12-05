@@ -59,7 +59,6 @@ export type PullProgressProps = {
   runSetup: boolean;
   error?: unknown;
   cancelled?: boolean;
-  cancelling?: boolean;
   onCancel: () => void;
   onClose: () => void;
   onRetry: () => void;
@@ -86,7 +85,6 @@ export function PullProgressView({
   runSetup,
   error,
   cancelled = false,
-  cancelling = false,
   onCancel,
   onClose,
   onRetry,
@@ -243,9 +241,7 @@ export function PullProgressView({
               <p className="h-4 truncate text-center text-xs text-sky-700 dark:text-sky-300">
                 {ended !== null
                   ? ENDED_LOOK[ended].word
-                  : cancelling
-                    ? "cancelling"
-                    : (cloneCaption ?? transferCaption ?? filesCaption ?? " ")}
+                  : (cloneCaption ?? transferCaption ?? filesCaption ?? " ")}
               </p>
               <ProgressBar
                 ratio={ratio}
@@ -302,20 +298,9 @@ export function PullProgressView({
           </Button>
         </DialogFooter>
       ) : (
-        <DialogFooter
-          note={
-            cancelling
-              ? `Cancelling. Whatever landed ${landing.on} is being removed.`
-              : runningWords
-          }
-        >
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onCancel}
-            disabled={cancelling}
-          >
-            {cancelling ? "Cancelling…" : "Cancel"}
+        <DialogFooter note={runningWords}>
+          <Button variant="ghost" size="sm" onClick={onCancel}>
+            Cancel
           </Button>
         </DialogFooter>
       )}

@@ -1,10 +1,9 @@
 import { MIRROR_VERSION } from "../protocol.ts";
 import * as Schema from "effect/Schema";
-import { errorMessageOf } from "../errors.ts";
 import { MIRROR_IGNORES_LIMIT } from "../mirrorIgnores.ts";
 import { isFullRefName } from "../predicates/refName.ts";
 import { isSafeRelPath } from "../predicates/relPath.ts";
-import { push, defineContract, invoke, gatedBy, view } from "../contract.ts";
+import { defineContract, invoke, gatedBy, view } from "../contract.ts";
 import { DeviceIdSchema } from "../hubProtocol.ts";
 import {
   CloneFolderNameSchema,
@@ -196,6 +195,14 @@ export const SyncPullWorktreeResultSchema = strict(
 );
 export type SyncPullWorktreeResult = typeof SyncPullWorktreeResultSchema.Type;
 
+// A transfer answers as a stream: its progress, then its result. Ending the
+// stream cancels it.
+export const transferEvents = <Result extends Schema.Top>(result: Result) =>
+  Schema.Union([
+    Schema.TaggedStruct("progress", { progress: SyncPullProgressSchema }),
+    Schema.TaggedStruct("result", { result }),
+  ]);
+
 const pullFields = SyncPullWorktreePayloadSchema.struct.fields;
 export const SyncSendWorktreePayloadSchema = strict(
   Schema.Struct({
@@ -258,7 +265,7 @@ const SyncReceiveWorktreePayloadSchema = strict(
 );
 const { files: _files, ...receiveResultFields } =
   SyncPullWorktreeResultSchema.struct.fields;
-export const SyncReceiveWorktreeResultSchema = strict(
+const SyncReceiveWorktreeResultSchema = strict(
   Schema.Struct({
     ...receiveResultFields,
     receipt: SyncReceiptSchema,
@@ -303,24 +310,6 @@ const SyncMoveRefSchema = strict(
 );
 export type SyncMoveRef = typeof SyncMoveRefSchema.Type;
 
-const SyncCancelMovePayloadSchema = strict(
-  Schema.Struct({
-    sourceWorktreeId: WorktreeIdSchema,
-  }),
-);
-const SyncCancelMoveResultSchema = strict(
-  Schema.Struct({
-    cancelled: Schema.Boolean,
-  }),
-);
-
-// Substring match because peers may wrap the error text.
-export const MOVE_CANCELLED = "The move was cancelled";
-
-export function isMoveCancelledError(error: unknown): boolean {
-  return errorMessageOf(error).includes(MOVE_CANCELLED);
-}
-
 const QueuedPathsSchema = Schema.Array(Schema.String).check(
   Schema.isMaxLength(MIRROR_IGNORES_LIMIT),
 );
@@ -338,6 +327,29 @@ export const SyncSourceFateSchema = Schema.Literals([
   "teardown",
 ]);
 export type SyncSourceFate = typeof SyncSourceFateSchema.Type;
+
+export const SyncSourceOutcomeSchema = strict(
+  Schema.Struct({
+    fate: SyncSourceFateSchema,
+    // The transfer stands either way.
+    done: Schema.Boolean,
+    error: Schema.optional(Schema.String),
+  }),
+);
+
+// A mirror start answers with its session, a transplant with what became of
+// its source.
+const SyncTransferResultSchema = strict(
+  Schema.Struct({
+    ...SyncPullWorktreeResultSchema.struct.fields,
+    session: Schema.optional(Schema.String),
+    // True when a Windows original tracks CRLF shebang scripts on a
+    // non-Windows copy.
+    crlfScripts: Schema.optional(Schema.Boolean),
+    source: Schema.optional(SyncSourceOutcomeSchema),
+  }),
+);
+export type SyncTransferResult = typeof SyncTransferResultSchema.Type;
 
 export const queuedMoveKey = (ref: SyncMoveRef): string =>
   ref.direction === "pull"
@@ -450,11 +462,11 @@ export const syncContract = defineContract(
     VoidSchema,
     gatedBy("browseFiles"),
   ),
-  invoke(
+  view(
     "receiveWorktree",
     SyncReceiveWorktreePayloadSchema,
-    SyncReceiveWorktreeResultSchema,
-    { ...gatedBy("changeCode"), busy: "land" },
+    transferEvents(SyncReceiveWorktreeResultSchema),
+    gatedBy("changeCode"),
   ),
   invoke(
     "receiveBundle",
@@ -463,23 +475,11 @@ export const syncContract = defineContract(
     gatedBy("changeCode"),
   ),
   // gated: true keeps the web client from calling these.
-  invoke(
-    "pullWorktree",
-    SyncPullWorktreePayloadSchema,
-    SyncPullWorktreeResultSchema,
+  view(
+    "transfer",
+    SyncQueueMovePayloadSchema,
+    transferEvents(SyncTransferResultSchema),
     { remote: false, gated: true },
-  ),
-  invoke(
-    "sendWorktree",
-    SyncSendWorktreePayloadSchema,
-    SyncPullWorktreeResultSchema,
-    { remote: false, gated: true },
-  ),
-  invoke(
-    "cancelMove",
-    SyncCancelMovePayloadSchema,
-    SyncCancelMoveResultSchema,
-    gatedBy("changeCode"),
   ),
   invoke("teardownSource", SyncMoveRefSchema, SyncTeardownSourceResultSchema, {
     remote: false,
@@ -496,5 +496,4 @@ export const syncContract = defineContract(
     remote: false,
     gated: true,
   }),
-  push("pullProgress", SyncPullProgressSchema),
 );

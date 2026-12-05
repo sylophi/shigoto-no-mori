@@ -1,5 +1,5 @@
-// Nobody is watching, so the progress goes nowhere: the outcome is the
-// queue's state.
+// The one run of a transfer, whoever asked: a window, the terminal, or the
+// queue. The source is read as it is when the run starts.
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { pullWorktreeName } from "@shigomori/contracts/git/branches";
@@ -11,20 +11,19 @@ import {
 } from "@shigomori/contracts/leaveOutRule";
 import type {
   SyncPullWorktreeResult,
-  SyncQueuedMove,
   SyncQueueMovePayload,
+  SyncTransferResult,
 } from "@shigomori/contracts/modules/sync";
-import type { HandlerContext } from "@shared/ipc/transport";
 import * as Git from "@shigomori/engine/Git";
-import * as DeviceId from "@host/lib/config/DeviceId";
 import { peerSyncFor, peerWorktree } from "@host/ipc/PeerReach";
 import { findProjectAndWorktree } from "@host/lib/projects";
 import { startMirrorFrom, startMirrorTo } from "@host/mirror/sessions";
-import { pullWorktree, sendWorktree } from "./move";
+import type { LandingNotifiers } from "./landing";
+import { type MoveProgress, pullWorktree, sendWorktree } from "./move";
 import { pullSettle, sendSettle, settleSource } from "./receipts";
 
-class QueuedSourceChangedError extends Schema.TaggedError<QueuedSourceChangedError>()(
-  "QueuedSourceChangedError",
+class SourceChangedError extends Schema.TaggedError<SourceChangedError>()(
+  "SourceChangedError",
   { gone: Schema.Boolean },
 ) {
   override get message(): string {
@@ -33,16 +32,6 @@ class QueuedSourceChangedError extends Schema.TaggedError<QueuedSourceChangedErr
       : "The worktree is on another branch now.";
   }
 }
-
-type QueuedOutcome = Omit<
-  Extract<SyncQueuedMove["state"], { status: "done" }>,
-  "status"
->;
-
-const unattended: HandlerContext = {
-  notifier: () => () => {},
-  connection: new AbortController().signal,
-};
 
 const choiceOf = (
   move: SyncQueueMovePayload,
@@ -56,34 +45,25 @@ const choiceOf = (
 
 const settled = <R>(
   move: SyncQueueMovePayload,
-  deviceId: string,
-  result: Pick<SyncPullWorktreeResult, "worktree" | "files">,
+  result: SyncPullWorktreeResult,
   settle: Parameters<typeof settleSource<R>>[2],
-) => {
-  const landed = {
-    deviceId,
-    projectId: result.worktree.projectId,
-    worktreeId: result.worktree.id,
-  };
-  return Effect.map(
+) =>
+  Effect.map(
     settleSource(move.source ?? "keep", result.files, settle),
-    (source): QueuedOutcome =>
-      source.error === undefined
-        ? { landed }
-        : { landed, sourceError: source.error },
+    (source) => ({ ...result, source }),
   );
-};
 
-const sendQueued = Effect.fnUntraced(function* (
+const send = Effect.fnUntraced(function* (
   move: SyncQueueMovePayload,
   selection: IgnoreSelection,
+  progress: MoveProgress,
 ) {
   const { project, worktree } = yield* findProjectAndWorktree(
     move.projectId,
     move.worktreeId,
   );
   if (worktree.branch !== move.branch) {
-    return yield* new QueuedSourceChangedError({ gone: false });
+    return yield* new SourceChangedError({ gone: false });
   }
   const patterns = needsIgnoredList(selection)
     ? yield* (yield* Git.Git).listIgnoreRules(worktree.path)
@@ -94,28 +74,16 @@ const sendQueued = Effect.fnUntraced(function* (
     worktreeId: worktree.id,
     ...choiceOf(move, selection, patterns),
   };
-  if (move.kind === "mirror") {
-    const sent = yield* startMirrorTo(payload, unattended);
-    return {
-      landed: {
-        deviceId: move.deviceId,
-        projectId: sent.worktree.projectId,
-        worktreeId: sent.worktree.id,
-      },
-    } satisfies QueuedOutcome;
-  }
-  const { result } = yield* sendWorktree(payload, unattended);
-  return yield* settled(
-    move,
-    move.deviceId,
-    result,
-    sendSettle(move, worktree),
-  );
+  if (move.kind === "mirror") return yield* startMirrorTo(payload, progress);
+  const { result } = yield* sendWorktree(payload, progress);
+  return yield* settled(move, result, sendSettle(move, worktree));
 });
 
-const pullQueued = Effect.fnUntraced(function* (
+const pull = Effect.fnUntraced(function* (
   move: SyncQueueMovePayload,
   selection: IgnoreSelection,
+  progress: MoveProgress,
+  notify: LandingNotifiers | undefined,
 ) {
   const source = yield* peerWorktree(
     move.deviceId,
@@ -123,7 +91,7 @@ const pullQueued = Effect.fnUntraced(function* (
     move.worktreeId,
   );
   if (source?.branch !== move.branch) {
-    return yield* new QueuedSourceChangedError({ gone: source === undefined });
+    return yield* new SourceChangedError({ gone: source === undefined });
   }
   const patterns = needsIgnoredList(selection)
     ? (yield* peerSyncFor(move.deviceId).ignoredPaths({
@@ -131,42 +99,37 @@ const pullQueued = Effect.fnUntraced(function* (
         worktreeId: move.worktreeId,
       })).patterns
     : [];
-  const choice = choiceOf(move, selection, patterns);
-  const here = yield* DeviceId.current;
-  const sourceOf = {
+  const from = {
     sourceDeviceId: move.deviceId,
     sourceProjectId: move.projectId,
     sourceWorktreeId: move.worktreeId,
+    ...choiceOf(move, selection, patterns),
   };
-  if (move.kind === "mirror") {
-    const copied = yield* startMirrorFrom(
-      { ...sourceOf, ...choice },
-      unattended,
-    );
-    return {
-      landed: {
-        deviceId: here,
-        projectId: copied.worktree.projectId,
-        worktreeId: copied.worktree.id,
-      },
-    } satisfies QueuedOutcome;
-  }
+  if (move.kind === "mirror") return yield* startMirrorFrom(from, progress);
   const pulled = yield* pullWorktree(
     {
-      ...sourceOf,
+      ...from,
       sourceIdentity: move.identity,
       branch: source.branch,
       worktreeName: pullWorktreeName(source),
-      ...choice,
     },
-    unattended,
+    progress,
+    notify,
   );
-  return yield* settled(move, here, pulled, pullSettle(move));
+  return yield* settled(move, pulled, pullSettle(move));
 });
 
-export const runQueued = (move: SyncQueueMovePayload) => {
+// `notify` is the asking window's, which shows a pull's create in its list.
+export const transfer = (
+  move: SyncQueueMovePayload,
+  progress: MoveProgress,
+  notify?: LandingNotifiers,
+) => {
   const selection = selectionOfPreset(move.rule);
-  return move.direction === "send"
-    ? sendQueued(move, selection)
-    : pullQueued(move, selection);
+  return Effect.map(
+    move.direction === "send"
+      ? send(move, selection, progress)
+      : pull(move, selection, progress, notify),
+    (moved): SyncTransferResult => moved,
+  );
 };

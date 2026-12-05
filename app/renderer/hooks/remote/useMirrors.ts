@@ -24,11 +24,7 @@ import {
 } from "@shigomori/contracts/modules/mirror";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
-import {
-  type MirrorIgnoreChoice,
-  type Move,
-  useMoveMutation,
-} from "@/hooks/remote/useMoveWorktree";
+import type { MirrorIgnoreChoice } from "@shigomori/contracts/leaveOutRule";
 import { quietVillagerMoves } from "@/lib/villagers/moves";
 import {
   useDeviceName,
@@ -276,35 +272,6 @@ export function useWorktreeMirrorLinks(
     });
   }
   return links;
-}
-
-export function useStartMirror(move: Move) {
-  const api = useApi();
-  return useMoveMutation(move, {
-    cancel: (sourceWorktreeId) =>
-      api.run(api.sync.cancelMove({ sourceWorktreeId })),
-    pull: ({
-      sourceDeviceId,
-      sourceProjectId,
-      sourceWorktreeId,
-      runSetup,
-      ignoreMode,
-      ignores,
-      cloneInto,
-    }) =>
-      api.run(
-        api.mirror.startFrom({
-          sourceDeviceId,
-          sourceProjectId,
-          sourceWorktreeId,
-          runSetup,
-          ignoreMode,
-          ignores,
-          cloneInto,
-        }),
-      ),
-    send: (payload) => api.run(api.mirror.startTo(payload)),
-  });
 }
 
 export function useMirrorHistory(localWorktreeId: string) {
