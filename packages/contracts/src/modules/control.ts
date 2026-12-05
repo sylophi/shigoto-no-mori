@@ -3,9 +3,10 @@ import { defineContract, invoke, view } from "../contract.ts";
 import { DeviceIdSchema } from "../hubProtocol.ts";
 import {
   SyncCloneIntoSchema,
-  SyncPullProgressSchema,
   SyncPullWorktreeResultSchema,
   SyncSourceFateSchema,
+  SyncSourceOutcomeSchema,
+  transferEvents,
 } from "./sync.ts";
 import {
   ClonedFromDeviceSchema,
@@ -87,15 +88,6 @@ const ControlBringPayloadSchema = strict(
   }),
 );
 
-const ControlSourceOutcomeSchema = strict(
-  Schema.Struct({
-    fate: SyncSourceFateSchema,
-    // The transfer stands either way.
-    done: Schema.Boolean,
-    error: Schema.optional(Schema.String),
-  }),
-);
-
 const ControlDeviceRefSchema = strict(
   Schema.Struct({ deviceId: DeviceIdSchema, name: Schema.String }),
 );
@@ -111,15 +103,12 @@ export const ControlTransferResultSchema = strict(
     session: Schema.optional(Schema.String),
     // Nothing moved: `worktree` is the running session's copy.
     alreadyMirrored: Schema.optional(Schema.Boolean),
-    source: Schema.optional(ControlSourceOutcomeSchema),
+    source: Schema.optional(SyncSourceOutcomeSchema),
   }),
 );
 export type ControlTransferResult = typeof ControlTransferResultSchema.Type;
 
-const ControlTransferEventSchema = Schema.Union([
-  Schema.TaggedStruct("progress", { progress: SyncPullProgressSchema }),
-  Schema.TaggedStruct("result", { result: ControlTransferResultSchema }),
-]);
+const ControlTransferEventSchema = transferEvents(ControlTransferResultSchema);
 
 // A project set up on a device that lacks it: another device's here
 // (`from`), or this device's on the peer `device` names (`to`).
@@ -149,10 +138,7 @@ const ControlCloneResultSchema = strict(
 );
 export type ControlCloneResult = typeof ControlCloneResultSchema.Type;
 
-const ControlCloneEventSchema = Schema.Union([
-  Schema.TaggedStruct("progress", { progress: SyncPullProgressSchema }),
-  Schema.TaggedStruct("result", { result: ControlCloneResultSchema }),
-]);
+const ControlCloneEventSchema = transferEvents(ControlCloneResultSchema);
 
 const ControlPeerWorktreeSchema = strict(
   Schema.Struct({

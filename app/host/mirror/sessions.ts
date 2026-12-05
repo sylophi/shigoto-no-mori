@@ -1,24 +1,18 @@
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
   MIRROR_COPY_STAYED,
+  mirrorContract,
   mirrorFilesSettled,
-  type MirrorStartFromPayload,
   type MirrorStartToPayload,
-  MirrorStartToResultSchema,
   mirrorStopBlocker,
   mirrorStopRefusal,
   summarizeIgnores,
 } from "@shigomori/contracts/modules/mirror";
-import {
-  type MirrorIgnoreMode,
-  SyncPullProgressSchema,
-  syncContract,
-} from "@shigomori/contracts/modules/sync";
+import type { MirrorIgnoreMode } from "@shigomori/contracts/modules/sync";
 import { isWindowsPath } from "@shigomori/contracts/projectPaths";
-import { PeerReach, peerMirrorFor } from "@host/ipc/PeerReach";
+import { peerMirrorFor, peerView } from "@host/ipc/PeerReach";
 import * as DeviceId from "@host/lib/config/DeviceId";
 import { findWorktreePath } from "@host/lib/projects";
 import * as Moves from "@host/lib/sync/Moves";
@@ -28,6 +22,7 @@ import {
   rollBackSent,
   sendWorktree,
 } from "@host/lib/sync/move";
+import { followed } from "@shared/transferEvents";
 import { readOriginal } from "./checkout";
 import { transferFilesOnce } from "./oneShot";
 import {
@@ -50,11 +45,6 @@ import { MirrorLedger } from "./MirrorLedger";
 import type { CopyExpects } from "./ledger/ends";
 import { ownMirrorHereBlocker } from "./MirrorGateway";
 
-const decodePullProgress = Schema.decodeUnknownOption(SyncPullProgressSchema);
-const decodeMirrorStartToResult = Schema.decodeUnknownSync(
-  MirrorStartToResultSchema,
-);
-
 type Daemon = MirrorEngine["Service"];
 
 class MirrorStartRefusedError extends Schema.TaggedError<MirrorStartRefusedError>()(
@@ -69,7 +59,6 @@ class MirrorStartRefusedError extends Schema.TaggedError<MirrorStartRefusedError
 export const startMirrorTo = (
   input: MirrorStartToPayload,
   progress: MoveProgress,
-  forPeer?: string,
 ) =>
   Effect.gen(function* () {
     const daemon = yield* requireRunningEngine;
@@ -91,7 +80,7 @@ export const startMirrorTo = (
         deviceId: input.targetDeviceId,
         worktreeId,
       });
-    return yield* moves.run(
+    return yield* moves.alone(
       input.worktreeId,
       Effect.gen(function* () {
         const original = yield* readOriginal(yield* findWorktreePath(input));
@@ -185,59 +174,39 @@ export const startMirrorTo = (
             "send",
           ),
       ),
-      forPeer,
     );
   });
 
+// The original's device runs the start and holds the one-at-a-time guard.
+// This one follows it, and ending the follow cancels it there.
 export const startMirrorFrom = (
-  input: MirrorStartFromPayload,
-  progress: MoveProgress,
-) => {
-  const {
+  {
     sourceDeviceId,
     sourceProjectId: projectId,
     sourceWorktreeId: worktreeId,
     ...rule
-  } = input;
-  const ask = Effect.acquireUseRelease(
-    Effect.map(PeerReach, (reach) =>
-      reach.onPush(syncContract, "pullProgress", sourceDeviceId, (frame) => {
-        const parsed = decodePullProgress(frame);
-        if (
-          Option.isSome(parsed) &&
-          parsed.value.sourceWorktreeId === worktreeId
-        ) {
-          progress(parsed.value);
-        }
-      }),
-    ),
-    // Register under the source worktreeId so cancelMove and client disconnect
-    // cancel the peer's start.
-    () =>
-      Effect.flatMap(Moves.Moves, (moves) =>
-        moves.run(
-          worktreeId,
-          Effect.gen(function* () {
-            const started = yield* peerMirrorFor(sourceDeviceId).startTo({
-              targetDeviceId: yield* DeviceId.current,
-              projectId,
-              worktreeId,
-              ...rule,
-            });
-            return decodeMirrorStartToResult(started);
-          }),
-        ),
-      ),
-    (stopRelay) => Effect.sync(stopRelay),
-  );
-  return Effect.gen(function* () {
+  }: {
+    sourceDeviceId: string;
+    sourceProjectId: string;
+    sourceWorktreeId: string;
+  } & Omit<MirrorStartToPayload, "targetDeviceId" | "projectId" | "worktreeId">,
+  progress: MoveProgress,
+) =>
+  Effect.gen(function* () {
     const blocker = yield* ownMirrorHereBlocker;
     if (blocker !== undefined) {
       return yield* new MirrorStartRefusedError({ reason: blocker });
     }
-    return yield* ask;
+    return yield* followed(
+      peerView(mirrorContract, "startTo", sourceDeviceId, {
+        targetDeviceId: yield* DeviceId.current,
+        projectId,
+        worktreeId,
+        ...rule,
+      }),
+      progress,
+    );
   });
-};
 
 export const stopMirror = (session: string, force: boolean) =>
   Effect.gen(function* () {

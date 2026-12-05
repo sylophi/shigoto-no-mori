@@ -1140,7 +1140,7 @@ it("stop: a conflict or git not in step refuses removing the copy unforced, and 
               return { ok: true };
             })
           : Effect.fail(new RemoteCallError({ text: "not in this check" })),
-      onPush: () => () => {},
+      watch: () => Stream.empty,
       channelsFor: () => () => Promise.reject(new Error("not in this check")),
     });
     standInDeviceId(DIALER);

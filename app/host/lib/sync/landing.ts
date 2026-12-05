@@ -32,7 +32,6 @@ import {
   findProjectByIdentityOrFail,
 } from "@host/lib/projects";
 import { cloneCheckoutFromPeer } from "@host/lib/sync/cloneFromPeer";
-import { MoveCancelledError } from "@host/lib/sync/Moves";
 import {
   attachLinkFarEnd,
   linkSource,
@@ -45,7 +44,8 @@ import {
   refuseUnmakeableSymlinks,
 } from "@host/mirror/checkout";
 import { markMirrorMade } from "@host/mirror/gitState";
-import type { EffectHandlers } from "@shigomori/contracts/types";
+import type { ViewHandlers } from "@shigomori/contracts/types";
+import { asEvents } from "@shared/transferEvents";
 import type { HostServices } from "@host/process/services";
 
 class SourceBranchGoneError extends Schema.TaggedError<SourceBranchGoneError>()(
@@ -288,42 +288,36 @@ export const landWorktree = (
     );
   });
 
-export const landForSender: EffectHandlers<
+// The sender cancels by resetting the channel, which stops the landing here
+// whether or not its call is still heard.
+export const landForSender: ViewHandlers<
   typeof syncContract,
-  HandlerContext,
-  HostServices
+  HostServices,
+  [HandlerContext]
 >["receiveWorktree"] = ({ channelId, landBranch, ...landing }, ctx) => {
   const link = attachLinkFarEnd(ctx, channelId);
-  return Effect.gen(function* () {
-    const move = yield* Effect.scope;
-    const source = yield* linkSource(link);
-    const { receipt, keep, ...landed } = yield* landWorktree(
-      source,
-      { ...landing, landBranch: landBranch ?? landing.branch },
-      // The sender counts the bundle's bytes itself as it sends them.
-      (frame) => {
-        if (frame.bytes === undefined) link.post({ progress: frame });
-      },
-      move,
-      worktreeNotifiers(ctx),
-    );
-    yield* keep;
-    return { ...landed, receipt };
-  }).pipe(
-    Effect.scoped,
-    Effect.withSpan("Sync.receive", {
-      attributes: moveAttributes("send", ctx.callerDeviceId),
-    }),
-    Effect.raceFirst(
-      Effect.andThen(
-        Deferred.await(link.closed),
-        Effect.fail(new MoveCancelledError()),
-      ),
-    ),
-    Effect.catch((error) =>
-      Effect.flatMap(Deferred.isDone(link.closed), (cancelled) =>
-        Effect.fail(cancelled ? new MoveCancelledError() : error),
-      ),
+  return asEvents((report) =>
+    Effect.gen(function* () {
+      const move = yield* Effect.scope;
+      const source = yield* linkSource(link);
+      const { receipt, keep, ...landed } = yield* landWorktree(
+        source,
+        { ...landing, landBranch: landBranch ?? landing.branch },
+        (frame) =>
+          report({ sourceWorktreeId: landing.sourceWorktreeId, ...frame }),
+        move,
+        worktreeNotifiers(ctx),
+      );
+      yield* keep;
+      return { ...landed, receipt };
+    }).pipe(
+      Effect.scoped,
+      Effect.withSpan("Sync.receive", {
+        attributes: moveAttributes("send", ctx.callerDeviceId),
+      }),
+      Effect.raceFirst(Deferred.await(link.closed)),
+      // A call that changes code gets this from its wrapper. A view has none.
+      (receive) => changing(receive, {}, "land"),
     ),
   );
 };

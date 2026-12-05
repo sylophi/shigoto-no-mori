@@ -1,32 +1,14 @@
-// Keyed by source worktree id scoped to the calling peer, so a cancel never
-// finds another device's move. Per key rather than per call because a cancel
-// can come from outside the call (sync:cancelMove).
-import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
-import * as FiberMap from "effect/FiberMap";
+import type * as Fiber from "effect/Fiber";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
-import {
-  MOVE_CANCELLED,
-  type SyncMoveRef,
-  type SyncReceipt,
+import type {
+  SyncMoveRef,
+  SyncReceipt,
 } from "@shigomori/contracts/modules/sync";
-
-export class MoveCancelledError extends Schema.TaggedError<MoveCancelledError>()(
-  "MoveCancelledError",
-  {},
-) {
-  override get message(): string {
-    return MOVE_CANCELLED;
-  }
-}
 
 class MoveBusyError extends Schema.TaggedError<MoveBusyError>()(
   "MoveBusyError",
@@ -40,17 +22,12 @@ class MoveBusyError extends Schema.TaggedError<MoveBusyError>()(
 export class Moves extends Context.Service<
   Moves,
   {
-    // One move per key: a second by the same key while one runs is a bug worth
-    // refusing over, not a cancel of the first.
-    readonly run: <A, E, R>(
+    // One move of a source worktree at a time. It is held until the move has
+    // unwound, so a retry of a cancelled one is refused until then.
+    readonly alone: <A, E, R>(
       sourceWorktreeId: string,
       move: Effect.Effect<A, E, R>,
-      forPeer?: string,
-    ) => Effect.Effect<A, E | MoveBusyError | MoveCancelledError, R>;
-    readonly cancel: (
-      sourceWorktreeId: string,
-      forPeer?: string,
-    ) => Effect.Effect<boolean>;
+    ) => Effect.Effect<A, E | MoveBusyError, R>;
     readonly fork: <A, E, R>(
       work: Effect.Effect<A, E, R>,
     ) => Effect.Effect<Fiber.Fiber<A, E>, never, R>;
@@ -75,9 +52,6 @@ export type MovesUnderWay = {
   readonly bringing: ReadonlyArray<string>;
 };
 
-const keyOf = (sourceWorktreeId: string, forPeer: string | undefined) =>
-  `${forPeer ?? ""}:${sourceWorktreeId}`;
-
 // Read by the teardown, so the data-loss rule runs on the hosts' own facts.
 // Ephemeral by design (a restart forgets, and the teardown then refuses).
 const RECEIPT_LIMIT = 64;
@@ -86,7 +60,7 @@ const receiptKey = (move: SyncMoveRef) =>
 
 const make = Effect.gen(function* () {
   const forked = yield* FiberSet.make();
-  const moves = yield* FiberMap.make<string>();
+  const moving = new Set<string>();
   const receipts = yield* Ref.make(new Map<string, SyncReceipt>());
   const serving = yield* Ref.make(new Map<string, number>());
   const count = (peerDeviceId: string, by: number) =>
@@ -97,51 +71,21 @@ const make = Effect.gen(function* () {
       else next.delete(peerDeviceId);
       return next;
     });
-  const scope = yield* Effect.scope;
-  const admission = yield* Semaphore.make(1);
 
-  const run = <A, E, R>(
+  const alone = <A, E, R>(
     sourceWorktreeId: string,
     move: Effect.Effect<A, E, R>,
-    forPeer?: string,
-  ): Effect.Effect<A, E | MoveBusyError | MoveCancelledError, R> => {
-    const key = keyOf(sourceWorktreeId, forPeer);
-    // Only the wait is interruptible, so a move once started always has its
-    // call's interrupt to follow.
-    return Effect.uninterruptibleMask((restore) =>
-      admission
-        .withPermit(
-          Effect.suspend(() =>
-            FiberMap.hasUnsafe(moves, key)
-              ? Effect.fail(new MoveBusyError())
-              : FiberMap.run(moves, key, move),
-          ),
-        )
-        .pipe(
-          Effect.flatMap((fiber) =>
-            restore(Fiber.await(fiber)).pipe(
-              Effect.onInterrupt(() => Fiber.interrupt(fiber)),
-            ),
-          ),
-        ),
-    ).pipe(
-      Effect.flatMap((exit): Effect.Effect<A, E | MoveCancelledError> =>
-        Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause)
-          ? Effect.fail(new MoveCancelledError())
-          : exit,
-      ),
+  ) =>
+    Effect.acquireUseRelease(
+      Effect.suspend(() => {
+        if (moving.has(sourceWorktreeId))
+          return Effect.fail(new MoveBusyError());
+        moving.add(sourceWorktreeId);
+        return Effect.void;
+      }),
+      () => move,
+      () => Effect.sync(() => moving.delete(sourceWorktreeId)),
     );
-  };
-
-  const cancel = Effect.fn("Moves.cancel")(function* (
-    sourceWorktreeId: string,
-    forPeer?: string,
-  ) {
-    const fiber = FiberMap.getUnsafe(moves, keyOf(sourceWorktreeId, forPeer));
-    if (Option.isNone(fiber)) return false;
-    yield* Effect.forkIn(Fiber.interrupt(fiber.value), scope);
-    return true;
-  });
 
   const remember = Effect.fn("Moves.remember")(function* (
     move: SyncMoveRef,
@@ -174,8 +118,7 @@ const make = Effect.gen(function* () {
 
   return Moves.of({
     // oxlint-disable-next-line shigomori/effect-fn-service-methods -- generic over the move it runs, which Effect.fn's signature would erase
-    run,
-    cancel,
+    alone,
     // oxlint-disable-next-line shigomori/effect-fn-service-methods -- generic over the work it forks, which Effect.fn's signature would erase
     fork: (work) => FiberSet.run(forked, work),
     // Counted inside its fiber, so a serve that never starts is never counted.
@@ -190,15 +133,11 @@ const make = Effect.gen(function* () {
         ),
       ),
     underWay: Effect.map(
-      Effect.all([
-        FiberMap.size(moves),
-        FiberSet.size(forked),
-        Ref.get(serving),
-      ]),
-      ([running, rest, counts]) => {
+      Effect.all([FiberSet.size(forked), Ref.get(serving)]),
+      ([rest, counts]) => {
         const served = [...counts.values()].reduce((sum, n) => sum + n, 0);
         return {
-          moving: running > 0 || rest > served,
+          moving: moving.size > 0 || rest > served,
           bringing: [...counts.keys()],
         };
       },

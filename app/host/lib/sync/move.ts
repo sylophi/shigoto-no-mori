@@ -6,8 +6,8 @@ import {
   type SyncCheckout,
   type SyncPullProgress,
   type SyncPullWorktreePayloadSchema,
-  SyncReceiveWorktreeResultSchema,
   type SyncSendWorktreePayloadSchema,
+  syncContract,
 } from "@shigomori/contracts/modules/sync";
 import { isContractError } from "@shigomori/contracts/errors";
 import { messageOf } from "@shigomori/engine/errorDocument";
@@ -19,6 +19,7 @@ import { type FilesBrought, isRealBranch } from "@shigomori/contracts/schemas";
 import { carryIgnoredOnce } from "@host/mirror/oneShot";
 import {
   peerSyncFor,
+  peerView,
   peerWorktree,
   peerWorktreesFor,
 } from "@host/ipc/PeerReach";
@@ -34,6 +35,7 @@ import {
   type ProgressFrame,
 } from "@host/lib/sync/sourceLink";
 import { log } from "@shared/log";
+import { followed } from "@shared/transferEvents";
 import { landWorktree, type LandingNotifiers, moveAttributes } from "./landing";
 
 export class MoveRefusedError extends Schema.TaggedError<MoveRefusedError>()(
@@ -51,10 +53,6 @@ export class MoveRefusedError extends Schema.TaggedError<MoveRefusedError>()(
     }
   }
 }
-
-const decodeReceiveWorktreeResult = Schema.decodeUnknownSync(
-  SyncReceiveWorktreeResultSchema,
-);
 
 // Keyed by the source worktree id, the only id the caller holds until the
 // create lands. Frames are droppable presence, the result is the truth.
@@ -187,7 +185,7 @@ export const pullWorktree = (
     }),
   );
   return Effect.flatMap(Moves.Moves, (moves) =>
-    moves.run(sourceWorktreeId, counted(pull, {}, "bring")),
+    moves.alone(sourceWorktreeId, counted(pull, {}, "bring")),
   );
 };
 
@@ -259,7 +257,9 @@ export const sendWorktree = (
   );
   return mirror !== undefined
     ? send
-    : Effect.flatMap(Moves.Moves, (moves) => moves.run(input.worktreeId, send));
+    : Effect.flatMap(Moves.Moves, (moves) =>
+        moves.alone(input.worktreeId, send),
+      );
 };
 
 // The peer's ordinary delete, so a peer set to keep branches keeps this one
@@ -321,7 +321,6 @@ const sendWorktreeEffect = (
     const branch = worktree.branch;
     const landBranch = pullLandingBranch(worktree);
 
-    const peer = peerSyncFor(targetDeviceId);
     // Registered the moment the answer is in, with no interrupt between, so a
     // cancel from then on removes the copy.
     const { receipt, ...landed } = yield* Effect.uninterruptibleMask(
@@ -333,32 +332,31 @@ const sendWorktreeEffect = (
             worktreeId,
             (channelId) =>
               fromPeer(
-                peer.receiveWorktree({
-                  identity,
-                  branch,
-                  worktreeName: pullWorktreeName(worktree),
-                  ...(landBranch === branch ? {} : { landBranch }),
-                  sourceWorktreeId: worktreeId,
-                  runSetup,
-                  ignoreMode,
-                  ignores,
-                  cloneInto,
-                  checkout: mirror,
-                  channelId,
-                }),
+                followed(
+                  peerView(syncContract, "receiveWorktree", targetDeviceId, {
+                    identity,
+                    branch,
+                    worktreeName: pullWorktreeName(worktree),
+                    ...(landBranch === branch ? {} : { landBranch }),
+                    sourceWorktreeId: worktreeId,
+                    runSetup,
+                    ignoreMode,
+                    ignores,
+                    cloneInto,
+                    checkout: mirror,
+                    channelId,
+                  }),
+                  (frame) => {
+                    if (frame.worktreeId !== undefined) {
+                      onCopy?.(frame.worktreeId);
+                    }
+                    report(frame);
+                  },
+                ),
               ),
-            (frame) => {
-              if (frame.worktreeId !== undefined) onCopy?.(frame.worktreeId);
-              progress(frame);
-            },
-            (answer) =>
-              rollBackSent(
-                targetDeviceId,
-                decodeReceiveWorktreeResult(answer).worktree,
-              ),
+            (answer) => rollBackSent(targetDeviceId, answer.worktree),
           ).pipe(Effect.withSpan("Sync.offer")),
         ).pipe(
-          Effect.map(decodeReceiveWorktreeResult),
           Effect.tap((answer) =>
             Effect.addFinalizer((exit) =>
               Exit.hasInterrupts(exit)

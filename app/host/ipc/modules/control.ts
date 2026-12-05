@@ -1,11 +1,8 @@
 import type { controlContract } from "@shigomori/contracts/modules/control";
-import type { SyncPullProgress } from "@shigomori/contracts/modules/sync";
 import type { HandlerContext } from "@shared/ipc/transport";
-import type { EffectHandlers } from "@shigomori/contracts/types";
+import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import type { HostServices } from "@host/process/services";
 import * as Effect from "effect/Effect";
-import * as Queue from "effect/Queue";
-import * as Stream from "effect/Stream";
 import {
   bring,
   clone,
@@ -16,13 +13,13 @@ import {
   send,
 } from "@host/lib/control/ops";
 import { access, setAccess } from "@host/lib/control/access";
-import type { MoveProgress } from "@host/lib/sync/move";
 import { Terminals } from "@host/lib/terminals/Terminals";
 import {
   mirrorDeleteDone,
   mirrorDeleteStoppedShort,
   stopMirrorForDelete,
 } from "@host/mirror/onDelete";
+import { asEvents } from "@shared/transferEvents";
 
 export const controlHandlers = {
   devices,
@@ -42,31 +39,11 @@ export const controlHandlers = {
   HostServices
 >;
 
-type Followed<A> =
-  | { readonly _tag: "progress"; readonly progress: SyncPullProgress }
-  | { readonly _tag: "result"; readonly result: A };
-
-const followTransfer =
-  <I, A>(
-    op: (
-      input: I,
-      progress: MoveProgress,
-    ) => Effect.Effect<A, unknown, HostServices>,
-  ) =>
-  (input: unknown): Stream.Stream<Followed<A>, unknown, HostServices> =>
-    Stream.callback<Followed<A>, unknown, HostServices>((queue) =>
-      op(input as I, (progress) =>
-        Queue.offerUnsafe(queue, { _tag: "progress", progress }),
-      ).pipe(
-        Effect.flatMap((result) =>
-          Queue.offer(queue, { _tag: "result", result }),
-        ),
-        Effect.andThen(Queue.end(queue)),
-      ),
-    );
-
-export const controlTransfers = {
-  send: followTransfer(send),
-  bring: followTransfer(bring),
-  clone: followTransfer(clone),
+export const controlTransfers: ViewHandlers<
+  typeof controlContract,
+  HostServices
+> = {
+  send: (input) => asEvents((progress) => send(input, progress)),
+  bring: (input) => asEvents((progress) => bring(input, progress)),
+  clone: (input) => asEvents((progress) => clone(input, progress)),
 };

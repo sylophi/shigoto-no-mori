@@ -9,10 +9,10 @@ import {
   resolveIgnores,
   selectionOfPreset,
 } from "@shigomori/contracts/leaveOutRule";
-import type { ControlTransferResult } from "@shigomori/contracts/modules/control";
 import type {
   SyncPullWorktreeResult,
   SyncQueueMovePayload,
+  SyncTransferResult,
 } from "@shigomori/contracts/modules/sync";
 import * as Git from "@shigomori/engine/Git";
 import { peerSyncFor, peerWorktree } from "@host/ipc/PeerReach";
@@ -32,13 +32,6 @@ class SourceChangedError extends Schema.TaggedError<SourceChangedError>()(
       : "The worktree is on another branch now.";
   }
 }
-
-// A mirror start answers with its session, a transplant with what became of
-// its source.
-export type Transferred = SyncPullWorktreeResult &
-  Pick<ControlTransferResult, "session" | "source"> & {
-    readonly crlfScripts?: boolean;
-  };
 
 const choiceOf = (
   move: SyncQueueMovePayload,
@@ -137,6 +130,6 @@ export const transfer = (
     move.direction === "send"
       ? send(move, selection, progress)
       : pull(move, selection, progress, notify),
-    (moved): Transferred => moved,
+    (moved): SyncTransferResult => moved,
   );
 };

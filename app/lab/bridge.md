@@ -23,16 +23,13 @@ Lab scripts access `window.__smLab.api` through [`reliability/pageApi.mts`](reli
 | `api.hub.status()` | Socket phase, `onlineDeviceIds`, `tunnel`, and per-direct-session `peerAppVersions`, `peerAcceptsCommands`, `peerSharesData`. For a peer on another release, also includes `peerOutdated` (the modules this device cannot call on that peer) and `peerCoreOutdated` for peers too far apart to link with. |
 | `api.hub.invokePeer({deviceId, channel, input})` | Calls any host channel on a peer, e.g. `worktrees:list`. |
 | `api.peerApi(deviceId)` | Returns a peer's API over the same hop: its host modules, pushes, and views, without client modules. |
-| `api.sync.pullWorktree({...})` | Copies a peer's worktree onto this device. The result's `worktree` is the new copy. |
-| `api.sync.sendWorktree({targetDeviceId, projectId, worktreeId, ...})` | The reverse of a pull ("Transplant to"): sends a local worktree to a peer. The result's `worktree` is the copy on the peer. |
-| `api.sync.cancelMove({sourceWorktreeId})` | Cancels an in-flight pull, send, or mirror start by its source worktree. Returns `cancelled: false` when none was in flight. |
+| `api.view(syncContract, "transfer", {direction, deviceId, projectId, worktreeId, kind, ...})` | A view, not a call: moves (`kind: "transplant"`) or mirrors (`kind: "mirror"`) a worktree, a peer's onto this device (`direction: "pull"`) or a local one to a peer (`"send"`). The stream carries `progress` events and then one `result`, whose `worktree` is the new copy. Ending the stream cancels the transfer. |
 | `api.sync.teardownSource({direction, deviceId, projectId, worktreeId})` | Runs the second half of a transplant: removes the source worktree while it still matches what was moved. |
 | `api.sync.ignoredPaths({projectId, worktreeId})` | Returns a worktree's ignored files (`paths`, `total`) and the ignore rules behind them (`patterns`). |
 | `api.sync.worktreeFolder({projectId, worktreeId, relative, ruleIgnored})` | Lists one folder of a worktree, with git's ignore verdict for each entry. |
 | `api.worktrees.readFile({projectId, worktreeId, path})` | Reads one file and returns `text` with its contents, or `binary`, `media`, `tooLarge`, or `missing`. |
 | `api.projects.carryOverListing({...})` | Lists one folder of a project across all of its checkouts on that device. |
 | `api.portForward.start({deviceId, remotePort})` | Forwards a peer's loopback port to this machine and returns `localPort`. |
-| `api.mirror.startTo({targetDeviceId, projectId, worktreeId, ...})` | Copies a worktree to a peer and keeps both copies mirrored. Returns the copy and its `session` (`startFrom` asks a peer to mirror toward this device instead). |
 | `api.mirror.list()` | Lists this device's mirror sessions and the streams it serves for peers. |
 | `api.mirror.stop({session, force?})` / `pause({session})` / `resume({session})` | Controls a mirror session this device runs. Stop removes the peer's copy (unless the original is already gone); without `force`, it is refused unless the copy contains nothing the original lacks. |
 | `api.mirror.setIgnores({session, ignoreMode, ignores})` | Updates what a running mirror excludes and returns the new `session`. |
@@ -51,11 +48,11 @@ The CLI exposes the same operations by forwarding requests to the running app ov
 ```sh
 export SHIGOMORI_DATA_DIR=~/.smd-profiles/<tag>-a/data
 smd devices
-smd worktrees send [<name>] [--to <device>] [--clone-into <dir>]  # sync.sendWorktree
+smd worktrees send [<name>] [--to <device>] [--clone-into <dir>]  # sync.transfer, send
 smd worktrees list --remote [--from <device>]
-smd worktrees bring <worktree> [--from <device>]   # sync.pullWorktree
-smd worktrees mirror [<name>] [--to <device>]      # mirror.startTo
-smd worktrees mirror <worktree> --from <device>    # mirror.startTo, run on that device
+smd worktrees bring <worktree> [--from <device>]   # sync.transfer, pull
+smd worktrees mirror [<name>] [--to <device>]      # sync.transfer, mirror
+smd worktrees mirror <worktree> --from <device>    # sync.transfer, mirror (mirror.startTo on that device)
 smd worktrees mirrors                              # the mirrors this device is part of, either side
 smd worktrees unmirror [<name>] [-f]               # mirror.stop, through the peer for a mirror it runs
 ```

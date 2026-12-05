@@ -3,15 +3,10 @@ import { ArrowRight } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import {
   pullBringsIgnoredFiles,
-  type SyncPullWorktreeResult,
   type SyncSourceFate,
   type SyncTeardownSourceResult,
 } from "@shigomori/contracts/modules/sync";
-import {
-  type MoveMutation,
-  useMoveWorktree,
-  useTeardownSource,
-} from "@/hooks/remote/useMoveWorktree";
+import { useTeardownSource } from "@/hooks/remote/useMoveWorktree";
 import { DestinationProvider } from "@/hooks/remote/useHostScope";
 import { modeOf } from "@shigomori/contracts/leaveOutRule";
 import { selectionSummary } from "../flow/ignoreChoice";
@@ -45,11 +40,10 @@ const TITLES: Record<FlowStage, string> = {
 
 export function TransplantDialog(props: TransferDialogProps) {
   const { picked, move, ends } = useFlowEnds(props);
-  const pull = useMoveWorktree(move);
   const teardown = useTeardownSource(move);
   return (
     <DestinationProvider peer={picked}>
-      <TransplantFlow {...props} {...ends} pull={pull} teardown={teardown} />
+      <TransplantFlow {...props} {...ends} teardown={teardown} />
     </DestinationProvider>
   );
 }
@@ -64,26 +58,24 @@ function TransplantFlow({
   landing,
   toPeer,
   waitsFor,
-  pull,
   teardown,
   onClose,
 }: TransferDialogProps &
   FlowEnds & {
-    pull: MoveMutation<SyncPullWorktreeResult>;
     teardown: UseMutationResult<SyncTeardownSourceResult, Error, void>;
   }) {
   // A queued transplant runs with nobody there, so the source stays unless
   // asked.
   const [fate, setFate] = useState<SyncSourceFate>("keep");
   const flow = usePullFlow({
-    mutation: pull,
     worktree,
     project,
     sourceIdentity,
     localProject,
     toPeer,
     waitsFor,
-    queueAs: { kind: "transplant", source: fate },
+    kind: "transplant",
+    queuedFate: fate,
     onClose,
   });
   const { stage, progress, start, open, pull: choice, target } = flow;
@@ -142,9 +134,9 @@ function TransplantFlow({
           onStart={start}
         />
       )}
-      {stage === "done" && pull.data && (
+      {stage === "done" && flow.data && (
         <TransplantFinish
-          result={pull.data}
+          result={flow.data}
           leftOutCount={
             mode === "custom"
               ? choice.selection.leftOut.size

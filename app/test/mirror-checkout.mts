@@ -17,18 +17,20 @@ import { afterAll, beforeAll, it } from "vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
+import * as Stream from "effect/Stream";
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
 import { syncContract } from "@shigomori/contracts/modules/sync";
 import { worktreeDataContract } from "@shigomori/contracts/modules/worktreeData";
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
-import { mirrorHandlers } from "@host/ipc/modules/mirror";
+import { mirrorHandlers, mirrorViews } from "@host/ipc/modules/mirror";
 import { resetStaleSizes } from "@host/mirror/checkout";
 import * as Git from "@shigomori/engine/Git";
-import { syncHandlers } from "@host/ipc/modules/sync";
+import { syncHandlers, syncViews } from "@host/ipc/modules/sync";
+import { followed } from "@shared/transferEvents";
 import { worktreeDataHandlers } from "@host/ipc/modules/worktreeData";
 import { worktreesHandlers } from "@host/ipc/modules/worktrees";
 import { worktreeIdFromPath } from "@shigomori/engine/worktreeLayout";
-import { handlerCtx, makeTracker } from "./lib/checkKit.mts";
+import { makeTracker } from "./lib/checkKit.mts";
 import { cliSandbox } from "./lib/cliSandbox.mts";
 import { bootDirectWire, DIALER, LISTENER } from "./lib/directBoot.mts";
 import { runHost } from "./lib/hostRuntime.mts";
@@ -90,25 +92,27 @@ let canLink: boolean;
 let linksRefused = false;
 
 // As Windows refuses a symlink without Developer Mode.
-const receiveWorktree: typeof syncHandlers.receiveWorktree = (input, ctx) =>
-  Effect.flatMap(FileSystem.FileSystem, (fs) =>
-    syncHandlers.receiveWorktree(input, ctx).pipe(
-      Effect.provideService(
-        FileSystem.FileSystem,
-        linksRefused
-          ? {
-              ...fs,
-              symlink: (_target, path) =>
-                Effect.fail(
-                  PlatformError.systemError({
-                    _tag: "PermissionDenied",
-                    module: "FileSystem",
-                    method: "symlink",
-                    pathOrDescriptor: path,
-                  }),
-                ),
-            }
-          : fs,
+const receiveWorktree: typeof syncViews.receiveWorktree = (input, ctx) =>
+  Stream.unwrap(
+    Effect.map(FileSystem.FileSystem, (fs) =>
+      syncViews.receiveWorktree(input, ctx).pipe(
+        Stream.provideService(
+          FileSystem.FileSystem,
+          linksRefused
+            ? {
+                ...fs,
+                symlink: (_target, path) =>
+                  Effect.fail(
+                    PlatformError.systemError({
+                      _tag: "PermissionDenied",
+                      module: "FileSystem",
+                      method: "symlink",
+                      pathOrDescriptor: path,
+                    }),
+                  ),
+              }
+            : fs,
+        ),
       ),
     ),
   );
@@ -173,13 +177,7 @@ beforeAll(async () => {
 
   const { listener, toListener } = await bootDirectWire(track, {
     contracts: [
-      [
-        syncContract,
-        {
-          ...syncHandlers,
-          receiveWorktree,
-        },
-      ],
+      [syncContract, syncHandlers, { ...syncViews, receiveWorktree }],
       [worktreesContract, worktreesHandlers],
       [worktreeDataContract, worktreeDataHandlers],
       [mirrorContract, mirrorHandlers],
@@ -217,15 +215,15 @@ async function original(name: string, base: string, indexOnly = false) {
 
 const start = (originalPath: string) =>
   runHost(
-    mirrorHandlers.startTo(
-      {
+    followed(
+      mirrorViews.startTo({
         targetDeviceId: LISTENER,
         projectId: sourceProjectId,
         worktreeId: worktreeIdFromPath(originalPath),
         ignoreMode: "gitignored",
         ignores: [],
-      },
-      handlerCtx(),
+      }),
+      () => {},
     ),
   );
 

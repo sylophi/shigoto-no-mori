@@ -23,15 +23,15 @@ import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import { hostContext, runHost } from "./lib/hostRuntime.mts";
 import type { HostServices } from "@host/process/services";
 import type { HandlerContext } from "@shared/ipc/transport";
-import type { EffectHandlers } from "@shigomori/contracts/types";
+import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import { loose } from "@shigomori/contracts/schemas/loose";
 import { strict } from "@shigomori/contracts/schemas/strict";
 import { controlHandlers, controlTransfers } from "@host/ipc/modules/control";
-import { mirrorHandlers } from "@host/ipc/modules/mirror";
+import { mirrorHandlers, mirrorViews } from "@host/ipc/modules/mirror";
 import { MirrorEngine } from "@host/mirror/MirrorEngine";
 import { projectsHandlers } from "@host/ipc/modules/projects";
 import { worktreeDataHandlers } from "@host/ipc/modules/worktreeData";
-import { syncHandlers } from "@host/ipc/modules/sync";
+import { syncHandlers, syncViews } from "@host/ipc/modules/sync";
 import { worktreesHandlers } from "@host/ipc/modules/worktrees";
 import * as HostAccount from "@host/lib/HostAccount";
 import * as Loopback from "@host/socket/Loopback";
@@ -40,6 +40,7 @@ import * as Views from "@host/lib/Views";
 import * as HostPushes from "@host/lib/HostPushes";
 import * as StoreChanges from "@shigomori/engine/StoreChanges";
 import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
@@ -207,8 +208,6 @@ beforeAll(async () => {
     HostServices
   > = {
     list: onListener(mirrorHandlers.list),
-    startTo: onListener(mirrorHandlers.startTo),
-    startFrom: onListener(mirrorHandlers.startFrom),
     stop: onListener(mirrorHandlers.stop),
     pause: onListener(mirrorHandlers.pause),
     resume: onListener(mirrorHandlers.resume),
@@ -219,12 +218,20 @@ beforeAll(async () => {
     applyGitState: onListener(mirrorHandlers.applyGitState),
     resetStaleSizes: onListener(mirrorHandlers.resetStaleSizes),
   };
+  const listenerMirrorViews: ViewHandlers<typeof mirrorContract, HostServices> =
+    {
+      ...mirrorViews,
+      startTo: (input) =>
+        mirrorViews
+          .startTo(input)
+          .pipe(Stream.provideService(MirrorEngine, listenerEngine.impl)),
+    };
   const { listener, toListener } = await bootDirectWire(track, {
     contracts: [
-      [syncContract, syncHandlers],
+      [syncContract, syncHandlers, syncViews],
       [worktreesContract, worktreesHandlers],
       [projectsContract, projectsHandlers],
-      [mirrorContract, listenerMirror],
+      [mirrorContract, listenerMirror, listenerMirrorViews],
       [worktreeDataContract, worktreeDataHandlers],
     ],
   });

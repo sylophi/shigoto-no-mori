@@ -15,6 +15,7 @@ import {
   type ControlTransferResult,
   type controlContract,
 } from "@shigomori/contracts/modules/control";
+import type { SyncTransferResult } from "@shigomori/contracts/modules/sync";
 import {
   isMirrorCopyStayed,
   isMirrorStopUnconfirmed,
@@ -51,7 +52,7 @@ import {
   type MoveProgress,
   MoveRefusedError,
 } from "@host/lib/sync/move";
-import { transfer, type Transferred } from "@host/lib/sync/transfer";
+import { transfer } from "@host/lib/sync/transfer";
 import * as SharedSettingsStore from "@host/lib/sharedSettings/store";
 import { MirrorLedger } from "@host/mirror/MirrorLedger";
 import { stopMirror as stopMirrorSession } from "@host/mirror/sessions";
@@ -155,7 +156,7 @@ const askedOf = Effect.fnUntraced(function* (
 });
 
 const answerOf = (
-  { crlfScripts: _crlfScripts, ...moved }: Transferred,
+  { crlfScripts: _crlfScripts, ...moved }: SyncTransferResult,
   device: ControlTransferResult["device"],
   copySide: ControlTransferResult["copySide"],
 ): ControlTransferResult => ({ ...moved, device, copySide });

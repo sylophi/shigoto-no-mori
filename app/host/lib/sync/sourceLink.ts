@@ -17,7 +17,7 @@ import {
   type SyncCapture,
   SyncCaptureSchema,
   SyncBundleRefSchema,
-  SyncPullProgressSchema,
+  type SyncPullProgress,
   SyncPullWorktreePayloadSchema,
 } from "@shigomori/contracts/modules/sync";
 import { CHANNEL_MAX_WRITE_BYTES } from "@shigomori/contracts/modules/link";
@@ -68,13 +68,11 @@ export type Link = {
   ): Effect.Effect<void, LinkError | E, R>;
   write(message: unknown): Effect.Effect<void, LinkError>;
   writeBytes(bytes: Uint8Array): Effect.Effect<void, LinkError>;
-  // Queues without backpressure, dropping frames if the channel is full.
-  post(message: unknown): void;
   end(): void;
   reset(): void;
-  // Completes only on remote reset or an already-closed handle, not on clean
-  // end or local reset.
-  closed: Deferred.Deferred<void>;
+  // Fails only on remote reset or an already-closed handle, not on clean end
+  // or local reset.
+  closed: Deferred.Deferred<never, LinkError>;
 };
 
 function attachLink(
@@ -90,7 +88,7 @@ function attachLink(
     arrived = null;
     waiting?.();
   };
-  const closed = Deferred.makeUnsafe<void>();
+  const closed = Deferred.makeUnsafe<never, LinkError>();
   const wakeWriters = (): void => {
     for (const waiter of writable) waiter();
     writable.clear();
@@ -114,13 +112,13 @@ function attachLink(
       wake();
     },
     onReset() {
-      Deferred.doneUnsafe(closed, Exit.void);
+      Deferred.doneUnsafe(closed, Exit.fail(gone()));
       fail(gone());
     },
     onWritable: wakeWriters,
   });
   if (!handle.open) {
-    Deferred.doneUnsafe(closed, Exit.void);
+    Deferred.doneUnsafe(closed, Exit.fail(gone()));
     fail(gone());
   }
   const arrival = Effect.callback<void>((resume) => {
@@ -222,10 +220,6 @@ function attachLink(
     readBytes,
     write: (message) => writeBytes(jsonLine(message)),
     writeBytes,
-    post(message) {
-      if (failure !== null || !handle.open) return;
-      handle.write(jsonLine(message));
-    },
     end: () => handle.end(),
     reset() {
       handle.reset();
@@ -259,21 +253,7 @@ const AskSchema = Schema.Union([
     }),
   ),
 ]);
-const progressFields = SyncPullProgressSchema.struct.fields;
-const ProgressFrameSchema = strict(
-  Schema.Struct({
-    step: progressFields.step,
-    bytes: progressFields.bytes,
-    totalBytes: progressFields.totalBytes,
-    createPhase: progressFields.createPhase,
-    worktreeId: progressFields.worktreeId,
-  }),
-);
-export type ProgressFrame = typeof ProgressFrameSchema.Type;
-const RequestSchema = Schema.Union([
-  AskSchema,
-  strict(Schema.Struct({ progress: ProgressFrameSchema })),
-]);
+export type ProgressFrame = Omit<SyncPullProgress, "sourceWorktreeId">;
 
 const BundleAnswerSchema = strict(
   Schema.Struct({
@@ -298,7 +278,7 @@ const CloneFactsSchema = strict(
   }),
 );
 type CloneFacts = typeof CloneFactsSchema.Type;
-const decodeRequest = Schema.decodeUnknownSync(RequestSchema);
+const decodeAsk = Schema.decodeUnknownSync(AskSchema);
 const decodeAnswer = Schema.decodeUnknownSync(AnswerSchema);
 const decodeTipAnswer = Schema.decodeUnknownSync(TipAnswerSchema);
 const decodeCapture = Schema.decodeUnknownSync(SyncCaptureSchema);
@@ -412,7 +392,6 @@ const sendBundle = (
   project: Project,
   refs: readonly string[],
   haves: readonly string[],
-  onProgress: (bytes: number, totalBytes: number) => void,
 ) =>
   inTempDir("sm-sync-", (dir) =>
     Effect.gen(function* () {
@@ -422,8 +401,6 @@ const sendBundle = (
           bundle.create(project.path, path, [...refs], [...haves]),
         ),
       );
-      onProgress(0, bytes);
-      const report = coalescedProgress(bytes, onProgress);
       yield* Effect.acquireUseRelease(
         onFiles("read the bundle", () => openFile(path, "r")),
         (file) =>
@@ -445,7 +422,6 @@ const sendBundle = (
               }
               yield* link.writeBytes(piece.subarray(0, bytesRead));
               offset += bytesRead;
-              report(offset);
             }
           }).pipe(
             // Header is already on the wire, so any mid-stream failure must
@@ -473,7 +449,6 @@ const answerAsk = (
   project: Project,
   facts: SourceFacts,
   ask: typeof AskSchema.Type,
-  onBundleProgress: (bytes: number, totalBytes: number) => void,
 ) => {
   switch (ask.ask) {
     case "tip":
@@ -489,7 +464,7 @@ const answerAsk = (
         link.write({ ok: clone }),
       );
     case "bundle":
-      return sendBundle(link, project, ask.refs, ask.haves, onBundleProgress);
+      return sendBundle(link, project, ask.refs, ask.haves);
   }
 };
 
@@ -497,14 +472,10 @@ const serveSource = (
   link: Link,
   project: Project,
   worktreeId: string,
-  opts: {
-    onProgress?: (frame: ProgressFrame) => void;
-    failure?: { error?: unknown };
-  } = {},
+  failure?: { error?: unknown },
 ) => {
   const local = localSource(project, worktreeId);
   return Effect.gen(function* () {
-    let bundleStep: "clone" | "transfer" = "transfer";
     const git = yield* Git.Git;
     const serving = yield* Effect.scope;
     const facts: SourceFacts = {
@@ -527,19 +498,11 @@ const serveSource = (
         return;
       }
       const request = yield* Effect.try({
-        try: () => decodeRequest(message),
+        try: () => decodeAsk(message),
         catch: () =>
           new LinkError({ reason: "the other device asked something else" }),
       });
-      if ("progress" in request) {
-        bundleStep = request.progress.step === "clone" ? "clone" : "transfer";
-        opts.onProgress?.(request.progress);
-        continue;
-      }
-      if (request.ask === "bundle") opts.onProgress?.({ step: bundleStep });
-      yield* answerAsk(link, project, facts, request, (bytes, totalBytes) =>
-        opts.onProgress?.({ step: bundleStep, bytes, totalBytes }),
-      ).pipe(
+      yield* answerAsk(link, project, facts, request).pipe(
         Effect.withSpan("SourceLink.answer", {
           attributes: { ask: request.ask },
         }),
@@ -549,7 +512,7 @@ const serveSource = (
             if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
             const error = Cause.squash(cause);
             if (error instanceof BrokenLink) return Effect.fail(error);
-            if (opts.failure !== undefined) opts.failure.error ??= error;
+            if (failure !== undefined) failure.error ??= error;
             // Redact defect messages so local paths do not leak to the peer.
             return Option.isSome(Cause.findErrorOption(cause))
               ? link.write({ error: messageOf(error) })
@@ -608,7 +571,6 @@ export const offer = <T, E, R, R2 = never>(
   project: Project,
   worktreeId: string,
   openOnPeer: (channelId: string) => Effect.Effect<T, E, R>,
-  onProgress?: (frame: ProgressFrame) => void,
   onLate?: (answer: T) => Effect.Effect<unknown, never, R2>,
 ) =>
   Effect.gen(function* () {
@@ -626,9 +588,7 @@ export const offer = <T, E, R, R2 = never>(
     );
     const failure: { error?: unknown } = {};
     yield* Effect.forkScoped(
-      Effect.ignore(
-        serveSource(link, project, worktreeId, { onProgress, failure }),
-      ),
+      Effect.ignore(serveSource(link, project, worktreeId, failure)),
     );
     const moves = yield* Moves.Moves;
     const answering = yield* moves.fork(openOnPeer(channelId));

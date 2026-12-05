@@ -155,7 +155,7 @@ it("a stop's fresh git check that doesn't finish in its limit times out, never a
       holding && channel === "mirror:gitState"
         ? Effect.never
         : Effect.fail(new RemoteCallError({ text: "the peer can't say" })),
-    onPush: () => () => {},
+    watch: () => Stream.empty,
     channelsFor: () => () => Promise.reject(new Error("not in this check")),
   });
   const project = await Effect.runPromiseWith(await hostContext())(
@@ -272,7 +272,7 @@ async function movedOriginalWithPeerAway(id: string) {
   standInPeers({
     invoke: () =>
       Effect.fail(new RemoteCallError({ text: "not in this check" })),
-    onPush: () => () => {},
+    watch: () => Stream.empty,
     channelsFor: () => () => Promise.reject(new Error("not in this check")),
     admissions: Stream.fromPubSub(admissions),
     admits: (deviceId: string) => {
