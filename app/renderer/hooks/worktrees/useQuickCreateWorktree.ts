@@ -1,10 +1,14 @@
+import { useMutation } from "@tanstack/react-query";
 import { projectsContract } from "@shigomori/contracts/modules/projects";
 import { notifyError } from "@/lib/toast";
 import { useProjectNav } from "@/hooks/projects/useProjectNav";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { hostView } from "@/hooks/remote/useHostView";
 import { useRegistry, valueOrFailureOf } from "@/lib/runtime/viewHooks";
-import { useCreateWorktree } from "./useWorktreeMutations";
+import {
+  type CreateWorktreeInput,
+  useCreateWorktree,
+} from "./useWorktreeMutations";
 import { useWorktreeNav } from "./useWorktreeNav";
 
 export const wantsCreateForm = (event: {
@@ -19,6 +23,26 @@ export function useQuickCreateWorktree() {
   const { toWorktree } = useWorktreeNav();
   const { toProjectPage } = useProjectNav();
   const create = useCreateWorktree();
+  // The wait for the default branch is part of the create, so one click is
+  // one pending create.
+  const quick = useMutation({
+    mutationFn: async (input: CreateWorktreeInput) =>
+      create.mutateAsync({
+        ...input,
+        base:
+          input.base ??
+          (await valueOrFailureOf(
+            registry,
+            hostView(deviceId, projectsContract, "watchDefaultBranch", {
+              projectId: input.projectId,
+            }),
+          ).catch((error: unknown) => {
+            notifyError("Couldn't resolve the default branch", error);
+            throw error;
+          })),
+      }),
+    meta: { silentError: true },
+  });
 
   // Resolves true once on the new worktree's page, false when it failed or
   // was already under way.
@@ -27,31 +51,17 @@ export function useQuickCreateWorktree() {
     branchName?: string,
     base?: string,
   ): Promise<boolean> => {
-    if (create.isPending) return false;
-    let from = base;
-    if (from === undefined) {
-      try {
-        from = await valueOrFailureOf(
-          registry,
-          hostView(deviceId, projectsContract, "watchDefaultBranch", {
-            projectId,
-          }),
-        );
-      } catch (error) {
-        notifyError("Couldn't resolve the default branch", error);
-        return false;
-      }
-    }
+    if (quick.isPending) return false;
     try {
-      const { worktree } = await create.mutateAsync({
+      const { worktree } = await quick.mutateAsync({
         projectId,
         branchName,
-        base: from,
+        base,
       });
       toWorktree(projectId, worktree.id);
       return true;
     } catch {
-      // The create mutation's meta already toasts this failure.
+      // Either failure has already been toasted.
       return false;
     }
   };
@@ -72,6 +82,6 @@ export function useQuickCreateWorktree() {
     quickCreate,
     openCreateForm,
     createFrom,
-    isPending: create.isPending,
+    isPending: quick.isPending,
   };
 }

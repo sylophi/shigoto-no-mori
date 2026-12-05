@@ -43,7 +43,7 @@ import {
 // oxlint-disable-next-line import/no-unassigned-import -- a store joins forget and move as it loads, and stored drafts go even before their page loads
 import "@/store/commitDraft";
 
-interface CreateWorktreeInput {
+export interface CreateWorktreeInput {
   projectId: string;
   worktreeName?: string;
   branchName?: string;
