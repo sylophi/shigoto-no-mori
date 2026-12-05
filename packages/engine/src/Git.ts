@@ -345,8 +345,11 @@ export class Git extends Context.Service<
     readonly deleteBranch: (input: {
       readonly repo: string;
       readonly name: string;
-      readonly force: boolean;
-    }) => Effect.Effect<void, GitError | BranchNotMergedError>;
+      readonly at?: string | undefined;
+    }) => Effect.Effect<
+      void,
+      GitError | BranchNotMergedError | BranchMovedError
+    >;
     readonly listIgnoredPaths: (
       repo: string,
     ) => Effect.Effect<string[], GitError>;

@@ -35,7 +35,8 @@
       },
       {
         "_tag": "BranchNotMergedError",
-        "branch": "feat/x"
+        "branch": "feat/x",
+        "tip": "5d7776eaae65b74aced940a1be9c458390cb21e5"
       },
       {
         "_tag": "SyncConflictsError",

@@ -337,6 +337,7 @@ export const makeRemoving = ({
         readonly cleanupWithin?: Duration.Input;
         readonly expect?: MovedSource;
         readonly expectHead?: ExpectedHead;
+        readonly branchTip?: string | undefined;
       },
       reporter: Reporter,
     ) {
@@ -458,19 +459,25 @@ export const makeRemoving = ({
           if (deletingBranch) {
             // Skip deleting the branch if new commits landed while the worktree
             // was being removed.
-            const held = options.expectHead?.tip ?? options.expect?.branchTip;
+            const held =
+              options.branchTip ??
+              options.expectHead?.tip ??
+              options.expect?.branchTip;
             yield* Effect.gen(function* () {
-              const tip = yield* git.refTip(
-                project.path,
-                `refs/heads/${worktree.branch}`,
-              );
-              if (held !== undefined && Option.getOrNull(tip) !== held) return;
-              yield* git.run(project.path, [
-                "branch",
-                "-D",
-                "--",
-                worktree.branch,
-              ]);
+              const at =
+                held ??
+                Option.getOrUndefined(
+                  yield* git.refTip(
+                    project.path,
+                    `refs/heads/${worktree.branch}`,
+                  ),
+                );
+              if (at === undefined) return;
+              yield* git.deleteBranch({
+                repo: project.path,
+                name: worktree.branch,
+                at,
+              });
             }).pipe(Effect.ignore);
           }
           return outcome;

@@ -8,7 +8,8 @@
   "branches:delete": {
     "payload": {
       "projectId": "V",
-      "name": "3"
+      "name": "3",
+      "tip": "5d7776eaae65b74aced940a1be9c458390cb21e5"
     }
   },
   "branches:rename": {

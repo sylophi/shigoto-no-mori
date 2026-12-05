@@ -284,8 +284,8 @@ export const makeVerbs = ({
       const guarded = yield* deletesBranch(located, options);
       const guardBranch = (verb: "land" | "rm") =>
         Effect.gen(function* () {
-          if (!guarded) return;
-          yield* guardCommits(
+          if (!guarded) return undefined;
+          return yield* guardCommits(
             project.path,
             branch,
             pr.number,
@@ -294,14 +294,14 @@ export const makeVerbs = ({
             verb,
           );
         });
-      yield* guardBranch("land");
+      let tip = yield* guardBranch("land");
       // A merge can wait minutes on GitHub, leaving time for new work in the
       // worktrees, so the guards run again on the heads the PRs merged with.
       const guardAfterMerge = Effect.gen(function* () {
         if (!worktree.isPrimary) {
           yield* worktrees.checkRemovable(located, options.force);
         }
-        yield* guardBranch("rm");
+        tip = yield* guardBranch("rm");
       });
       if (options.stack) {
         const lookups = yield* lookupStack(
@@ -364,6 +364,7 @@ export const makeVerbs = ({
             lookups.target,
             options,
             reporter,
+            tip,
           ),
         } satisfies Landed;
       }
@@ -412,6 +413,7 @@ export const makeVerbs = ({
           options,
           undefined,
           reporter,
+          tip,
         ),
       } satisfies Landed;
     });
@@ -426,16 +428,15 @@ export const makeVerbs = ({
       headOf: (number: number) => ReturnType<typeof github.headOf>,
     ) =>
       Effect.gen(function* () {
-        if (yield* deletesBranch(located, options)) {
-          yield* guardCommits(
-            located.project.path,
-            located.worktree.branch,
-            pr.number,
-            yield* headOf(pr.number),
-            remote,
-            "rm",
-          );
-        }
+        if (!(yield* deletesBranch(located, options))) return undefined;
+        return yield* guardCommits(
+          located.project.path,
+          located.worktree.branch,
+          pr.number,
+          yield* headOf(pr.number),
+          remote,
+          "rm",
+        );
       });
 
     const planRemoveStack = Effect.fn("Landing.planRemoveStack")(function* (
@@ -509,14 +510,14 @@ export const makeVerbs = ({
       // removals below skip the dirty check.
       const { located, chain, plan, target, options } = removal;
       yield* worktrees.checkRemovable(located, options.force);
-      yield* guardOwnCommits(
+      const tip = yield* guardOwnCommits(
         located,
         removal.pr,
         options,
         target.remote,
         removal.headOf,
       );
-      yield* guardOthers(
+      const tips = yield* guardOthers(
         located,
         chain,
         plan.others,
@@ -529,10 +530,11 @@ export const makeVerbs = ({
         removal.pr,
         removal.pr.state === "MERGED",
         chain,
-        plan,
+        { ...plan, tips },
         target,
         options,
         reporter,
+        tip,
       );
     });
 
@@ -543,19 +545,22 @@ export const makeVerbs = ({
       const { project, worktree } = located;
       const branch = yield* branchOf(located, "done");
       const target = yield* primaryTargetOf(project, "done");
-      // `branch -D` needs proof the branch is merged. A squash merge leaves
+      // The checks and the delete read one tip, so a commit made after it
+      // keeps the branch. In full, since git reads a bare name as a tag first.
+      const tip =
+        branch === target.primaryBranch
+          ? undefined
+          : Option.getOrUndefined(
+              yield* git.refTip(project.path, `refs/heads/${branch}`),
+            );
+      // The delete needs proof the branch is merged. A squash merge leaves
       // no ancestry, and the branch may have moved on since or reuse an
-      // older PR's name. Both refs in full, since git reads a bare name as a
-      // tag first.
+      // older PR's name.
       if (
-        branch !== target.primaryBranch &&
+        tip !== undefined &&
         !options.force &&
         !(yield* git
-          .isAncestor(
-            project.path,
-            `refs/heads/${branch}`,
-            target.primaryFullRef,
-          )
+          .isAncestor(project.path, tip, target.primaryFullRef)
           .pipe(Effect.orElseSucceed(() => false)))
       ) {
         const heads = yield* github
@@ -575,7 +580,7 @@ export const makeVerbs = ({
         for (const { head } of heads) {
           const beyond = yield* commitsBeyond(
             project.path,
-            branch,
+            tip,
             head,
             target.remote,
           );
@@ -601,7 +606,7 @@ export const makeVerbs = ({
         project,
         target,
         worktree,
-        true,
+        tip,
       );
       const row = yield* describeAfterDone(
         project,

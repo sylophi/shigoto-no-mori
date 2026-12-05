@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "../src/canonicalPath.ts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -116,13 +116,13 @@ const quick = <A, E>(effect: Effect.Effect<A, E, Engine>) =>
 
 const silent: Landing.Reporter = { report: () => Effect.void, color: false };
 
-const land = (located: Worktrees.Located) =>
+const land = (located: Worktrees.Located, reporter = silent) =>
   quick(
     Effect.flatMap(Effect.service(Landing.Landing), (landing) =>
       landing.land(
         located,
         { force: false, keepBranch: false, skipCleanup: true, stack: false },
-        silent,
+        reporter,
       ),
     ),
   ) as Promise<Record<string, unknown>>;
@@ -181,6 +181,41 @@ describe("commits the pull request never had", () => {
       box.git(located.project.path, "log", "-1", "--format=%s", "fox"),
       /^late/,
     );
+  });
+
+  // Between the guard after the merge and the cleanup.
+  const committingLate = (checkout: string): Landing.Reporter => ({
+    ...silent,
+    landing: () =>
+      Effect.sync(() =>
+        box.git(checkout, "commit", "-q", "--allow-empty", "-m", "late"),
+      ),
+  });
+
+  it("land keeps a branch that gained a commit after its guard, from a worktree and from the primary", async () => {
+    const located = await landFixture();
+    fakeGh([poll("MERGED", "UNKNOWN", "", false)]);
+    const linked = await land(located, committingLate(located.worktree.path));
+    assert.equal(linked["kind"], "cleaned", JSON.stringify(linked));
+    assert.equal(existsSync(located.worktree.path), false);
+    assert.match(
+      box.git(located.project.path, "log", "-1", "--format=%s", "fox"),
+      /^late/,
+    );
+
+    const repo = located.project.path;
+    box.git(repo, "checkout", "-q", "fox");
+    writeFileSync(headFile(), box.git(repo, "rev-parse", "HEAD").trim());
+    const primary = (await box.engine(
+      Effect.gen(function* () {
+        const worktrees = yield* Worktrees.Worktrees;
+        return yield* worktrees.resolve(yield* worktrees.here(repo), {});
+      }),
+    )) as Worktrees.Located;
+    const landed = await land(primary, committingLate(repo));
+    assert.equal(landed["kind"], "cleaned", JSON.stringify(landed));
+    assert.equal(box.git(repo, "branch", "--show-current").trim(), "main");
+    assert.match(box.git(repo, "log", "-1", "--format=%s", "fox"), /^late/);
   });
 
   const done = (located: Worktrees.Located) =>
@@ -263,4 +298,36 @@ esac`,
       /^fox/,
     );
   });
+});
+
+// The checkout runs the user's hooks after the merge was verified.
+it("done keeps a branch the checkout's hook committed to", async () => {
+  const upstream = box.repo("upstream", { "README.md": "hi\n" });
+  const repo = join(box.home, "repo");
+  execFileSync("git", ["clone", "-q", upstream, repo]);
+  box.git(repo, "checkout", "-q", "-b", "fox");
+  const located = (await box.engine(
+    Effect.gen(function* () {
+      yield* (yield* Registry.Registry).register({ name: "repo", path: repo });
+      const worktrees = yield* Worktrees.Worktrees;
+      return yield* worktrees.resolve(yield* worktrees.here(repo), {});
+    }),
+  )) as Worktrees.Located;
+  const hook = join(repo, ".git", "hooks", "post-checkout");
+  writeFileSync(
+    hook,
+    `#!/bin/sh
+git update-ref refs/heads/fox "$(git commit-tree -p fox -m late 'fox^{tree}')"
+`,
+    { mode: 0o755 },
+  );
+
+  const done = (await box.engine(
+    Effect.flatMap(Effect.service(Landing.Landing), (landing) =>
+      landing.done(located, { force: false }),
+    ),
+  )) as Record<string, unknown>;
+  assert.equal(done["deletedBranch"], undefined, JSON.stringify(done));
+  assert.equal(box.git(repo, "branch", "--show-current").trim(), "main");
+  assert.match(box.git(repo, "log", "-1", "--format=%s", "fox"), /^late/);
 });

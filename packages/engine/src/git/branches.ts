@@ -19,8 +19,8 @@ import {
 } from "../gitParse.ts";
 import { isNotFound } from "../platformErrors.ts";
 import {
+  BranchMovedError,
   BranchNotMergedError,
-  GitCommandError,
   stderrOf,
 } from "./documents.ts";
 import type { RunningArea } from "./running.ts";
@@ -275,25 +275,33 @@ export const makeBranches = ({
       yield* moveChildBases(input.repo, input.from, input.to);
     });
 
+    // Without `at`, git refuses a branch that isn't merged, and the refusal
+    // names the tip it read. With `at`, the branch goes merged or not, but
+    // only when it is still at that tip just before git deletes it.
     const deleteBranch = Effect.fn("Git.deleteBranch")(function* (input: {
       readonly repo: string;
       readonly name: string;
-      readonly force: boolean;
+      readonly at?: string | undefined;
     }) {
-      yield* run(input.repo, [
-        "branch",
-        input.force ? "-D" : "-d",
-        "--",
-        input.name,
-      ]).pipe(
-        Effect.catchTags({
-          GitCommandError: (
-            error,
-          ): Effect.Effect<never, GitCommandError | BranchNotMergedError> =>
-            !input.force && /not fully merged/.test(stderrOf(error))
-              ? Effect.fail(new BranchNotMergedError({ branch: input.name }))
-              : Effect.fail(error),
-        }),
+      const read = run(input.repo, [
+        "rev-parse",
+        "--verify",
+        "--end-of-options",
+        `refs/heads/${input.name}`,
+      ]).pipe(Effect.map((out) => out.trim()));
+      if (input.at !== undefined) {
+        const tip = yield* read.pipe(Effect.orElseSucceed(() => undefined));
+        if (tip !== input.at) return yield* new BranchMovedError();
+        yield* run(input.repo, ["branch", "-D", "--", input.name]);
+        return;
+      }
+      const tip = yield* read;
+      yield* run(input.repo, ["branch", "-d", "--", input.name]).pipe(
+        Effect.catchTag("GitCommandError", (error) =>
+          /not fully merged/.test(stderrOf(error))
+            ? Effect.fail(new BranchNotMergedError({ branch: input.name, tip }))
+            : Effect.fail(error),
+        ),
       );
     });
 

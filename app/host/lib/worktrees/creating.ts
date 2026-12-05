@@ -18,6 +18,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { log } from "@shared/log";
 import * as Engine from "../Engine";
@@ -252,13 +253,22 @@ export const makeCreating = (removing: {
           projectId: project.id,
           worktreeId: worktree.id,
         });
-        yield* Effect.ignore(
-          (yield* Git.Git).deleteBranch({
-            repo: project.path,
-            name: worktree.branch,
-            force: true,
-          }),
+        // An undo discards what the create made, so the branch goes from
+        // wherever it is.
+        const git = yield* Git.Git;
+        const tip = yield* git.refTip(
+          project.path,
+          `refs/heads/${worktree.branch}`,
         );
+        if (Option.isSome(tip)) {
+          yield* Effect.ignore(
+            git.deleteBranch({
+              repo: project.path,
+              name: worktree.branch,
+              at: tip.value,
+            }),
+          );
+        }
       }).pipe(
         Effect.catch((error) =>
           Effect.logWarning(

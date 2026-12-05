@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "../src/canonicalPath.ts";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, it } from "vitest";
+import * as Config from "../src/Config.ts";
 import * as Projects from "../src/Projects.ts";
 import * as Registry from "../src/Registry.ts";
 import * as Worktrees from "../src/Worktrees.ts";
@@ -63,6 +64,34 @@ it("deletes nothing while a checkout has uncommitted changes", async () => {
   assert.ok(existsSync(worktree), "the worktree went");
   assert.ok(existsSync(join(repo, "loose.txt")), "the change went");
   assert.equal(listed.length, 1);
+});
+
+it("keeps the repo folder when a worktree's teardown leaves a change in it", async () => {
+  const repo = box.repo("proj", { "README.md": "hi\n" });
+  const answer = await box.engine(
+    Effect.gen(function* () {
+      const registry = yield* Registry.Registry;
+      const registered = yield* registry.register({ name: "proj", path: repo });
+      yield* (yield* Worktrees.Worktrees).create(
+        registered,
+        { name: "fox", skipSetup: true },
+        silent,
+      );
+      yield* (yield* Config.Config).patchProject(
+        { kind: "project", projectId: registered.id, path: repo },
+        { "scripts.teardown": `echo x > '${join(repo, "late.txt")}'` },
+      );
+      const [project] = yield* registry.listed;
+      assert.ok(project);
+      yield* (yield* Projects.Projects).removeWithFiles(project, silent);
+    }),
+  );
+  assert.equal(
+    (answer as Record<string, unknown>)["code"],
+    "uncommitted-changes",
+    JSON.stringify(answer),
+  );
+  assert.ok(existsSync(join(repo, "late.txt")), "the change went");
 });
 
 it("deletes a project whose worktree folder went by hand", async () => {

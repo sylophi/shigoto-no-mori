@@ -240,6 +240,8 @@ export class Worktrees extends Context.Service<
         readonly cleanupWithin?: Duration.Input;
         readonly expect?: MovedSource;
         readonly expectHead?: ExpectedHead;
+        // The branch goes only from this tip.
+        readonly branchTip?: string | undefined;
       },
       reporter: Reporter,
     ) => Effect.Effect<

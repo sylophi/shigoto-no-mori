@@ -184,9 +184,3 @@ export const RenameAnyBranchPayloadSchema = Schema.Struct({
   oldName: GitRefNameSchema,
   newName: GitRefNameSchema,
 });
-
-export const DeleteBranchPayloadSchema = Schema.Struct({
-  ...ProjectScopedPayloadSchema.fields,
-  name: GitRefNameSchema,
-  force: Schema.optional(Schema.Boolean),
-});
