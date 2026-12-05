@@ -2,8 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { hostRead } from "@/lib/queryKeys";
 
-// Read once: the dialog's two steps share the answer, and it crosses the
-// device link.
 export function useWorktreeIgnoredPaths(
   projectId: string,
   worktreeId: string,
@@ -16,7 +14,8 @@ export function useWorktreeIgnoredPaths(
       worktreeId,
     }),
     enabled,
-    staleTime: Infinity,
+    // The dialog's two steps share the answer, which crosses the device link.
+    staleTime: 15_000,
     meta: { silentError: true },
   });
 }

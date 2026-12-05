@@ -1,10 +1,6 @@
 import { pullWorktreeName } from "@shigomori/contracts/git/branches";
 import { useState } from "react";
-import {
-  type QueryClient,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   syncContract,
   type SyncPullProgress,
@@ -15,19 +11,8 @@ import type { CreatePhase, Worktree } from "@shigomori/contracts/schemas";
 import { followed } from "@shared/transferEvents";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { useAbortableMutation } from "@/lib/cancellable";
-import { hostKey, invalidateHostDevice } from "@/lib/queryKeys";
 import { quietVillagerMoves } from "@/lib/villagers/moves";
 import { useApi } from "@/lib/runtime/pageApi";
-
-function invalidateLanded(
-  queryClient: QueryClient,
-  localDeviceId: string,
-  projectId: string,
-): void {
-  void queryClient.invalidateQueries({
-    queryKey: hostKey(localDeviceId, "projects", "listBranches", { projectId }),
-  });
-}
 
 type PullSource = {
   worktree: Worktree;
@@ -49,7 +34,6 @@ const NO_PHASES: ReadonlySet<CreatePhase> = new Set();
 // Aborting it ends the host's stream, which cancels the transfer there.
 export function useTransfer(worktree: Worktree) {
   const api = useApi();
-  const queryClient = useQueryClient();
   const [frame, setFrame] = useState<SyncPullProgress | null>(null);
   // The CLI only reports a phase it runs, so this is what the create did.
   const [phasesSeen, setPhasesSeen] = useState(NO_PHASES);
@@ -78,13 +62,6 @@ export function useTransfer(worktree: Worktree) {
         }),
         { signal },
       ),
-    onSuccess: (landed, request) => {
-      if (request.direction === "pull") {
-        invalidateLanded(queryClient, api.deviceId, landed.worktree.projectId);
-      } else {
-        invalidateHostDevice(queryClient, request.deviceId);
-      }
-    },
     // Dialog renders the outcome inline.
     meta: { silentError: true },
   });
@@ -94,7 +71,6 @@ export function useTransfer(worktree: Worktree) {
 export function useTeardownSource(move: Move) {
   const api = useApi();
   const { deviceId } = useHostScope();
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => {
       if (move.direction === "pull") {
@@ -116,13 +92,6 @@ export function useTeardownSource(move: Move) {
           worktreeId: move.worktree.id,
         }),
       );
-    },
-    onSuccess: () => {
-      if (move.direction === "pull") {
-        invalidateHostDevice(queryClient, deviceId);
-      } else {
-        invalidateLanded(queryClient, api.deviceId, move.worktree.projectId);
-      }
     },
     meta: { errorTitle: "Couldn't tear down the source worktree" },
   });

@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
-import { useHostScope } from "@/hooks/remote/useHostScope";
-import { hostRead } from "@/lib/queryKeys";
+import { projectsContract } from "@shigomori/contracts/modules/projects";
+import { useHostView } from "@/hooks/remote/useHostView";
 
 export function useDefaultBranch(projectId: string) {
-  return useQuery({
-    ...hostRead(useHostScope(), "projects", "defaultBranch", { projectId }),
-    meta: { errorTitle: "Couldn't resolve the default branch" },
-  });
+  return useHostView(
+    projectsContract,
+    "watchDefaultBranch",
+    { projectId },
+    "Couldn't resolve the default branch",
+  );
 }

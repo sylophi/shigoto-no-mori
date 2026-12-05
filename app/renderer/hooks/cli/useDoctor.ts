@@ -6,11 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import {
-  hostRead,
-  invalidateHostDevice,
-  type ReadScope,
-} from "@/lib/queryKeys";
+import { hostRead, type ReadScope } from "@/lib/queryKeys";
 
 // The first check waits a minute, since the boot has enough to do.
 const WATCH_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -62,15 +58,13 @@ export function useDoctorWatch(): void {
 // again.
 export function useDoctorRepair() {
   const scope = useHostScope();
-  const { api, deviceId, remote } = scope;
+  const { api, deviceId } = scope;
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: repairKey(deviceId),
     mutationFn: () => api.run(api.cli.doctorFix()),
     onSuccess: (report) => {
       queryClient.setQueryData(doctorQuery(scope).queryKey, report);
-      // A peer's own change ping covers a remote scope.
-      if (!remote) invalidateHostDevice(queryClient, deviceId);
     },
     meta: { silentError: true },
   });

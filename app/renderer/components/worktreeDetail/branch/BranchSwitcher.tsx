@@ -1,9 +1,5 @@
-import { useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import type { BranchEntry } from "@shigomori/ui/views/shared/BranchComboboxView.tsx";
 import { useBranches } from "@/hooks/git/useBranches";
-import { useHostScope } from "@/hooks/remote/useHostScope";
-import { hostKey } from "@/lib/queryKeys";
 import { useCheckoutBranch } from "@/hooks/worktrees/useWorktreeBranchOps";
 import { useWorktrees } from "@/hooks/worktrees/useWorktrees";
 import { localBranchOf } from "@shigomori/contracts/git/branches";
@@ -21,20 +17,9 @@ export function BranchSwitcher({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { data: branches, isFetching } = useBranches(worktree.projectId);
+  const { data: branches, isLoading } = useBranches(worktree.projectId);
   const { data: peerWorktrees = [] } = useWorktrees(worktree.projectId);
   const checkout = useCheckoutBranch();
-  const queryClient = useQueryClient();
-  const { deviceId } = useHostScope();
-  useEffect(() => {
-    if (!open) return;
-    void queryClient.invalidateQueries({
-      queryKey: hostKey(deviceId, "projects", "listBranches", {
-        projectId: worktree.projectId,
-      }),
-    });
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- on opening only
-  }, [open]);
 
   // This worktree's own branch stays, so the popup can show it checked.
   const occupied = new Set<string>();
@@ -62,7 +47,7 @@ export function BranchSwitcher({
       branch={worktree.branch}
       entries={entries}
       taken={taken}
-      fetching={isFetching}
+      fetching={isLoading}
       onPick={(branch, create) =>
         checkout.mutate({
           projectId: worktree.projectId,

@@ -27,5 +27,14 @@
     "success": {
       "describedAt": 1
     }
+  },
+  "worktreeData:watch": {
+    "payload": {
+      "projectId": "\ud800",
+      "worktreeId": "75d4dcd851f1"
+    },
+    "success": {
+      "describedAt": 1
+    }
   }
 }

@@ -42,9 +42,6 @@ function tellCarryOver(
   if (removed.length > 0) {
     const project = { projectId: evt.projectId };
     void queryClient.invalidateQueries({
-      queryKey: hostKey(deviceId, "shigomori", "read", project),
-    });
-    void queryClient.invalidateQueries({
       queryKey: hostKey(deviceId, "projects", "worktreeIncludeStatus", project),
     });
     toast.info(

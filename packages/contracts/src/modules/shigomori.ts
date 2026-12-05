@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { defineContract, invoke, gatedBy, ungated } from "../contract.ts";
+import { defineContract, invoke, view, gatedBy, ungated } from "../contract.ts";
 import {
   ProjectScopedPayloadSchema,
   StoredShigomoriConfigSchema,
@@ -11,8 +11,15 @@ import {
 export const shigomoriContract = defineContract(
   "shigomori",
   { scope: "host", version: 1 },
+  // The one-off read is another device's, when it clones the project.
   invoke(
     "read",
+    ProjectScopedPayloadSchema,
+    Schema.NullOr(StoredShigomoriConfigSchema),
+    ungated,
+  ),
+  view(
+    "watch",
     ProjectScopedPayloadSchema,
     Schema.NullOr(StoredShigomoriConfigSchema),
     ungated,

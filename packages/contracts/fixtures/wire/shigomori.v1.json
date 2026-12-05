@@ -20,5 +20,14 @@
       "projectId": "\n",
       "on": true
     }
+  },
+  "shigomori:watch": {
+    "payload": {
+      "projectId": "\u0000"
+    },
+    "success": {
+      "portBase": 2,
+      "defaultBranch": "\udc00"
+    }
   }
 }

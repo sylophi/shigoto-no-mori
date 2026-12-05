@@ -195,13 +195,6 @@ export const worktreesContract = defineContract(
     GitOperationStateSchema,
     ungated,
   ),
-  // Answers once each read landed.
-  invoke(
-    "refreshChangeStatus",
-    WorktreeScopedPayloadSchema,
-    Schema.Void,
-    ungated,
-  ),
   invoke(
     "discardHunks",
     DiscardHunksPayloadSchema,
@@ -258,7 +251,7 @@ export const worktreesContract = defineContract(
   ),
   // The working tree against its merge base with the primary ref or
   // `base`, uncommitted work included.
-  invoke("branchDiff", BranchDiffPayloadSchema, Schema.String, ungated),
+  view("watchBranchDiff", BranchDiffPayloadSchema, Schema.String, ungated),
   // A cherry-pick's worktree is the one the commit lands on.
   worktreeMutationOf("revertCommit", CommitDiffPayloadSchema, "commit"),
   worktreeMutationOf("cherryPick", CommitDiffPayloadSchema, "commit"),
@@ -320,6 +313,13 @@ export const worktreesContract = defineContract(
     remote: true,
   }),
   push("removed", WorktreeRemovedSchema, { remote: true }),
-  // The host's own signal to its views.
-  push("filesChanged", ProjectScopedPayloadSchema),
+  // The host's own signal to its views. With no worktree, every checkout of
+  // the project may have changed.
+  push(
+    "filesChanged",
+    Schema.Struct({
+      ...ProjectScopedPayloadSchema.fields,
+      worktreeId: Schema.optional(Schema.NonEmptyString),
+    }),
+  ),
 );

@@ -66,7 +66,12 @@ const treeView = <A, R>(
   input: Target,
   part: string,
   read: () => Effect.Effect<A, unknown, R>,
-  options?: { readonly index?: boolean; readonly refsOnly?: boolean },
+  options?: {
+    readonly index?: boolean;
+    readonly refsOnly?: boolean;
+    // Compared against the project's default branch, which is a setting.
+    readonly defaultBase?: boolean;
+  },
 ) =>
   Views.view(
     `${treeViews(input)}${part}`,
@@ -78,15 +83,20 @@ const treeView = <A, R>(
           while: (error) => !isEntityGoneError(error),
         }),
       ),
-    options?.refsOnly === true
-      ? gitMoved(input.projectId)
-      : Views.either(
-          gitMoved(input.projectId),
-          filesChanged(input.projectId),
-          Views.pushed(mirrorContract, "gitChanged", (staged) => {
-            return staged.worktreeId === input.worktreeId;
-          }),
-        ),
+    Views.either(
+      options?.refsOnly === true
+        ? gitMoved(input.projectId)
+        : Views.either(
+            gitMoved(input.projectId),
+            GitWatcher.filesChangedIn(input.projectId, input.worktreeId),
+            Views.pushed(mirrorContract, "gitChanged", (staged) => {
+              return staged.worktreeId === input.worktreeId;
+            }),
+          ),
+      options?.defaultBase === true
+        ? Views.wrote("project_config")
+        : () => false,
+    ),
     options?.index === true
       ? { also: GitWatcher.indexWrittenIn(input.projectId) }
       : undefined,
@@ -101,11 +111,6 @@ const gitMoved = (projectId: string) =>
       return fetched.projectId === projectId;
     }),
   );
-
-const filesChanged = (projectId: string) =>
-  Views.pushed(worktreesContract, "filesChanged", (changed) => {
-    return changed.projectId === projectId;
-  });
 
 const rows = (projectId: string) =>
   Views.view(
@@ -123,7 +128,7 @@ const rows = (projectId: string) =>
         "device_config",
       ),
       gitMoved(projectId),
-      filesChanged(projectId),
+      GitWatcher.filesChangedIn(projectId),
       // Whichever way a worktree went: a delete, a mirror's stop, a move.
       Views.pushed(
         worktreesContract,
@@ -200,7 +205,31 @@ export const worktreesViews: ViewHandlers<
             count: BRANCH_HISTORY_COUNT,
           });
         }),
-      { refsOnly: true },
+      { refsOnly: true, defaultBase: true },
+    ),
+  watchBranchDiff: (input) =>
+    treeView(
+      input,
+      `branchDiff:${input.base ?? ""}`,
+      () =>
+        Effect.gen(function* () {
+          const identity = yield* findWorktreeIdentity(
+            input.projectId,
+            input.worktreeId,
+            { primaryRef: input.base === undefined },
+          );
+          const base = input.base ?? branchBaseOf(identity);
+          if (base === undefined) {
+            return yield* new Git.GitRefusedError({
+              reason: "This branch has no primary branch to compare with.",
+            });
+          }
+          return yield* (yield* Git.Git).branchDiff({
+            worktree: identity.path,
+            base,
+          });
+        }),
+      { defaultBase: input.base === undefined },
     ),
   watchStashes: (input) =>
     treeView(
@@ -370,8 +399,6 @@ export const worktreesHandlers = {
   readBlob: ({ oid, path, ...input }) =>
     atPath(input, (root) => readGitBlob(root, oid, path)),
 
-  refreshChangeStatus: (input) => Views.refresh(treeViews(input)),
-
   discardHunks: (input) =>
     mutateAndDescribeWith(input, (wt) =>
       withGit((git) =>
@@ -449,25 +476,6 @@ export const worktreesHandlers = {
     atPath(input, (path) =>
       withGit((git) => git.listCommits(path, { skip, count, query, from })),
     ),
-
-  branchDiff: (input) =>
-    Effect.gen(function* () {
-      const identity = yield* findWorktreeIdentity(
-        input.projectId,
-        input.worktreeId,
-        { primaryRef: input.base === undefined },
-      );
-      const base = input.base ?? branchBaseOf(identity);
-      if (base === undefined) {
-        return yield* new Git.GitRefusedError({
-          reason: "This branch has no primary branch to compare with.",
-        });
-      }
-      return yield* (yield* Git.Git).branchDiff({
-        worktree: identity.path,
-        base,
-      });
-    }),
 
   revertCommit: (input) =>
     mutateAndDescribe(input, (wt) =>

@@ -3,7 +3,7 @@ import {
   useSetLaunchRowScript,
   useSetPackageScriptOrder,
   useSetPackageScriptSort,
-  useSortedPackageScripts,
+  sortedScripts,
 } from "@/hooks/scripts/usePackageScriptSort";
 import type {
   PackageScriptsResult,
@@ -19,24 +19,23 @@ export function PackageScripts({
   worktree: Worktree;
   pkg: PackageScriptsResult;
 }) {
-  const { sortMode, sorted } = useSortedPackageScripts(worktree.projectId, pkg);
-  const setSortMode = useSetPackageScriptSort(worktree.projectId);
-  const setOrder = useSetPackageScriptOrder(worktree.projectId);
-  const setLaunchRow = useSetLaunchRowScript(worktree.projectId);
+  const setSortMode = useSetPackageScriptSort(worktree);
+  const setOrder = useSetPackageScriptOrder(worktree);
+  const setLaunchRow = useSetLaunchRowScript(worktree);
   const { canCommand } = useCommandAccess();
   return (
     <PackageScriptsView
-      sortMode={sortMode}
-      sorted={sorted}
+      sortMode={pkg.sort}
+      sorted={sortedScripts(pkg)}
       groups={pkg.groups}
       launchRow={pkg.launchRow}
       canCommand={canCommand}
       onSort={(mode) => setSortMode.mutate(mode)}
       onArrange={(names) => {
-        setOrder.mutate([...names]);
-        if (sortMode !== "manual") setSortMode.mutate("manual");
+        setOrder.mutate(names);
+        if (pkg.sort !== "manual") setSortMode.mutate("manual");
       }}
-      onReorder={(names) => setOrder.mutate([...names])}
+      onReorder={(names) => setOrder.mutate(names)}
       onPin={(scriptName, onRow) => setLaunchRow.mutate({ scriptName, onRow })}
       renderRow={(entry, label) => (
         <ScriptRow

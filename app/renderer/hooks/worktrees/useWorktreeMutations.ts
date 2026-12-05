@@ -19,13 +19,13 @@ import {
 import type { ReadyStackCleanupDevice } from "@/hooks/pullRequests/useStackCleanup";
 import type * as Effect from "effect/Effect";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { hostKey, worktreeReadsOn } from "@/lib/queryKeys";
+import { worktreeReadsOn } from "@/lib/queryKeys";
 import { worktreePullRequestKey } from "@/hooks/worktrees/useWorktreePullRequest";
+import { forgetViews } from "@/hooks/remote/useHostView";
 import { useRegistry } from "@/lib/runtime/viewHooks";
 import { useShowAppTerminal } from "@/hooks/launchers/useLaunchers";
 import {
-  changeWorktreeRow,
-  forgetWorktreeViews,
+  showingWorktreeRow,
   whenWorktreeListed,
 } from "@/hooks/worktrees/useWorktrees";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
@@ -41,7 +41,7 @@ import {
 // oxlint-disable-next-line import/no-unassigned-import -- a store joins forget and move as it loads, and stored drafts go even before their page loads
 import "@/store/commitDraft";
 
-interface CreateWorktreeInput {
+export interface CreateWorktreeInput {
   projectId: string;
   worktreeName?: string;
   branchName?: string;
@@ -79,8 +79,7 @@ interface CreateWorktreeFromPullRequestInput {
 }
 
 export function useCreateWorktreeFromPullRequest() {
-  const queryClient = useQueryClient();
-  const { api, deviceId } = useHostScope();
+  const { api } = useHostScope();
   const whenListed = useWhenListed();
   return useMutation<
     CreateWorktreeResult,
@@ -103,12 +102,6 @@ export function useCreateWorktreeFromPullRequest() {
         )
         .then(whenListed((result) => result.worktree));
     },
-    onSuccess: (_result, vars) =>
-      queryClient.invalidateQueries({
-        queryKey: hostKey(deviceId, "projects", "listBranches", {
-          projectId: vars.projectId,
-        }),
-      }),
     meta: { errorTitle: "Couldn't check out pull request" },
   });
 }
@@ -247,7 +240,7 @@ function forgetWorktreeState(
     if (query.isActive()) query.reset();
     else cache.remove(query);
   }
-  forgetWorktreeViews(deviceId, worktreeId);
+  forgetViews(deviceId, worktreeId);
   forgetWorktreeStores({ deviceId, projectId, worktreeId });
 }
 
@@ -377,23 +370,15 @@ function useWorktreeRowMutation<V extends WorktreeVars>(
   const queryClient = useQueryClient();
   const { api, deviceId } = useHostScope();
   return useMutation<Worktree, Error, V>({
-    mutationFn: async (input) => {
-      const change = changeWorktreeRow(
+    mutationFn: (input) =>
+      showingWorktreeRow(
         registry,
         deviceId,
         input.projectId,
         input.worktreeId,
         (w) => patch(w, input),
-      );
-      try {
-        const worktree = await api.run(call(api, input));
-        change.answered();
-        return worktree;
-      } catch (error) {
-        change.failed();
-        throw error;
-      }
-    },
+        () => api.run(call(api, input)),
+      ),
     onSuccess: (data, vars) =>
       afterSuccess?.({ api, queryClient, deviceId }, vars, data),
     meta: { errorTitle },

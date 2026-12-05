@@ -36,7 +36,6 @@ export interface BranchComboboxProps {
 interface BranchComboboxViewProps extends BranchComboboxProps {
   branches: BranchList | undefined;
   fetching: boolean;
-  onOpen?: () => void;
 }
 
 export interface BranchEntry {
@@ -78,7 +77,6 @@ function pinFirst(entries: BranchEntry[], name: string | undefined) {
 export function BranchComboboxView({
   branches,
   fetching,
-  onOpen,
   value,
   onChange,
   placeholder,
@@ -111,10 +109,7 @@ export function BranchComboboxView({
       inputValue={query}
       onInputValueChange={setQuery}
       onOpenChange={(open) => {
-        if (open) {
-          setQuery("");
-          onOpen?.();
-        }
+        if (open) setQuery("");
       }}
       disabled={disabled}
       autoHighlight

@@ -22,6 +22,7 @@ import type { MirrorStatus } from "@shigomori/contracts/modules/mirror";
 import * as HostAccount from "@host/lib/HostAccount";
 import * as HostPushes from "@host/lib/HostPushes";
 import * as Sharing from "@host/lib/Sharing";
+import { wroteForest } from "@host/lib/storeChanges";
 import { makeGitFollower } from "./gitFollow";
 import { ownMirrorHereBlocker } from "./MirrorGateway";
 import { createMirrorHistory } from "./history";
@@ -141,10 +142,11 @@ const make = Effect.gen(function* () {
     ),
     Effect.forkScoped,
   );
-  // externalChange carries no worktree id (for example, sm describe updating a
+  // A store write names no worktree (for example, sm describe updating a
   // title), so notify every mirrored project to trigger a follow pass.
-  const written = yield* HostPushes.payloads(gitContract, "externalChange");
+  const written = yield* (yield* StoreChanges.StoreChanges).subscribe;
   yield* written.pipe(
+    Stream.filter(wroteForest),
     Stream.runForEach(() =>
       Effect.gen(function* () {
         const mirrored = new Set(

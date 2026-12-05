@@ -46,13 +46,19 @@ import {
   globalConfigViews,
 } from "@host/ipc/modules/globalConfig";
 import { hygieneHandlers } from "@host/ipc/modules/hygiene";
-import { launchersHandlers } from "@host/ipc/modules/launchers";
+import { launchersHandlers, launchersViews } from "@host/ipc/modules/launchers";
 import { mirrorHandlers, mirrorViews } from "@host/ipc/modules/mirror";
 import { MirrorLedger } from "@host/mirror/MirrorLedger";
 import { ScriptChanges } from "@host/lib/scripts/ScriptChanges";
 import * as HostPushes from "@host/lib/HostPushes";
-import { packageScriptsHandlers } from "@host/ipc/modules/packageScripts";
-import { portForwardHandlers } from "@host/ipc/modules/portForward";
+import {
+  packageScriptsHandlers,
+  packageScriptsViews,
+} from "@host/ipc/modules/packageScripts";
+import {
+  portForwardHandlers,
+  portForwardViews,
+} from "@host/ipc/modules/portForward";
 import { portPoolHandlers } from "@host/ipc/modules/portPool";
 import { portsViews } from "@host/ipc/modules/ports";
 import { projectsHandlers, projectsViews } from "@host/ipc/modules/projects";
@@ -74,8 +80,11 @@ import {
 } from "@host/lib/control/AccountPeers";
 import { terrierHandlers } from "@host/ipc/modules/terrier";
 import { agentsHandlers } from "@host/ipc/modules/agents";
-import { shigomoriHandlers } from "@host/ipc/modules/shigomori";
-import { worktreeDataHandlers } from "@host/ipc/modules/worktreeData";
+import { shigomoriHandlers, shigomoriViews } from "@host/ipc/modules/shigomori";
+import {
+  worktreeDataHandlers,
+  worktreeDataViews,
+} from "@host/ipc/modules/worktreeData";
 import { syncHandlers, syncViews } from "@host/ipc/modules/sync";
 import { updaterHandlers } from "@host/ipc/modules/updater";
 import { villagersHandlers } from "@host/ipc/modules/villagers";
@@ -195,7 +204,7 @@ const hub = servedHub(hubHandlers);
 
 export const hostHandlers = Layer.mergeAll(
   HostRpc.handlers(hubContract, hub.handlers, hub.views),
-  HostRpc.handlers(portForwardContract, portForwardHandlers),
+  HostRpc.handlers(portForwardContract, portForwardHandlers, portForwardViews),
   HostRpc.handlers(mirrorContract, mirrorHandlers, mirrorViews),
   HostRpc.handlers(projectsContract, projectsHandlers, projectsViews),
   HostRpc.handlers(runtimeContract, runtimeHandlers),
@@ -209,8 +218,12 @@ export const hostHandlers = Layer.mergeAll(
   HostRpc.handlers(portsContract, {}, portsViews),
   HostRpc.handlers(terrierContract, terrierHandlers),
   HostRpc.handlers(agentsContract, agentsHandlers),
-  HostRpc.handlers(launchersContract, launchersHandlers),
-  HostRpc.handlers(packageScriptsContract, packageScriptsHandlers),
+  HostRpc.handlers(launchersContract, launchersHandlers, launchersViews),
+  HostRpc.handlers(
+    packageScriptsContract,
+    packageScriptsHandlers,
+    packageScriptsViews,
+  ),
   HostRpc.handlers(fsContract, fsHandlers),
   HostRpc.handlers(gitContract, gitHandlers),
   HostRpc.handlers(githubCliContract, githubCliHandlers, githubCliViews),
@@ -225,8 +238,12 @@ export const hostHandlers = Layer.mergeAll(
   ),
   HostRpc.handlers(sharingContract, sharingHandlers, sharingViews),
   HostRpc.handlers(cliContract, cliHandlers),
-  HostRpc.handlers(shigomoriContract, shigomoriHandlers),
-  HostRpc.handlers(worktreeDataContract, worktreeDataHandlers),
+  HostRpc.handlers(shigomoriContract, shigomoriHandlers, shigomoriViews),
+  HostRpc.handlers(
+    worktreeDataContract,
+    worktreeDataHandlers,
+    worktreeDataViews,
+  ),
   HostRpc.handlers(syncContract, syncHandlers, syncViews),
   HostRpc.handlers(forwardContract, forwardHandlers),
   HostRpc.handlers(updaterContract, updaterHandlers),

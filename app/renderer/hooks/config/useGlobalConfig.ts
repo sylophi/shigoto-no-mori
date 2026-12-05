@@ -37,25 +37,27 @@ export function useLocalGlobalConfig() {
   return useView(api.isElectron ? globalConfigAtom(api.deviceId) : null);
 }
 
-// The push watch's externalChange leaves gh's keys out for their cost, so
-// gh's answers are read again here when the `githubCli` switch moves.
+// The requests a device switch decides are asked again when it moves. Each
+// switch shares its module's name.
+const SWITCHES = ["githubCli", "portPool"] as const;
+
 export function followDeviceSettings(
   registry: AtomRegistry.AtomRegistry,
   queryClient: QueryClient,
   deviceId: string,
 ): () => void {
-  let last: boolean | undefined;
+  const last = new Map<string, boolean>();
   return registry.subscribe(
     globalConfigAtom(deviceId),
     (result) => {
       if (!AsyncResult.isSuccess(result)) return;
-      const on = result.value.githubCli ?? DEVICE_SETTINGS_DEFAULTS.githubCli;
-      if (last !== undefined && on !== last) {
-        refreshQueries(queryClient, {
-          queryKey: hostKey(deviceId, "githubCli"),
-        });
+      for (const name of SWITCHES) {
+        const on = result.value[name] ?? DEVICE_SETTINGS_DEFAULTS[name];
+        if (last.has(name) && on !== last.get(name)) {
+          refreshQueries(queryClient, { queryKey: hostKey(deviceId, name) });
+        }
+        last.set(name, on);
       }
-      last = on;
     },
     { immediate: true },
   );
