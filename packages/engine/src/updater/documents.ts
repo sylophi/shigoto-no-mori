@@ -19,7 +19,7 @@ import { StagingLockUnavailable, UpdateInProgress } from "../stagingLock.ts";
 import { APP_REPO } from "../flavor.ts";
 import { byHostKind, byPlatform } from "../platform.ts";
 import { capitalized } from "@shigomori/contracts/words";
-import { formatKitchen, RELEASE_LIST_URL } from "../updateFeed.ts";
+import { formatKitchen, RELEASE_LIST_URL, takes } from "../updateFeed.ts";
 import { errorMessageOf } from "@shigomori/contracts/errors";
 
 export const causeText = (cause: unknown): string => {
@@ -220,7 +220,7 @@ export class SignatureRejected extends Schema.TaggedError<SignatureRejected>()(
       case "no-identifier":
         return `codesign reported no Identifier for ${this.bundle}.`;
       case "not-newer":
-        return `The update is version ${this.version}, which is not newer than the app it would replace. Refusing to install.`;
+        return `The update is version ${this.version}, which the app it would replace doesn't update to. Refusing to install.`;
       case "other-version":
         return `The downloaded update is version ${this.version}, not the release it was offered as. Refusing to install.`;
     }
@@ -521,11 +521,11 @@ export const bundleOfBinary = (
     : Option.none();
 };
 
-// Two unparseable versions are never newer.
-export const isNewer = (version: string, than: string) => {
-  const a = parse(version);
-  const b = parse(than);
-  return a !== null && b !== null && a.compare(b) > 0;
+// An unparseable version is never one to update to or from.
+export const mayUpdate = (to: string, from: string) => {
+  const a = parse(to);
+  const b = parse(from);
+  return a !== null && b !== null && takes(b, a);
 };
 
 export const feedRequest = (url: string, running: Running) =>

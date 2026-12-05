@@ -98,7 +98,7 @@ The native menu, the dock, and system dialogs live outside any web page. weblab 
 
 `.env.local` stores three values: the Colibrii instance's address, the app's id on that instance, and the dev Clerk instance's publishable key. None of these three is a secret, and `.env.local` is not checked into the repo. A worktree that `sm` creates carries `.env.local` over from the primary checkout (via the project's carry-over setting). A checkout created any other way must copy it from the primary checkout. Without all three values, the account is treated as unconfigured: the web client never dials its hub socket, Sign in stays off, and the migration page omits its sign-in step.
 
-The app passes `SHIGOMORI_UPDATE_FEED_URL` and `SHIGOMORI_UPDATE_RELEASES_URL` to its own update check and removes them from its environment so scripts it runs do not inherit them. `sm update` refuses to run with either variable set. From a terminal, pass them as command flags instead: `sm update --feed-url <url>` or `--releases-url <url>`. Setting either one keeps the check off both real endpoints.
+The app passes `SHIGOMORI_UPDATE_FEED_URL` and `SHIGOMORI_UPDATE_RELEASES_URL` to its own update check and removes them from its environment so scripts it runs do not inherit them. `sm update` refuses to run with either variable set. From a terminal, pass them as command flags instead: `sm update --feed-url <url>` or `--releases-url <url>`. Setting either one keeps the check off both real endpoints. A stand-in release list that names a later major than the build is also asked for GitHub's two lookups beside it, at `git/matching-refs/tags/v<next major>.0.` and `releases/tags/<tag>` from the folder the list is in, and a 404 from either leaves the choice to the list.
 
 ## Theme hotkeys
 

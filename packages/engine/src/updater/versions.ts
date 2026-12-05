@@ -19,7 +19,7 @@ import {
   StagingFailed,
   SwapFailed,
   type UpdateInput,
-  isNewer,
+  mayUpdate,
 } from "./documents.ts";
 import type { FilesArea } from "./files.ts";
 import type { Installation } from "./installation.ts";
@@ -133,7 +133,7 @@ export const makeVersions = ({
       pid: number,
     ) {
       const current = yield* currentVersion;
-      if (Option.isSome(current) && !isNewer(version, current.value)) {
+      if (Option.isSome(current) && !mayUpdate(version, current.value)) {
         return yield* new SignatureRejected({
           reason: "not-newer",
           bundle: staged,

@@ -53,6 +53,8 @@ type GitHubRelease = typeof GitHubRelease.Type;
 
 export const ReleaseList = Schema.NullOr(Schema.Array(GitHubRelease));
 
+export const MatchingRefs = Schema.Array(Schema.Struct({ ref: Schema.String }));
+
 export const ReleaseListCache = Schema.Struct({
   // A stand-in's list never answers for the real endpoint, or the reverse.
   url: Schema.String,
@@ -75,6 +77,14 @@ const assetOf = (release: GitHubRelease, arch: string) => {
   });
 };
 
+// What a build may update to: a newer release of its own major, or of the
+// next major's first minor line, which is then the only line that has to
+// read the last major's data.
+export const takes = (current: SemVer, version: SemVer) =>
+  version.compare(current) > 0 &&
+  (version.major === current.major ||
+    (version.major === current.major + 1 && version.minor === 0));
+
 // Semver ranks alpha < beta < rc < full, so a build never moves back a stage.
 // Like the update server, this hides a prerelease-flagged release under a full
 // tag and skips one whose asset isn't uploaded yet (minutes after the tag).
@@ -93,7 +103,7 @@ export const pickRelease = (
   for (const release of releases) {
     const tag = release?.tag_name ?? "";
     const version = parse(tag);
-    if (version === null || version.compare(current) <= 0) continue;
+    if (version === null || !takes(current, version)) continue;
     if (best !== null && version.compare(best.version) <= 0) continue;
     if (version.prerelease.length > 0) {
       if (!onPrerelease) continue;
@@ -114,6 +124,27 @@ export const pickRelease = (
     releaseDate: parseReleaseDate(best.release?.published_at ?? ""),
   };
 };
+
+// Once a later major is out, the next major's first minor line is all a build
+// takes, and its newest release may be off the list's first page.
+export const behind = (
+  current: SemVer,
+  releases: ReadonlyArray<GitHubRelease>,
+) =>
+  releases.some(
+    (release) => (parse(release?.tag_name ?? "")?.major ?? 0) > current.major,
+  );
+
+// The tags of that line a build's stage allows, newest first.
+export const bridgingTags = (current: SemVer, refs: typeof MatchingRefs.Type) =>
+  refs
+    .flatMap(({ ref }) => parse(ref.slice("refs/tags/".length)) ?? [])
+    .filter(
+      (version) =>
+        current.prerelease.length > 0 || version.prerelease.length === 0,
+    )
+    .toSorted((a, b) => b.compare(a))
+    .map((version) => version.raw);
 
 export const trimV = (tag: string) =>
   tag.startsWith("v") ? tag.slice(1) : tag;
