@@ -38,6 +38,11 @@ it("opens a store holding a saved device terminal, keeping its worktrees' and dr
       yield* sql`DROP TABLE saved_terminals`;
       yield* sql`ALTER TABLE running_scripts DROP COLUMN group_leader`;
       yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id >= 15`;
+      // Migration 19 drops these again.
+      yield* sql`ALTER TABLE wt_moves ADD COLUMN moved INTEGER`;
+      yield* sql`ALTER TABLE wt_moves ADD COLUMN error TEXT`;
+      yield* sql`CREATE TABLE wt_move_scan (id INTEGER PRIMARY KEY)`;
+      yield* sql`CREATE TABLE v2_import (id INTEGER PRIMARY KEY)`;
       yield* terminals;
       yield* sql`INSERT INTO saved_terminals ${sql.insert([
         {

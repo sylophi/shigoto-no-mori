@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "../src/canonicalPath.ts";
 import { promisify } from "node:util";
 import * as NodeServices from "./lib/nodeServices.ts";
+import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -102,20 +103,63 @@ it("opens a store a data-folder move retired still refusing writes", async () =>
   assert.equal(await writes(), false);
 });
 
-// Without them the store opens with the migration unapplied. Migration 18 is
-// taken back first, so this build owes the store one.
-it("migrates a store a data-folder move left refusing writes, which refuses still", async () => {
-  await query((sql) =>
-    Effect.gen(function* () {
-      yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id >= 18`;
-      yield* Effect.provideService(retireStore, SqlClient.SqlClient, sql);
-    }),
+// What the 3.22.0 `sm` wrote: one project with two worktrees, one renamed.
+const from322 = () => {
+  const database = new DatabaseSync(join(dataDir, "store.db"));
+  database.exec(
+    readFileSync(
+      join(import.meta.dirname, "fixtures", "store-3.22.sql"),
+      "utf8",
+    ),
   );
-  const applied = await query(
+  return database;
+};
+
+const latest = () =>
+  query(
     (sql) => sql<{ latest: number }>`
       SELECT max(migration_id) AS latest FROM effect_sql_migrations`,
+  ).then((found) => found[0]?.latest);
+
+it("opens a store 3.22 wrote with what it holds, less what only the 2.x upgrade kept", async () => {
+  const database = from322();
+  const held = ["projects", "project_config", "device_config", "worktree_data"];
+  const all = (table: string) =>
+    database.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all();
+  // node:sqlite's rows have no prototype.
+  const before = structuredClone(held.map(all));
+  database.exec(`INSERT INTO wt_moves VALUES
+    ('/data/worktrees/repo/owl', '/data/wt/repo/owl', 'P', 0, 'in use')`);
+  database.close();
+  assert.deepEqual(await Promise.all(held.map(rows)), before);
+  assert.deepEqual(await rows("wt_moves"), [
+    {
+      from_path: "/data/wt/repo/fox",
+      to_path: "/data/wt/repo/red-fox",
+      project_id: "02EF50A4-C411-48FD-8874-84D5BFCF77B0",
+    },
+  ]);
+  assert.deepEqual(
+    await query(
+      (sql) => sql`SELECT name FROM sqlite_master
+        WHERE name IN ('wt_move_scan', 'v2_import')`,
+    ),
+    [],
   );
-  assert.equal(applied[0]?.latest, 18);
+  assert.equal(await latest(), 19);
+});
+
+// Without them the store opens with the migration unapplied.
+it("migrates a store a data-folder move left refusing writes, which refuses still", async () => {
+  from322().close();
+  await Effect.runPromise(
+    retireStore.pipe(
+      Effect.provide(
+        SqliteClient.layer({ filename: join(dataDir, "store.db") }),
+      ),
+    ),
+  );
+  assert.equal(await latest(), 19);
   assert.equal(
     await query((sql) => sql`UPDATE changes SET version = version + 1`).then(
       () => "written",

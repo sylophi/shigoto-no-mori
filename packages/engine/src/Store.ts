@@ -18,6 +18,7 @@ import { freshInstall } from "./migrations/freshInstall.ts";
 import { mirrorAgreements } from "./migrations/mirrorAgreements.ts";
 import { mirrorHistory } from "./migrations/mirrorHistory.ts";
 import { moving } from "./migrations/moving.ts";
+import { retire2x } from "./migrations/retire2x.ts";
 import { runningScriptGroups } from "./migrations/runningScriptGroups.ts";
 import { runningScripts } from "./migrations/runningScripts.ts";
 import { tables } from "./migrations/tables.ts";
@@ -95,6 +96,7 @@ const history = {
   "16_drop_mirror_invites": dropMirrorInvites,
   "17_running_script_groups": runningScriptGroups,
   "18_wt_move_rescan": wtMoveRescan,
+  "19_retire_2x": retire2x,
 };
 const newest = Math.max(
   ...Object.keys(history).map((key) => Number.parseInt(key, 10)),
