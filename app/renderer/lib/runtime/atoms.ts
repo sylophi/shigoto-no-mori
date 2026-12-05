@@ -209,21 +209,31 @@ export function hostViewAtom<A>(options: {
   >;
 }
 
-// Atom.optimistic ignores waiting successes, which live streams always emit, so
-// strip waiting. Uses Atom.readable instead of Atom.map so transition-end
-// refreshes do not resubscribe the stream.
-export function optimisticView<A, E>(
-  view: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
-) {
-  return Atom.optimistic(
-    Atom.readable((get) => {
+type Edit<A> = (value: A) => A;
+type View<A> = Atom.Atom<AsyncResult.AsyncResult<A, unknown>>;
+
+// The edits this window's calls still carry, for the view they lie over.
+export const editsOver = Atom.family((_view: View<unknown>) =>
+  Atom.make<readonly Edit<unknown>[]>([]),
+) as <A>(view: View<A>) => Atom.Writable<readonly Edit<A>[]>;
+
+// A view as the window shows it: the host's latest value with those edits
+// applied in order, so one that ends drops out and the rest stay
+// (EFFECT.md, section 10).
+export const shown = Atom.family((view: View<unknown>) =>
+  Atom.readable(
+    (get) => {
+      const edits = get(editsOver(view));
       const result = get(view);
-      return AsyncResult.isSuccess(result) && result.waiting
-        ? AsyncResult.success(result.value)
-        : result;
-    }),
-  );
-}
+      return edits.length === 0
+        ? result
+        : AsyncResult.map(result, (value) =>
+            edits.reduce((edited, edit) => edit(edited), value),
+          );
+    },
+    (refresh) => refresh(view),
+  ),
+) as <A>(view: View<A>) => View<A>;
 
 export type ViewState<A> = {
   readonly data: A | undefined;

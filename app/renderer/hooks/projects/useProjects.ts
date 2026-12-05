@@ -16,9 +16,10 @@ import * as Atom from "effect/reactivity/Atom";
 import { reorderProjects } from "@shared/reorder";
 import { projectReadsOn } from "@/lib/queryKeys";
 import { useHostScope } from "@/hooks/remote/useHostScope";
+import { forgetViews } from "@/hooks/remote/useHostView";
 import { useAbortableMutation } from "@/lib/cancellable";
 import { noteProjects } from "@/lib/viewFeed";
-import { hostViewAtom, optimisticView } from "@/lib/runtime/atoms";
+import { hostViewAtom, shown } from "@/lib/runtime/atoms";
 import {
   type LiveViewState,
   showing,
@@ -38,16 +39,12 @@ export const projectsAtom = Atom.family((deviceId: string) =>
   }),
 );
 
-const shownProjectsAtom = Atom.family((deviceId: string) =>
-  optimisticView(projectsAtom(deviceId)),
-);
-
 export function useDeviceProjects(
   deviceId: string,
   enabled = true,
 ): LiveViewState<readonly Project[]> {
   return useView(
-    enabled && deviceId !== "" ? shownProjectsAtom(deviceId) : null,
+    enabled && deviceId !== "" ? shown(projectsAtom(deviceId)) : null,
   );
 }
 
@@ -129,6 +126,7 @@ export function useRemoveProject(deleteFiles = false) {
         type: "inactive",
         predicate: projectReadsOn(deviceId, id),
       });
+      forgetViews(deviceId, id);
     },
     meta: {
       errorTitle: deleteFiles
@@ -167,7 +165,6 @@ export function useReorderProjects() {
       showing(
         registry,
         projectsAtom(deviceId),
-        shownProjectsAtom(deviceId),
         (list) =>
           reorderProjects(
             list,

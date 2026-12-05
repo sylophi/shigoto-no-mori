@@ -3,7 +3,7 @@ import { notifyError } from "@/lib/toast";
 import { useProjectNav } from "@/hooks/projects/useProjectNav";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { hostView } from "@/hooks/remote/useHostView";
-import { firstValueOf, useRegistry } from "@/lib/runtime/viewHooks";
+import { useRegistry, valueOrFailureOf } from "@/lib/runtime/viewHooks";
 import { useCreateWorktree } from "./useWorktreeMutations";
 import { useWorktreeNav } from "./useWorktreeNav";
 
@@ -28,17 +28,19 @@ export function useQuickCreateWorktree() {
     base?: string,
   ): Promise<boolean> => {
     if (create.isPending) return false;
-    const from =
-      base ??
-      (await firstValueOf(
-        registry,
-        hostView(deviceId, projectsContract, "watchDefaultBranch", {
-          projectId,
-        }),
-      ));
+    let from = base;
     if (from === undefined) {
-      notifyError("Couldn't resolve the default branch");
-      return false;
+      try {
+        from = await valueOrFailureOf(
+          registry,
+          hostView(deviceId, projectsContract, "watchDefaultBranch", {
+            projectId,
+          }),
+        );
+      } catch (error) {
+        notifyError("Couldn't resolve the default branch", error);
+        return false;
+      }
     }
     try {
       const { worktree } = await create.mutateAsync({

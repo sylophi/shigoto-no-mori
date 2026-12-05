@@ -22,11 +22,11 @@ import type * as Effect from "effect/Effect";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { worktreeReadsOn } from "@/lib/queryKeys";
 import { worktreePullRequestKey } from "@/hooks/worktrees/useWorktreePullRequest";
+import { forgetViews } from "@/hooks/remote/useHostView";
 import { useRegistry } from "@/lib/runtime/viewHooks";
 import { useShowAppTerminal } from "@/hooks/launchers/useLaunchers";
 import {
   showingWorktreeRow,
-  forgetWorktreeViews,
   whenWorktreeListed,
 } from "@/hooks/worktrees/useWorktrees";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
@@ -260,7 +260,7 @@ function forgetWorktreeState(
     if (query.isActive()) query.reset();
     else cache.remove(query);
   }
-  forgetWorktreeViews(deviceId, worktreeId);
+  forgetViews(deviceId, worktreeId);
   forgetWorktreeStores({ deviceId, projectId, worktreeId });
 }
 

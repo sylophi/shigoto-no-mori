@@ -15,9 +15,8 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useEffect } from "react";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { worktreeViewGeneration } from "@/hooks/worktrees/useWorktrees";
 import { onWindowFocus } from "@/lib/focus";
-import { hostViewAtom } from "@/lib/runtime/atoms";
+import { hostViewAtom, shown } from "@/lib/runtime/atoms";
 import {
   type LiveViewState,
   useRegistry,
@@ -50,28 +49,42 @@ const viewAtoms = Atom.family((key: string) => {
   });
 });
 
+// Bumped when a worktree or a project goes, so one that comes back under the
+// same id (a path's hash) does not find the views the old one left.
+const generations = new Map<string, number>();
+
+const generationOf = (deviceId: string, id: string | undefined) =>
+  generations.get(`${deviceId}\n${id}`) ?? 0;
+
+export function forgetViews(deviceId: string, id: string): void {
+  generations.set(`${deviceId}\n${id}`, generationOf(deviceId, id) + 1);
+}
+
 export function hostView<M extends HostModule, K extends ViewKeys<M>>(
   deviceId: string,
   module: M,
   view: K,
   input: ViewInput<M, K>,
 ) {
-  const worktreeId = (input as { worktreeId?: string } | undefined)?.worktreeId;
+  const named = input as
+    | { projectId?: string; worktreeId?: string }
+    | undefined;
   return viewAtoms(
     JSON.stringify({
       deviceId,
       module: nameOf(module),
       view,
       input,
-      generation:
-        worktreeId === undefined
-          ? 0
-          : worktreeViewGeneration(deviceId, worktreeId),
+      generation: [
+        generationOf(deviceId, named?.projectId),
+        generationOf(deviceId, named?.worktreeId),
+      ],
     }),
   ) as Atom.Atom<AsyncResult.AsyncResult<ViewValue<M, K>, unknown>>;
 }
 
-// The scope's device's view, with `null` for one not asked.
+// The scope's device's view as this window shows it, with `null` for one not
+// asked.
 export function useHostView<M extends HostModule, K extends ViewKeys<M>>(
   module: M,
   view: K,
@@ -82,7 +95,7 @@ export function useHostView<M extends HostModule, K extends ViewKeys<M>>(
   const registry = useRegistry();
   const atom =
     hasHost && input !== null ? hostView(deviceId, module, view, input) : null;
-  const state = useView(atom);
+  const state = useView(atom === null ? null : shown(atom));
   useViewErrorToast(state, failed);
   // Retry failed views on window focus.
   const ended = state.error !== null;

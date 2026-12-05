@@ -3,11 +3,7 @@ import type { Project, Worktree } from "@shigomori/contracts/schemas";
 import * as Atom from "effect/reactivity/Atom";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import {
-  hostViewAtom,
-  optimisticView,
-  type ViewState,
-} from "@/lib/runtime/atoms";
+import { hostViewAtom, shown, type ViewState } from "@/lib/runtime/atoms";
 import {
   type LiveViewState,
   showing,
@@ -31,10 +27,6 @@ export const worktreesAtom = Atom.family((key: string) => {
   });
 });
 
-const shownWorktreesAtom = Atom.family((key: string) =>
-  optimisticView(worktreesAtom(key)),
-);
-
 // A switch shows at once.
 export function showingWorktreeRow<R>(
   registry: AtomRegistry.AtomRegistry,
@@ -48,7 +40,6 @@ export function showingWorktreeRow<R>(
   return showing(
     registry,
     worktreesAtom(key),
-    shownWorktreesAtom(key),
     (list) => list.map((w) => (w.id === worktreeId ? patch(w) : w)),
     call,
   );
@@ -69,23 +60,6 @@ export const whenWorktreeListed = (
     (list) => list.some((w) => w.id === id) === listed,
   );
 
-// Bumped on worktree removal so recreated worktrees with the same path-hash id
-// do not reuse idle-cached views.
-const viewGenerations = new Map<string, number>();
-
-export const worktreeViewGeneration = (deviceId: string, worktreeId: string) =>
-  viewGenerations.get(`${deviceId}\n${worktreeId}`) ?? 0;
-
-export function forgetWorktreeViews(
-  deviceId: string,
-  worktreeId: string,
-): void {
-  viewGenerations.set(
-    `${deviceId}\n${worktreeId}`,
-    worktreeViewGeneration(deviceId, worktreeId) + 1,
-  );
-}
-
 export function useDeviceWorktrees(
   deviceId: string,
   projectId: string | null,
@@ -93,7 +67,7 @@ export function useDeviceWorktrees(
 ): LiveViewState<readonly Worktree[]> {
   return useView(
     enabled && projectId !== null && deviceId !== ""
-      ? shownWorktreesAtom(worktreeListKey(deviceId, projectId))
+      ? shown(worktreesAtom(worktreeListKey(deviceId, projectId)))
       : null,
   );
 }
@@ -103,7 +77,7 @@ export function useWorktrees(projectId: string | null) {
   return useDeviceWorktrees(deviceId, projectId, hasHost);
 }
 
-export const someWorktreesAtom = viewsOf((key) => shownWorktreesAtom(key));
+export const someWorktreesAtom = viewsOf((key) => shown(worktreesAtom(key)));
 
 export function useAllProjectWorktrees(
   projects: readonly Project[],

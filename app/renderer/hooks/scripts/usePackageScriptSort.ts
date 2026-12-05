@@ -1,3 +1,4 @@
+import { packageScriptsContract } from "@shigomori/contracts/modules/packageScripts";
 import { useMutation } from "@tanstack/react-query";
 import type {
   PackageScriptSortMode,
@@ -10,11 +11,7 @@ import {
 } from "@shigomori/ui/views/worktreeDetail/scripts/sortPackageScripts.ts";
 import type * as Effect from "effect/Effect";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
-import {
-  scriptsAtom,
-  scriptsKey,
-  shownScriptsAtom,
-} from "@/hooks/scripts/usePackageScripts";
+import { hostView } from "@/hooks/remote/useHostView";
 import { showing, useRegistry } from "@/lib/runtime/viewHooks";
 
 export function sortedScripts(
@@ -35,13 +32,14 @@ function useArrange<T>(
 ) {
   const { api, deviceId } = useHostScope();
   const registry = useRegistry();
-  const key = scriptsKey(deviceId, projectId, id);
   return useMutation<void, Error, T>({
     mutationFn: (value) =>
       showing(
         registry,
-        scriptsAtom(key),
-        shownScriptsAtom(key),
+        hostView(deviceId, packageScriptsContract, "watch", {
+          projectId,
+          worktreeId: id,
+        }),
         (pkg) => pkg && edit(pkg, value),
         () => api.run(save(api, value)),
       ),

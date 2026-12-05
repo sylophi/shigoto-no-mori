@@ -2,7 +2,7 @@ import type { Worktree } from "@shigomori/contracts/schemas";
 import { hostScopeOf } from "@/hooks/remote/useHostScope";
 import { worktreePortsView } from "@/hooks/ports/useWorktreePorts";
 import { hostView } from "@/hooks/remote/useHostView";
-import { scriptsAtom, scriptsKey } from "@/hooks/scripts/usePackageScripts";
+import { packageScriptsContract } from "@shigomori/contracts/modules/packageScripts";
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import { useRegistry } from "@/lib/runtime/viewHooks";
 import { useApi } from "@/lib/runtime/pageApi";
@@ -24,6 +24,8 @@ export function useWarmWorktreePage() {
       }),
     )();
     registry.mount(worktreePortsView(on, worktree))();
-    registry.mount(scriptsAtom(scriptsKey(on, projectId, worktreeId)))();
+    registry.mount(
+      hostView(on, packageScriptsContract, "watch", { projectId, worktreeId }),
+    )();
   };
 }
