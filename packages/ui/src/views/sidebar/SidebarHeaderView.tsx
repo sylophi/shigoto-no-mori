@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 import { cn, dragRegion } from "../../lib/utils.ts";
 
@@ -14,10 +15,16 @@ type ThemeHeaderProps = DevAffordance & {
 export function SidebarHeaderView({
   hasLocalHost,
   isExperimental,
-  ...dev
-}: DevAffordance & { hasLocalHost: boolean; isExperimental: boolean }) {
+  isDev,
+}: {
+  hasLocalHost: boolean;
+  isExperimental: boolean;
+  isDev: boolean;
+}) {
+  const [revealProd, setRevealProd] = useState(false);
   const props = {
-    ...dev,
+    showDevStyle: isDev && !revealProd,
+    onRevealProd: () => setRevealProd(true),
     hasLocalHost,
     badge: !hasLocalHost ? "web" : isExperimental ? "experimental" : undefined,
   };

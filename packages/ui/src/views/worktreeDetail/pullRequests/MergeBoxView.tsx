@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { CircleSlash, Layers2, Loader2 } from "lucide-react";
 import { Button } from "../../../primitives/button.tsx";
 import {
@@ -57,21 +57,22 @@ export function MergeBoxView({
   pr,
   hasMethod,
   verdict,
-  compact,
-  rowRef,
+  compact: posed,
   merge,
 }: {
   pr: PullRequestDetail;
   hasMethod: boolean;
   verdict: ReturnType<typeof describeMergeVerdict>;
-  compact: { reviews: boolean; status: boolean };
-  rowRef?: Ref<HTMLDivElement>;
+  // A sheet's pose. Left out, the row measures what it has room for.
+  compact?: { reviews: boolean; status: boolean };
   // Null without a merge method, or on a peer that takes no commands from here.
   merge: MergeControls | null;
 }): ReactNode {
   const canMerge = hasMethod;
   // The reviews' words would only repeat a status that names them.
   const reviewsSaid = verdict.by === "reviews";
+  const rowRef = useRef<HTMLDivElement>(null);
+  const compact = useCompactChips(rowRef, reviewsSaid, merge !== null, posed);
   const statusItems = (
     <>
       {canMerge ? (
@@ -232,4 +233,66 @@ export function MergeBoxView({
       )}
     </div>
   );
+}
+
+// When the row can't hold everything on one line, the reviews' words go
+// first, then the status's. Widths are kept from when each last showed, so
+// the answer doesn't flip back and forth as the words come and go.
+function useCompactChips(
+  rowRef: React.RefObject<HTMLElement | null>,
+  reviewsSaid: boolean,
+  // The row comes with the merge controls.
+  present: boolean,
+  posed: { reviews: boolean; status: boolean } | undefined,
+): { reviews: boolean; status: boolean } {
+  const [level, setLevel] = useState(0);
+  const widths = useRef({ reviews: 0, status: 0 });
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row || posed) return;
+    const gapOf = (el: Element) =>
+      parseFloat(getComputedStyle(el).columnGap) || 0;
+    const check = () => {
+      const label = (key: "reviews" | "status") =>
+        row.querySelector<HTMLElement>(`[data-${key}-label]`);
+      for (const key of ["reviews", "status"] as const) {
+        const el = label(key);
+        if (el?.parentElement) {
+          widths.current[key] = el.scrollWidth + gapOf(el.parentElement);
+        }
+      }
+      const reviews = reviewsSaid ? 0 : widths.current.reviews;
+      const status = widths.current.status;
+      const items = [...row.children] as HTMLElement[];
+      const full =
+        items.reduce((sum, el) => sum + el.offsetWidth, 0) +
+        gapOf(row) * (items.length - 1) +
+        (label("reviews") ? 0 : reviews) +
+        (label("status") ? 0 : status);
+      const room = row.clientWidth;
+      setLevel(full <= room ? 0 : full - reviews <= room ? 1 : 2);
+    };
+    const resize = new ResizeObserver(check);
+    const watch = () => {
+      resize.disconnect();
+      resize.observe(row);
+      for (const child of row.children) resize.observe(child);
+      check();
+    };
+    watch();
+    // A chip that swaps its element or its words resizes nothing already
+    // watched, and nor does a font loading.
+    const mutations = new MutationObserver(watch);
+    mutations.observe(row, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    void row.ownerDocument.fonts.ready.then(check);
+    return () => {
+      resize.disconnect();
+      mutations.disconnect();
+    };
+  }, [rowRef, reviewsSaid, present, posed]);
+  return posed ?? { reviews: level >= 1, status: level >= 2 };
 }

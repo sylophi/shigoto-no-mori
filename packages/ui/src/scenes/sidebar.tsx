@@ -388,8 +388,7 @@ export function SceneSidebar({
       <SidebarHeaderView
         hasLocalHost={hasLocalHost}
         isExperimental={false}
-        showDevStyle={false}
-        onRevealProd={noop}
+        isDev={false}
       />
       <ForestSlotView takenOver={takeover !== undefined} handedOver={false}>
         <DeviceFilterBarView

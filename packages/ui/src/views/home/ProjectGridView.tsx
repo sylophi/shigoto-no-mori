@@ -1,8 +1,10 @@
 import {
   useId,
+  useLayoutEffect,
+  useRef,
+  useState,
   type KeyboardEvent,
   type ReactNode,
-  type Ref,
   type RefObject,
 } from "react";
 import { AlertTriangle, GitPullRequest } from "lucide-react";
@@ -53,19 +55,36 @@ export function ProjectGridView({
   );
 }
 
+// In spacing steps (w-60), so it grows with the phone layout's scale.
+const TILE_MIN_STEPS = 60;
+// The grid's gap-x-3, which is how a step is read in pixels.
+const GAP_STEPS = 3;
+
 export function ProjectGridLayoutView({
   sections,
-  columns,
-  gridRef,
   tiles,
   folderTargets,
 }: {
   sections: readonly ProjectSection[];
-  columns: number;
-  gridRef?: Ref<HTMLDivElement>;
   tiles: ReadonlyMap<string, ReactNode>;
   folderTargets?: ReadonlyMap<string, ReactNode>;
 }) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(1);
+  useLayoutEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const measure = () => {
+      const gap = parseFloat(getComputedStyle(el).columnGap);
+      const tile = (gap / GAP_STEPS) * TILE_MIN_STEPS;
+      const fit = Math.floor((el.clientWidth + gap) / (tile + gap));
+      setColumns(Number.isFinite(fit) ? Math.max(1, fit) : 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the keys only move focus between the tiles, which are the controls
     <div
