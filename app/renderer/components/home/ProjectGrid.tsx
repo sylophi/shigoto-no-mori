@@ -1,12 +1,6 @@
 // Same projects, order, filter and owner split as the sidebar list
 // (forestSources.ts), so the grid and the list never disagree.
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ProjectIcon } from "@/components/shared/ProjectIcon";
 import { useRepoDescription } from "@/hooks/projects/useRepoDescription";
 import { useQuickCreateWorktree } from "@/hooks/worktrees/useQuickCreateWorktree";
@@ -81,8 +75,6 @@ function Grid({
   sections: readonly ProjectSection[];
   work: ReadonlyMap<string, GroupWork>;
 }) {
-  const gridRef = useRef<HTMLDivElement>(null);
-  const columns = useColumnCount(gridRef);
   const { toPageOn } = useWorktreeNav();
   const { openCreateForm } = useQuickCreateWorktree();
   const open = ({ lead, project, deviceId }: GroupWork) => {
@@ -109,8 +101,6 @@ function Grid({
   return (
     <ProjectGridLayoutView
       sections={sections}
-      columns={columns}
-      gridRef={gridRef}
       folderTargets={folderTargets}
       tiles={
         new Map(
@@ -149,30 +139,6 @@ function FolderSectionTarget({
     name: folder,
   });
   return <FolderSectionTargetView dropRef={setNodeRef} dropping={dropping} />;
-}
-
-// In spacing steps (w-60), so it grows with the phone layout's scale.
-const TILE_MIN_STEPS = 60;
-// The grid's gap-x-3, which is how the hook reads a step in pixels.
-const GAP_STEPS = 3;
-
-function useColumnCount(ref: RefObject<HTMLElement | null>): number {
-  const [columns, setColumns] = useState(1);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => {
-      const gap = parseFloat(getComputedStyle(el).columnGap);
-      const tile = (gap / GAP_STEPS) * TILE_MIN_STEPS;
-      const fit = Math.floor((el.clientWidth + gap) / (tile + gap));
-      setColumns(Number.isFinite(fit) ? Math.max(1, fit) : 1);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref]);
-  return columns;
 }
 
 function ProjectTile({

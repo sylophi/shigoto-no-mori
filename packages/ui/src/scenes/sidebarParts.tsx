@@ -159,20 +159,10 @@ export function SidebarPartsScene() {
       </ScenePart>
       <div className="flex flex-col gap-6">
         <ScenePart label="Dev build">
-          <SidebarHeaderView
-            hasLocalHost
-            isExperimental={false}
-            showDevStyle
-            onRevealProd={noop}
-          />
+          <SidebarHeaderView hasLocalHost isExperimental={false} isDev />
         </ScenePart>
         <ScenePart label="Experimental build">
-          <SidebarHeaderView
-            hasLocalHost
-            isExperimental
-            showDevStyle={false}
-            onRevealProd={noop}
-          />
+          <SidebarHeaderView hasLocalHost isExperimental isDev={false} />
         </ScenePart>
         <ScenePart label="A page's list">
           <SidebarTakeoverSlotView>
