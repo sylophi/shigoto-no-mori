@@ -59,7 +59,6 @@ Poses are set via URL query parameters:
 - `?peers=sm:connected,mb:connected,mini:online,imac:offline`: Sets presence per device key (`sm` for Studio Mac, `mb` for MacBook, `mini` for Mini, `imac` for Work iMac). The desktop shell defaults to `mb:connected`, and the web shell adds `sm`.
 - `?updates=sm,mb,mini`: Marks the listed devices (by the same keys, default none) as having a staged update. Every device runs 3.0.3 and the update is 3.1.0, so the other devices count as behind it (for the update toast and Update all).
 - `?downloading=sm,mb,mini`: Marks the listed devices as downloading the update.
-- `?migration=waiting|importStuck|moving|stuck|done`: Sets the v3 migration page (`?to=/migration`) to that state (`MIGRATION_POSES` in [`stepsFixtures.ts`](../../../packages/ui/src/fixtures/stepsFixtures.ts)). Without it, there is nothing to migrate and `/migration` opens the app instead, as it does once every step is `done`.
 - `?fresh=1`: Poses Studio Mac as a fresh install with no projects and nothing running, for checking the home screen a fresh install opens on.
 - `?windows=sm,mb`: Marks the listed devices (by the same keys) as Windows machines, with paths on drive `C:` and Windows launchers, and lets the folder picker browse up from a drive to the drive list. Including `sm` also poses this window as a Windows viewer (Windows keys, file manager, and sidebar on the right).
 - `?notSharing=mb,mini`: Turns sharing off on the listed devices (by the same keys), so they serve no data to this page.

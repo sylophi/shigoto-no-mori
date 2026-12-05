@@ -36,11 +36,8 @@ import {
   PhoneBackBarView,
 } from "@shigomori/ui/views/AppShellView.tsx";
 import { isTerminalsWindow } from "@shigomori/contracts/worktreePage";
-import { MIGRATION_PATH } from "@/lib/routePaths";
 import { useWindowRoot } from "@/lib/themeRoot";
 import { watchTheme } from "@shigomori/ui/root.tsx";
-import { useMigration } from "@/hooks/useMigration";
-import { migrationShows } from "@shigomori/contracts/schemas/migration";
 import { navContract } from "@shigomori/contracts/modules/nav";
 import { useApi } from "@/lib/runtime/pageApi";
 
@@ -71,17 +68,9 @@ export function AppShell() {
       }),
     [navigate, api],
   );
-  const migration = useMigration();
-  const migrating = migration != null && migrationShows(migration);
-  useEffect(() => {
-    if (migrating && pathname !== MIGRATION_PATH) {
-      void navigate({ to: MIGRATION_PATH, replace: true });
-    }
-  }, [migrating, pathname, navigate]);
-
   useDeepLinks();
 
-  if (pathname === MIGRATION_PATH || isTerminalsWindow(pathname)) {
+  if (isTerminalsWindow(pathname)) {
     return (
       <AppShellView phone={phone} hasLocalHost={hasLocalHost} sidebar={null}>
         <Outlet />

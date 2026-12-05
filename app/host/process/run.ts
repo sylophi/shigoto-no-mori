@@ -4,7 +4,6 @@ import * as ColibriiNode from "@colibrii/sdk/node";
 import { isTestFlavor } from "@shigomori/engine/flavor";
 import { childDefaults } from "@shigomori/engine/processes";
 import type { HostFailureSchema } from "@shigomori/contracts/modules/shellCalls";
-import type { MigrationProgress } from "@shigomori/contracts/schemas/migration";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -106,10 +105,7 @@ export async function runHost<E>(root: {
     readonly shellToken: string;
     readonly deviceId: string;
   }) => Promise<void>;
-  readonly failed: (
-    failure: typeof HostFailureSchema.Type,
-    migration: MigrationProgress,
-  ) => Promise<void>;
+  readonly failed: (failure: typeof HostFailureSchema.Type) => Promise<void>;
 }): Promise<void> {
   const { facts } = root;
   setHostFacts(facts);
@@ -165,12 +161,7 @@ export async function runHost<E>(root: {
       ...engine,
       version: facts.appVersion,
     });
-    // Pass migration state directly because graph startup may have failed
-    // before reporting it.
-    await root.failed(
-      { message: messageOf(error), store },
-      await Effect.runPromise(migration.current),
-    );
+    await root.failed({ message: messageOf(error), store });
     process.exit(1);
   }
   const address = await Graph.run(

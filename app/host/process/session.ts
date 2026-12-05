@@ -10,11 +10,6 @@ import { dirname } from "@shigomori/engine/canonicalPath";
 import * as HostFacts from "@host/lib/HostFacts";
 import * as HostRpc from "@host/socket/hostRpc";
 import * as Shell from "@host/lib/Shell";
-import * as WtFolder from "@shigomori/engine/WtFolder";
-import { asCall, changing } from "@host/lib/Engine";
-
-const onRoot = <A>(run: () => Promise<A>) =>
-  Effect.tryPromise({ try: run, catch: callFailureOf });
 
 export const sessionHandlers = (options: {
   readonly quit: (hurried: boolean) => void;
@@ -51,18 +46,6 @@ export const sessionHandlers = (options: {
         ).pipe(
           Effect.mapError(callFailureOf),
           Effect.catchDefect((defect) => Effect.fail(callFailureOf(defect))),
-        ),
-      ),
-    migrationRetry: () =>
-      onRoot(() =>
-        Graph.run(
-          asCall(
-            changing(
-              Effect.flatMap(WtFolder.WtFolder, (folder) => folder.retryStuck),
-              {},
-              "move",
-            ),
-          ),
         ),
       ),
     quit: ({ hurried }) => Effect.sync(() => options.quit(hurried)),

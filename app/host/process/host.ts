@@ -76,10 +76,7 @@ async function main(): Promise<void> {
     shell: ShellLayer.layer(shell),
     openSpans,
     ready: (address) => Effect.runPromise(shell.ready(address)),
-    failed: (failure, migration) =>
-      Effect.runPromise(
-        shell.migration(migration).pipe(Effect.andThen(shell.failed(failure))),
-      ),
+    failed: (failure) => Effect.runPromise(shell.failed(failure)),
   });
 }
 

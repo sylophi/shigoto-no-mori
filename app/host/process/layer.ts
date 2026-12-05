@@ -64,7 +64,6 @@ import { onQuit, starts } from "@shared/lifetimes";
 import * as Migration from "@shigomori/engine/Migration";
 import { hostFacts } from "./facts";
 import * as Graph from "./graph";
-import * as MigrationShell from "./migration";
 
 const logged = <A, R>(
   name: string,
@@ -144,9 +143,6 @@ const foundation = (
     Layer.provideMerge(DeviceId.layer),
     Layer.provideMerge(HostAccount.layer),
     Layer.provideMerge(Engine.layer(engine)),
-    // Provided from outside so a failed graph startup can still report
-    // migration state.
-    Layer.provideMerge(MigrationShell.tellShell),
     Layer.provideMerge(Layer.succeed(Migration.Migration, migration)),
   );
 
