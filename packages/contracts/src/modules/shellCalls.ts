@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import { defineContract, invoke } from "../contract.ts";
 import { HexId32Schema } from "../schemas/hexId.ts";
-import { MigrationSchema, VoidSchema } from "../schemas/index.ts";
+import { VoidSchema } from "../schemas/index.ts";
 import { strict } from "../schemas/strict.ts";
 import { GuideDrivePayloadSchema, GuideReplySchema } from "./guide.ts";
 import { DeviceAccountSchema } from "./session.ts";
@@ -13,7 +13,13 @@ export const HostFailureSchema = strict(
   Schema.Struct({
     message: Schema.String,
     store: Schema.NullOr(
-      strict(Schema.Struct({ report: Schema.String, newer: Schema.Boolean })),
+      strict(
+        Schema.Struct({
+          report: Schema.String,
+          // The doctor has no repair for a store another version made.
+          otherVersion: Schema.Boolean,
+        }),
+      ),
     ),
   }),
 );
@@ -35,7 +41,6 @@ export const shellCallsContract = defineContract(
     VoidSchema,
   ),
   invoke("failed", HostFailureSchema, VoidSchema),
-  invoke("migration", MigrationSchema, VoidSchema),
   // With nobody at it: after a move a peer asked for.
   invoke("relaunch", VoidSchema, VoidSchema),
   // The app doesn't run on without its watchers.

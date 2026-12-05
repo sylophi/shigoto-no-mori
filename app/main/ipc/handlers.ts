@@ -2,7 +2,6 @@ import { clientConfigContract } from "@shigomori/contracts/modules/clientConfig"
 import { dialogContract } from "@shigomori/contracts/modules/dialog";
 import { guideContract } from "@shigomori/contracts/modules/guide";
 import { menuContract } from "@shigomori/contracts/modules/menu";
-import { migrationContract } from "@shigomori/contracts/modules/migration";
 import { navContract } from "@shigomori/contracts/modules/nav";
 import { releasesContract } from "@shigomori/contracts/modules/releases";
 import { shellContract } from "@shigomori/contracts/modules/shell";
@@ -14,7 +13,6 @@ import {
 import { dialogHandlers } from "./modules/dialog";
 import { guideHandlers } from "./modules/guide";
 import { menuHandlers } from "./modules/menu";
-import { migrationHandlers } from "./modules/migration";
 import { navHandlers } from "./modules/nav";
 import { releasesHandlers } from "./modules/releases";
 import { shellHandlers } from "./modules/shell";
@@ -26,7 +24,6 @@ export function registerShellHandlers(): void {
   registerViews(clientConfigContract, clientConfigViews);
   registerContract(windowContract, windowHandlers);
   registerContract(navContract, navHandlers);
-  registerContract(migrationContract, migrationHandlers);
   registerContract(dialogContract, dialogHandlers);
   registerContract(shellContract, shellHandlers);
   registerContract(releasesContract, releasesHandlers);

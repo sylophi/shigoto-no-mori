@@ -19,7 +19,7 @@ import {
   incomingName,
   isAsideName,
   isIncomingName,
-  isNewer,
+  mayUpdate,
   report,
 } from "./documents.ts";
 import type { FilesArea } from "./files.ts";
@@ -129,7 +129,7 @@ export const makeBundle = ({
             version,
           });
         }
-        if (!isNewer(version, running.version)) {
+        if (!mayUpdate(version, running.version)) {
           return yield* new SignatureRejected({
             reason: "not-newer",
             bundle,
@@ -210,7 +210,7 @@ export const makeBundle = ({
         Effect.andThen(
           Effect.gen(function* () {
             const version = yield* bundleVersion(incoming);
-            if (!isNewer(version, yield* bundleVersion(target))) {
+            if (!mayUpdate(version, yield* bundleVersion(target))) {
               return yield* new SignatureRejected({
                 reason: "not-newer",
                 bundle: incoming,

@@ -77,7 +77,6 @@ export const sessionContract = defineContract(
   invoke("busy", VoidSchema, BusyOperationsSchema),
   invoke("updaterState", UpdaterStateSchema, VoidSchema),
   invoke("guideLaunch", GuideLaunchSchema, VoidSchema),
-  invoke("migrationRetry", VoidSchema, VoidSchema),
   // A hurried quit (an update install, a relaunch) signals scripts
   // instead of waiting.
   invoke(

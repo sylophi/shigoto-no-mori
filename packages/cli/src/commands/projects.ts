@@ -16,7 +16,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
-import { changing, refuseUnmigrated } from "../engine.ts";
+import { changing } from "../engine.ts";
 import * as Flag from "effect/cli/Flag";
 import { Cancelled, UsageError } from "../errors.ts";
 import {
@@ -368,7 +368,7 @@ const deleteProject = Command.make("delete", unregisterArgs, (input) =>
     yield* out(`deleted ${project.name} (${project.path})`);
     if (hint !== "") yield* cdNote("the deleted project", hint);
   }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
+).pipe(changing);
 
 const relocate = Command.make(
   "relocate",

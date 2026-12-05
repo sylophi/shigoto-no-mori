@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/cli/Command";
-import { changing, refuseUnmigrated } from "../engine.ts";
+import { changing } from "../engine.ts";
 import { childEnv } from "@shigomori/engine/processes";
 import { screenOpener } from "@shigomori/engine/screen";
 import * as Flag from "effect/cli/Flag";
@@ -187,7 +187,7 @@ export const pr = Command.make("pr", worktreeArgs, (input) =>
     );
     yield* note(styles(stderrColor).dim(url));
   }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated));
+);
 
 export const merge = Command.make(
   "merge",
@@ -237,7 +237,7 @@ export const merge = Command.make(
         ),
       );
     }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
+).pipe(changing);
 
 export const land = Command.make(
   "land",
@@ -278,7 +278,7 @@ export const land = Command.make(
         Landing.landDocument(landed),
       );
     }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
+).pipe(changing);
 
 export const done = Command.make(
   "done",
@@ -303,7 +303,7 @@ export const done = Command.make(
         yield* note(styles(stderrColor).dim(`skipped catch-up: ${skipped}`));
       }
     }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
+).pipe(changing);
 
 export const removeStack = (
   located: Worktrees.Located,

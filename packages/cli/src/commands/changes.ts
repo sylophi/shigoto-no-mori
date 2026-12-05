@@ -12,7 +12,7 @@ import * as Schema from "effect/Schema";
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as DataDirLock from "@shigomori/engine/DataDirLock";
-import { changing, refuseUnmigrated } from "../engine.ts";
+import { changing } from "../engine.ts";
 import * as Flag from "effect/cli/Flag";
 import { ExitCode, UsageError } from "../errors.ts";
 import {
@@ -133,7 +133,7 @@ export const create = Command.make(
       }
       if (code !== 0) return yield* new ExitCode({ code });
     }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated));
+);
 
 export const adopt = Command.make(
   "adopt",
@@ -165,7 +165,7 @@ export const adopt = Command.make(
       }
       if (code !== 0) return yield* new ExitCode({ code });
     }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
+).pipe(changing);
 
 export const setup = Command.make("setup", worktreeArgs, (input) =>
   Effect.gen(function* () {
@@ -199,7 +199,7 @@ export const setup = Command.make("setup", worktreeArgs, (input) =>
     }
     return yield* new SetupFailed({ name: located.worktree.name });
   }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
+).pipe(changing);
 
 export const rm = Command.make(
   "rm",
@@ -251,7 +251,7 @@ export const rm = Command.make(
         yield* cdNote("the removed worktree", hint);
       }
     }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
+).pipe(changing);
 
 // The old folder is looked at before the move.
 const reportMoved = <E, R>(
@@ -296,7 +296,7 @@ export const move = Command.make(
       );
       yield* reportMoved(located, moveWorktree(at, located, destination));
     }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
+).pipe(changing);
 
 export const rename = Command.make(
   "rename",
@@ -321,4 +321,4 @@ export const rename = Command.make(
       );
       yield* reportMoved(located, renameWorktree(at, located, name));
     }),
-).pipe(Command.provideEffectDiscard(refuseUnmigrated), changing);
+).pipe(changing);

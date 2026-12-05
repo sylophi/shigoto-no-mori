@@ -106,8 +106,7 @@ export const makeFiles = ({ flavor }: { readonly flavor: Flavor }) =>
       );
     const prune = (target: string) => removeAll(target).pipe(Effect.ignore);
 
-    // Shared with the app and a v2 Go sm, so anything malformed reads as
-    // absent.
+    // Shared with the app, so anything malformed reads as absent.
     const readShared = <A>(
       file: string,
       decode: (value: unknown) => Option.Option<A>,

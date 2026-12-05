@@ -4,7 +4,6 @@ import * as ColibriiNode from "@colibrii/sdk/node";
 import { isTestFlavor } from "@shigomori/engine/flavor";
 import { childDefaults } from "@shigomori/engine/processes";
 import type { HostFailureSchema } from "@shigomori/contracts/modules/shellCalls";
-import type { MigrationProgress } from "@shigomori/contracts/schemas/migration";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -19,7 +18,6 @@ import {
   nativefsPath,
 } from "@shared/packaging/bundledBinary.mts";
 import { CLI_DIST_DIR, cliBinaryName } from "@shared/packaging/cliDist.mts";
-import * as Migration from "@shigomori/engine/Migration";
 import * as DeviceId from "@host/lib/config/DeviceId";
 import * as HostFacts from "@host/lib/HostFacts";
 import type * as Shell from "@host/lib/Shell";
@@ -106,10 +104,7 @@ export async function runHost<E>(root: {
     readonly shellToken: string;
     readonly deviceId: string;
   }) => Promise<void>;
-  readonly failed: (
-    failure: typeof HostFailureSchema.Type,
-    migration: MigrationProgress,
-  ) => Promise<void>;
+  readonly failed: (failure: typeof HostFailureSchema.Type) => Promise<void>;
 }): Promise<void> {
   const { facts } = root;
   setHostFacts(facts);
@@ -126,7 +121,6 @@ export async function runHost<E>(root: {
     sm: bundledBinaryPath(facts, CLI_DIST_DIR, cliBinaryName(flavor)),
   };
   await reaped;
-  const migration = await Effect.runPromise(Migration.make);
   const graph = ManagedRuntime.make(
     Graph.layer.pipe(
       Layer.provideMerge(root.follows ?? Layer.empty),
@@ -134,7 +128,6 @@ export async function runHost<E>(root: {
         HostLayer.layer({
           hurried: () => hurried,
           engine,
-          migration,
           loopback: Layer.mergeAll(
             sessionHandlers({ quit }),
             root.loopback ?? Layer.empty,
@@ -165,12 +158,7 @@ export async function runHost<E>(root: {
       ...engine,
       version: facts.appVersion,
     });
-    // Pass migration state directly because graph startup may have failed
-    // before reporting it.
-    await root.failed(
-      { message: messageOf(error), store },
-      await Effect.runPromise(migration.current),
-    );
+    await root.failed({ message: messageOf(error), store });
     process.exit(1);
   }
   const address = await Graph.run(

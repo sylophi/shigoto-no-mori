@@ -55,7 +55,6 @@ import type {
   AgentHarnessStatus,
   UpdaterState,
 } from "@shigomori/contracts/schemas";
-import type { MigrationProgress } from "@shigomori/contracts/schemas/migration";
 import {
   MIRROR_HISTORY_LIMIT,
   MIRROR_STATUS_WORDS,
@@ -149,10 +148,6 @@ import {
   worktree as worktreeFixture,
 } from "@shigomori/ui/fixtures/fixtures.ts";
 import { endpointState } from "@shigomori/ui/fixtures/mirrorFixtures.ts";
-import {
-  MIGRATION_POSES,
-  type MigrationPose,
-} from "@shigomori/ui/fixtures/stepsFixtures.ts";
 import {
   FAKE_DETECTED,
   FAKE_LAUNCHERS,
@@ -1813,13 +1808,6 @@ const stagedUpdates = new Set<string>();
 const downloadingUpdates = new Set<string>();
 const updatingDevices = new Set<string>();
 const updatedDevices = new Set<string>();
-let migrationContinued = false;
-function posedMigration(): MigrationProgress {
-  const posed = pose.get("migration");
-  return posed !== null && posed in MIGRATION_POSES
-    ? MIGRATION_POSES[posed as MigrationPose].migration
-    : { planned: true, import: null, worktrees: null };
-}
 
 const notSharing = new Set<string>();
 const outdatedPeers = new Map<string, readonly string[]>();
@@ -2228,12 +2216,6 @@ export function installFakeHostBridge(
       client.emit("account:changed", { accountId: accountStatus().accountId });
       return accountStatus();
     },
-    "migration:read": () => (migrationContinued ? null : posedMigration()),
-    "migration:continue": () => {
-      migrationContinued = true;
-      client.emit("migration:changed", null);
-    },
-    "migration:retry": () => {},
     "account:enroll": () => accountStatus(),
     "account:signOut": () => undefined,
     "clientConfig:read": () => {

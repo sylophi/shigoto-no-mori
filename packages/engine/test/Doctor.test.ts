@@ -12,7 +12,9 @@ import { tmpdir } from "node:os";
 import { join, realpath } from "../src/canonicalPath.ts";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, it } from "vitest";
+import * as Config from "../src/Config.ts";
 import * as Doctor from "../src/Doctor.ts";
+import * as Registry from "../src/Registry.ts";
 import { readOnly, unlistable } from "./lib/holds.ts";
 import { nativefs } from "./lib/nativefs.ts";
 import { type Sandbox, sandbox } from "./lib/sandbox.ts";
@@ -42,33 +44,22 @@ const run = (options: { readonly fix?: boolean } = {}) =>
     ),
   ) as Promise<Doctor.DoctorDocument>;
 
-const findingsFor = (doc: Doctor.DoctorDocument, id: string) =>
-  doc.checks.filter((finding) => finding.id === id);
-
-const only = (
-  doc: Doctor.DoctorDocument,
-  id: string,
-  status: Doctor.Status,
-): Doctor.Finding => {
-  const found = findingsFor(doc, id);
-  assert.equal(found.length, 1, `${id}: ${JSON.stringify(doc.checks)}`);
-  const [finding] = found;
-  assert.ok(finding);
-  assert.equal(finding.status, status, finding.detail);
-  return finding;
-};
-
 // One worktree moved by hand (git still lists its old path) and one whose
 // folder is gone: a prune would drop both records, severing the moved one.
-const movedAndGone = () => {
+const movedAndGone = async () => {
   const repo = box.repo("alpha");
-  box.write("registry.json", {
-    projects: [{ id: "A1", name: "alpha", path: repo }],
-  });
-  box.write("projects/A1/project.json", {
-    defaultBranch: "main",
-    worktreeLayout: "in-project",
-  });
+  await box.engine(
+    Effect.gen(function* () {
+      const project = yield* (yield* Registry.Registry).register({
+        name: "alpha",
+        path: repo,
+      });
+      yield* (yield* Config.Config).patchProject(Config.projectScope(project), {
+        defaultBranch: "main",
+        worktreeLayout: "in-project",
+      });
+    }),
+  );
   const base = join(repo, ".shigomori", "wt");
   const outside = join(box.home, "elsewhere", "feat");
   box.git(repo, "worktree", "add", "-q", "-b", "feat", outside);
@@ -80,36 +71,8 @@ const movedAndGone = () => {
   return { repo, base, moved };
 };
 
-it("reports the v2 files an unverified import left, and its fix leaves them", async () => {
-  // A key the import skips, so the files hold what the store doesn't.
-  box.write("registry.json", { projects: [], unshelvedAt: { a: "x" } });
-  const found = only(await run({ fix: true }), "v2-files", "warn");
-  assert.match(found.detail, /may not hold/);
-  assert.equal(found.repairable, undefined);
-  assert.ok(existsSync(join(box.side("engine"), "registry.json")));
-});
-
-it("offers to delete a v2 file left as the import verified it, and leaves one written since to the person", async () => {
-  box.write("registry.json", { projects: [] });
-  box.write("config.json", { portPool: true });
-  assert.deepEqual(findingsFor(await run(), "v2-files"), []);
-  const side = box.side("engine");
-  writeFileSync(join(side, "registry.json"), JSON.stringify({ projects: [] }));
-  writeFileSync(join(side, "config.json"), JSON.stringify({ portPool: false }));
-  const found = findingsFor(await run(), "v2-files");
-  assert.equal(found.length, 2);
-  const fixed = await run({ fix: true });
-  assert.deepEqual(fixed.repaired, ["deleted 1 v2 file"]);
-  assert.ok(!existsSync(join(side, "registry.json")));
-  assert.ok(existsSync(join(side, "config.json")));
-  assert.match(
-    only(fixed, "v2-files", "warn").detail,
-    /config\.json left from v2, which the store may not hold/,
-  );
-});
-
 it("won't prune while a moved worktree is still unlinked", async () => {
-  const { repo, moved } = movedAndGone();
+  const { repo, moved } = await movedAndGone();
   // git can't write the re-link, so the moved worktree stays unlinked.
   const admin = join(repo, ".git", "worktrees", "feat");
   chmodSync(join(admin, "gitdir"), 0o444);
@@ -126,7 +89,7 @@ it("won't prune while a moved worktree is still unlinked", async () => {
 });
 
 it("prunes nothing while a managed folder can't be listed", async () => {
-  const { base, moved } = movedAndGone();
+  const { base, moved } = await movedAndGone();
   const release = unlistable(base);
   try {
     await run({ fix: true });
@@ -147,7 +110,7 @@ it("prunes nothing it couldn't see when the filesystem helper fails", async () =
   await box.remove();
   box = sandbox({ nativefs: broken });
   try {
-    const { moved } = movedAndGone();
+    const { moved } = await movedAndGone();
     await run({ fix: true });
     box.git(moved, "status");
   } finally {

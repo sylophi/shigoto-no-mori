@@ -29,7 +29,6 @@ const page = (route: string, pose = "") =>
   `/?to=${encodeURIComponent(route)}${pose}`;
 const SM = `/devices/${LOCAL_DEVICE_ID}/projects/p_sm`;
 const HUMMINGBIRD = `${SM}/worktrees/a10000000002`;
-const migration = (pose: string) => page("/migration", `&migration=${pose}`);
 const button = (name: string) => ({ click: { role: "button", name } });
 const palette = (query: string): WindowStep[] => [
   { press: "ControlOrMeta+k" },
@@ -38,14 +37,6 @@ const palette = (query: string): WindowStep[] => [
 
 export const windows = {
   firstRun: { path: "/?fresh=1" },
-  migrationWaiting: { path: migration("waiting") },
-  migrationImportStuck: { path: migration("importStuck") },
-  migrationMoving: { path: migration("moving") },
-  migrationStuck: { path: migration("stuck") },
-  migrationStillStuck: {
-    path: migration("stuck"),
-    steps: [button("Retry"), { expect: "Still stuck after the retry." }],
-  },
   forestPage: { path: page("/forest/projects") },
   phoneNotFound: { path: "/nowhere?shell=web", size: PHONE },
   settingsGeneral: {

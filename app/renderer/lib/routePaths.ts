@@ -37,8 +37,6 @@ export const PROJECT_ROUTE_PATHS = {
     "/devices/$deviceId/projects/$projectId/configure/worktree-location",
 } as const;
 
-export const MIGRATION_PATH = "/migration";
-
 export function fillRoutePath(
   template: string,
   params: Record<string, string>,

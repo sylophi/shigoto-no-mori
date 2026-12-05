@@ -2,7 +2,6 @@ import { listed, plural, pluralize } from "@shigomori/contracts/words";
 import { tildify } from "@shigomori/contracts/projectPaths";
 import { parse } from "semver";
 import * as Clock from "effect/Clock";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -23,7 +22,6 @@ import * as NativeFs from "../NativeFs.ts";
 import * as Paths from "../Paths.ts";
 import { isNotFound } from "../platformErrors.ts";
 import { byHostKind } from "../platform.ts";
-import { heldV2Files, removeV2Files, v2Files } from "../v2Files.ts";
 import * as Registry from "../Registry.ts";
 import { acquireStagingLock, stagingHolder } from "../stagingLock.ts";
 import { updaterFiles } from "../Updater.ts";
@@ -102,7 +100,6 @@ const checkDormantState = (
           prompt: `Delete ${label} (${dormant.join(", ")})? Its settings and worktree titles go.`,
           label: `deleted ${label}`,
           destructive: true,
-          writesStore: true,
           apply: Effect.forEach(
             dormant,
             (id) =>
@@ -121,19 +118,19 @@ const checkDormantState = (
     ];
   });
 
-const checkGlobalConfig = (
-  stored: Option.Option<ConfigDoc>,
-  fix = byHostKind({
-    app: "Set it again in the app's Settings.",
-    headless: "Set it again with `config set`.",
-  }),
-) => {
+const checkGlobalConfig = (stored: Option.Option<ConfigDoc>) => {
   const line = check("Data dir", "config", "settings");
   if (Option.isNone(stored)) return line.ok("absent, so defaults apply");
   const device = stored.value;
   const keys = Object.keys(device).length;
   if (storedProblem({ kind: "device" }, device) !== undefined) {
-    return line.warn("a setting has the wrong type, so it is ignored", fix);
+    return line.warn(
+      "a setting has the wrong type, so it is ignored",
+      byHostKind({
+        app: "Set it again in the app's Settings.",
+        headless: "Set it again with `config set`.",
+      }),
+    );
   }
   return line.ok(`valid, ${pluralize(keys, "key")}`);
 };
@@ -304,36 +301,19 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
       };
     });
 
-    const registryLine = check("Data dir", "registry", "projects");
-
-    const registeredLine = (
-      projects: ReadonlyArray<{
-        readonly id?: string | undefined;
-        readonly name?: string | undefined;
-        readonly path?: string | undefined;
-      }>,
-      fix: string,
-    ) => {
-      const malformed = projects.filter(
-        ({ id, path: at }) => (id ?? "") === "" || (at ?? "") === "",
-      );
+    const checkRegistry = Effect.gen(function* () {
+      const line = check("Data dir", "registry", "projects");
+      const projects = yield* (yield* Registry.Registry).projects;
+      const malformed = projects.filter(({ id, path: at }) => !id || !at);
       if (malformed.length > 0) {
         const named = malformed.flatMap(({ name }) => (name ? [name] : []));
-        return registryLine.warn(
+        return line.warn(
           `${malformed.length} ${plural(malformed.length, "project is", "projects are")} missing an id or path${named.length > 0 ? `: ${named.join(", ")}` : ""}`,
-          fix,
+          `Unregister each with \`${binaryName} projects unregister <name>\`, then add it again.`,
         );
       }
-      return registryLine.ok(
+      return line.ok(
         `valid, ${pluralize(projects.length, "project")} registered`,
-      );
-    };
-
-    const checkRegistry = Effect.gen(function* () {
-      const registry = yield* Registry.Registry;
-      return registeredLine(
-        yield* registry.projects,
-        `Unregister each with \`${binaryName} projects unregister <name>\`, then add it again.`,
       );
     });
 
@@ -399,57 +379,6 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
           apply: Effect.forEach(locks, removeIfPresent, { discard: true }),
         },
       );
-    });
-
-    // What the migration left when it couldn't verify the import, or what a
-    // v2 build started since wrote.
-    const v2Context = Context.make(Paths.Paths, paths).pipe(
-      Context.merge(platform),
-    );
-    const checkV2Files = Effect.gen(function* () {
-      const files = yield* v2Files.pipe(Effect.provideContext(v2Context));
-      if (files.length === 0) return [];
-      // Only a file as the import verified it is the store's to replace.
-      const sql = yield* SqlClient.SqlClient;
-      const held = yield* heldV2Files(files).pipe(
-        Effect.provideContext(v2Context),
-      );
-      const kept = files.filter((file) => !held.includes(file));
-      const shownOf = (list: ReadonlyArray<string>) =>
-        `${tildify(list[0] ?? "", home)}${list.length > 1 ? ` and ${list.length - 1} more` : ""}`;
-      const line = check("Data dir", "v2-files", "v2 files");
-      const entries: Entry[] = [];
-      if (kept.length > 0) {
-        entries.push(
-          line.warn(
-            `${shownOf(kept)} left from v2, which the store may not hold: the import couldn't verify them, or v2 wrote them since`,
-            "Check what they hold, then delete them by hand.",
-          ),
-        );
-      }
-      if (held.length > 0) {
-        const label = pluralize(held.length, "v2 file");
-        entries.push(
-          repairable(
-            line.warn(
-              `${shownOf(held)} left from v2, which the store holds now`,
-              "Delete them. Nothing reads them since the import.",
-            ),
-            {
-              prompt: `Delete ${label} (${held.map((file) => tildify(file, home)).join(", ")})?`,
-              label: `deleted ${label}`,
-              destructive: true,
-              // Read again as it runs: a file v2 rewrote since the check
-              // stays.
-              apply: Effect.flatMap(heldV2Files(held), removeV2Files).pipe(
-                Effect.provideContext(v2Context),
-                Effect.provideService(SqlClient.SqlClient, sql),
-              ),
-            },
-          ),
-        );
-      }
-      return entries;
     });
 
     const updater = updaterFiles(path, dataDir);
@@ -713,11 +642,8 @@ export const makeDataDirChecks = ({ reads }: { readonly reads: ReadsArea }) =>
     return {
       checkDataDir,
       checkGlobalConfig,
-      registryLine,
-      registeredLine,
       checkRegistry,
       checkStaleLocks,
-      checkV2Files,
       readStagingHolder,
       checkStagingLock,
       checkUpdateLeftovers,

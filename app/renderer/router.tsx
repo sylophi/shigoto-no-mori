@@ -11,7 +11,6 @@ import { AppShell } from "@/components/AppShell";
 import { ErrorFallbackView } from "@shigomori/ui/views/ErrorFallbackView.tsx";
 import { EmptyState } from "@/components/EmptyState";
 import { ForestPage } from "@/components/ForestPage";
-import { MigrationPage } from "@/components/migration/MigrationPage";
 import { NotFoundPage } from "@/components/NotFoundPage";
 import { Settings } from "@/components/settings/Settings";
 import { SettingsPages } from "@/components/settings/SettingsSidebarNav";
@@ -22,7 +21,6 @@ import { WorktreeDetail } from "@/components/worktreeDetail/WorktreeDetail";
 import { WorktreePages } from "@/components/worktreeDetail/WorktreePages";
 import { isPhoneLayout } from "@/hooks/ui/useViewport";
 import {
-  MIGRATION_PATH,
   PROJECT_ROUTE_PATHS,
   WORKTREE_DIALOGS,
   WORKTREE_PAGES_ID,
@@ -55,12 +53,6 @@ const indexRoute = createRoute({
     }
   },
   component: EmptyState,
-});
-
-const migrationRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: MIGRATION_PATH,
-  component: MigrationPage,
 });
 
 // Single parameterized route so switching forest tabs keeps the page mounted
@@ -319,7 +311,6 @@ function buildRouteTree(hasLocalHost: boolean) {
   });
   return rootRoute.addChildren([
     indexRoute,
-    migrationRoute,
     forestRoute,
     liveRoute,
     ...(hasLocalHost

@@ -22,7 +22,7 @@ import {
   type UpdateInput,
   discard,
   feedRequest,
-  isNewer,
+  mayUpdate,
   report,
   within,
 } from "./documents.ts";
@@ -84,10 +84,11 @@ export const makeStaging = ({
     });
 
     // An older or the same one is what a manual install or a crash between
-    // the swap and its cleanup left, which the swap would refuse.
+    // the swap and its cleanup left, and one past the next major's first
+    // minor line what a build from before that rule staged.
     const staged = Effect.fn("Updater.staged")(function* (version: string) {
       return Option.filter(yield* readManifest, (manifest) =>
-        isNewer(manifest.version, version),
+        mayUpdate(manifest.version, version),
       );
     });
 
