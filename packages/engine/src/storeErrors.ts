@@ -3,8 +3,6 @@
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
-// Raised by a write to the 2.x files read into memory (Store.fromFiles).
-export const UNMIGRATED = "sm-unmigrated";
 // Raised by a write to a store a data-folder move left behind.
 export const MOVED = "sm-data-folder-moved";
 
@@ -31,6 +29,11 @@ export class StoreError extends Schema.TaggedError<StoreError>()("StoreError", {
   get documentCode(): string {
     return `store-${this.category}`;
   }
+
+  // Another version's store, which no repair and no permission opens.
+  get otherVersion(): boolean {
+    return this.category === "newer" || this.category === "unmigrated";
+  }
 }
 
 const storeWords: Record<Category, string> = {
@@ -40,7 +43,7 @@ const storeWords: Record<Category, string> = {
     "The store is read-only here. Check the data folder's permissions (the doctor says which).",
   damaged: "The store looks damaged. The doctor says what it can repair.",
   unmigrated:
-    "This data folder is still v2's, and is only read until it moves to v3. Open the app to move it, or run the doctor with --fix.",
+    "This data folder is still v2's, and this version can't move it to v3. Install 3.22 and run it once to move the data, then update.",
   moved: "The data folder moved while this ran. Run it again.",
   newer: "It was made by a newer version of the app. Update the app.",
   failed: "Couldn't read or write the store.",
@@ -70,7 +73,6 @@ const categoryOf = (error: unknown): Category => {
     return "busy";
   }
   const said = textOf(error);
-  if (said.includes(UNMIGRATED)) return "unmigrated";
   if (said.includes(MOVED)) return "moved";
   if (/SQLITE_BUSY|SQLITE_LOCKED|database is locked/i.test(said)) return "busy";
   if (/SQLITE_FULL|disk is full|ENOSPC/i.test(said)) return "full";

@@ -27,7 +27,7 @@ export const makeFinishing = Effect.gen(function* () {
         const { approve, failed } = input.fix;
         for (const { repair } of entries) {
           if (repair === undefined) continue;
-          const { apply, writesStore: _, ...asked } = repair;
+          const { apply, ...asked } = repair;
           if (repair.destructive && !(yield* approve(asked))) continue;
           const outcome = yield* Effect.result(apply);
           if (Result.isFailure(outcome)) {

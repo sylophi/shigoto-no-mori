@@ -5,14 +5,7 @@ import * as Path from "effect/Path";
 import * as Config from "../Config.ts";
 import * as Terrier from "../Terrier.ts";
 import * as WorktreeData from "../WorktreeData.ts";
-import {
-  type Entry,
-  type FileReads,
-  type RunInput,
-  check,
-  findingOf,
-  listProjects,
-} from "./documents.ts";
+import { type RunInput, check, listProjects } from "./documents.ts";
 import type { EnvironmentChecksArea } from "./environmentChecks.ts";
 import type { DataDirChecksArea } from "./dataDirChecks.ts";
 import type { LeftoverChecksArea } from "./leftoverChecks.ts";
@@ -42,7 +35,6 @@ export const makeChecklist = ({
       checkGlobalConfig,
       checkRegistry,
       checkStaleLocks,
-      checkV2Files,
       readStagingHolder,
       checkStagingLock,
       checkUpdateLeftovers,
@@ -69,9 +61,7 @@ export const makeChecklist = ({
       return [...(yield* checkOrphanTunnel), ...(yield* checkOrphanScripts)];
     });
 
-    // With `files`, the store's services read the 2.x files (`Store.fromFiles`)
-    // leniently.
-    const checkAll = (input: RunInput, files: Option.Option<FileReads>) =>
+    const checkAll = (input: RunInput) =>
       Effect.gen(function* () {
         const terrier = yield* Terrier.Terrier;
         const config = yield* Config.Config;
@@ -79,13 +69,7 @@ export const makeChecklist = ({
         const listing = yield* terrier.listing;
         const listed = yield* listProjects(listing);
         const { projects } = listed;
-        // A registry that can't be loaded leaves the list short.
-        const complete =
-          listed.complete &&
-          Option.match(files, {
-            onNone: () => true,
-            onSome: ({ registry }) => registry.status !== "fail",
-          });
+        const { complete } = listed;
         const device = (yield* config.read({ kind: "device" })) ?? {};
         const portPool = yield* Effect.cached(
           reads
@@ -99,27 +83,15 @@ export const makeChecklist = ({
         const dataDirGroup = dir.usable
           ? [
               dir.entry,
-              ...(Option.isSome(files)
-                ? [
-                    files.value.config,
-                    files.value.registry,
-                    ...files.value.state,
-                    ...files.value.refused,
-                  ]
-                : [
-                    // The store keeps no trace of an empty config.json.
-                    checkGlobalConfig(
-                      Option.liftPredicate(
-                        device,
-                        (doc) => Object.keys(doc).length > 0,
-                      ),
-                    ),
-                    yield* checkRegistry,
-                  ]),
+              // The store keeps no trace of settings nobody set.
+              checkGlobalConfig(
+                Option.liftPredicate(
+                  device,
+                  (doc) => Object.keys(doc).length > 0,
+                ),
+              ),
+              yield* checkRegistry,
               yield* checkStaleLocks,
-              // The files the store reads around an import it refused are no
-              // leftovers.
-              ...(Option.isSome(files) ? [] : yield* checkV2Files),
               ...checkStagingLock(holder),
               ...(yield* checkUpdateLeftovers(input.version, holder)),
               ...(yield* checkPortAllocations(yield* portPool)),
@@ -134,14 +106,7 @@ export const makeChecklist = ({
             ]
           : [dir.entry];
         const processes = yield* checkProcesses;
-        const checked = yield* checkProjects(
-          projects,
-          Option.match(files, {
-            onNone: () => new Map<string, Entry>(),
-            onSome: ({ projectFiles }) => projectFiles,
-          }),
-          portPool,
-        );
+        const checked = yield* checkProjects(projects, portPool);
         // Once the projects' checkouts are listed.
         const bookkeeping = dir.usable
           ? yield* checkBookkeeping(
@@ -157,20 +122,13 @@ export const makeChecklist = ({
               kept,
             )
           : [];
-        const entries = [
+        return [
           ...environment,
           ...dataDirGroup,
           ...bookkeeping,
           ...processes,
           ...checked.flatMap(({ entries: found }) => found),
         ];
-        // A repair that writes what the store keeps would write the copy in
-        // memory.
-        return Option.isNone(files)
-          ? entries
-          : entries.map((entry) =>
-              entry.repair?.writesStore === true ? findingOf(entry) : entry,
-            );
       }).pipe(Effect.provideContext(platform));
 
     return { checkEnvironment, checkOrphanTunnel, checkAll };

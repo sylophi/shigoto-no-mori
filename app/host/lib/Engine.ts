@@ -3,9 +3,9 @@
 import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import * as DataDirLock from "@shigomori/engine/DataDirLock";
 import type { Flavor } from "@shigomori/engine/flavor";
-import { migratingEngineLayer } from "@shigomori/engine/layer";
+import { appEngineLayer } from "@shigomori/engine/layer";
 import { messageOf } from "@shigomori/engine/errorDocument";
-import * as Store from "@shigomori/engine/Store";
+import type * as Store from "@shigomori/engine/Store";
 import { storeErrorOf } from "@shigomori/engine/storeErrors";
 import {
   type CallFailure,
@@ -99,11 +99,7 @@ export const layer = (options: {
   readonly nativefs: string;
   readonly sm: string;
 }) =>
-  migratingEngineLayer({
-    ...options,
-    store: Store.layer(open),
-    open,
-  }).pipe(
+  appEngineLayer({ ...options, open }).pipe(
     // Read when the graph is built, after the launch rebuilt the env from the
     // login shell. Effect's default reads it once, whenever first asked, which
     // may be before.

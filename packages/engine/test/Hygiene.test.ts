@@ -4,6 +4,7 @@ import { join } from "../src/canonicalPath.ts";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, it } from "vitest";
 import * as Hygiene from "../src/Hygiene.ts";
+import * as Registry from "../src/Registry.ts";
 import { worktreeIdFromPath } from "../src/worktreeLayout.ts";
 import { type Sandbox, sandbox } from "./lib/sandbox.ts";
 
@@ -13,21 +14,23 @@ beforeEach(() => {
 });
 afterEach(() => box.remove());
 
-const seedProject = (files: Record<string, string>) => {
+const seedProject = async (files: Record<string, string>) => {
   const repo = box.repo("repo", files);
-  box.write("registry.json", {
-    projects: [{ id: "P1", name: "repo", path: repo }],
-  });
+  const project = (await box.engine(
+    Effect.flatMap(Registry.Registry, (registry) =>
+      registry.register({ name: "repo", path: repo }),
+    ),
+  )) as Registry.RegisteredProject;
   const tree = (name: string) => {
     const path = join(repo, ".shigomori", "wt", name);
     box.git(repo, "worktree", "add", "-q", "-b", name, path);
     return path;
   };
-  return { repo, tree };
+  return { repo, project, tree };
 };
 
 it("tells merged, squash-merged, unique, conflicting, detached and primary work apart", async () => {
-  const { repo, tree } = seedProject({ "a.txt": "a\n" });
+  const { repo, project, tree } = await seedProject({ "a.txt": "a\n" });
   const untouched = tree("untouched");
   writeFileSync(join(untouched, "scratch.txt"), "untracked\n");
   const squashed = tree("squashed");
@@ -57,7 +60,7 @@ it("tells merged, squash-merged, unique, conflicting, detached and primary work 
 
   const facts = (await box.engine(
     Effect.flatMap(Effect.service(Hygiene.Hygiene), (hygiene) =>
-      hygiene.facts({ id: "P1", name: "repo", path: repo }),
+      hygiene.facts(project),
     ),
   )) as ReadonlyArray<{
     worktreeId: string;

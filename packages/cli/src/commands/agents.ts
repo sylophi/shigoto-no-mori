@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema";
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
-import { unlessUnmigrated, UsageError } from "../errors.ts";
+import { UsageError } from "../errors.ts";
 import { cwd, given, resolveWorktree, rest, worktreeArgs } from "../here.ts";
 import { alignRows, emit, note, out, Output, styles } from "../output.ts";
 import { readStdin } from "../stdin.ts";
@@ -152,10 +152,7 @@ const event = Command.make(
         );
       }
       const raw = yield* readStdin.pipe(Effect.orElseSucceed(() => ""));
-      // A data dir still v2's doesn't take hook events.
-      yield* unlessUnmigrated(
-        (yield* Agents.Agents).event(harness.value, raw, yield* cwd),
-      );
+      yield* (yield* Agents.Agents).event(harness.value, raw, yield* cwd);
     }),
 );
 

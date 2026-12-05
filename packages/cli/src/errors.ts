@@ -6,8 +6,6 @@ import {
   withHint,
 } from "@shigomori/engine/errorDocument";
 import { byHostKind } from "@shigomori/engine/platform";
-import { storeErrorOf } from "@shigomori/engine/storeErrors";
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as CliError from "effect/cli/CliError";
 import * as Schema from "effect/Schema";
@@ -49,16 +47,6 @@ export class Killed extends Schema.TaggedError<Killed>()("Killed", {
     return !CRASHES.has(this.signal);
   }
 }
-
-// v2's files don't take a hook's or a command's side bookkeeping.
-export const unlessUnmigrated = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  effect.pipe(
-    Effect.asVoid,
-    Effect.catchCauseIf(
-      (cause) => storeErrorOf(Cause.squash(cause))?.category === "unmigrated",
-      () => Effect.void,
-    ),
-  );
 
 export class Cancelled extends Schema.TaggedError<Cancelled>()(
   "Cancelled",

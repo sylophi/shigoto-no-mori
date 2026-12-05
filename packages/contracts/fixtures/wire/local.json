@@ -343,7 +343,7 @@
       "message": "0",
       "store": {
         "report": "e",
-        "newer": true
+        "otherVersion": true
       }
     }
   },

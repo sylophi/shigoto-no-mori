@@ -1,25 +1,15 @@
 import { execFile, execFileSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter } from "node:path";
 import { dirname, join, realpath } from "../../src/canonicalPath.ts";
 import * as NodeServices from "./nodeServices.ts";
 import { writeStub } from "./stubs.ts";
 import * as ConfigProvider from "effect/ConfigProvider";
-import type { MigrationProgress } from "@shigomori/contracts/schemas/migration";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
-import * as Stream from "effect/Stream";
 import * as Agents from "../../src/Agents.ts";
 import * as CarryOver from "../../src/CarryOver.ts";
 import * as Config from "../../src/Config.ts";
@@ -38,17 +28,14 @@ import * as Registry from "../../src/Registry.ts";
 import * as Scripts from "../../src/Scripts.ts";
 import * as Terrier from "../../src/Terrier.ts";
 import * as Usage from "../../src/Usage.ts";
-import { doctorLayer, migratingEngineLayer } from "../../src/layer.ts";
-import * as Migration from "../../src/Migration.ts";
+import { appEngineLayer, doctorLayer } from "../../src/layer.ts";
 import * as Open from "../../src/Open.ts";
 import * as Paths from "../../src/Paths.ts";
 import * as ProcessTable from "../../src/ProcessTable.ts";
-import * as Store from "../../src/Store.ts";
 import { openNode } from "./nodeStore.ts";
 import * as Worktrees from "../../src/Worktrees.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as WorktreeData from "../../src/WorktreeData.ts";
-import * as WtFolder from "../../src/WtFolder.ts";
 import { GIT_IDENTITY, isolateGit } from "../../../../test/gitIsolation.ts";
 import { nativefs } from "./nativefs.ts";
 import { SYNC_SPAWN } from "../../../../test/testProcesses.mts";
@@ -74,10 +61,8 @@ export type Engine =
   | Landing.Landing
   | Hygiene.Hygiene
   | Doctor.Doctor
-  | WtFolder.WtFolder
   | WorktreeData.WorktreeData
   | SqlClient.SqlClient
-  | Migration.Migration
   | Paths.Paths
   | ProcessTable.ProcessTable;
 
@@ -121,7 +106,6 @@ type Run = {
 export type Sandbox = {
   readonly home: string;
   readonly side: (name: string) => string;
-  readonly write: (file: string, value: unknown) => void;
   readonly runAt: (
     binary: string,
     side: string,
@@ -132,8 +116,8 @@ export type Sandbox = {
   readonly repo: (name: string, files?: Record<string, string>) => string;
   readonly git: (cwd: string, ...args: string[]) => string;
   readonly engine: <A, E>(run: Effect.Effect<A, E, Engine>) => Promise<unknown>;
-  readonly start: () => Promise<ReadonlyArray<MigrationProgress>>;
-  readonly migrate: (name: string) => Promise<void>;
+  // The app's start, on a graph of its own.
+  readonly start: () => Promise<void>;
   readonly doctor: (input: Doctor.RunInput) => Promise<Doctor.DoctorDocument>;
   readonly fakeBin: (name: string, script: string) => void;
   readonly remove: () => Promise<void>;
@@ -172,16 +156,9 @@ export function sandbox(
   const helper = options.nativefs ?? nativefs();
   const originalPath = process.env.PATH;
   const root = realpath(mkdtempSync(join(tmpdir(), "engine-sandbox-")));
-  const seed = join(root, "seed");
-  mkdirSync(seed);
-  const sides = new Set<string>();
   const sideDir = (name: string) => {
-    sides.add(name);
     const dir = join(root, name);
-    // Times kept, so a file the seed backdated stays old.
-    if (!existsSync(dir)) {
-      cpSync(seed, dir, { recursive: true, preserveTimestamps: true });
-    }
+    mkdirSync(dir, { recursive: true });
     return dir;
   };
 
@@ -211,52 +188,22 @@ export function sandbox(
       ),
     );
   const graph = () =>
-    migratingEngineLayer({
+    appEngineLayer({
       flavor: "dev",
-      store: Store.layer(openNode),
       open: openNode,
       nativefs: helper,
       sm: HOOK_BINARY,
     });
   let runtime: ManagedRuntime.ManagedRuntime<Engine, unknown> | undefined;
   const engineRuntime = () => {
-    runtime ??= ManagedRuntime.make(
-      graph().pipe(
-        Layer.provideMerge(Migration.layer),
-        Layer.provide(platform()),
-      ),
-    );
+    runtime ??= ManagedRuntime.make(graph().pipe(Layer.provide(platform())));
     return runtime;
   };
 
   const start = () =>
-    Effect.gen(function* () {
-      const seen: MigrationProgress[] = [];
-      const migration = yield* Migration.Migration;
-      const watching = yield* Deferred.make<void>();
-      yield* migration.changes.pipe(
-        Stream.runForEach((value) =>
-          Effect.sync(() => seen.push(value)).pipe(
-            Effect.andThen(Deferred.succeed(watching, undefined)),
-          ),
-        ),
-        Effect.forkScoped,
-      );
-      yield* Deferred.await(watching);
-      yield* Layer.build(graph());
-      // The last change, published as the graph came up.
-      yield* Effect.yieldNow;
-      return seen;
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(Layer.merge(Migration.layer, platform())),
-      Effect.runPromise,
-    );
-
-  const migrate = (name: string) =>
     Effect.runPromise(
       Effect.scoped(Layer.build(graph())).pipe(
-        Effect.provide(Layer.merge(Migration.layer, platform(name))),
+        Effect.provide(platform()),
         Effect.asVoid,
       ),
     );
@@ -315,11 +262,6 @@ export function sandbox(
     home: root,
     side: sideDir,
     start,
-    migrate,
-    write: (file, value) => {
-      mkdirSync(dirname(join(seed, file)), { recursive: true });
-      writeFileSync(join(seed, file), JSON.stringify(value));
-    },
     runAt,
     env,
     git: (cwd, ...args) =>

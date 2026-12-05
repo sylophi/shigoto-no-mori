@@ -4,7 +4,7 @@ End-to-end proofs covering the places where the app deletes or moves the user's 
 
 - [`nuke.mts`](nuke.mts): nuke refuses its traps and removes only the worktrees the app created, and the next startup deletes only the paths its marker names.
 - [`worktree-removals.mts`](worktree-removals.mts): a removal deletes only the worktrees named in its plan, and refuses a worktree that a script dirtied, before any teardown runs.
-- [`interrupted-workflows.mts`](interrupted-workflows.mts): killing the terminal `sm` mid-move or mid-removal, and killing the migration's move into `wt/` at each step, are finished or undone by the next startup and by `sm doctor --fix`.
+- [`interrupted-workflows.mts`](interrupted-workflows.mts): killing the terminal `sm` mid-move or mid-removal is finished or undone by the next startup and by `sm doctor --fix`.
 - [`data-dir-move.mts`](data-dir-move.mts): an interrupted data-folder move is finished or undone on the next startup, never deletes a folder it did not create, and is refused while a worktree is in transit.
 - [`sync-transfer.mts`](sync-transfer.mts): a move between devices removes the source only once the copy holds it, and a cancelled move keeps nothing that could trigger source removal.
 - [`mirror.mts`](mirror.mts), [`mirror-engine.mts`](mirror-engine.mts): a mirror never deletes or overwrites files that are not its own.

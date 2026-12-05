@@ -18,7 +18,6 @@ import {
   nativefsPath,
 } from "@shared/packaging/bundledBinary.mts";
 import { CLI_DIST_DIR, cliBinaryName } from "@shared/packaging/cliDist.mts";
-import * as Migration from "@shigomori/engine/Migration";
 import * as DeviceId from "@host/lib/config/DeviceId";
 import * as HostFacts from "@host/lib/HostFacts";
 import type * as Shell from "@host/lib/Shell";
@@ -122,7 +121,6 @@ export async function runHost<E>(root: {
     sm: bundledBinaryPath(facts, CLI_DIST_DIR, cliBinaryName(flavor)),
   };
   await reaped;
-  const migration = await Effect.runPromise(Migration.make);
   const graph = ManagedRuntime.make(
     Graph.layer.pipe(
       Layer.provideMerge(root.follows ?? Layer.empty),
@@ -130,7 +128,6 @@ export async function runHost<E>(root: {
         HostLayer.layer({
           hurried: () => hurried,
           engine,
-          migration,
           loopback: Layer.mergeAll(
             sessionHandlers({ quit }),
             root.loopback ?? Layer.empty,

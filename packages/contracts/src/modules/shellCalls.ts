@@ -13,7 +13,13 @@ export const HostFailureSchema = strict(
   Schema.Struct({
     message: Schema.String,
     store: Schema.NullOr(
-      strict(Schema.Struct({ report: Schema.String, newer: Schema.Boolean })),
+      strict(
+        Schema.Struct({
+          report: Schema.String,
+          // The doctor has no repair for a store another version made.
+          otherVersion: Schema.Boolean,
+        }),
+      ),
     ),
   }),
 );

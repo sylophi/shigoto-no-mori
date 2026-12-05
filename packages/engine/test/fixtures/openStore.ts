@@ -1,8 +1,4 @@
-// For the proof that processes can open one store at once, and the crash proof
-// (killAt.ts).
-import { countEvents } from "./killAt.ts";
-
-countEvents();
+// For the proof that processes can open one store at once.
 const NodeServices = await import("../lib/nodeServices.ts");
 const Effect = await import("effect/Effect");
 const Layer = await import("effect/Layer");

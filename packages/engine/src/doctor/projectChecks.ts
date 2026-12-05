@@ -22,7 +22,6 @@ import { isStagingName } from "../worktreeLayout.ts";
 import * as Worktrees from "../Worktrees.ts";
 import { scriptOf } from "@shigomori/contracts/lifecycleScripts";
 import type { WorktreeIdentity } from "../Worktrees.ts";
-import * as WtFolder from "../WtFolder.ts";
 import { PORT_POOL_CONFIG, parsePortPoolConfig } from "../ports.ts";
 import {
   type Entry,
@@ -85,7 +84,6 @@ export const makeProjectChecks = ({
                 prompt: `Unregister ${project.name} (${tildify(project.path, home)} is gone)? Its config under projects/ goes too.`,
                 label: `unregistered ${project.name}`,
                 destructive: true,
-                writesStore: true,
                 // The app may have dropped it already.
                 apply: registry.unregister(project).pipe(
                   Effect.catchTags({
@@ -289,7 +287,6 @@ export const makeProjectChecks = ({
                 prompt: "",
                 label: `re-linked ${pluralize(n, "moved worktree")} for ${project.name}`,
                 destructive: false,
-                writesStore: true,
                 apply: Effect.flatMap(Worktrees.Worktrees, (worktrees) =>
                   worktrees.relink(project, drift.moved),
                 ),
@@ -311,7 +308,6 @@ export const makeProjectChecks = ({
                 prompt: `Prune git's record of ${shown.join(", ")} in ${project.name}? Say no if any of them was moved rather than deleted.`,
                 label: `pruned git's worktree metadata for ${project.name}`,
                 destructive: true,
-                writesStore: true,
                 apply: prune(project),
               },
             ),
@@ -406,47 +402,6 @@ export const makeProjectChecks = ({
         ];
       });
 
-    const checkWtMoves = (project: ListedProject) =>
-      Effect.gen(function* () {
-        const folder = yield* WtFolder.WtFolder;
-        const unmoved = (yield* folder.unmoved).filter(
-          (row) => row.projectId === project.id,
-        );
-        if (unmoved.length === 0) return [];
-        const n = unmoved.length;
-        const shown = unmoved.map(
-          ({ fromPath, error }) =>
-            `${tildify(fromPath, home)}${error === null ? "" : ` (${error})`}`,
-        );
-        return [
-          repairable<StoreServices>(
-            check("Projects", "project-wt-moves", project.name).warn(
-              `${pluralize(n, "worktree")} still in a v2 folder, not moved into wt/: ${shown.join(", ")}`,
-              "Clear what stopped the move (unlock it, finish the operation, move the existing folder aside), then run the fix to try again.",
-            ),
-            {
-              prompt: "",
-              label: `moved ${pluralize(n, "worktree")} into wt/ for ${project.name}`,
-              destructive: false,
-              writesStore: true,
-              apply: Effect.gen(function* () {
-                const left = yield* folder.retry(project.id);
-                if (left.length > 0) {
-                  return yield* new WorktreesNotMoved({
-                    why: left
-                      .map(
-                        ({ fromPath, error }) =>
-                          `${tildify(fromPath, home)}: ${error ?? "not moved"}`,
-                      )
-                      .join(", "),
-                  });
-                }
-              }),
-            },
-          ),
-        ];
-      });
-
     const checkInterruptedMoves = (project: ListedProject) =>
       Effect.gen(function* () {
         const worktrees = yield* Worktrees.Worktrees;
@@ -469,7 +424,6 @@ export const makeProjectChecks = ({
               prompt: "",
               label: `finished the cut-short ${plural(n, "move")} for ${project.name}`,
               destructive: false,
-              writesStore: true,
               apply: Effect.gen(function* () {
                 yield* worktrees.resumeMoves;
                 const left = (yield* worktrees.interruptedMoves).filter(
@@ -662,7 +616,6 @@ export const makeProjectChecks = ({
 
     const checkOneProject = (
       project: ListedProject,
-      fileLine: Option.Option<Entry>,
       allocations: Effect.Effect<Option.Option<ReadonlySet<string>>>,
     ) =>
       Effect.gen(function* () {
@@ -683,9 +636,7 @@ export const makeProjectChecks = ({
           .pipe(Effect.result);
         const bases = yield* layout.managedBases(project);
         const entries: Entry<StoreServices>[] = [];
-        if (Option.isSome(fileLine)) {
-          entries.push(fileLine.value);
-        } else if (stored !== null && settings === null) {
+        if (stored !== null && settings === null) {
           entries.push(
             check("Projects", "project-config", project.name).warn(
               "its settings have no default branch, so its scripts and layout are ignored",
@@ -714,7 +665,6 @@ export const makeProjectChecks = ({
         entries.push(
           ...(yield* checkProjectWorktrees(project, identities, bases)),
           ...(yield* checkInterruptedMoves(project)),
-          ...(yield* checkWtMoves(project)),
           ...(Result.isSuccess(identities)
             ? yield* checkLeases(project, identities.success, allocations)
             : []),
@@ -741,7 +691,6 @@ export const makeProjectChecks = ({
     // findings.
     const checkProjects = (
       projects: ReadonlyArray<ListedProject>,
-      projectFiles: ReadonlyMap<string, Entry>,
       portPool: Effect.Effect<PortPoolListing>,
     ) =>
       Effect.gen(function* () {
@@ -752,11 +701,7 @@ export const makeProjectChecks = ({
           projects,
           (project) =>
             Effect.map(
-              checkOneProject(
-                project,
-                Option.fromUndefinedOr(projectFiles.get(project.id)),
-                allocations,
-              ),
+              checkOneProject(project, allocations),
               ({ entries, identities }) => ({
                 project,
                 identities,
