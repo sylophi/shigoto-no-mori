@@ -249,16 +249,17 @@ export const makeCreating = (removing: {
     const undo = (worktree: Worktree) =>
       Effect.gen(function* () {
         const project = yield* findProject(worktree.projectId);
-        const git = yield* Git.Git;
-        // Read before the teardown, which may commit to it.
-        const tip = yield* git.refTip(
-          project.path,
-          `refs/heads/${worktree.branch}`,
-        );
         yield* removing.forceRemove({
           projectId: project.id,
           worktreeId: worktree.id,
         });
+        // An undo discards what the create made, so the branch goes from
+        // wherever it is.
+        const git = yield* Git.Git;
+        const tip = yield* git.refTip(
+          project.path,
+          `refs/heads/${worktree.branch}`,
+        );
         if (Option.isSome(tip)) {
           yield* Effect.ignore(
             git.deleteBranch({
