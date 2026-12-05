@@ -16,19 +16,18 @@ import { errnoWords } from "@shigomori/engine/platformErrors";
 import {
   type SyncCapture,
   SyncCaptureSchema,
-  SyncBundleRefSchema,
   type SyncPullProgress,
-  SyncPullWorktreePayloadSchema,
+  type SyncSourceAsk,
+  SyncSourceAnswerSchema,
+  SyncSourceAskSchema,
+  type SyncSourceCloneFacts,
+  SyncSourceCloneFactsSchema,
+  SyncSourceTipSchema,
 } from "@shigomori/contracts/modules/sync";
 import { CHANNEL_MAX_WRITE_BYTES } from "@shigomori/contracts/modules/link";
 import type { ChannelEndpoint, ChannelHandle } from "@shigomori/contracts/link";
 import type { HandlerContext } from "@shared/ipc/transport";
-import {
-  CommitHashSchema,
-  GitRefNameSchema,
-  type Project,
-} from "@shigomori/contracts/schemas";
-import { strict } from "@shigomori/contracts/schemas/strict";
+import type { Project } from "@shigomori/contracts/schemas";
 import * as Engine from "@host/lib/Engine";
 import * as Bundle from "@shigomori/engine/Bundle";
 import * as Dirty from "@shigomori/engine/Dirty";
@@ -234,55 +233,13 @@ export function attachLinkFarEnd(ctx: HandlerContext, channelId: string): Link {
   return attachLink((endpoint) => channels.attach(channelId, endpoint));
 }
 
-const AskSchema = Schema.Union([
-  strict(
-    Schema.Struct({
-      ask: Schema.Literal("tip"),
-      branch: SyncPullWorktreePayloadSchema.struct.fields.branch,
-    }),
-  ),
-  strict(Schema.Struct({ ask: Schema.Literal("capture") })),
-  strict(Schema.Struct({ ask: Schema.Literal("clone") })),
-  strict(
-    Schema.Struct({
-      ask: Schema.Literal("bundle"),
-      refs: Schema.Array(SyncBundleRefSchema).check(
-        Schema.isBetweenLength(1, 64),
-      ),
-      haves: Schema.Array(CommitHashSchema).check(Schema.isMaxLength(256)),
-    }),
-  ),
-]);
 export type ProgressFrame = Omit<SyncPullProgress, "sourceWorktreeId">;
 
-const BundleAnswerSchema = strict(
-  Schema.Struct({
-    bundle: strict(Schema.Struct({ bytes: Schema.Natural })),
-  }),
-);
-const AnswerSchema = Schema.Union([
-  strict(Schema.Struct({ ok: Schema.Unknown })),
-  strict(Schema.Struct({ error: Schema.String })),
-  BundleAnswerSchema,
-]);
-const TipAnswerSchema = strict(
-  Schema.Struct({
-    commit: Schema.NullOr(CommitHashSchema),
-  }),
-);
-const CloneFactsSchema = strict(
-  Schema.Struct({
-    branch: GitRefNameSchema,
-    ref: SyncBundleRefSchema,
-    remoteUrl: Schema.NullOr(Schema.String),
-  }),
-);
-type CloneFacts = typeof CloneFactsSchema.Type;
-const decodeAsk = Schema.decodeUnknownSync(AskSchema);
-const decodeAnswer = Schema.decodeUnknownSync(AnswerSchema);
-const decodeTipAnswer = Schema.decodeUnknownSync(TipAnswerSchema);
+const decodeAsk = Schema.decodeUnknownSync(SyncSourceAskSchema);
+const decodeAnswer = Schema.decodeUnknownSync(SyncSourceAnswerSchema);
+const decodeTipAnswer = Schema.decodeUnknownSync(SyncSourceTipSchema);
 const decodeCapture = Schema.decodeUnknownSync(SyncCaptureSchema);
-const decodeCloneFacts = Schema.decodeUnknownSync(CloneFactsSchema);
+const decodeCloneFacts = Schema.decodeUnknownSync(SyncSourceCloneFactsSchema);
 
 export function landingRefOf(ref: string): string {
   if (ref.startsWith("refs/shigomori/")) return ref;
@@ -448,7 +405,7 @@ const answerAsk = (
   link: Link,
   project: Project,
   facts: SourceFacts,
-  ask: typeof AskSchema.Type,
+  ask: SyncSourceAsk,
 ) => {
   switch (ask.ask) {
     case "tip":
@@ -558,7 +515,7 @@ const cloneFactsOf = (project: Project) =>
     Effect.all([defaultBranchOf(project), handedCloneUrl(project.path)], {
       concurrency: 2,
     }),
-    ([{ ref, branch }, remoteUrl]): CloneFacts => ({
+    ([{ ref, branch }, remoteUrl]): SyncSourceCloneFacts => ({
       branch,
       // ref equals branch only when defaultBranchOf returned a local branch.
       ref: ref === branch ? `refs/heads/${branch}` : `refs/remotes/${ref}`,
@@ -614,7 +571,7 @@ export const offer = <T, E, R, R2 = never>(
 type UnpackTarget = Project | { path: string };
 
 export type WorktreeSource = SourceFacts<never> & {
-  cloneFacts: Effect.Effect<CloneFacts, unknown>;
+  cloneFacts: Effect.Effect<SyncSourceCloneFacts, unknown>;
   fetch(input: {
     refs: readonly string[];
     haves: readonly string[];
