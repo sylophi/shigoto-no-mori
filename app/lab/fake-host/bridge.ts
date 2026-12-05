@@ -2003,6 +2003,18 @@ const WINDOWS_NAMES: Record<string, string> = {
 const onC = (path: string) => (path.startsWith("/") ? `C:${path}` : path);
 const folder = (name: string) => ({ name, isGitRepo: false });
 
+// What the host would be doing to a row: `<worktree id>:remove`, `:move`, or
+// `:create:<phase>`.
+function initBusy(): void {
+  const [id, kind, phase] = (pose.get("busy") ?? "").split(":");
+  const rows = Object.values(forests[LOCAL_DEVICE_ID]?.worktrees ?? {}).flat();
+  const row = rows.find((worktree) => worktree.id === id);
+  if (row === undefined) return;
+  Object.assign(row, {
+    busy: { kind, ...(phase === undefined ? {} : { phase }) },
+  });
+}
+
 function initWindows(): void {
   const posed = new Set<string>();
   posedDevices(pose.get("windows") ?? "", posed);
@@ -2094,6 +2106,7 @@ export function installFakeHostBridge(
   initCrowd();
   initFresh();
   initMissing();
+  initBusy();
   initWindows();
   const selfDeviceId = WEB_SHELL ? WEB_DEVICE_ID : LOCAL_DEVICE_ID;
   const peerWires = new Map<string, FixtureWire>();
