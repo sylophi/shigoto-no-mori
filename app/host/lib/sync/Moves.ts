@@ -22,10 +22,11 @@ class MoveBusyError extends Schema.TaggedError<MoveBusyError>()(
 export class Moves extends Context.Service<
   Moves,
   {
-    // One move of a source worktree at a time. It is held until the move has
-    // unwound, so a retry of a cancelled one is refused until then.
+    // One move of a source at a time: a worktree here, or another device's
+    // that this one follows. It is held until the move has unwound, so a retry
+    // of a cancelled one is refused until then.
     readonly alone: <A, E, R>(
-      sourceWorktreeId: string,
+      source: string,
       move: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E | MoveBusyError, R>;
     readonly fork: <A, E, R>(
@@ -72,19 +73,15 @@ const make = Effect.gen(function* () {
       return next;
     });
 
-  const alone = <A, E, R>(
-    sourceWorktreeId: string,
-    move: Effect.Effect<A, E, R>,
-  ) =>
+  const alone = <A, E, R>(source: string, move: Effect.Effect<A, E, R>) =>
     Effect.acquireUseRelease(
       Effect.suspend(() => {
-        if (moving.has(sourceWorktreeId))
-          return Effect.fail(new MoveBusyError());
-        moving.add(sourceWorktreeId);
+        if (moving.has(source)) return Effect.fail(new MoveBusyError());
+        moving.add(source);
         return Effect.void;
       }),
       () => move,
-      () => Effect.sync(() => moving.delete(sourceWorktreeId)),
+      () => Effect.sync(() => moving.delete(source)),
     );
 
   const remember = Effect.fn("Moves.remember")(function* (

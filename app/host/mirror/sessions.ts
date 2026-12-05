@@ -177,8 +177,9 @@ export const startMirrorTo = (
     );
   });
 
-// The original's device runs the start and holds the one-at-a-time guard.
-// This one follows it, and ending the follow cancels it there.
+// The original's device runs the start. This one follows it, and ending the
+// follow cancels it there. The follow counts as a move here too, so this
+// device's data folder stays put under it.
 export const startMirrorFrom = (
   {
     sourceDeviceId,
@@ -197,14 +198,18 @@ export const startMirrorFrom = (
     if (blocker !== undefined) {
       return yield* new MirrorStartRefusedError({ reason: blocker });
     }
-    return yield* followed(
-      peerView(mirrorContract, "startTo", sourceDeviceId, {
-        targetDeviceId: yield* DeviceId.current,
-        projectId,
-        worktreeId,
-        ...rule,
-      }),
-      progress,
+    const moves = yield* Moves.Moves;
+    return yield* moves.alone(
+      `${sourceDeviceId}/${worktreeId}`,
+      followed(
+        peerView(mirrorContract, "startTo", sourceDeviceId, {
+          targetDeviceId: yield* DeviceId.current,
+          projectId,
+          worktreeId,
+          ...rule,
+        }),
+        progress,
+      ),
     );
   });
 

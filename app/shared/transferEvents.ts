@@ -31,8 +31,9 @@ export const followed = <A, E, R>(
   events: Stream.Stream<TransferEvent<A>, E, R>,
   progress: Progress,
 ): Effect.Effect<A, E, R> =>
+  // The result is the answer once it is here, whatever the stream does next.
   Stream.runFold(
-    events,
+    Stream.takeUntil(events, Predicate.isTagged("result")),
     (): Option.Option<A> => Option.none(),
     (answer, event) => {
       if (Predicate.isTagged(event, "result")) return Option.some(event.result);
