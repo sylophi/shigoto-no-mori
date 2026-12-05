@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect, useState } from "react";
-import { useWindowRoot } from "@/lib/themeRoot";
+import { useThemeRoot } from "../../root.tsx";
 
 const rankOf = (label: HTMLElement) => Number(label.dataset.labelRank);
 // A pixel of slack: the leading row shrinks to a fractional width, and the
@@ -15,7 +15,7 @@ export function useFittedLabels(
   leadingRef: RefObject<HTMLElement | null>,
 ): number {
   const [through, setThrough] = useState(0);
-  const root = useWindowRoot();
+  const root = useThemeRoot();
   useLayoutEffect(() => {
     const footer = footerRef.current;
     if (!footer) return;
@@ -53,14 +53,13 @@ export function useFittedLabels(
       characterData: true,
       attributeFilter: ["data-label-rank"],
     });
-    mutation.observe(root, {
-      attributeFilter: ["class"],
-    });
-    document.fonts.addEventListener("loadingdone", fit);
+    if (root) mutation.observe(root, { attributeFilter: ["class"] });
+    const fonts = footer.ownerDocument.fonts;
+    fonts.addEventListener("loadingdone", fit);
     return () => {
       resize.disconnect();
       mutation.disconnect();
-      document.fonts.removeEventListener("loadingdone", fit);
+      fonts.removeEventListener("loadingdone", fit);
     };
   }, [root, footerRef, leadingRef]);
   return through;

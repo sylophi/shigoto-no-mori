@@ -1,5 +1,4 @@
 import { isModClick } from "@shigomori/ui/lib/keys.ts";
-import { useLayoutEffect, useRef, useState } from "react";
 import { useLocalGlobalConfig } from "@/hooks/config/useGlobalConfig";
 import { usePackageScripts } from "@/hooks/scripts/usePackageScripts";
 import { useSortedPackageScripts } from "@/hooks/scripts/usePackageScriptSort";
@@ -18,9 +17,6 @@ import {
   ScriptLaunchButtonView,
   ScriptLaunchRowView,
 } from "@shigomori/ui/views/worktreeDetail/ScriptLaunchRowView.tsx";
-
-// Matches gap-2 on the visible row and hidden measurer.
-const GAP_PX = 8;
 
 // Cap off-screen pills measured for large repos. Pinned scripts bypass this.
 const MAX_CANDIDATES = 16;
@@ -66,90 +62,22 @@ export function ScriptLaunchRow({
   pinned,
 }: ScriptLaunchRowProps) {
   if (candidates.length === 0) return null;
-  if (pinned) {
-    return (
-      <ScriptLaunchRowView
-        pinned
-        buttons={candidates.map((entry) => (
+  return (
+    <ScriptLaunchRowView
+      pinned={pinned}
+      scripts={candidates.map((entry) => ({
+        name: entry.name,
+        button: (
           <ScriptLaunchButton
             key={entry.name}
             worktree={worktree}
             name={entry.name}
             command={entry.command}
           />
-        ))}
-      />
-    );
-  }
-  return <FittedScriptRow worktree={worktree} candidates={candidates} />;
-}
-
-function FittedScriptRow({
-  worktree,
-  candidates,
-}: {
-  worktree: Worktree;
-  candidates: SortableEntry[];
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const measurerRef = useRef<HTMLDivElement>(null);
-  const [fitCount, setFitCount] = useState(0);
-  const namesKey = candidates.map((entry) => entry.name).join("\n");
-
-  // Observe the measurer too so webfont swaps trigger a re-measure.
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    const measurer = measurerRef.current;
-    if (!container || !measurer) return;
-    const check = () => {
-      const available = container.getBoundingClientRect().width;
-      const widths = Array.from(
-        measurer.children,
-        (child) => child.getBoundingClientRect().width,
-      );
-      const next = countThatFit(widths, available, GAP_PX);
-      setFitCount((prev) => (prev === next ? prev : next));
-    };
-    check();
-    const observer = new ResizeObserver(check);
-    observer.observe(container);
-    observer.observe(measurer);
-    return () => observer.disconnect();
-  }, [namesKey]);
-
-  return (
-    <ScriptLaunchRowView
-      pinned={false}
-      buttons={candidates.slice(0, fitCount).map((entry) => (
-        <ScriptLaunchButton
-          key={entry.name}
-          worktree={worktree}
-          name={entry.name}
-          command={entry.command}
-        />
-      ))}
-      rowRef={containerRef}
-      measurerRef={measurerRef}
-      names={candidates.map((entry) => entry.name)}
+        ),
+      }))}
     />
   );
-}
-
-function countThatFit(
-  widths: number[],
-  available: number,
-  gap: number,
-): number {
-  let used = 0;
-  let count = 0;
-  for (const width of widths) {
-    const next = used + (count > 0 ? gap : 0) + width;
-    // Allow sub-pixel rounding slack.
-    if (next > available + 0.5) break;
-    used = next;
-    count += 1;
-  }
-  return count;
 }
 
 function ScriptLaunchButton({
