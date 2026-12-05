@@ -63,10 +63,6 @@ export class Scripts extends Context.Service<
     readonly stopWorktree: (worktreeId: string) => Effect.Effect<void>;
     readonly stopProject: (projectId: string) => Effect.Effect<void>;
     readonly stopAll: () => Effect.Effect<void>;
-    readonly assertWorktreeMutable: (
-      worktreeId: string,
-      busyMessage: string,
-    ) => Effect.Effect<void, WorktreeBusyError | WorktreeSettingUpError>;
     readonly withDeletesInflight: <A, E, R, E2, R2>(
       worktreeIds: readonly string[],
       mark: Mark,

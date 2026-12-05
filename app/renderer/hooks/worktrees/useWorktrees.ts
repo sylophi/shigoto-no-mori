@@ -6,7 +6,6 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { hostViewAtom, shown, type ViewState } from "@/lib/runtime/atoms";
 import {
   type LiveViewState,
-  showing,
   useView,
   useViews,
   viewsOf,
@@ -26,24 +25,6 @@ export const worktreesAtom = Atom.family((key: string) => {
     onStop: () => noteWorktreeList({ key, deviceId, list: null }),
   });
 });
-
-// A switch shows at once.
-export function showingWorktreeRow<R>(
-  registry: AtomRegistry.AtomRegistry,
-  deviceId: string,
-  projectId: string,
-  worktreeId: string,
-  patch: (worktree: Worktree) => Worktree,
-  call: () => Promise<R>,
-): Promise<R> {
-  const key = worktreeListKey(deviceId, projectId);
-  return showing(
-    registry,
-    worktreesAtom(key),
-    (list) => list.map((w) => (w.id === worktreeId ? patch(w) : w)),
-    call,
-  );
-}
 
 // For a call that adds a row or takes one away, whose answer the window acts
 // on: the host has shown the change by then, and this window's list may be a

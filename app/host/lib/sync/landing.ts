@@ -117,8 +117,6 @@ export const moveAttributes = (
   peer: string | undefined,
 ) => ({ direction, peer });
 
-// The window that asked for a pull sees the new worktree's create phases in
-// its list.
 export type LandingNotifiers = ReturnType<typeof worktreeNotifiers>;
 
 export type Landing = {

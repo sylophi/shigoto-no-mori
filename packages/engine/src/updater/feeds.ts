@@ -203,7 +203,6 @@ export const makeFeeds = ({
     ) {
       const { running } = input;
       const url = releaseListUrl(input);
-      const failed = feedFailed("release-list");
       const cached = Option.getOrUndefined(yield* readReleaseListCache(url));
       const now = yield* Clock.currentTimeMillis;
       // A fetch "later" than now, or a backoff past any limit, is from before
@@ -229,7 +228,7 @@ export const makeFeeds = ({
       const response = yield* send(
         githubRequest(url, running, cached?.etag),
         deadline,
-        (cause) => failed("unreachable", { cause }),
+        (cause) => listFailed("unreachable", { cause }),
       );
       if (response.status !== 200) yield* discard(response, deadline);
       if (response.status === 304 && cached !== undefined) {
@@ -257,7 +256,7 @@ export const makeFeeds = ({
         return yield* kept(false);
       }
       if (response.status !== 200) {
-        return yield* failed("status", { status: response.status });
+        return yield* listFailed("status", { status: response.status });
       }
       const body = yield* jsonOf(response, deadline);
       const releases = yield* releasesOf(body);

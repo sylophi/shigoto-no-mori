@@ -119,7 +119,6 @@ const pull = Effect.fnUntraced(function* (
   return yield* settled(move, pulled, pullSettle(move));
 });
 
-// `notify` is the asking window's, which shows a pull's create in its list.
 export const transfer = (
   move: SyncQueueMovePayload,
   progress: MoveProgress,

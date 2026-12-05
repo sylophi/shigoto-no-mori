@@ -282,9 +282,10 @@ export const make = (
             ),
           ),
       );
-    const sharedSettings = yield* SharedSettings.follow(deps.sharedSettings, {
+    const sharedSettings = yield* SharedSettings.follow(
+      deps.sharedSettings,
       invokeOnPeer,
-    });
+    );
 
     const directPeers = () => {
       const peerAppVersions: Record<string, string> = {};

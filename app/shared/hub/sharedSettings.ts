@@ -24,7 +24,7 @@ export type LocalSharedSettings = {
 
 export const follow = (
   local: LocalSharedSettings,
-  hub: Pick<HubHandlers, "invokeOnPeer">,
+  invokeOnPeer: HubHandlers["invokeOnPeer"],
 ): Effect.Effect<
   {
     readonly statusChanged: (status: HubStatus) => void;
@@ -40,7 +40,7 @@ export const follow = (
     // reading this device when its own session lands.
     const exchange = Effect.fnUntraced(function* (deviceId: string) {
       const peer = effectClient(sharedSettingsContract, {
-        call: (channel, input) => hub.invokeOnPeer(deviceId, channel, input),
+        call: (channel, input) => invokeOnPeer(deviceId, channel, input),
       });
       const held = yield* peer.read();
       const ahead = sharedSettingsAhead(yield* local.merge(held), held);

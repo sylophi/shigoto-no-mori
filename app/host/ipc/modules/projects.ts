@@ -3,6 +3,7 @@ import type { HandlerContext } from "@shared/ipc/transport";
 import { fetchRemoteImage } from "@host/lib/projects/remoteImage";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import * as Effect from "effect/Effect";
+import * as GitWatcher from "@host/lib/GitWatcher";
 import * as Views from "@host/lib/Views";
 import { gitContract } from "@shigomori/contracts/modules/git";
 import * as Git from "@shigomori/engine/Git";
@@ -38,17 +39,7 @@ const checkoutsOf = (projectId: string) =>
   );
 
 export const branchesView = (projectId: string) =>
-  `projects:watchBranches:${projectId}`;
-
-const refsMoved = (projectId: string) =>
-  Views.either(
-    Views.pushed(gitContract, "projectChanged", (moved) => {
-      return moved.projectId === projectId;
-    }),
-    Views.pushed(gitContract, "refsRefreshed", (fetched) => {
-      return fetched.projectId === projectId;
-    }),
-  );
+  `projects:branches:${projectId}`;
 
 export const projectsViews: ViewHandlers<
   typeof projectsContract,
@@ -72,13 +63,16 @@ export const projectsViews: ViewHandlers<
   // Which branch is the default depends on which refs exist.
   watchDefaultBranch: ({ projectId }) =>
     Views.view(
-      `projects:watchDefaultBranch:${projectId}`,
+      `projects:defaultBranch:${projectId}`,
       () =>
         Effect.map(
           Effect.flatMap(findProject(projectId), defaultBranchOf),
           ({ ref }) => ref,
         ),
-      Views.either(refsMoved(projectId), Views.wrote("project_config")),
+      Views.either(
+        GitWatcher.movedIn(projectId),
+        Views.wrote("project_config"),
+      ),
     ),
   watchBranches: ({ projectId }) =>
     Views.view(
@@ -88,7 +82,7 @@ export const projectsViews: ViewHandlers<
           const project = yield* findProject(projectId);
           return yield* (yield* Git.Git).listBranches(project.path);
         }),
-      refsMoved(projectId),
+      GitWatcher.movedIn(projectId),
     ),
 };
 

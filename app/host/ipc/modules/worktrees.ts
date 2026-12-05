@@ -11,7 +11,6 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type { HandlerContext } from "@shared/ipc/transport";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import * as Views from "@host/lib/Views";
-import { gitContract } from "@shigomori/contracts/modules/git";
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
 import {
   baseRefOf,
@@ -85,9 +84,9 @@ const treeView = <A, R>(
       ),
     Views.either(
       options?.refsOnly === true
-        ? gitMoved(input.projectId)
+        ? GitWatcher.movedIn(input.projectId)
         : Views.either(
-            gitMoved(input.projectId),
+            GitWatcher.movedIn(input.projectId),
             GitWatcher.filesChangedIn(input.projectId, input.worktreeId),
             Views.pushed(mirrorContract, "gitChanged", (staged) => {
               return staged.worktreeId === input.worktreeId;
@@ -100,16 +99,6 @@ const treeView = <A, R>(
     options?.index === true
       ? { also: GitWatcher.indexWrittenIn(input.projectId) }
       : undefined,
-  );
-
-const gitMoved = (projectId: string) =>
-  Views.either(
-    Views.pushed(gitContract, "projectChanged", (moved) => {
-      return moved.projectId === projectId;
-    }),
-    Views.pushed(gitContract, "refsRefreshed", (fetched) => {
-      return fetched.projectId === projectId;
-    }),
   );
 
 const rows = (projectId: string) =>
@@ -127,7 +116,7 @@ const rows = (projectId: string) =>
         // Naming style and idle shelf settings.
         "device_config",
       ),
-      gitMoved(projectId),
+      GitWatcher.movedIn(projectId),
       GitWatcher.filesChangedIn(projectId),
       // Whichever way a worktree went: a delete, a mirror's stop, a move.
       Views.pushed(

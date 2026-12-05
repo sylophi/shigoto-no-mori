@@ -205,7 +205,6 @@ export const makeRemoving = (runs: Runs) =>
     }).pipe(Effect.withSpan("Scripts.reapRemovedProjects"));
 
     return {
-      assertWorktreeMutable,
       withDeletesInflight,
       reapRemovedProjects,
       reapRemoved,

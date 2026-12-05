@@ -22,11 +22,12 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { worktreeReadsOn } from "@/lib/queryKeys";
 import { worktreePullRequestKey } from "@/hooks/worktrees/useWorktreePullRequest";
 import { forgetViews } from "@/hooks/remote/useHostView";
-import { useRegistry } from "@/lib/runtime/viewHooks";
+import { showing, useRegistry } from "@/lib/runtime/viewHooks";
 import { useShowAppTerminal } from "@/hooks/launchers/useLaunchers";
 import {
-  showingWorktreeRow,
   whenWorktreeListed,
+  worktreeListKey,
+  worktreesAtom,
 } from "@/hooks/worktrees/useWorktrees";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
 import { scriptRunsOf } from "@/hooks/scripts/scriptRuns";
@@ -371,12 +372,12 @@ function useWorktreeRowMutation<V extends WorktreeVars>(
   const { api, deviceId } = useHostScope();
   return useMutation<Worktree, Error, V>({
     mutationFn: (input) =>
-      showingWorktreeRow(
+      // A switch shows at once.
+      showing(
         registry,
-        deviceId,
-        input.projectId,
-        input.worktreeId,
-        (w) => patch(w, input),
+        worktreesAtom(worktreeListKey(deviceId, input.projectId)),
+        (list) =>
+          list.map((w) => (w.id === input.worktreeId ? patch(w, input) : w)),
         () => api.run(call(api, input)),
       ),
     onSuccess: (data, vars) =>

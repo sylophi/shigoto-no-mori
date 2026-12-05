@@ -108,10 +108,6 @@ export class Scripts extends Context.Service<
       readonly projectId: string;
       readonly worktreePath: string;
     }) => Effect.Effect<ScriptsList, NoScripts | UnreadableScripts>;
-    readonly arrangement: (projectId: string) => Effect.Effect<{
-      readonly sort: string;
-      readonly order: ReadonlyArray<string>;
-    }>;
     // From a terminal a recipe can be two words (`just build`), which takes the
     // first of `extra`. With `inShell` the tool is found as the script shell
     // finds it.
@@ -527,7 +523,6 @@ const make = Effect.gen(function* () {
 
   return Scripts.of({
     list,
-    arrangement,
     packageManager: packageManagerOf,
     command,
     readScripts,

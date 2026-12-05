@@ -216,6 +216,16 @@ export const indexWrittenIn = (projectId: string) =>
     }),
   );
 
+export const movedIn = (projectId: string) =>
+  Views.either(
+    Views.pushed(gitContract, "projectChanged", (moved) => {
+      return moved.projectId === projectId;
+    }),
+    Views.pushed(gitContract, "refsRefreshed", (fetched) => {
+      return fetched.projectId === projectId;
+    }),
+  );
+
 // A push that names no worktree is for every checkout of its project.
 export const filesChangedIn = (projectId: string, worktreeId?: string) =>
   Views.pushed(
