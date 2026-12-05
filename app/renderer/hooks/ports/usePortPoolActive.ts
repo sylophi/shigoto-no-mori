@@ -1,14 +1,18 @@
-import { portPoolContract } from "@shigomori/contracts/modules/portPool";
-import { useHostView } from "@/hooks/remote/useHostView";
+import { skipToken, useQuery } from "@tanstack/react-query";
+import { useHostScope } from "@/hooks/remote/useHostScope";
+import { hostRead } from "@/lib/queryKeys";
 
 export function usePortPoolActive(
   projectId: string,
   worktreeId: string | undefined,
 ) {
-  return useHostView(
-    portPoolContract,
-    "watchActive",
-    worktreeId === undefined ? null : { projectId, worktreeId },
-    "Couldn't check port-pool config",
-  );
+  return useQuery({
+    ...hostRead(
+      useHostScope(),
+      "portPool",
+      "isActive",
+      worktreeId === undefined ? skipToken : { projectId, worktreeId },
+    ),
+    meta: { errorTitle: "Couldn't check port-pool config" },
+  });
 }

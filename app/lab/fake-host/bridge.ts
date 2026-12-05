@@ -936,7 +936,7 @@ function hostHandlersFor(
       ],
       launchers: [],
     }),
-    "portPool:watchActive": () => true,
+    "portPool:isActive": () => true,
     "sharing:watch": () => !notSharing.has(forest.deviceId),
     "sharing:set": (on) => {
       if (on) notSharing.delete(forest.deviceId);
