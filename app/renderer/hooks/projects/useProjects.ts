@@ -1,4 +1,3 @@
-import { useAtomSet } from "@effect/atom-react";
 import {
   useIsMutating,
   useMutation,
@@ -13,23 +12,16 @@ import type {
   Project,
   ReorderProjectsPayload,
 } from "@shigomori/contracts/schemas";
-import * as Effect from "effect/Effect";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { reorderProjects } from "@shared/reorder";
 import { projectReadsOn } from "@/lib/queryKeys";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { useAbortableMutation } from "@/lib/cancellable";
 import { noteProjects } from "@/lib/viewFeed";
-import {
-  clientAtoms,
-  deviceApi,
-  hostViewAtom,
-  localDeviceIdAtom,
-  optimisticView,
-} from "@/lib/runtime/atoms";
+import { hostViewAtom, optimisticView } from "@/lib/runtime/atoms";
 import {
   type LiveViewState,
+  showing,
   useRegistry,
   useView,
   useViewErrorToast,
@@ -167,34 +159,24 @@ export function useRelocatingProject(deviceId: string, id: string): boolean {
 const relocateProjectKey = (deviceId: string, id: string) =>
   ["relocateProject", deviceId, id] as const;
 
-const reorderProjectsAtom = Atom.family((deviceId: string) =>
-  Atom.optimisticFn(shownProjectsAtom(deviceId), {
-    reducer: (
-      current: AsyncResult.AsyncResult<readonly Project[], unknown>,
-      { draggedId, targetId, position }: ReorderProjectsPayload,
-    ) =>
-      AsyncResult.map(current, (list) =>
-        reorderProjects(list, draggedId, targetId, position),
-      ),
-    fn: clientAtoms.fn((input: ReorderProjectsPayload, get) =>
-      Effect.flatMap(deviceApi(deviceId, get(localDeviceIdAtom)), (api) =>
-        api.projects.reorder(input),
-      ),
-    ),
-  }),
-);
-
 export function useReorderProjects() {
-  const { deviceId } = useHostScope();
-  // Must apply synchronously so dnd-kit measures the reordered rect right after
-  // onDragEnd.
-  const reorder = useAtomSet(reorderProjectsAtom(deviceId), {
-    mode: "promise",
-  });
+  const { api, deviceId } = useHostScope();
+  const registry = useRegistry();
   return useMutation<void, Error, ReorderProjectsPayload>({
-    mutationFn: async (input) => {
-      await reorder(input);
-    },
+    mutationFn: (input) =>
+      showing(
+        registry,
+        projectsAtom(deviceId),
+        shownProjectsAtom(deviceId),
+        (list) =>
+          reorderProjects(
+            list,
+            input.draggedId,
+            input.targetId,
+            input.position,
+          ),
+        () => api.run(api.projects.reorder(input)),
+      ),
     meta: { errorTitle: "Couldn't reorder projects" },
   });
 }

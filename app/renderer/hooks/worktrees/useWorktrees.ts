@@ -1,17 +1,16 @@
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import type { Project, Worktree } from "@shigomori/contracts/schemas";
-import * as Equal from "effect/Equal";
 import * as Atom from "effect/reactivity/Atom";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
   hostViewAtom,
   optimisticView,
-  overlay,
   type ViewState,
 } from "@/lib/runtime/atoms";
 import {
   type LiveViewState,
+  showing,
   useView,
   useViews,
   viewsOf,
@@ -36,26 +35,23 @@ const shownWorktreesAtom = Atom.family((key: string) =>
   optimisticView(worktreesAtom(key)),
 );
 
-// A switch shows at once. Its overlay comes off once this window's list shows
-// what it anticipated, which the call's answer alone doesn't promise.
-export function changeWorktreeRow(
+// A switch shows at once.
+export function showingWorktreeRow<R>(
   registry: AtomRegistry.AtomRegistry,
   deviceId: string,
   projectId: string,
   worktreeId: string,
   patch: (worktree: Worktree) => Worktree,
-): { readonly answered: () => void; readonly failed: () => void } {
+  call: () => Promise<R>,
+): Promise<R> {
   const key = worktreeListKey(deviceId, projectId);
-  const laid = overlay(registry, shownWorktreesAtom(key), (list) =>
-    list.map((w) => (w.id === worktreeId ? patch(w) : w)),
+  return showing(
+    registry,
+    worktreesAtom(key),
+    shownWorktreesAtom(key),
+    (list) => list.map((w) => (w.id === worktreeId ? patch(w) : w)),
+    call,
   );
-  return {
-    answered: () =>
-      void whenViewShows(registry, worktreesAtom(key), (list) =>
-        list.every((w) => w.id !== worktreeId || Equal.equals(patch(w), w)),
-      ).then(() => laid.end()),
-    failed: () => laid.end(true),
-  };
 }
 
 // For a call that adds a row or takes one away, whose answer the window acts

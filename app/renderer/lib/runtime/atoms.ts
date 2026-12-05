@@ -225,40 +225,6 @@ export function optimisticView<A, E>(
   );
 }
 
-// Shows the edit over the view until `end`, which uncovers the view again
-// (EFFECT.md, section 10).
-export function overlay<A, E>(
-  registry: AtomRegistry.AtomRegistry,
-  shown: ReturnType<typeof optimisticView<A, E>>,
-  edit: (value: A) => A,
-): { readonly end: (failed?: boolean) => void } {
-  const current = registry.get(shown);
-  if (!AsyncResult.isSuccess(current)) return { end: () => {} };
-  const base = current.value;
-  const transition = Atom.make<
-    AsyncResult.AsyncResult<AsyncResult.AsyncResult<A, E>, unknown>
-  >(
-    AsyncResult.success<AsyncResult.AsyncResult<A, E>, unknown>(
-      AsyncResult.success(edit(base)),
-      { waiting: true },
-    ),
-  );
-  registry.set(shown, transition);
-  let ended = false;
-  return {
-    end: (failed = false) => {
-      if (ended) return;
-      ended = true;
-      registry.set(
-        transition,
-        failed
-          ? AsyncResult.failure(Cause.fail("the change failed"))
-          : AsyncResult.success(AsyncResult.success(base)),
-      );
-    },
-  };
-}
-
 export type ViewState<A> = {
   readonly data: A | undefined;
   readonly error: Error | null;

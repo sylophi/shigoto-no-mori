@@ -25,7 +25,7 @@ import { worktreePullRequestKey } from "@/hooks/worktrees/useWorktreePullRequest
 import { useRegistry } from "@/lib/runtime/viewHooks";
 import { useShowAppTerminal } from "@/hooks/launchers/useLaunchers";
 import {
-  changeWorktreeRow,
+  showingWorktreeRow,
   forgetWorktreeViews,
   whenWorktreeListed,
 } from "@/hooks/worktrees/useWorktrees";
@@ -406,23 +406,15 @@ function useWorktreeRowMutation<V extends WorktreeVars>(
   const queryClient = useQueryClient();
   const { api, deviceId } = useHostScope();
   return useMutation<Worktree, Error, V>({
-    mutationFn: async (input) => {
-      const change = changeWorktreeRow(
+    mutationFn: (input) =>
+      showingWorktreeRow(
         registry,
         deviceId,
         input.projectId,
         input.worktreeId,
         (w) => patch(w, input),
-      );
-      try {
-        const worktree = await api.run(call(api, input));
-        change.answered();
-        return worktree;
-      } catch (error) {
-        change.failed();
-        throw error;
-      }
-    },
+        () => api.run(call(api, input)),
+      ),
     onSuccess: (data, vars) =>
       afterSuccess?.({ api, queryClient, deviceId }, vars, data),
     meta: { errorTitle },
