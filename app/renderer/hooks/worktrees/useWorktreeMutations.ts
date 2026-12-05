@@ -1,5 +1,4 @@
 import {
-  useIsMutating,
   useMutation,
   useQueryClient,
   useMutationState,
@@ -20,18 +19,18 @@ import {
 import type { ReadyStackCleanupDevice } from "@/hooks/pullRequests/useStackCleanup";
 import type * as Effect from "effect/Effect";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { hostKey, worktreeReadsOn } from "@/lib/queryKeys";
+import { worktreeReadsOn } from "@/lib/queryKeys";
 import { worktreePullRequestKey } from "@/hooks/worktrees/useWorktreePullRequest";
-import { useRegistry } from "@/lib/runtime/viewHooks";
+import { forgetViews } from "@/hooks/remote/useHostView";
+import { showing, useRegistry } from "@/lib/runtime/viewHooks";
 import { useShowAppTerminal } from "@/hooks/launchers/useLaunchers";
 import {
-  changeWorktreeRow,
-  forgetWorktreeViews,
   whenWorktreeListed,
+  worktreeListKey,
+  worktreesAtom,
 } from "@/hooks/worktrees/useWorktrees";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
 import { scriptRunsOf } from "@/hooks/scripts/scriptRuns";
-import { useWorktreeRemoving } from "@/hooks/worktrees/useWorktreeLifecycle";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 import { isOwnPullRequest } from "@shigomori/ui/lib/worktreeTitle.ts";
 import type { QueryClient } from "@tanstack/react-query";
@@ -43,7 +42,7 @@ import {
 // oxlint-disable-next-line import/no-unassigned-import -- a store joins forget and move as it loads, and stored drafts go even before their page loads
 import "@/store/commitDraft";
 
-interface CreateWorktreeInput {
+export interface CreateWorktreeInput {
   projectId: string;
   worktreeName?: string;
   branchName?: string;
@@ -81,8 +80,7 @@ interface CreateWorktreeFromPullRequestInput {
 }
 
 export function useCreateWorktreeFromPullRequest() {
-  const queryClient = useQueryClient();
-  const { api, deviceId } = useHostScope();
+  const { api } = useHostScope();
   const whenListed = useWhenListed();
   return useMutation<
     CreateWorktreeResult,
@@ -105,12 +103,6 @@ export function useCreateWorktreeFromPullRequest() {
         )
         .then(whenListed((result) => result.worktree));
     },
-    onSuccess: (_result, vars) =>
-      queryClient.invalidateQueries({
-        queryKey: hostKey(deviceId, "projects", "listBranches", {
-          projectId: vars.projectId,
-        }),
-      }),
     meta: { errorTitle: "Couldn't check out pull request" },
   });
 }
@@ -217,27 +209,9 @@ interface DeleteWorktreeInput {
   skipCleanup?: boolean;
 }
 
-// Device-scoped because worktree ids are path hashes that can collide across
-// machines.
-const deleteWorktreeMutationKey = (deviceId: string) =>
-  ["delete-worktree", deviceId] as const;
-
-type DeleteVariables = { worktreeId?: string; worktreeIds?: readonly string[] };
-
-const deleteFilters = (deviceId: string, worktreeId: string) => ({
-  mutationKey: deleteWorktreeMutationKey(deviceId),
-  predicate: (m: { state: { variables: unknown } }) => {
-    const variables = m.state.variables as DeleteVariables | undefined;
-    return (
-      variables?.worktreeId === worktreeId ||
-      (variables?.worktreeIds?.includes(worktreeId) ?? false)
-    );
-  },
-});
-
-// Called on a removal's confirmed answer and again as the host announces it
-// (`followRemoval`): the push is not replayed to a link that was down for it,
-// and forgetting twice changes nothing.
+// Called on a removal's confirmed answer and again as the host tells of it
+// (`worktreeLifecycleAtom`): the push is not replayed to a link that was down
+// for it, and forgetting twice changes nothing.
 export function forgetDeletedWorktrees(
   queryClient: QueryClient,
   registry: AtomRegistry.AtomRegistry,
@@ -267,7 +241,7 @@ function forgetWorktreeState(
     if (query.isActive()) query.reset();
     else cache.remove(query);
   }
-  forgetWorktreeViews(deviceId, worktreeId);
+  forgetViews(deviceId, worktreeId);
   forgetWorktreeStores({ deviceId, projectId, worktreeId });
 }
 
@@ -293,7 +267,6 @@ export function useDeleteWorktree() {
   const registry = useRegistry();
   const { api, deviceId } = useHostScope();
   return useMutation<DeleteWorktreeResult, Error, DeleteWorktreeInput>({
-    mutationKey: deleteWorktreeMutationKey(deviceId),
     mutationFn: async (input) => {
       const result = await api.run(api.worktrees.delete(input));
       if (result.ok) {
@@ -325,9 +298,6 @@ export interface StackCleanupOutcome {
 
 export interface StackCleanupInput {
   devices: readonly ReadyStackCleanupDevice[];
-  // Used by deleteFilters via mutation variables to match pending stack deletes
-  // on this device.
-  worktreeIds: readonly string[];
   force?: boolean;
   skipCleanup?: boolean;
 }
@@ -335,9 +305,7 @@ export interface StackCleanupInput {
 export function useDeleteStackWorktrees() {
   const queryClient = useQueryClient();
   const registry = useRegistry();
-  const { deviceId } = useHostScope();
   return useMutation<StackCleanupOutcome, Error, StackCleanupInput>({
-    mutationKey: deleteWorktreeMutationKey(deviceId),
     mutationFn: async ({ devices, force, skipCleanup }) => {
       const outcome: StackCleanupOutcome = { removed: new Map(), failures: [] };
       await Promise.all(
@@ -381,16 +349,6 @@ export function useDeleteStackWorktrees() {
   });
 }
 
-export function useIsDeletingWorktree(
-  worktreeId: string,
-  deviceId?: string,
-): boolean {
-  const scope = useHostScope();
-  const onDevice = deviceId ?? scope.deviceId;
-  const removing = useWorktreeRemoving(worktreeId, onDevice);
-  return useIsMutating(deleteFilters(onDevice, worktreeId)) > 0 || removing;
-}
-
 type WorktreeVars = { projectId: string; worktreeId: string };
 type AgentSessionVars = WorktreeVars & { harness: string; session: string };
 type RowMutationScope = {
@@ -413,23 +371,15 @@ function useWorktreeRowMutation<V extends WorktreeVars>(
   const queryClient = useQueryClient();
   const { api, deviceId } = useHostScope();
   return useMutation<Worktree, Error, V>({
-    mutationFn: async (input) => {
-      const change = changeWorktreeRow(
+    mutationFn: (input) =>
+      // A switch shows at once.
+      showing(
         registry,
-        deviceId,
-        input.projectId,
-        input.worktreeId,
-        (w) => patch(w, input),
-      );
-      try {
-        const worktree = await api.run(call(api, input));
-        change.answered();
-        return worktree;
-      } catch (error) {
-        change.failed();
-        throw error;
-      }
-    },
+        worktreesAtom(worktreeListKey(deviceId, input.projectId)),
+        (list) =>
+          list.map((w) => (w.id === input.worktreeId ? patch(w, input) : w)),
+        () => api.run(call(api, input)),
+      ),
     onSuccess: (data, vars) =>
       afterSuccess?.({ api, queryClient, deviceId }, vars, data),
     meta: { errorTitle },

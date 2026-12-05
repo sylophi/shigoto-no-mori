@@ -1,5 +1,5 @@
 import { SimpleTooltip } from "../../../primitives/tooltip.tsx";
-import type { Ref } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { formatRelativeTime } from "../../../lib/relativeTime.ts";
 import type { PullRequestDetail } from "@shigomori/contracts/schemas";
 import { DiffButtonView } from "../DiffButtonView.tsx";
@@ -12,18 +12,31 @@ import { PullRequestTitleLinkView } from "./PullRequestTitleLinkView.tsx";
 export function PullRequestIdentityView({
   pr,
   now,
-  showUpdated,
-  rowRef,
-  measurerRef,
+  showUpdated: posed,
   onOpenDiff,
 }: {
   pr: PullRequestDetail;
   now: number;
-  showUpdated: boolean;
-  rowRef?: Ref<HTMLDivElement>;
-  measurerRef?: Ref<HTMLDivElement>;
+  // A sheet's pose. Left out, the row measures whether the clause fits.
+  showUpdated?: boolean;
   onOpenDiff: () => void;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const measurerRef = useRef<HTMLDivElement>(null);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const measurer = measurerRef.current;
+    if (!row || !measurer || posed !== undefined) return;
+    const check = () => setFits(measurer.scrollWidth <= row.clientWidth);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(row);
+    observer.observe(measurer);
+    return () => observer.disconnect();
+  }, [posed]);
+  const showUpdated = posed ?? fits;
+
   const updatedDate = new Date(pr.updatedAt);
   const updatedTip = updatedDate.toLocaleString();
   const updatedLabel = `, last updated ${formatRelativeTime(updatedDate.getTime(), now)}`;

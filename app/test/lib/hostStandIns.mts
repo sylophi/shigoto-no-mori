@@ -22,7 +22,7 @@ const notHere = () => Promise.reject(new Error("not in this check"));
 
 let peers = PeerReach.make({
   invoke: () => Effect.fail(new RemoteCallError({ text: "not in this check" })),
-  onPush: () => () => {},
+  watch: () => Stream.fail(new RemoteCallError({ text: "not in this check" })),
   channelsFor: () => notHere,
 });
 export const standInPeers = (
@@ -58,8 +58,7 @@ const standIns = Layer.mergeAll(
     PeerReach.PeerReach,
     PeerReach.PeerReach.of({
       calls: (contract, id) => peers.calls(contract, id),
-      onPush: (contract, key, id, handler) =>
-        peers.onPush(contract, key, id, handler),
+      watch: (id, channel, input) => peers.watch(id, channel, input),
       channels: (id) => peers.channels(id),
       admissions: Stream.suspend(() => peers.admissions),
       admits: (id) => peers.admits(id),
@@ -136,7 +135,6 @@ const standIns = Layer.mergeAll(
       holdUpdater: () => Effect.succeed(null),
       resumeUpdater: Effect.void,
       stopUpdaterBridge: Effect.void,
-      migration: () => Effect.void,
       guide: () => Effect.die(new Error("not in this check")),
       account: () => Effect.void,
       deviceStoreKey: Effect.succeed(null),

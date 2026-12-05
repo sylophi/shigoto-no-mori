@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { dirname, join } from "@shigomori/engine/canonicalPath";
 import * as Schema from "effect/Schema";
@@ -25,11 +19,9 @@ import {
   waitFor,
 } from "./lib/checkKit.mts";
 import { nativefs } from "../../packages/engine/test/lib/nativefs.ts";
-import { whereV2Ran } from "../../packages/engine/test/lib/platform.ts";
 import { addProject, builtSm, hostEngine } from "./lib/smBinary.mts";
 import { processTable } from "../../test/processTable.mts";
 import { own, pidIn } from "../../test/testProcesses.mts";
-import { worktreeIdFromPath } from "@shigomori/engine/worktreeLayout";
 
 const gitEnv = scrubbedGitEnv();
 scrubProcessGitEnv();
@@ -360,59 +352,4 @@ it("`sm doctor --fix` finishes or undoes each move a crash cut short", async () 
   await place.sm("doctor", "--fix", "--yes");
   await assertRecovered(place, cuts);
   await assertRemovalLeftNothing(place);
-}, 300_000);
-
-async function v2DataDir(place: ReturnType<typeof dataDirFor>) {
-  const repo = join(place.root, "repo");
-  git(place.root, "init", "-q", "-b", "main", repo);
-  writeFileSync(join(repo, "README.md"), "repo\n");
-  git(repo, "add", "README.md");
-  git(repo, "commit", "-q", "-m", "first");
-  const v2 = join(place.dataDir, "worktrees", "repo");
-  for (const name of ["a", "b"]) {
-    git(repo, "worktree", "add", "-q", "-b", name, join(v2, name));
-  }
-  const a = worktreeIdFromPath(join(v2, "a"));
-  mkdirSync(join(place.dataDir, "projects", "P1", "worktrees"), {
-    recursive: true,
-  });
-  writeFileSync(
-    join(place.dataDir, "registry.json"),
-    JSON.stringify({
-      projects: [{ id: "P1", name: "repo", path: repo }],
-      autoPullWorktrees: { [a]: true },
-    }),
-  );
-  writeFileSync(
-    join(place.dataDir, "projects", "P1", "worktrees", `${a}.json`),
-    JSON.stringify({ title: "a's title" }),
-  );
-  return { v2, wt: join(place.dataDir, "wt", "repo") };
-}
-
-it("the migration's move into wt/ killed at each step is finished by the next run", async (ctx) => {
-  whereV2Ran(ctx);
-  const stops: ReadonlyArray<(v2: string) => Stop> = [
-    () => ({ tool: "git", when: "before", match: "worktree move" }),
-    () => ({ tool: "git", when: "after", match: "worktree move" }),
-    (v2) => ({ tool: "rmdir", when: "before", match: v2 }),
-  ];
-  for (const [index, stop] of stops.entries()) {
-    const place = dataDirFor(`migration-${index}`);
-    const { v2, wt } = await v2DataDir(place);
-    await place.killedAt(["doctor", "--fix", "--yes"], stop(v2));
-    await place.sm("doctor", "--fix", "--yes");
-    const rows = (await place.rows("repo")).filter(
-      (row) => row.name !== "repo",
-    );
-    assert.deepEqual(
-      rows.map((row) => row.path).toSorted(),
-      [join(wt, "a"), join(wt, "b")],
-      `step ${index}: both moved into wt/`,
-    );
-    const a = rows.find((row) => row.name === "a");
-    assert.equal(a?.autoPull, true, `step ${index}: a's mark carried`);
-    assert.equal(a?.title, "a's title", `step ${index}: a's title carried`);
-    assert.ok(!existsSync(v2), `step ${index}: the v2 root is gone`);
-  }
 }, 300_000);

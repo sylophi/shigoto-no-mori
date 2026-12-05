@@ -1,9 +1,8 @@
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-// The move runs at the engine's start, outside this transaction
-// (WtFolder.ts). `moved` stays set once done, so the host can re-open a
-// mirror whose root moved.
+// `wt_moves` says where a worktree's folder went. The rest tracked the move of
+// a 2.x data dir's worktrees/ folders into wt/, until `retire2x`.
 export const wtFolder = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`CREATE TABLE wt_moves (

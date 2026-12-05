@@ -3,7 +3,6 @@ import { refreshQueries } from "@/lib/askAgain";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { worktreePullRequestKey } from "@/hooks/worktrees/useWorktreePullRequest";
-import { hostKey } from "@/lib/queryKeys";
 import { useDelayedFlag } from "@/hooks/ui/useDelayedFlag";
 import { useProjectGitFetching } from "@/hooks/git/useProjectGitFetching";
 import type { Worktree } from "@shigomori/contracts/schemas";
@@ -49,11 +48,6 @@ export function WorktreeActivityIndicator({
 
 function useActivityLabel(worktree: Worktree): string | null {
   const { deviceId } = useHostScope();
-  const branchesFetching = useIsFetching({
-    queryKey: hostKey(deviceId, "projects", "listBranches", {
-      projectId: worktree.projectId,
-    }),
-  });
   const pullRequestFetching = useIsFetching({
     queryKey: worktreePullRequestKey(
       deviceId,
@@ -67,7 +61,6 @@ function useActivityLabel(worktree: Worktree): string | null {
   const active: string[] = [];
   if (gitFetching) active.push("Fetching refs…");
   if (pullRequestFetching > 0) active.push("Refreshing the pull request…");
-  if (branchesFetching > 0) active.push("Refreshing branches…");
 
   if (active.length === 0) return null;
   return only(active) ?? "Refreshing…";

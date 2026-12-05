@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { MovedSource } from "@shigomori/contracts/schemas";
-import { WorktreeRemovalSchema } from "@shigomori/contracts/schemas/worktree";
+import { WorktreeRemovedSchema } from "@shigomori/contracts/schemas/worktree";
 import { ageOf, stamp, type Stamp } from "@shigomori/engine/keptAnswers";
 import {
   MIRROR_LABEL_LOCAL_PROJECT,
@@ -17,7 +17,7 @@ const COPY_GONE_DETAIL =
 
 const GONE_COPY_MS = 2 * 60_000;
 
-const decodeRemoval = Schema.decodeUnknownOption(WorktreeRemovalSchema);
+const decodeRemoved = Schema.decodeUnknownOption(WorktreeRemovedSchema);
 
 type Original = {
   readonly projectId: string;
@@ -100,11 +100,9 @@ export const makePeers = ({
     const endMirrorsOnPeerRemoval = Effect.fn(
       "MirrorLedger.endMirrorsOnPeerRemoval",
     )(function* (deviceId: string, payload: unknown) {
-      const removal = decodeRemoval(payload);
-      if (Option.isNone(removal) || removal.value.state !== "removed") {
-        return [];
-      }
-      const { projectId, worktreeId, expect } = removal.value;
+      const removed = decodeRemoved(payload);
+      if (Option.isNone(removed)) return [];
+      const { projectId, worktreeId, expect } = removed.value;
       yield* endMirrorsIntoGoneCopy(deviceId, projectId, worktreeId);
       if (expect === undefined) return [];
       const key = `${deviceId}:${projectId}:${worktreeId}`;

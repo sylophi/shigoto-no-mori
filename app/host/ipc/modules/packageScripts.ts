@@ -1,6 +1,9 @@
 import { packageScriptsContract } from "@shigomori/contracts/modules/packageScripts";
-import type { EffectHandlers } from "@shigomori/contracts/types";
+import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
+import { gitContract } from "@shigomori/contracts/modules/git";
 import { findProject, findProjectAndWorktree } from "@host/lib/projects";
+import * as GitWatcher from "@host/lib/GitWatcher";
+import * as Views from "@host/lib/Views";
 import * as Scripts from "@host/lib/Scripts";
 import type { HandlerContext } from "@shared/ipc/transport";
 import type {
@@ -16,67 +19,80 @@ const withScripts = <A, E, R>(
   call: (scripts: EngineScripts.Scripts["Service"]) => Effect.Effect<A, E, R>,
 ) => Effect.flatMap(EngineScripts.Scripts, call);
 
-export const packageScriptsHandlers = {
-  list: ({ projectId, worktreeId }) =>
-    Effect.gen(function* () {
-      const located = yield* findProjectAndWorktree(projectId, worktreeId);
-      const doc = yield* withScripts((scripts) =>
-        scripts.list({
-          projectId: located.project.id,
-          worktreePath: located.worktree.path,
+const listViews = (projectId: string) => `packageScripts:watch:${projectId}:`;
+
+// Not on a use count: a script that just ran must not reshuffle a list
+// someone is reading.
+export const packageScriptsViews: ViewHandlers<
+  typeof packageScriptsContract,
+  HostServices
+> = {
+  watch: ({ projectId, worktreeId }) =>
+    Views.view(
+      `${listViews(projectId)}${worktreeId}`,
+      () =>
+        Effect.gen(function* () {
+          const located = yield* findProjectAndWorktree(projectId, worktreeId);
+          const doc = yield* withScripts((scripts) =>
+            scripts.list({
+              projectId: located.project.id,
+              worktreePath: located.worktree.path,
+            }),
+          ).pipe(
+            Effect.catchTag(["NoScripts", "UnreadableScripts"], () =>
+              Effect.succeed(null),
+            ),
+          );
+          if (doc === null) return null;
+          return {
+            scripts: Object.fromEntries(
+              doc.scripts.map((script) => [script.name, script.command]),
+            ),
+            packageManager: doc.packageManager,
+            groups: groupByFile(doc.scripts),
+            usage: doc.usage,
+            launchRow: yield* withScripts((scripts) =>
+              scripts.launchRow(located.project.id),
+            ),
+            sort: doc.sort as PackageScriptSortMode,
+            order: doc.order,
+          };
         }),
-      ).pipe(
-        Effect.catchTag(["NoScripts", "UnreadableScripts"], () =>
-          Effect.succeed(null),
-        ),
-      );
-      if (doc === null) return null;
-      return {
-        scripts: Object.fromEntries(
-          doc.scripts.map((script) => [script.name, script.command]),
-        ),
-        packageManager: doc.packageManager,
-        groups: groupByFile(doc.scripts),
-        usage: doc.usage,
-        launchRow: yield* withScripts((scripts) =>
-          scripts.launchRow(located.project.id),
-        ),
-      };
-    }),
+      Views.either(
+        Views.wrote("script_sort", "script_lists"),
+        Views.pushed(gitContract, "projectChanged", (moved) => {
+          return moved.projectId === projectId;
+        }),
+        GitWatcher.filesChangedIn(projectId, worktreeId),
+      ),
+    ),
+};
 
-  getSort: ({ projectId, knowsManual }) =>
-    Effect.gen(function* () {
-      const project = yield* findProject(projectId);
-      const { sort } = yield* withScripts((scripts) =>
-        scripts.arrangement(project.id),
-      );
-      const mode = sort as PackageScriptSortMode;
-      return mode === "manual" && !knowsManual ? "manifest" : mode;
-    }),
+const arranging =
+  (projectId: string) =>
+  <A, E, R>(change: Effect.Effect<A, E, R>) =>
+    change.pipe(
+      Effect.andThen(Views.reread(listViews(projectId))),
+      Effect.asVoid,
+    );
 
+export const packageScriptsHandlers = {
   setSort: ({ projectId, mode }) =>
     Effect.flatMap(findProject(projectId), (project) =>
       withScripts((scripts) => scripts.setSort(project.id, mode)),
-    ).pipe(Effect.asVoid),
-
-  getOrder: ({ projectId }) =>
-    Effect.flatMap(findProject(projectId), (project) =>
-      withScripts((scripts) =>
-        Effect.map(scripts.arrangement(project.id), ({ order }) => [...order]),
-      ),
-    ),
+    ).pipe(arranging(projectId)),
 
   setOrder: ({ projectId, arranged }) =>
     Effect.flatMap(findProject(projectId), (project) =>
       withScripts((scripts) => scripts.arrange(project.id, arranged)),
-    ).pipe(Effect.asVoid),
+    ).pipe(arranging(projectId)),
 
   setLaunchRow: ({ projectId, scriptName, onRow }) =>
     Effect.flatMap(findProject(projectId), (project) =>
       withScripts((scripts) =>
         scripts.setOnLaunchRow(project.id, scriptName, onRow),
       ),
-    ).pipe(Effect.asVoid),
+    ).pipe(arranging(projectId)),
 
   run: ({ projectId, worktreeId, scriptName }) =>
     Effect.gen(function* () {

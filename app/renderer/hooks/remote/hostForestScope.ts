@@ -40,21 +40,3 @@ export async function forestRead<A>(
     else next();
   }
 }
-
-// Without a combine, useQueries hands back fresh objects every render. Going
-// through one keeps identity when nothing changed.
-export function combineFanOut<T>(
-  results: readonly {
-    data: T | undefined;
-    error: Error | null;
-    isLoading: boolean;
-    isPending: boolean;
-  }[],
-) {
-  return results.map((result) => ({
-    data: result.data,
-    error: result.error,
-    isLoading: result.isLoading,
-    isPending: result.isPending,
-  }));
-}

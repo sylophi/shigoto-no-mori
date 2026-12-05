@@ -6,4 +6,4 @@ export const CORE_VERSION = 22;
 
 // A mirror runs on sync's calls (its follower takes the bundles sync
 // receives), so the two change as one.
-export const MIRROR_VERSION = 2;
+export const MIRROR_VERSION = 3;

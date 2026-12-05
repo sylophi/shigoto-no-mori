@@ -1,7 +1,6 @@
 import type { CallFailure } from "@shigomori/contracts/errors";
 import type { DeviceAccount } from "@shigomori/contracts/modules/session";
 import type { UpdaterState } from "@shigomori/contracts/schemas";
-import type { MigrationProgress } from "@shigomori/contracts/schemas/migration";
 import type {
   GuideDrivePayload,
   GuideReply,
@@ -44,9 +43,6 @@ export class Shell extends Context.Service<
     readonly resumeUpdater: Effect.Effect<void>;
     // Asked without waiting.
     readonly stopUpdaterBridge: Effect.Effect<void>;
-    readonly migration: (
-      progress: MigrationProgress,
-    ) => Effect.Effect<void, CallFailure>;
     readonly guide: (
       payload: GuideDrivePayload,
     ) => Effect.Effect<GuideReply, CallFailure>;

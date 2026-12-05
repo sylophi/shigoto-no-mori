@@ -1213,77 +1213,15 @@
       }
     ]
   },
-  "WorktreeLifecyclePhaseSchema": {
+  "WorktreeRemovedSchema": {
     "accepts": [
-      {
-        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-        "worktreeId": "e0f76c6cc80a",
-        "phase": "carryOver"
-      },
-      {
-        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-        "worktreeId": "e0f76c6cc80a",
-        "phase": "setup"
-      },
-      {
-        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-        "worktreeId": "e0f76c6cc80a",
-        "phase": "portPoolProvision"
-      },
-      {
-        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-        "worktreeId": "e0f76c6cc80a",
-        "phase": "idle"
-      }
-    ],
-    "normalizes": [
-      {
-        "input": {
-          "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-          "worktreeId": "e0f76c6cc80a",
-          "phase": "setup",
-          "runId": "3f9a1c2e-8b4d-4e71-a0c5-6d2f9e8b1a34"
-        },
-        "output": {
-          "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-          "worktreeId": "e0f76c6cc80a",
-          "phase": "setup"
-        }
-      }
-    ],
-    "rejects": [
-      {
-        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-        "worktreeId": "e0f76c6cc80a",
-        "phase": "teardown"
-      },
       {
         "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
         "worktreeId": "e0f76c6cc80a"
-      }
-    ]
-  },
-  "WorktreeRemovalSchema": {
-    "accepts": [
-      {
-        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-        "worktreeId": "e0f76c6cc80a",
-        "state": "removing"
       },
       {
         "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
         "worktreeId": "e0f76c6cc80a",
-        "state": "removed"
-      },
-      {
-        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-        "worktreeId": "e0f76c6cc80a",
-        "state": "kept"
-      },
-      {
-        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-        "worktreeId": "e0f76c6cc80a",
-        "state": "removed",
         "expect": {
           "branch": "remote-ui-flows",
           "branchTip": "0123456789abcdef0123456789abcdef01234567",
@@ -1296,38 +1234,25 @@
         "input": {
           "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
           "worktreeId": "e0f76c6cc80a",
-          "state": "removed",
-          "reason": "mirror stopped"
+          "state": "removed"
         },
         "output": {
           "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-          "worktreeId": "e0f76c6cc80a",
-          "state": "removed"
-        }
-      },
-      {
-        "input": {
-          "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-          "worktreeId": "e0f76c6cc80a",
-          "state": "removed",
-          "bothSides": true
-        },
-        "output": {
-          "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-          "worktreeId": "e0f76c6cc80a",
-          "state": "removed"
+          "worktreeId": "e0f76c6cc80a"
         }
       }
     ],
     "rejects": [
       {
-        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-        "worktreeId": "e0f76c6cc80a",
-        "state": "deleted"
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7"
       },
       {
         "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
-        "worktreeId": "e0f76c6cc80a"
+        "worktreeId": "e0f76c6cc80a",
+        "expect": {
+          "branch": "remote-ui-flows",
+          "branchTip": "not a hash"
+        }
       }
     ]
   },
@@ -1348,7 +1273,10 @@
         "unpushedCount": 2,
         "primaryRef": "origin/main",
         "primaryBranch": "main",
-        "base": { "ref": "remote-ui", "branch": "remote-ui" },
+        "base": {
+          "ref": "remote-ui",
+          "branch": "remote-ui"
+        },
         "mergedIntoPrimary": false,
         "changedCount": 3,
         "lastChangeAt": 1791289923000,
@@ -1488,6 +1416,113 @@
           }
         ],
         "title": "Remote UI flows"
+      },
+      {
+        "id": "e0f76c6cc80a",
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "name": "happy-hummingbird",
+        "branch": "remote-ui-flows",
+        "path": "/Users/alex/.sm/worktrees/shigoto-no-mori/happy-hummingbird",
+        "ahead": 2,
+        "behind": 1,
+        "hasUpstream": true,
+        "hasRemote": true,
+        "divergedClean": true,
+        "behindPrimary": 3,
+        "unpushedCount": 2,
+        "primaryRef": "origin/main",
+        "primaryBranch": "main",
+        "base": {
+          "ref": "remote-ui",
+          "branch": "remote-ui"
+        },
+        "mergedIntoPrimary": false,
+        "changedCount": 3,
+        "lastChangeAt": 1791289923000,
+        "createdAt": 1790944323000,
+        "recentCommits": [
+          {
+            "hash": "e7c0a52",
+            "subject": "Badge merged projects with their devices",
+            "author": "Alex Kim",
+            "date": "2026-10-06T14:12:03+02:00",
+            "additions": 84,
+            "deletions": 12
+          },
+          {
+            "hash": "7d02b18",
+            "subject": "Aggregate worktrees across daemons",
+            "author": "Alex Kim",
+            "date": "2026-10-06T11:40:51+02:00",
+            "additions": 132,
+            "deletions": 57
+          }
+        ],
+        "isPrimary": false,
+        "isExternal": false,
+        "detached": false,
+        "shelved": false,
+        "autoPull": false,
+        "agentWorking": false,
+        "title": "Remote UI flows",
+        "description": "Drive the forest's worktrees from another device.",
+        "busy": {
+          "kind": "create",
+          "phase": "setup"
+        }
+      },
+      {
+        "id": "e0f76c6cc80a",
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "name": "happy-hummingbird",
+        "branch": "remote-ui-flows",
+        "path": "/Users/alex/.sm/worktrees/shigoto-no-mori/happy-hummingbird",
+        "ahead": 2,
+        "behind": 1,
+        "hasUpstream": true,
+        "hasRemote": true,
+        "divergedClean": true,
+        "behindPrimary": 3,
+        "unpushedCount": 2,
+        "primaryRef": "origin/main",
+        "primaryBranch": "main",
+        "base": {
+          "ref": "remote-ui",
+          "branch": "remote-ui"
+        },
+        "mergedIntoPrimary": false,
+        "changedCount": 3,
+        "lastChangeAt": 1791289923000,
+        "createdAt": 1790944323000,
+        "recentCommits": [
+          {
+            "hash": "e7c0a52",
+            "subject": "Badge merged projects with their devices",
+            "author": "Alex Kim",
+            "date": "2026-10-06T14:12:03+02:00",
+            "additions": 84,
+            "deletions": 12
+          },
+          {
+            "hash": "7d02b18",
+            "subject": "Aggregate worktrees across daemons",
+            "author": "Alex Kim",
+            "date": "2026-10-06T11:40:51+02:00",
+            "additions": 132,
+            "deletions": 57
+          }
+        ],
+        "isPrimary": false,
+        "isExternal": false,
+        "detached": false,
+        "shelved": false,
+        "autoPull": false,
+        "agentWorking": false,
+        "title": "Remote UI flows",
+        "description": "Drive the forest's worktrees from another device.",
+        "busy": {
+          "kind": "remove"
+        }
       }
     ],
     "normalizes": [
@@ -1717,6 +1752,59 @@
         "isExternal": true,
         "detached": false,
         "shelved": false
+      },
+      {
+        "id": "e0f76c6cc80a",
+        "projectId": "7C9E6679-7425-40DE-944B-E07FC1F90AE7",
+        "name": "happy-hummingbird",
+        "branch": "remote-ui-flows",
+        "path": "/Users/alex/.sm/worktrees/shigoto-no-mori/happy-hummingbird",
+        "ahead": 2,
+        "behind": 1,
+        "hasUpstream": true,
+        "hasRemote": true,
+        "divergedClean": true,
+        "behindPrimary": 3,
+        "unpushedCount": 2,
+        "primaryRef": "origin/main",
+        "primaryBranch": "main",
+        "base": {
+          "ref": "remote-ui",
+          "branch": "remote-ui"
+        },
+        "mergedIntoPrimary": false,
+        "changedCount": 3,
+        "lastChangeAt": 1791289923000,
+        "createdAt": 1790944323000,
+        "recentCommits": [
+          {
+            "hash": "e7c0a52",
+            "subject": "Badge merged projects with their devices",
+            "author": "Alex Kim",
+            "date": "2026-10-06T14:12:03+02:00",
+            "additions": 84,
+            "deletions": 12
+          },
+          {
+            "hash": "7d02b18",
+            "subject": "Aggregate worktrees across daemons",
+            "author": "Alex Kim",
+            "date": "2026-10-06T11:40:51+02:00",
+            "additions": 132,
+            "deletions": 57
+          }
+        ],
+        "isPrimary": false,
+        "isExternal": false,
+        "detached": false,
+        "shelved": false,
+        "autoPull": false,
+        "agentWorking": false,
+        "title": "Remote UI flows",
+        "description": "Drive the forest's worktrees from another device.",
+        "busy": {
+          "kind": "commit"
+        }
       }
     ]
   },

@@ -7,10 +7,6 @@ import type { RendererApi } from "./lib/runtime/pageApi";
 import { pageRoot } from "./lib/themeRoot";
 import { exposeToLab } from "./lib/runtime/labHandle";
 import * as Desktop from "./lib/runtime/desktop";
-import {
-  mountStuckImport,
-  stuckImport,
-} from "./components/migration/StuckImport";
 
 async function boot() {
   const bridge = window.electronBridge;
@@ -19,17 +15,7 @@ async function boot() {
   pageRoot().dataset["sidebarSide"] = sidebarSide;
   const client = await startClient(Desktop.layer(bridge));
   disposeWithPage(client);
-  // A host stuck on the import can't open its store, so the window shows the
-  // migration's page.
-  const first = await Promise.race([
-    client.api.run(client.api.window.hostAddress()),
-    stuckImport(client.api).then((progress) => ({ progress })),
-  ]);
-  if ("progress" in first) {
-    mountStuckImport(client.api, pageRoot(), first.progress);
-    return;
-  }
-  const { deviceId } = first;
+  const { deviceId } = await client.api.run(client.api.window.hostAddress());
   const api: RendererApi = { ...facts, deviceId, ...client.api };
   if (facts.isDev || isLab) exposeToLab(api);
   const router = mountWindow(startApp({ api }), {

@@ -1,21 +1,14 @@
-import { useAtomValue } from "@effect/atom-react";
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import type {
   CreatePhase,
   WorktreeCarryOverComplete,
-  Worktree,
-  WorktreeRemoval,
 } from "@shigomori/contracts/schemas";
 import { pluralize } from "@shigomori/contracts/words";
 import type { QueryClient } from "@tanstack/react-query";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
-import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Stream from "effect/Stream";
 import { forgetDeletedWorktrees } from "@/hooks/worktrees/useWorktreeMutations";
-import { useHostScope } from "@/hooks/remote/useHostScope";
 import { hostKey, worktreeReadsOn } from "@/lib/queryKeys";
-import type { Api } from "@/lib/runtime/Api";
 import {
   accountsLeftAtom,
   clientAtoms,
@@ -25,9 +18,8 @@ import {
   hostSessionAtom,
   queryClientAtom,
 } from "@/lib/runtime/atoms";
-import { useApi } from "@/lib/runtime/pageApi";
 import { toast } from "@/lib/toast";
-import { withMember } from "@shigomori/ui/lib/toggleSet.ts";
+import { onWorktreeLists } from "@/lib/viewFeed";
 
 export const CREATE_PHASE_LABEL = {
   carryOver: "Carrying over files…",
@@ -35,55 +27,10 @@ export const CREATE_PHASE_LABEL = {
   portPoolProvision: "Provisioning ports…",
 } satisfies Record<CreatePhase, string>;
 
-type Lifecycle = {
-  readonly phases: ReadonlyMap<string, CreatePhase>;
-  readonly removing: ReadonlySet<string>;
-};
-
-const NOTHING: Lifecycle = { phases: new Map(), removing: new Set() };
-
 function clippedLines(lines: readonly string[], max: number): string {
   const shown = lines.slice(0, max);
   const more = lines.length - shown.length;
   return shown.join("\n") + (more > 0 ? `\n...and ${more} more` : "");
-}
-
-function withRemoval(state: Lifecycle, removal: WorktreeRemoval): Lifecycle {
-  const removing = withMember(
-    state.removing,
-    removal.worktreeId,
-    removal.state === "removing",
-  );
-  return removing === state.removing ? state : { ...state, removing };
-}
-
-function withPhase(
-  state: Lifecycle,
-  worktreeId: string,
-  phase: CreatePhase | null,
-): Lifecycle {
-  if ((state.phases.get(worktreeId) ?? null) === phase) return state;
-  const next = new Map(state.phases);
-  if (phase === null) next.delete(worktreeId);
-  else next.set(worktreeId, phase);
-  return { ...state, phases: next };
-}
-
-function followRemoval(
-  queryClient: QueryClient,
-  registry: AtomRegistry.AtomRegistry,
-  deviceId: string,
-  removal: WorktreeRemoval,
-): void {
-  if (removal.state === "removing") {
-    void queryClient.cancelQueries({
-      predicate: worktreeReadsOn(deviceId, removal.worktreeId),
-    });
-  } else if (removal.state === "removed") {
-    forgetDeletedWorktrees(queryClient, registry, deviceId, removal.projectId, [
-      removal.worktreeId,
-    ]);
-  }
 }
 
 function tellCarryOver(
@@ -94,9 +41,6 @@ function tellCarryOver(
   const removed = evt.removedCarryOverPaths ?? [];
   if (removed.length > 0) {
     const project = { projectId: evt.projectId };
-    void queryClient.invalidateQueries({
-      queryKey: hostKey(deviceId, "shigomori", "read", project),
-    });
     void queryClient.invalidateQueries({
       queryKey: hostKey(deviceId, "projects", "worktreeIncludeStatus", project),
     });
@@ -158,96 +102,51 @@ function tellCarryOver(
   );
 }
 
-// Restarts per host session because a drop mid-operation loses the closing
-// push.
+// What a host tells of once: a worktree gone, whoever removed it, and what a
+// create's carry-over did after its call answered. Restarts per host session.
 export const worktreeLifecycleAtom = Atom.family((deviceId: string) =>
-  clientAtoms.atom(
-    (get) => {
-      const localDeviceId = get(localDeviceIdAtom);
-      const local = deviceId === localDeviceId;
-      get(hostSessionAtom(deviceId));
-      if (!local) get(accountsLeftAtom);
-      const queryClient = get(queryClientAtom);
-      const registry = get.registry;
-      const pushes = <
-        K extends "removal" | "lifecyclePhase" | "carryOverComplete",
-      >(
-        key: K,
-      ) =>
-        deviceStream(deviceId, localDeviceId, (api) =>
-          api.pushes(worktreesContract, key),
-        );
-      let state = NOTHING;
-      const removals = pushes("removal").pipe(
-        Stream.tap((removal) =>
-          heard("removal", () => {
-            state = withRemoval(state, removal);
-            if (queryClient !== null) {
-              followRemoval(queryClient, registry, deviceId, removal);
-            }
-          }),
-        ),
+  clientAtoms.atom((get) => {
+    const localDeviceId = get(localDeviceIdAtom);
+    const local = deviceId === localDeviceId;
+    get(hostSessionAtom(deviceId));
+    if (!local) get(accountsLeftAtom);
+    const queryClient = get(queryClientAtom);
+    const registry = get.registry;
+    const pushes = <K extends "removed" | "carryOverComplete">(key: K) =>
+      deviceStream(deviceId, localDeviceId, (api) =>
+        api.pushes(worktreesContract, key),
       );
-      const states = (events: Stream.Stream<unknown, never, Api>) =>
-        Stream.concat(
-          Stream.make(NOTHING),
-          events.pipe(Stream.map(() => state)),
-        );
-      if (!local) return states(removals);
-      const phases = pushes("lifecyclePhase").pipe(
-        Stream.tap(({ worktreeId, phase }) =>
-          heard("lifecycle phase", () => {
-            state = withPhase(
-              state,
-              worktreeId,
-              phase === "idle" ? null : phase,
-            );
-          }),
-        ),
-      );
-      const carryOvers = pushes("carryOverComplete").pipe(
-        Stream.tap((evt) =>
-          heard("carry-over", () => {
-            if (queryClient !== null) tellCarryOver(queryClient, deviceId, evt);
-          }),
-        ),
-      );
-      return states(
-        removals.pipe(Stream.merge(phases), Stream.merge(carryOvers)),
-      );
-    },
-    { initialValue: NOTHING },
-  ),
+    const removals = pushes("removed").pipe(
+      Stream.tap(({ projectId, worktreeId }) =>
+        heard("removal", () => {
+          if (queryClient === null) return;
+          forgetDeletedWorktrees(queryClient, registry, deviceId, projectId, [
+            worktreeId,
+          ]);
+        }),
+      ),
+    );
+    // A carry-over is told to the connection that made the create.
+    if (!local) return Stream.drain(removals);
+    const carryOvers = pushes("carryOverComplete").pipe(
+      Stream.tap((evt) =>
+        heard("carry-over", () => {
+          if (queryClient !== null) tellCarryOver(queryClient, deviceId, evt);
+        }),
+      ),
+    );
+    return Stream.drain(Stream.merge(removals, carryOvers));
+  }),
 );
 
-const lifecycleOf = (result: AsyncResult.AsyncResult<Lifecycle, unknown>) =>
-  AsyncResult.isSuccess(result) ? result.value : NOTHING;
-
-// Create phases are local-only, and remote worktrees can share a path-hash id
-// with a local one.
-export function useWorktreeCreatePhase(
-  worktree: Pick<Worktree, "id">,
-): CreatePhase | null {
-  const { remote } = useHostScope();
-  const worktreeId = remote ? null : worktree.id;
-  return useAtomValue(
-    worktreeLifecycleAtom(useApi().deviceId),
-    (result) =>
-      (worktreeId === null
-        ? undefined
-        : lifecycleOf(result).phases.get(worktreeId)) ?? null,
-  );
-}
-
-export function useWorktreeSettingUp(worktree: Pick<Worktree, "id">): boolean {
-  return useWorktreeCreatePhase(worktree) !== null;
-}
-
-export function useWorktreeRemoving(
-  worktreeId: string,
-  deviceId: string,
-): boolean {
-  return useAtomValue(worktreeLifecycleAtom(deviceId), (result) =>
-    lifecycleOf(result).removing.has(worktreeId),
-  );
-}
+// A worktree on its way out stops its reads: settled, they would answer
+// "Unknown worktree" and toast.
+export const stopReadsOfRemoved = (queryClient: QueryClient) =>
+  onWorktreeLists(({ deviceId, list }) => {
+    for (const worktree of list ?? []) {
+      if (worktree.busy?.kind !== "remove") continue;
+      void queryClient.cancelQueries({
+        predicate: worktreeReadsOn(deviceId, worktree.id),
+      });
+    }
+  });

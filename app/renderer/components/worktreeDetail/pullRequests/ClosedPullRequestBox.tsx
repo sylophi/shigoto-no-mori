@@ -48,10 +48,8 @@ export function ClosedPullRequestBox({
   const runStack = async (opts: StackRunOptions = {}) => {
     if (!cleanup) return;
     setStackError(null);
-    const own = cleanup.ready.find((device) => device.deviceId === deviceId);
     const { removed, failures } = await stackMutation.mutateAsync({
       devices: cleanup.ready,
-      worktreeIds: own?.worktrees.map((w) => w.id) ?? [],
       ...opts,
     });
     const gone = removed.get(deviceId) ?? [];

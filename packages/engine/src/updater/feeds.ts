@@ -5,11 +5,15 @@ import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { type Flavor, flavorNames } from "../flavor.ts";
-import { parse } from "semver";
+import { parse, type SemVer } from "semver";
 import {
+  behind,
+  bridgingTags,
   FeedAnswer,
   isRateLimited,
+  MatchingRefs,
   parseReleaseDate,
   parseRfc3339,
   pickRelease,
@@ -25,9 +29,11 @@ import {
   FEED_BODY_LIMIT,
   FEED_TIMEOUT,
   type Kept,
+  mayUpdate,
   RELEASE_LIST_BODY_LIMIT,
   RELEASE_LIST_MAX_AGE,
   RateLimited,
+  type Running,
   type UpdateInput,
   ZERO_VERSION,
   bodyText,
@@ -49,6 +55,15 @@ const releasesOf = (body: unknown) =>
     Effect.mapError((cause) =>
       feedFailed("release-list")("malformed", { cause }),
     ),
+  );
+
+const githubRequest = (url: string, running: Running, etag = "") =>
+  feedRequest(url, running).pipe(
+    HttpClientRequest.setHeaders({
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(etag === "" ? {} : { "If-None-Match": etag }),
+    }),
   );
 
 export const makeFeeds = ({
@@ -91,6 +106,21 @@ export const makeFeeds = ({
             : unreachable(cause),
         ),
       );
+
+    const listFailed = feedFailed("release-list");
+    const jsonOf = Effect.fnUntraced(function* (
+      response: HttpClientResponse.HttpClientResponse,
+      deadline: number,
+    ) {
+      const text = yield* within(
+        bodyText(response, RELEASE_LIST_BODY_LIMIT),
+        deadline,
+      ).pipe(Effect.mapError((cause) => listFailed("unreadable", { cause })));
+      return yield* Effect.try({
+        try: (): unknown => JSON.parse(text),
+        catch: (cause) => listFailed("malformed", { cause }),
+      });
+    });
 
     // 204 is nothing newer. Any answer but 200 or 204 means a broken feed.
     const queryUpdateServer = Effect.fn("Updater.queryUpdateServer")(function* (
@@ -173,7 +203,6 @@ export const makeFeeds = ({
     ) {
       const { running } = input;
       const url = releaseListUrl(input);
-      const failed = feedFailed("release-list");
       const cached = Option.getOrUndefined(yield* readReleaseListCache(url));
       const now = yield* Clock.currentTimeMillis;
       // A fetch "later" than now, or a backoff past any limit, is from before
@@ -187,21 +216,19 @@ export const makeFeeds = ({
         cached !== undefined &&
         now < cached.retryAt &&
         cached.retryAt <= now + RATE_LIMIT_WAIT_MAX;
+      const kept = (confirmed: boolean) =>
+        Effect.map(releasesOf(cached?.body), (releases) => ({
+          releases,
+          confirmed,
+        }));
       if (cached !== undefined && (fresh || backingOff)) {
-        return { releases: yield* releasesOf(cached.body), confirmed: false };
+        return yield* kept(false);
       }
-      const request = feedRequest(url, running).pipe(
-        HttpClientRequest.setHeaders({
-          Accept: "application/vnd.github+json",
-          "X-GitHub-Api-Version": "2022-11-28",
-          ...(cached !== undefined && cached.etag !== ""
-            ? { "If-None-Match": cached.etag }
-            : {}),
-        }),
-      );
       const deadline = yield* deadlineIn(FEED_TIMEOUT);
-      const response = yield* send(request, deadline, (cause) =>
-        failed("unreachable", { cause }),
+      const response = yield* send(
+        githubRequest(url, running, cached?.etag),
+        deadline,
+        (cause) => listFailed("unreachable", { cause }),
       );
       if (response.status !== 200) yield* discard(response, deadline);
       if (response.status === 304 && cached !== undefined) {
@@ -209,7 +236,7 @@ export const makeFeeds = ({
           { ...cached, fetchedAt: now, retryAt: 0 },
           running.pid,
         );
-        return { releases: yield* releasesOf(cached.body), confirmed: true };
+        return yield* kept(true);
       }
       if (
         isRateLimited(
@@ -226,31 +253,69 @@ export const makeFeeds = ({
         );
         if (cached === undefined) return yield* new RateLimited({ retryAt });
         yield* keepReleaseList({ ...cached, retryAt }, running.pid);
-        return { releases: yield* releasesOf(cached.body), confirmed: false };
+        return yield* kept(false);
       }
       if (response.status !== 200) {
-        return yield* failed("status", { status: response.status });
+        return yield* listFailed("status", { status: response.status });
       }
-      const text = yield* within(
-        bodyText(response, RELEASE_LIST_BODY_LIMIT),
-        deadline,
-      ).pipe(Effect.mapError((cause) => failed("unreadable", { cause })));
-      const body = yield* Effect.try({
-        try: (): unknown => JSON.parse(text),
-        catch: (cause) => failed("malformed", { cause }),
-      });
+      const body = yield* jsonOf(response, deadline);
       const releases = yield* releasesOf(body);
+      const etag = header(response, "etag") ?? "";
       yield* keepReleaseList(
-        {
-          url,
-          fetchedAt: now,
-          etag: header(response, "etag") ?? "",
-          retryAt: 0,
-          body,
-        },
+        { url, fetchedAt: now, etag, retryAt: 0, body },
         running.pid,
       );
       return { releases, confirmed: true };
+    });
+
+    // Nothing for a 404: a tag with no release yet, or a stand-in that
+    // serves only the list.
+    const lookup = Effect.fnUntraced(function* (url: URL, running: Running) {
+      const deadline = yield* deadlineIn(FEED_TIMEOUT);
+      const response = yield* send(
+        githubRequest(url.href, running),
+        deadline,
+        (cause) => listFailed("unreachable", { cause }),
+      );
+      if (response.status === 200) return yield* jsonOf(response, deadline);
+      yield* discard(response, deadline);
+      if (response.status === 404) return undefined;
+      return yield* listFailed("status", { status: response.status });
+    });
+
+    // Found by its tags, which the release list's first page may no longer
+    // hold. Both lookups sit beside the list as they do on GitHub, so a
+    // stand-in serves them at the same paths. A tag whose release lacks its
+    // asset gives way to the one before it.
+    const bridgingRelease = Effect.fnUntraced(function* (
+      input: UpdateInput,
+      current: SemVer,
+    ) {
+      const { running } = input;
+      const list = releaseListUrl(input);
+      const refs = yield* lookup(
+        new URL(`git/matching-refs/tags/v${current.major + 1}.0.`, list),
+        running,
+      );
+      const tags = yield* Schema.decodeUnknownEffect(MatchingRefs)(
+        refs ?? [],
+      ).pipe(
+        Effect.mapError((cause) => listFailed("malformed", { cause })),
+        Effect.map((matching) => bridgingTags(current, matching)),
+      );
+      for (const tag of tags) {
+        const release = yield* lookup(
+          new URL(`releases/tags/${tag}`, list),
+          running,
+        );
+        const picked = pickRelease(
+          current,
+          yield* releasesOf(release === undefined ? [] : [release]),
+          running.arch,
+        );
+        if (picked !== undefined) return picked;
+      }
+      return undefined;
     });
 
     // The kept release list can lag a release an earlier run already staged,
@@ -261,17 +326,23 @@ export const makeFeeds = ({
       input: UpdateInput,
     ) {
       const current = parse(input.running.version) ?? ZERO_VERSION;
-      const fromList = Effect.map(
-        fetchReleaseList(input),
-        ({ releases, confirmed }) => ({
-          release: pickRelease(current, releases, input.running.arch),
-          confirmed,
-        }),
+      const fromList = Effect.gen(function* () {
+        const { releases, confirmed } = yield* fetchReleaseList(input);
+        const onPage = pickRelease(current, releases, input.running.arch);
+        if (!behind(current, releases)) return { release: onPage, confirmed };
+        // Asked on every check: the first page says nothing of a release
+        // further back gaining its asset.
+        const bridge = yield* bridgingRelease(input, current);
+        return { release: bridge ?? onPage, confirmed };
+      });
+      // The update server only names the newest release. One this build
+      // can't take says nothing of the ones it can.
+      const fromServer = Effect.map(queryUpdateServer(input), (release) =>
+        release !== undefined &&
+        !mayUpdate(release.version, input.running.version)
+          ? { release: undefined, confirmed: false }
+          : { release, confirmed: current.prerelease.length === 0 },
       );
-      const fromServer = Effect.map(queryUpdateServer(input), (release) => ({
-        release,
-        confirmed: current.prerelease.length === 0,
-      }));
       if (releaseListUrl(input) === "") return yield* fromServer;
       if (updateServerUrl(input) === "") return yield* fromList;
       return yield* fromList.pipe(

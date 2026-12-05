@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, useState } from "react";
 import {
   Check,
   Combine,
@@ -15,6 +15,7 @@ import {
 import { Button } from "../../primitives/button.tsx";
 import { useCopied } from "../../primitives/copy-button.tsx";
 import { FOLD_FADE, ShowMoreButton } from "../../primitives/show-more.tsx";
+import { useIsTruncated } from "../../hooks/useIsTruncated.ts";
 import { cn } from "../../lib/utils.ts";
 import {
   DropdownMenu,
@@ -184,17 +185,12 @@ export function CommitDetailsView({
 // in stays put over the diff.
 export function CommitDescriptionView({
   description,
-  expanded,
-  onToggle,
-  truncated,
-  bodyRef,
 }: {
   description: string;
-  expanded: boolean;
-  onToggle: () => void;
-  truncated: boolean;
-  bodyRef?: Ref<HTMLParagraphElement>;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const [bodyRef, truncated] =
+    useIsTruncated<HTMLParagraphElement>(description);
   return (
     <div className="flex flex-col items-start gap-1">
       <p
@@ -212,7 +208,10 @@ export function CommitDescriptionView({
       {(expanded || truncated) && (
         <ShowMoreButton
           expanded={expanded}
-          onToggle={onToggle}
+          onToggle={() => {
+            if (expanded && bodyRef.current) bodyRef.current.scrollTop = 0;
+            setExpanded(!expanded);
+          }}
           className="-mx-2"
         />
       )}

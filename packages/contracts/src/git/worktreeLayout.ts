@@ -14,7 +14,7 @@ import { PROJECT_CONFIG_DEFAULTS } from "../schemas/projectConfigDefaults.ts";
 export const WORKTREES_DIR = "wt";
 
 // None for the mount point itself, and for a Windows path.
-export function externalVolumeRoot(path: string): string | undefined {
+function externalVolumeRoot(path: string): string | undefined {
   return /^(\/Volumes\/[^/]+)\/+[^/]/.exec(path)?.[1];
 }
 

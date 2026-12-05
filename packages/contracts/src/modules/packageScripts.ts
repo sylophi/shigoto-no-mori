@@ -1,11 +1,7 @@
 import * as Schema from "effect/Schema";
-import { defineContract, invoke, gatedBy, ungated } from "../contract.ts";
+import { defineContract, invoke, view, gatedBy, ungated } from "../contract.ts";
 import {
-  GetPackageScriptSortPayloadSchema,
-  PackageScriptOrderSchema,
-  PackageScriptSortModeSchema,
   PackageScriptsResultSchema,
-  ProjectScopedPayloadSchema,
   RunPackageScriptPayloadSchema,
   SetPackageScriptLaunchRowPayloadSchema,
   SetPackageScriptOrderPayloadSchema,
@@ -14,13 +10,12 @@ import {
   WorktreeScopedPayloadSchema,
 } from "../schemas/index.ts";
 
-// Its version moves with the scripts module's: a run started here is followed
-// there.
+// Bumped whenever the scripts module is: a run started here is followed there.
 export const packageScriptsContract = defineContract(
   "packageScripts",
-  { scope: "host", version: 2 },
-  invoke(
-    "list",
+  { scope: "host", version: 3 },
+  view(
+    "watch",
     WorktreeScopedPayloadSchema,
     Schema.NullOr(PackageScriptsResultSchema),
     ungated,
@@ -32,22 +27,10 @@ export const packageScriptsContract = defineContract(
     { ...gatedBy("runCommands"), tracksProjectUsage: true },
   ),
   invoke(
-    "getSort",
-    GetPackageScriptSortPayloadSchema,
-    PackageScriptSortModeSchema,
-    ungated,
-  ),
-  invoke(
     "setSort",
     SetPackageScriptSortPayloadSchema,
     VoidSchema,
     gatedBy("changeApp"),
-  ),
-  invoke(
-    "getOrder",
-    ProjectScopedPayloadSchema,
-    PackageScriptOrderSchema,
-    ungated,
   ),
   invoke(
     "setOrder",

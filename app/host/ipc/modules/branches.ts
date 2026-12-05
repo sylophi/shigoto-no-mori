@@ -5,12 +5,18 @@ import * as Effect from "effect/Effect";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as Engine from "@host/lib/Engine";
 import { findProject } from "@host/lib/projects";
+import * as Views from "@host/lib/Views";
+import { branchesView } from "./projects";
+
+const branchesMoved = (projectId: string) =>
+  Views.reread(branchesView(projectId));
 
 export const branchesHandlers = {
   create: ({ projectId, name, base }) =>
     Effect.gen(function* () {
       const project = yield* findProject(projectId);
       yield* (yield* Git.Git).createBranch({ repo: project.path, name, base });
+      yield* branchesMoved(projectId);
     }),
 
   rename: ({ projectId, oldName, newName }) =>
@@ -21,6 +27,7 @@ export const branchesHandlers = {
         from: oldName,
         to: newName,
       });
+      yield* branchesMoved(projectId);
     }),
 
   delete: ({ projectId, name, force }) =>
@@ -31,9 +38,10 @@ export const branchesHandlers = {
         name,
         force: force ?? false,
       });
+      yield* branchesMoved(projectId);
     }),
 } satisfies EffectHandlers<
   typeof branchesContract,
   unknown,
-  Engine.Services | ChildProcessSpawner.ChildProcessSpawner
+  Views.Services | Engine.Services | ChildProcessSpawner.ChildProcessSpawner
 >;

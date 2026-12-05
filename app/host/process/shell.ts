@@ -45,7 +45,6 @@ export const layer = (calls: EffectClient<typeof shellCallsContract>) =>
             .pipe(Effect.orElseSucceed(() => null)),
         resumeUpdater: Effect.ignore(calls.resumeUpdater()),
         stopUpdaterBridge: Effect.ignore(calls.stopUpdaterBridge()),
-        migration: (progress) => ask(calls.migration(progress)),
         guide: (payload) => ask(calls.guide(payload)),
         account: (account) => Effect.ignore(calls.account(account)),
         deviceStoreKey: ask(calls.deviceStoreKey()),

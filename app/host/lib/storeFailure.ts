@@ -3,16 +3,9 @@ import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import * as Doctor from "@shigomori/engine/Doctor";
 import type { Flavor } from "@shigomori/engine/flavor";
 import { doctorLayer } from "@shigomori/engine/layer";
-import { StoreImportError } from "@shigomori/engine/migrations/importJson";
-import { StoreOpenError } from "@shigomori/engine/Store";
-import { storeErrorOf } from "@shigomori/engine/storeErrors";
+import { isStoreOpenError } from "@shigomori/engine/Store";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
-
-const isStoreFailure = Schema.is(
-  Schema.Union([StoreOpenError, StoreImportError]),
-);
 
 // A warning is about something else (a shell hook, a leftover), so only
 // failed checks count. Null when `error` is not the store's.
@@ -23,8 +16,11 @@ export async function storeFailureReport(
     readonly nativefs: string;
     readonly version: string;
   },
-): Promise<{ readonly report: string; readonly newer: boolean } | null> {
-  if (!isStoreFailure(error)) return null;
+): Promise<{
+  readonly report: string;
+  readonly otherVersion: boolean;
+} | null> {
+  if (!isStoreOpenError(error)) return null;
   const report = await Effect.runPromise(
     Effect.gen(function* () {
       return yield* (yield* Doctor.Doctor).run({
@@ -53,10 +49,6 @@ export async function storeFailureReport(
       .map((check) => `${check.title}: ${check.detail}`) ?? [];
   return {
     report: [error.message, ...findings].join("\n"),
-    newer: madeByNewer(error),
+    otherVersion: error.store?.otherVersion === true,
   };
 }
-
-const madeByNewer = (error: unknown): boolean =>
-  error instanceof StoreOpenError &&
-  storeErrorOf(error.cause)?.category === "newer";

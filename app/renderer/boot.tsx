@@ -23,7 +23,6 @@ import {
   ClerkGate,
   type ClerkProviderComponent,
 } from "./components/account/ClerkGate";
-import { watchPortForwards } from "./hooks/remote/usePortForwards";
 import { createAppQueryClient } from "./lib/queryClientOptions";
 import { watchHost } from "./lib/hostWatch";
 import {
@@ -41,7 +40,6 @@ import { remoteDeviceById } from "./lib/remote/devices";
 import { startRemoteSweepRequests } from "./lib/remote/remoteSweep";
 import { openExternalUrl, revealInFolder } from "./lib/openExternal";
 import { documentFocused, onWindowFocus, setWindowFocused } from "./lib/focus";
-import { startSharedSettingsSync } from "./lib/remote/sharedSettingsSync";
 import { startThemeRotation } from "./lib/themeRotation";
 import { toast } from "./lib/toast";
 import { createAppRouter, type AppRouter } from "./router";
@@ -51,7 +49,10 @@ import {
   scriptRunsOf,
   watchScriptRuns,
 } from "./hooks/scripts/scriptRuns";
-import { worktreeLifecycleAtom } from "./hooks/worktrees/useWorktreeLifecycle";
+import {
+  stopReadsOfRemoved,
+  worktreeLifecycleAtom,
+} from "./hooks/worktrees/useWorktreeLifecycle";
 import "./app.css";
 import { pluralize } from "@shigomori/contracts/words";
 
@@ -127,7 +128,6 @@ export function startApp({ api }: { api: RendererApi }): AppClient {
     },
     followers: [
       peerAtoms,
-      startSharedSettingsSync(api),
       startRemoteSweepRequests(api, registry, page.signal),
     ],
     signal: page.signal,
@@ -136,6 +136,7 @@ export function startApp({ api }: { api: RendererApi }): AppClient {
   startVillagerMoves(api, queryClient, registry, page.signal);
 
   startAgentWatch(api, registry, page.signal);
+  page.signal.addEventListener("abort", stopReadsOfRemoved(queryClient));
 
   const paletteTurned = startThemeRotation(api, registry, page.signal);
 
@@ -238,7 +239,6 @@ function startLocalHost(
   watchScriptRuns(registry, api.deviceId);
   registry.mount(worktreeLifecycleAtom(api.deviceId));
   registry.mount(gitFetchingAtom(api.deviceId));
-  watchPortForwards(api, queryClient, signal);
 
   void api
     .run(api.scripts.orphanReport())

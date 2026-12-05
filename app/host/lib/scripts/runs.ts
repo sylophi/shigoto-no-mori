@@ -17,8 +17,8 @@ import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
+import { EngineChanges } from "../Engine";
 import { makeHistory } from "../terminals/history";
-import type { Marks } from "./marks";
 import { OrphanSweep } from "./OrphanSweep";
 import * as ProcessTrees from "./ProcessTrees";
 import { ScriptChanges } from "./ScriptChanges";
@@ -150,10 +150,8 @@ const slotOf = (run: Pick<Run, "worktreeId" | "slot">) =>
   `${run.worktreeId} ${run.slot.kind} ${runScriptName(run.slot)}`;
 
 export const makeRuns = ({
-  marks,
   env: baseEnv,
 }: {
-  readonly marks: Marks;
   readonly env: () => NodeJS.ProcessEnv;
 }) =>
   Effect.gen(function* () {
@@ -163,6 +161,8 @@ export const makeRuns = ({
     const trees = yield* ProcessTrees.ProcessTrees;
     const shells = yield* Shells.Shells;
     const clock = yield* Clock.Clock;
+    const changes = yield* EngineChanges;
+    let quitting = false;
     const ptyRuns = new Map<string, PtyRun>();
     const lifecycle = new Map<string, LifecycleRun>();
     // The last run of each slot, once it ended.
@@ -296,9 +296,26 @@ export const makeRuns = ({
       };
     });
 
+    // The delete stops its scripts once, so a run started after would keep a
+    // dev server running in a folder being removed. Mid-create it would run
+    // before its setup finished.
+    const refusal = (worktreeId: string, projectId: string): string | null => {
+      if (quitting)
+        return "App is shutting down; refusing to start a new script.";
+      const hold = changes.holding({ projectId, worktreeId });
+      if (hold === undefined) return null;
+      if (hold.busy.kind === "create")
+        return "This worktree is still being set up.";
+      if (hold.ids.worktreeId === undefined)
+        return "This project is being removed.";
+      return hold.busy.kind === "remove"
+        ? "This worktree is being deleted."
+        : "This worktree is being moved.";
+    };
+
     const start = Effect.fn("Scripts.start")(function* (args: RunArgs) {
       const { worktree, project } = args.context;
-      const refused = marks.refusal(worktree.id, project.id);
+      const refused = refusal(worktree.id, project.id);
       if (refused !== null) {
         return yield* new ScriptRefusedError({ reason: refused });
       }
@@ -334,7 +351,7 @@ export const makeRuns = ({
       const startedAt = yield* Clock.currentTimeMillis;
       // Re-check after spawn in case a concurrent delete already swept this
       // worktree.
-      const refusedNow = marks.refusal(worktree.id, project.id);
+      const refusedNow = refusal(worktree.id, project.id);
       if (refusedNow !== null) {
         yield* close({ graceMs: DEFAULT_GRACE_MS, wait: true });
         return yield* new ScriptRefusedError({ reason: refusedNow });
@@ -539,6 +556,9 @@ export const makeRuns = ({
         }),
       ),
       count: () => ptyRuns.size + lifecycle.size,
+      refuseNew: Effect.sync(() => {
+        quitting = true;
+      }),
     };
   });
 

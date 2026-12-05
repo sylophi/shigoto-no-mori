@@ -162,7 +162,6 @@ export function ProjectPagesPartsScene() {
                     id="new-branch-base"
                     branches={BRANCHES}
                     fetching={false}
-                    onOpen={noop}
                     value="main"
                     onChange={noop}
                   />

@@ -30,11 +30,11 @@ export const makeKept = Effect.gen(function* () {
     Effect.andThen(
       sql`UPDATE wt_moves AS r SET to_path = (
           SELECT c.to_path FROM wt_moves AS c
-          WHERE c.from_path = r.to_path AND c.moved = 1 AND c.rowid > r.rowid)
-        WHERE r.moved = 1 AND r.to_path IN ${sql.in(paths)} AND EXISTS (
+          WHERE c.from_path = r.to_path AND c.rowid > r.rowid)
+        WHERE r.to_path IN ${sql.in(paths)} AND EXISTS (
           SELECT 1 FROM wt_moves AS c
-          WHERE c.from_path = r.to_path AND c.moved = 1 AND c.rowid > r.rowid)`,
-      sql`DELETE FROM wt_moves WHERE moved = 1 AND from_path IN ${sql.in(paths)}`,
+          WHERE c.from_path = r.to_path AND c.rowid > r.rowid)`,
+      sql`DELETE FROM wt_moves WHERE from_path IN ${sql.in(paths)}`,
     );
 
   // Delete and re-insert so rowid reflects move order.
@@ -46,14 +46,14 @@ export const makeKept = Effect.gen(function* () {
         from_path: moved.fromPath,
         to_path: moved.toPath,
         project_id: project.id,
-        moved: 1,
       })}`,
     ]);
 
   const placed = Effect.gen(function* () {
     const rows = yield* sql<{ from_path: string; to_path: string }>`
-      SELECT from_path, to_path FROM wt_moves WHERE moved = 1
-      ORDER BY rowid`.pipe(Effect.orDie);
+      SELECT from_path, to_path FROM wt_moves ORDER BY rowid`.pipe(
+      Effect.orDie,
+    );
     const at = new Map<string, string>();
     for (const { from_path, to_path } of rows) {
       for (const [start, now] of at) {
@@ -89,8 +89,7 @@ export const makeKept = Effect.gen(function* () {
         .filter(([, now]) => worktreeIdFromPath(now) === worktreeId)
         .map(([start]) => start);
       if (starts.length > 0) {
-        yield* sql`DELETE FROM wt_moves
-          WHERE moved = 1 AND from_path IN ${sql.in(starts)}`;
+        yield* sql`DELETE FROM wt_moves WHERE from_path IN ${sql.in(starts)}`;
       }
     });
 

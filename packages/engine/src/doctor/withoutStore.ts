@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Paths from "../Paths.ts";
+import { isStoreOpenError } from "../Store.ts";
 import { type RunInput, check } from "./documents.ts";
 import type { DataDirChecksArea } from "./dataDirChecks.ts";
 import type { ChecklistArea } from "./checklist.ts";
@@ -28,23 +29,26 @@ export const makeWithoutStore = ({
       checkUpdateLeftovers,
     } = dataDirChecks;
     const { checkEnvironment, checkOrphanTunnel } = checklist;
-    // `failed` is a line of its own unless the data dir's line already says
-    // why.
-    const checkWithoutState = (input: RunInput, failed: boolean) =>
+    // `failed`, what the store refused to open with, is a line of its own
+    // unless the data dir's line already says why.
+    const checkWithoutState = (input: RunInput, failed: unknown) =>
       Effect.gen(function* () {
         const environment = yield* checkEnvironment(input);
         const dir = yield* checkDataDir;
         const processes = yield* checkOrphanTunnel;
         if (!dir.usable) return [...environment, dir.entry, ...processes];
         const holder = yield* readStagingHolder;
+        const store = isStoreOpenError(failed) ? failed.store : undefined;
         return [
           ...environment,
           dir.entry,
-          ...(failed && dir.entry.status !== "fail"
+          ...(failed !== undefined && dir.entry.status !== "fail"
             ? [
                 check("Data dir", "store", "store").fail(
                   `${tildify(paths.store, home)} can't be opened, so no command can run`,
-                  `Check the permissions on ${tildify(dataDir, home)}.`,
+                  store?.otherVersion === true
+                    ? store.message
+                    : `Check the permissions on ${tildify(dataDir, home)}.`,
                 ),
               ]
             : []),

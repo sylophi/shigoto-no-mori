@@ -1,7 +1,7 @@
-// Each op hands the run to the same orchestrator a dialog calls, with the
-// caller's context, so progress streams back down the control wire and a closed
-// socket aborts like a closed window. Nothing here moves a byte or touches git
-// itself.
+// Each op turns names into a transfer request and hands it to the runner a
+// dialog's request reaches, with a progress callback that streams back down
+// the control wire. A closed socket interrupts the op like a closed window.
+// Nothing here moves a byte or touches git itself.
 import type { HostServices } from "@host/process/services";
 import { type CallFailure, callFailureOf } from "@shigomori/contracts/errors";
 import * as Effect from "effect/Effect";
@@ -15,6 +15,7 @@ import {
   type ControlTransferResult,
   type controlContract,
 } from "@shigomori/contracts/modules/control";
+import type { SyncTransferResult } from "@shigomori/contracts/modules/sync";
 import {
   isMirrorCopyStayed,
   isMirrorStopUnconfirmed,
@@ -23,12 +24,9 @@ import type { HandlerContext } from "@shared/ipc/transport";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import { hostCallFailure } from "@host/lib/Engine";
 import { messageOf } from "@shigomori/engine/errorDocument";
-import { pullWorktreeName } from "@shigomori/contracts/git/branches";
 import {
   type IgnoreSelection,
-  type MirrorIgnoreChoice,
-  needsIgnoredList,
-  resolveIgnores,
+  presetOfSelection,
   selectionOfPreset,
   setupDefaultFor,
 } from "@shigomori/contracts/leaveOutRule";
@@ -39,7 +37,7 @@ import {
   sharedSettingKeys,
   sharedStringSetting,
 } from "@shigomori/contracts/sharedSettings";
-import { peerEffects, peerSyncFor, peerWorktree } from "@host/ipc/PeerReach";
+import { peerEffects, peerWorktree } from "@host/ipc/PeerReach";
 import { worktreeIdFromPath } from "@shigomori/engine/worktreeLayout";
 import * as DeviceId from "@host/lib/config/DeviceId";
 import type { DirectPeer } from "./AccountPeers";
@@ -49,16 +47,15 @@ import {
   listWorktrees,
 } from "@host/lib/projects";
 import { clonePeerProject } from "@host/lib/sync/cloneFromPeer";
-import { progressTo } from "@host/lib/sync/move";
-import { pullSettle, sendSettle, settleSource } from "@host/lib/sync/receipts";
+import {
+  keyedProgress,
+  type MoveProgress,
+  MoveRefusedError,
+} from "@host/lib/sync/move";
+import { transfer } from "@host/lib/sync/transfer";
 import * as SharedSettingsStore from "@host/lib/sharedSettings/store";
 import { MirrorLedger } from "@host/mirror/MirrorLedger";
-import {
-  startMirrorFrom,
-  startMirrorTo,
-  stopMirror as stopMirrorSession,
-} from "@host/mirror/sessions";
-import { syncHandlers } from "@host/ipc/modules/sync";
+import { stopMirror as stopMirrorSession } from "@host/mirror/sessions";
 import * as Worktrees from "@host/lib/Worktrees";
 import * as EngineWorktrees from "@shigomori/engine/Worktrees";
 import {
@@ -101,7 +98,7 @@ type Handler = EffectHandlers<
 
 type TransferOp<K extends "send" | "bring"> = (
   input: Parameters<ViewHandlers<typeof controlContract, never>[K]>[0],
-  ctx: HandlerContext,
+  progress: MoveProgress,
 ) => Effect.Effect<ControlTransferResult, CallFailure, HostServices>;
 
 const planned = <A>(decide: () => A) =>
@@ -123,76 +120,46 @@ const pickDevice = (project: Project, query: string | undefined) =>
       ),
   );
 
-const presetSelection = (identity: string | null) =>
-  Effect.map(SharedSettingsStore.read, (doc) =>
-    selectionOfPreset(
-      parseLeaveOutPreset(
-        identity === null
-          ? undefined
-          : sharedStringSetting(
-              doc,
-              sharedSettingKeys.leaveOutPreset(identity),
-            ),
-      ),
-    ),
-  );
-
 const NO_EXCEPTIONS: ReadonlySet<string> = new Set();
 
-// Resolved over the source worktree's ignored list.
-const choiceFor = <E, R>(
-  identity: string | null,
-  options: { leaveOut?: "nothing" | "gitignored"; setup?: boolean },
-  ignoredOfSource: Effect.Effect<Parameters<typeof resolveIgnores>[1], E, R>,
-) =>
-  Effect.gen(function* () {
-    const selection: IgnoreSelection =
-      options.leaveOut === undefined
-        ? yield* presetSelection(identity)
-        : {
-            base: options.leaveOut === "nothing" ? "everything" : "gitignored",
-            leftOut: NO_EXCEPTIONS,
-            brought: NO_EXCEPTIONS,
-          };
-    // Without the list the gitignored rule would leave nothing out, so a failed
-    // read fails the op.
-    const ignored = needsIgnoredList(selection)
-      ? yield* ignoredOfSource
-      : undefined;
-    return {
-      ...resolveIgnores(selection, ignored),
-      runSetup: options.setup ?? setupDefaultFor(selection),
-    } as MirrorIgnoreChoice & { runSetup: boolean };
-  });
+// What the flags ask for, or the project's saved rule.
+const askedOf = Effect.fnUntraced(function* (
+  identity: string,
+  options: Pick<
+    Parameters<TransferOp<"send">>[0],
+    "mirror" | "leaveOut" | "setup" | "source"
+  >,
+) {
+  const selection: IgnoreSelection =
+    options.leaveOut === undefined
+      ? selectionOfPreset(
+          parseLeaveOutPreset(
+            sharedStringSetting(
+              yield* SharedSettingsStore.read,
+              sharedSettingKeys.leaveOutPreset(identity),
+            ),
+          ),
+        )
+      : {
+          base: options.leaveOut === "nothing" ? "everything" : "gitignored",
+          leftOut: NO_EXCEPTIONS,
+          brought: NO_EXCEPTIONS,
+        };
+  return {
+    kind:
+      options.mirror === true ? ("mirror" as const) : ("transplant" as const),
+    identity,
+    rule: presetOfSelection(selection),
+    runSetup: options.setup ?? setupDefaultFor(selection),
+    ...(options.source === undefined ? {} : { source: options.source }),
+  };
+});
 
-const settled =
-  <K extends "send" | "bring">(
-    transfer: (
-      input: Parameters<TransferOp<K>>[0],
-      ctx: HandlerContext,
-    ) => Effect.Effect<
-      | { readonly done: ControlTransferResult }
-      | {
-          readonly moved: ControlTransferResult;
-          readonly settle: ReturnType<typeof sendSettle | typeof pullSettle>;
-        },
-      unknown,
-      HostServices
-    >,
-  ): TransferOp<K> =>
-  (input, ctx) =>
-    Effect.gen(function* () {
-      const moved = yield* transfer(input, ctx).pipe(
-        Effect.mapError(hostCallFailure),
-      );
-      if ("done" in moved) return moved.done;
-      const source = yield* settleSource(
-        input.source ?? "keep",
-        moved.moved.files,
-        moved.settle,
-      );
-      return { ...moved.moved, source };
-    });
+const answerOf = (
+  { crlfScripts: _crlfScripts, ...moved }: SyncTransferResult,
+  device: ControlTransferResult["device"],
+  copySide: ControlTransferResult["copySide"],
+): ControlTransferResult => ({ ...moved, device, copySide });
 
 // A copy that stayed comes back as the caveat: the session is already gone, so
 // the stop is the answer.
@@ -329,75 +296,54 @@ export const peerWorktrees: Handler["peerWorktrees"] = ({
     };
   });
 
-export const send = settled<"send">((input, ctx) =>
+export const send: TransferOp<"send"> = (input, progress) =>
   Effect.gen(function* () {
     const { project, worktree } = yield* findProjectAndWorktree(
       input.projectId,
       input.worktreeId,
     );
-    const mirror = input.mirror === true;
-    if (mirror) {
+    if (input.mirror === true) {
       const own = yield* mirrorOf(input);
       const running =
         own === undefined
           ? yield* peerMirrorOf(input, registryUnlessRateLimited)
           : { deviceId: yield* DeviceId.current, session: own };
       if (running !== undefined) {
-        return { done: yield* alreadyMirrored(running, input.device) };
+        return yield* alreadyMirrored(running, input.device);
       }
     }
     const { identity, target } = yield* pickDevice(project, input.device);
-    const choice = yield* choiceFor(
-      identity,
-      input,
-      syncHandlers.ignoredPaths({
+    if (identity === null) {
+      return yield* new MoveRefusedError({ reason: "no-identity" });
+    }
+    const moved = yield* transfer(
+      {
+        direction: "send",
+        deviceId: target.deviceId,
         projectId: project.id,
         worktreeId: worktree.id,
-      }),
+        branch: worktree.branch,
+        ...(yield* askedOf(identity, input)),
+        ...(target.projectId === undefined
+          ? {
+              cloneInto: yield* cloneIntoOn(
+                target.deviceId,
+                project,
+                input.cloneInto,
+              ),
+            }
+          : {}),
+      },
+      progress,
     );
-    const device = { deviceId: target.deviceId, name: target.name };
-    const payload = {
-      targetDeviceId: target.deviceId,
-      projectId: project.id,
-      worktreeId: worktree.id,
-      ...choice,
-      ...(target.projectId === undefined
-        ? {
-            cloneInto: yield* cloneIntoOn(
-              target.deviceId,
-              project,
-              input.cloneInto,
-            ),
-          }
-        : {}),
-    };
-    if (mirror) {
-      const {
-        session,
-        crlfScripts: _crlfScripts,
-        ...sent
-      } = yield* startMirrorTo(payload, ctx);
-      return {
-        done: { ...sent, device, copySide: "remote" as const, session },
-      };
-    }
-    const sent = yield* syncHandlers.sendWorktree(payload, ctx);
-    return {
-      moved: { ...sent, device, copySide: "remote" as const },
-      settle: sendSettle(
-        {
-          direction: "send",
-          deviceId: payload.targetDeviceId,
-          projectId: project.id,
-          worktreeId: worktree.id,
-        },
-        worktree,
-      ),
-    };
-  }),
-);
+    return answerOf(
+      moved,
+      { deviceId: target.deviceId, name: target.name },
+      "remote",
+    );
+  }).pipe(Effect.mapError(hostCallFailure));
 
-export const bring = settled<"bring">((input, ctx) =>
+export const bring: TransferOp<"bring"> = (input, progress) =>
   Effect.gen(function* () {
     const project = yield* findProject(input.projectId);
     const { identity, standings } = yield* candidates(project, input.device, {
@@ -452,14 +398,6 @@ export const bring = settled<"bring">((input, ctx) =>
     // none.
     if (identity === null)
       return yield* Effect.die("bring without an identity");
-    const choice = yield* choiceFor(
-      identity,
-      input,
-      peerSyncFor(found.device.deviceId).ignoredPaths({
-        projectId: found.projectId,
-        worktreeId: found.worktree.id,
-      }),
-    );
     if (input.mirror === true) {
       const { sessions } = yield* (yield* MirrorLedger).list();
       const own = sessions.find(
@@ -481,58 +419,26 @@ export const bring = settled<"bring">((input, ctx) =>
             )
           : { deviceId: yield* DeviceId.current, session: own };
       if (running !== undefined) {
-        return { done: yield* alreadyMirrored(running, undefined) };
+        return yield* alreadyMirrored(running, undefined);
       }
-      const {
-        session,
-        crlfScripts: _crlfScripts,
-        ...pulled
-      } = yield* startMirrorFrom(
-        {
-          sourceDeviceId: found.device.deviceId,
-          sourceProjectId: found.projectId,
-          sourceWorktreeId: found.worktree.id,
-          ...choice,
-        },
-        ctx,
-      );
-      return {
-        done: {
-          ...pulled,
-          device: found.device,
-          copySide: "local" as const,
-          session,
-        },
-      };
     }
-    const pulled = yield* syncHandlers.pullWorktree(
+    const moved = yield* transfer(
       {
-        sourceDeviceId: found.device.deviceId,
-        sourceProjectId: found.projectId,
-        sourceWorktreeId: found.worktree.id,
-        sourceIdentity: identity,
+        direction: "pull",
+        deviceId: found.device.deviceId,
+        projectId: found.projectId,
+        worktreeId: found.worktree.id,
         branch: found.worktree.branch,
-        worktreeName: pullWorktreeName(found.worktree),
-        ...choice,
+        ...(yield* askedOf(identity, input)),
       },
-      ctx,
+      progress,
     );
-    const sourceRef = {
-      direction: "pull" as const,
-      deviceId: found.device.deviceId,
-      projectId: found.projectId,
-      worktreeId: found.worktree.id,
-    };
-    return {
-      moved: { ...pulled, device: found.device, copySide: "local" as const },
-      settle: pullSettle(sourceRef),
-    };
-  }),
-);
+    return answerOf(moved, found.device, "local");
+  }).pipe(Effect.mapError(hostCallFailure));
 
 export const clone = (
   input: Parameters<ViewHandlers<typeof controlContract, never>["clone"]>[0],
-  ctx: HandlerContext,
+  progress: MoveProgress,
 ): Effect.Effect<ControlCloneResult, CallFailure, HostServices> =>
   Effect.gen(function* () {
     if ("projectId" in input) {
@@ -571,7 +477,7 @@ export const clone = (
       device.deviceId,
       project,
       input.cloneInto,
-      progressTo(ctx, worktreeIdFromPath(project.path)),
+      keyedProgress(progress, worktreeIdFromPath(project.path)),
     );
     return {
       ...cloned,

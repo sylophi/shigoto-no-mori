@@ -1,16 +1,15 @@
 import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import type {
-  BranchHistory,
-  CommitSummary,
-} from "@shigomori/contracts/schemas";
+import type { CommitSummary } from "@shigomori/contracts/schemas";
 import { hostKey, hostRead } from "@/lib/queryKeys";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { useTreeView } from "@/hooks/worktrees/useWorktreeChanges";
+import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
+import { useHostView } from "@/hooks/remote/useHostView";
 
 const BRANCH_COMMITS_PAGE_SIZE = 30;
 
 export function useBranchHistory(projectId: string, worktreeId?: string) {
-  return useTreeView<BranchHistory>(
+  return useHostView(
+    worktreesContract,
     "watchBranchHistory",
     worktreeId === undefined ? null : { projectId, worktreeId },
     "Couldn't read the branch's commits",

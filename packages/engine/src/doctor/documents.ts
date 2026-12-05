@@ -2,7 +2,6 @@ import type {
   DoctorFinding,
   DoctorReport,
 } from "@shigomori/contracts/modules/cli";
-import { RegistryFileSchema } from "@shigomori/contracts/schemas/dataDir";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 import * as Option from "effect/Option";
@@ -17,7 +16,6 @@ import * as Git from "../Git.ts";
 import type { CommandError } from "../processes.ts";
 import { decodedLaunchers } from "../Launchers.ts";
 import * as Layout from "../Layout.ts";
-import { StoreImportError } from "../migrations/importJson.ts";
 import * as Registry from "../Registry.ts";
 import * as RunningScripts from "../RunningScripts.ts";
 import {
@@ -29,7 +27,6 @@ import * as Terrier from "../Terrier.ts";
 import * as WorktreeData from "../WorktreeData.ts";
 import * as Worktrees from "../Worktrees.ts";
 import { type WorktreeIdentity } from "../Worktrees.ts";
-import * as WtFolder from "../WtFolder.ts";
 
 export type Status = "ok" | "warn" | "fail";
 
@@ -123,24 +120,11 @@ export type StoreServices =
   | RunningScripts.RunningScripts
   | Terrier.Terrier
   | Worktrees.Worktrees
-  | WorktreeData.WorktreeData
-  | WtFolder.WtFolder;
-
-export const isStoreImportError = Schema.is(StoreImportError);
-
-// Read leniently while the store can't import the 2.x files.
-export type FileReads = {
-  readonly config: Entry;
-  readonly registry: Entry;
-  readonly state: ReadonlyArray<Entry>;
-  readonly refused: ReadonlyArray<Entry>;
-  readonly projectFiles: ReadonlyMap<string, Entry>;
-};
+  | WorktreeData.WorktreeData;
 
 export type Entry<R = never> = Finding & {
   readonly repair?: Repair & {
     readonly apply: Effect.Effect<void, RepairError, R>;
-    readonly writesStore?: true;
   };
 };
 
@@ -192,19 +176,6 @@ export type Holder = Effect.Success<ReturnType<typeof stagingHolder>>;
 export const LOCK_STALE_MS = 10_000;
 // A landing sweeps its ref within seconds.
 export const INCOMING_REF_STALE_MS = 60 * 60 * 1000;
-
-export type JsonFile =
-  | { readonly state: "absent" }
-  | { readonly state: "unreadable"; readonly why: string }
-  | { readonly state: "invalid" }
-  | { readonly state: "parsed"; readonly doc: ConfigDoc };
-
-export const RegistryProjects = Schema.UndefinedOr(
-  RegistryFileSchema.fields.projects,
-);
-export const ProjectOrder = Schema.UndefinedOr(
-  Schema.NullOr(Schema.Array(Schema.String)),
-);
 
 export const StagedManifest = Schema.fromJsonString(
   Schema.Struct({ version: Schema.optional(Schema.String) }),

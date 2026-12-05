@@ -8,6 +8,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { dirname, join } from "@shigomori/engine/canonicalPath";
 import {
   afterEach,
@@ -18,7 +19,7 @@ import {
   onTestFinished,
 } from "vitest";
 import { type Sandbox, sandbox } from "../../engine/test/lib/sandbox.ts";
-import { homeEnv, whereV2Ran } from "../../engine/test/lib/platform.ts";
+import { homeEnv } from "../../engine/test/lib/platform.ts";
 import { builtBinary } from "./lib/binary.ts";
 import { own as owned } from "../../../test/testProcesses.mts";
 
@@ -56,105 +57,27 @@ const piped = (
     child.stdin.end(input);
   });
 
-describe("the v3 migration", () => {
-  const v2 = () => {
-    const repo = box.repo("repo", {
-      "package.json": JSON.stringify({ scripts: { dev: "dev" } }),
-    });
-    box.write("registry.json", {
-      projects: [{ id: "P1", name: "repo", path: repo }],
-    });
-    const dataDir = box.side("cli");
-    const at = join(dataDir, "worktrees", "repo");
-    for (const name of ["a", "b"]) {
-      box.git(repo, "worktree", "add", "-q", "-b", name, join(at, name));
-    }
-    return { repo, dataDir, a: join(at, "a"), b: join(at, "b") };
-  };
-
-  it("is left to the app by a hook, a script and a read, which read what v2 left", async () => {
-    const { repo, dataDir, a, b } = v2();
-    const hook = await piped(
-      a,
-      ["agents", "event", "--harness", "claude"],
-      {},
-      JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "s1" }),
-    );
-    assert.deepEqual(hook, { code: 0, stdout: "" });
-    const scripts = await runAt(a, "--json", "run");
-    assert.equal(scripts.code, 0, scripts.stderr);
-    assert.deepEqual(
-      (scripts.doc as { scripts: ReadonlyArray<{ name: string }> }).scripts.map(
-        ({ name }) => name,
-      ),
-      ["dev"],
-    );
-    const listed = await runAt(repo, "--json", "list");
-    assert.equal(listed.code, 0, listed.stderr);
-    assert.equal(listed.stderr, "");
-    assert.deepEqual(
-      (listed.doc as ReadonlyArray<{ path: string }>).map(({ path }) => path),
-      [repo, a, b],
-    );
-    const set = await runAt(
-      a,
-      "--json",
-      "config",
-      "set",
-      "autoShelveDays",
-      "9",
-    );
-    assert.equal(set.code, 1);
-    assert.equal((set.doc as { code: string }).code, "store-unmigrated");
-    const moved = await runAt(a, "--json", "move", join(box.home, "elsewhere"));
-    assert.equal((moved.doc as { code: string }).code, "store-unmigrated");
-    assert.ok(!existsSync(join(box.home, "elsewhere")));
-    const created = await runAt(repo, "--json", "create", "c", "--no-setup");
-    assert.equal((created.doc as { code: string }).code, "store-unmigrated");
-    assert.ok(existsSync(a) && existsSync(b));
-    assert.ok(!existsSync(join(dataDir, "wt")));
-    assert.ok(!existsSync(join(dataDir, "store.db")));
-  });
-
-  it("reads a 2.x data dir with settings and no projects as one", async () => {
-    box.write("config.json", { autoShelveDays: 5 });
-    const got = await runAt(box.home, "config", "get", "autoShelveDays");
-    assert.equal(got.stdout, "5\n");
-    assert.ok(!existsSync(join(box.side("cli"), "store.db")));
-  });
-
-  it("is made by doctor --fix, which leaves a worktree something runs in", async (ctx) => {
-    whereV2Ran(ctx);
-    const { dataDir, a, b } = v2();
-    const doctor = async (...args: string[]) =>
-      (await runAt(box.home, "--json", "doctor", ...args)).doc as {
-        readonly repaired: ReadonlyArray<string>;
-        readonly checks: ReadonlyArray<{ id: string; detail: string }>;
-      };
-    const read = await doctor();
-    assert.ok(read.checks.some(({ id }) => id === "v2-data-dir"));
-    assert.ok(existsSync(a) && existsSync(b));
-    const held = spawn("sleep", ["30"], { cwd: b, stdio: "ignore" });
-    onTestFinished(() => {
-      held.kill();
-    });
-    // Run from inside a: sm and the lsof it runs must not hold it back.
-    const fixed = (await runAt(a, "--json", "doctor", "--fix")).doc as {
-      readonly repaired: ReadonlyArray<string>;
-      readonly checks: ReadonlyArray<{ id: string; detail: string }>;
-    };
-    assert.deepEqual(fixed.repaired.slice(0, 2), [
-      "imported the projects and settings from v2",
-      "moved 1 worktree into wt/",
-    ]);
-    assert.ok(existsSync(join(dataDir, "wt", "repo", "a")));
-    assert.ok(existsSync(b));
-    assert.match(
-      fixed.checks.find(({ id }) => id === "project-wt-moves")?.detail ?? "",
-      new RegExp(`close sleep \\(${held.pid}\\), which runs in it`),
-    );
-    assert.ok(!fixed.checks.some(({ id }) => id === "v2-data-dir"));
-  });
+it("refuses a 2.x data dir, naming the release that moves it, and starts no store beside it", async () => {
+  const dataDir = box.side("cli");
+  writeFileSync(join(dataDir, "registry.json"), '{"projects":[]}');
+  const listed = await runAt(box.home, "--json", "list");
+  assert.equal(listed.code, 1);
+  assert.match((listed.doc as { error: string }).error, /Install 3\.22/);
+  const fixed = await runAt(box.home, "--json", "doctor", "--fix", "--yes");
+  const store = (
+    fixed.doc as { checks: ReadonlyArray<{ id: string; fix?: string }> }
+  ).checks.find(({ id }) => id === "store");
+  assert.match(store?.fix ?? "", /Install 3\.22/);
+  assert.equal(
+    readFileSync(join(dataDir, "registry.json"), "utf8"),
+    '{"projects":[]}',
+  );
+  const database = new DatabaseSync(join(dataDir, "store.db"));
+  onTestFinished(() => database.close());
+  assert.deepEqual(
+    database.prepare("SELECT name FROM sqlite_master").all(),
+    [],
+  );
 });
 
 describe("shell", () => {
@@ -248,13 +171,10 @@ describe("landing", () => {
     const upstream = box.repo("upstream", { "README.md": "hi\n" });
     const repo = join(box.home, "repo");
     box.git(box.home, "clone", "-q", upstream, repo);
-    box.write("registry.json", {
-      projects: [{ id: "R", name: "repo", path: repo }],
-    });
+    await runAt(repo, "projects", "add");
     const fox = join(box.side("cli"), "wt", "repo", "fox");
     box.git(repo, "worktree", "add", "-q", "-b", "fox", fox);
     box.git(fox, "commit", "-q", "--allow-empty", "-m", "fox");
-    await box.migrate("cli");
     return { repo, fox };
   };
 
@@ -403,10 +323,7 @@ esac`,
 
 it("refuses a project delete handed an empty name", async () => {
   const repo = box.repo("repo", { "README.md": "hi\n" });
-  box.write("registry.json", {
-    projects: [{ id: "R", name: "repo", path: repo }],
-  });
-  await box.migrate("cli");
+  await runAt(repo, "projects", "add");
   const deleted = await runAt(repo, "projects", "delete", "", "--yes");
   assert.notEqual(deleted.code, 0, deleted.stdout);
   assert.match(deleted.stderr, /Specify a project to delete/);

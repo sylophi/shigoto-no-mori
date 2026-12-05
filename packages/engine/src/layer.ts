@@ -18,7 +18,6 @@ import * as Launchers from "./Launchers.ts";
 import * as Landing from "./Landing.ts";
 import * as Layout from "./Layout.ts";
 import * as Lifecycle from "./Lifecycle.ts";
-import * as Migration from "./Migration.ts";
 import * as MirrorAgreements from "./MirrorAgreements.ts";
 import * as MirrorHistory from "./MirrorHistory.ts";
 import * as Open from "./Open.ts";
@@ -31,13 +30,11 @@ import * as Scripts from "./Scripts.ts";
 import * as ShellIntegration from "./ShellIntegration.ts";
 import * as SharedSettings from "./SharedSettings.ts";
 import * as Store from "./Store.ts";
-import type * as SqlClient from "effect/sql/SqlClient";
 import * as Terrier from "./Terrier.ts";
 import * as Updater from "./Updater.ts";
 import * as Usage from "./Usage.ts";
 import * as WorktreeData from "./WorktreeData.ts";
 import * as Worktrees from "./Worktrees.ts";
-import * as WtFolder from "./WtFolder.ts";
 import { childDefaults } from "./processes.ts";
 import * as ProcessTable from "./ProcessTable.ts";
 import * as Shells from "./Shells.ts";
@@ -46,15 +43,13 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 type EngineOptions = {
   readonly flavor: Flavor;
-  readonly store: ReturnType<typeof Store.layer>;
   readonly open: Store.OpenDatabase;
   readonly nativefs: string;
   readonly sm: string;
 };
 
-const storeServices = <E, R>(store: Layer.Layer<SqlClient.SqlClient, E, R>) =>
-  WtFolder.layer.pipe(
-    Layer.provideMerge(Worktrees.layer),
+const storeServices = (open: Store.OpenDatabase) =>
+  Worktrees.layer.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
         Layout.layer,
@@ -83,7 +78,7 @@ const storeServices = <E, R>(store: Layer.Layer<SqlClient.SqlClient, E, R>) =>
         MirrorHistory.layer,
       ),
     ),
-    Layer.provideMerge(store),
+    Layer.provideMerge(Store.layer(open)),
   );
 
 const services = (options: EngineOptions) =>
@@ -108,7 +103,7 @@ const services = (options: EngineOptions) =>
         ),
       ),
     ),
-    Layer.provideMerge(storeServices(options.store)),
+    Layer.provideMerge(storeServices(options.open)),
     Layer.provideMerge(
       Layer.mergeAll(
         NativeFs.layer(options.nativefs),
@@ -126,37 +121,25 @@ const services = (options: EngineOptions) =>
   );
 
 // A data-folder move's journal is settled before anything reads a worktree
-// by its id. Paths is the caller's, as the terminal reads the data dir with
-// it before it picks the store.
-export const engineServices = (options: EngineOptions) =>
-  DataDirMove.settleLayer.pipe(Layer.provideMerge(services(options)));
+// by its id.
+export const engineLayer = (options: EngineOptions) =>
+  DataDirMove.settleLayer.pipe(
+    Layer.provideMerge(services(options)),
+    Layer.provideMerge(Paths.layer(options.flavor)),
+  );
 
-const engineLayer = (options: EngineOptions) =>
-  engineServices(options).pipe(Layer.provideMerge(Paths.layer(options.flavor)));
-
-// The app's engine. Every other process leaves the 2.x moves to it
-// (`Store.importOwed`).
-export const migratingEngineLayer = (options: EngineOptions) =>
-  WtFolder.drained.pipe(Layer.provideMerge(engineLayer(options)));
+// The app's engine, which finishes or undoes the moves a crash cut short as
+// it starts. Every other process leaves them to it and to `doctor --fix`.
+export const appEngineLayer = (options: EngineOptions) =>
+  Worktrees.resumedMoves.pipe(Layer.provideMerge(engineLayer(options)));
 
 export const doctorLayer = (options: {
   readonly flavor: Flavor;
   readonly open: Store.OpenDatabase;
   readonly nativefs: string;
 }) =>
-  Doctor.standalone(
-    storeServices(Store.layer(options.open)),
-    storeServices(Store.fromFiles(options.open, true)),
-    storeServices(Store.fromFiles(options.open, false)),
-    Store.importOwed(options.open),
-  ).pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        Git.layer,
-        NativeFs.layer(options.nativefs),
-        Migration.layer,
-      ),
-    ),
+  Doctor.standalone(storeServices(options.open)).pipe(
+    Layer.provide(Layer.mergeAll(Git.layer, NativeFs.layer(options.nativefs))),
     // `--fix` prunes and moves worktrees, which a data-folder move holds
     // still.
     Layer.merge(DataDirLock.layer(options.open)),

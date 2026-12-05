@@ -390,3 +390,10 @@ const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(Worktrees, make);
+
+export const resumedMoves = Layer.effectDiscard(
+  Effect.flatMap(
+    Effect.service(Worktrees),
+    (worktrees) => worktrees.resumeMoves,
+  ),
+);

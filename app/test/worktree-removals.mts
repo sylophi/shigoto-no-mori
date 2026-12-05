@@ -70,7 +70,6 @@ beforeAll(() => {
 afterAll(teardown);
 
 const quiet = {
-  notifyPhase: () => {},
   notifyCarryOverComplete: () => {},
 };
 
@@ -169,8 +168,9 @@ esac
 });
 
 const marks = async () =>
-  (await runHost(Effect.flatMap(Scripts.Scripts, (scripts) => scripts.busy)))
-    .inflightDeletes;
+  (
+    await runHost(Effect.flatMap(Scripts.Scripts, (scripts) => scripts.busy))
+  ).engineChanges.filter((kind) => kind === "remove").length;
 
 // The teardown notes in `teardowns` whether the script still ran (`$n` its
 // worktree's name).
@@ -502,7 +502,7 @@ const mirroredFox = async (
                 },
                 catch: callFailureOf,
               }),
-    onPush: () => () => {},
+    watch: () => Stream.empty,
     channelsFor: link.channels,
     admits: () => true,
   });
@@ -625,13 +625,12 @@ const settleBookkeeping = Effect.flatMap(
   (ledger) => ledger.settleMirrorBookkeeping,
 );
 
-const announced = (state: string, said: object = {}) =>
+const announced = (said: object = {}) =>
   runHost(
     Effect.flatMap(MirrorLedger, (ledger) =>
       ledger.endMirrorsOnPeerRemoval("peer", {
         projectId: "far",
         worktreeId: "copy",
-        state,
         ...said,
       }),
     ),
@@ -676,16 +675,6 @@ it("a copy whose delete fails or is refused on its device stays, never asked aga
   }
 });
 
-it("a copy whose delete was refused on its device keeps the original and its mirror", async () => {
-  const { fox, calls } = await mirroredFox("mirrored-copy-kept", async () => ({
-    ok: true,
-  }));
-  assert.deepEqual(await announced("removing"), []);
-  assert.deepEqual(await announced("kept"), []);
-  assert.deepEqual(calls, []);
-  assert.ok(existsSync(fox.path));
-});
-
 // `sm rm` runs the engine in its own process, which asks the app around its
 // cleanup.
 it("a delete from the terminal stops the mirror through the app first, then deletes the copy, or goes on when it stopped short", async () => {
@@ -723,7 +712,7 @@ it("a copy found gone before its device said both sides went still takes the ori
     ),
   );
   assert.deepEqual(calls, ["terminate"]);
-  assert.deepEqual(await announced("removed", { expect: copyHeld }), [
+  assert.deepEqual(await announced({ expect: copyHeld }), [
     { projectId: project.id, worktreeId: fox.id, expect: copyHeld },
   ]);
 });
@@ -732,7 +721,7 @@ it("only a copy's delete of both sides takes the original, and one that stays sa
   const alone = await mirroredFox("mirrored-copy-alone", async () => ({
     ok: true,
   }));
-  assert.deepEqual(await announced("removed"), []);
+  assert.deepEqual(await announced(), []);
   assert.deepEqual(alone.calls, ["terminate"]);
   assert.deepEqual(alone.noted, [
     "The copy on the other device was deleted or moved, so the mirror ended. This worktree stays unless the copy was deleted with the two in step.",
@@ -740,12 +729,12 @@ it("only a copy's delete of both sides takes the original, and one that stays sa
   const older = await mirroredFox("mirrored-copy-older", async () => ({
     ok: true,
   }));
-  assert.deepEqual(await announced("removed", { bothSides: true }), []);
+  assert.deepEqual(await announced({ bothSides: true }), []);
   assert.deepEqual(older.calls, ["terminate"]);
   const deleted = await mirroredFox("mirrored-copy-deleted", async () => ({
     ok: true,
   }));
-  assert.deepEqual(await announced("removed", { expect: copyHeld }), [
+  assert.deepEqual(await announced({ expect: copyHeld }), [
     {
       projectId: deleted.project.id,
       worktreeId: deleted.fox.id,
@@ -849,11 +838,10 @@ const deleted = (fox: Worktree) =>
   runHost(
     HostPushes.push(hubContract, "peerPush", {
       deviceId: "peer",
-      channel: "worktrees:removal",
+      channel: "worktrees:removed",
       payload: {
         projectId: "far",
         worktreeId: "copy",
-        state: "removed",
         expect: holding(fox),
       },
     }),
@@ -928,11 +916,7 @@ const removalAnnounced = (input: {
         const pushes = yield* (yield* HostPushes.HostPushes).subscribe;
         yield* worktreesHandlers.delete({ ...input, force: true });
         return yield* pushes.pipe(
-          Stream.filter(
-            ({ channel, payload }) =>
-              channel === "worktrees:removal" &&
-              (payload as { state: string }).state !== "removing",
-          ),
+          Stream.filter(({ channel }) => channel === "worktrees:removed"),
           Stream.map(({ payload }) => payload),
           Stream.runHead,
         );
@@ -1006,7 +990,7 @@ it("a copy's delete takes both sides only of a mirror in step, expecting what th
         : channel === "sync:openSource"
           ? link.open()
           : Effect.fail(new RemoteCallError({ text: "not here" })),
-    onPush: () => () => {},
+    watch: () => Stream.empty,
     channelsFor: link.channels,
   });
   await runHost(
@@ -1029,26 +1013,25 @@ it("a copy's delete takes both sides only of a mirror in step, expecting what th
   );
   assert.deepEqual(
     await removalAnnounced({ ...of(asked), oneSide: true }),
-    Option.some({ ...of(asked), state: "removed" }),
+    Option.some(of(asked)),
   );
   assert.deepEqual(
     await removalAnnounced(of(own)),
     Option.some({
       ...of(own),
-      state: "removed",
       expect: held,
     }),
   );
   for (const kept of [ahead, primary, paused]) {
     assert.deepEqual(
       await removalAnnounced(of(kept)),
-      Option.some({ ...of(kept), state: "removed" }),
+      Option.some(of(kept)),
       kept.name,
     );
   }
   writtenAfter = reads;
   assert.deepEqual(
     await removalAnnounced(of(written)),
-    Option.some({ ...of(written), state: "removed" }),
+    Option.some(of(written)),
   );
 });

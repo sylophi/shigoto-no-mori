@@ -104,12 +104,6 @@
       "path": " "
     }
   },
-  "projects:defaultBranch": {
-    "payload": {
-      "projectId": "U"
-    },
-    "success": ""
-  },
   "projects:delete": {
     "payload": {
       "id": "\t"
@@ -137,15 +131,6 @@
         "path": "09"
       }
     ]
-  },
-  "projects:listBranches": {
-    "payload": {
-      "projectId": "😀"
-    },
-    "success": {
-      "local": ["\u0000", ""],
-      "remote": [" ", "\u0000"]
-    }
   },
   "projects:pickWorktreeName": {
     "payload": {
@@ -201,6 +186,21 @@
         "path": ""
       }
     ]
+  },
+  "projects:watchBranches": {
+    "payload": {
+      "projectId": "😀"
+    },
+    "success": {
+      "local": ["\u0000", ""],
+      "remote": [" ", "\u0000"]
+    }
+  },
+  "projects:watchDefaultBranch": {
+    "payload": {
+      "projectId": "U"
+    },
+    "success": ""
   },
   "projects:worktreeIncludeStatus": {
     "payload": {

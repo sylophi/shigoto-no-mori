@@ -8,7 +8,6 @@ import { childDefaults } from "@shigomori/engine/processes";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Migration from "@shigomori/engine/Migration";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as FileSync from "../../host/fileSync/FileSync.ts";
 import * as ScratchIndex from "../../host/mirror/ScratchIndex.ts";
@@ -75,7 +74,7 @@ const engine = Engine.layer({
   flavor: "dev",
   nativefs: nativefs(),
   sm: "smd",
-}).pipe(Layer.provideMerge(Migration.layer));
+});
 
 const hostBelow = Worktrees.layer.pipe(
   Layer.provideMerge(
@@ -131,8 +130,10 @@ export const hostContext = async () => {
   const sandbox = sandboxEngine();
   return sandbox === undefined ? context : Context.merge(context, sandbox);
 };
-export const runHost = async <A, E>(effect: Effect.Effect<A, E, Services>) =>
-  Effect.runPromiseWith(await hostContext())(effect);
+export const runHost = async <A, E>(
+  effect: Effect.Effect<A, E, Services>,
+  options?: Effect.RunOptions,
+) => Effect.runPromiseWith(await hostContext())(effect, options);
 
 export const startHost = () => runtime.context();
 export const disposeHost = async () => {

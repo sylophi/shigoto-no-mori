@@ -2,21 +2,6 @@
   "launchers:detect": {
     "success": []
   },
-  "launchers:forProject": {
-    "payload": {
-      "projectId": "😀"
-    },
-    "success": {
-      "entries": [
-        {
-          "kind": "custom",
-          "id": "",
-          "label": "\ud800"
-        }
-      ],
-      "hiddenCount": 0
-    }
-  },
   "launchers:launch": {
     "payload": {
       "projectId": "😀",
@@ -32,5 +17,20 @@
       "path": "x"
     },
     "success": {}
+  },
+  "launchers:watchForProject": {
+    "payload": {
+      "projectId": "😀"
+    },
+    "success": {
+      "entries": [
+        {
+          "kind": "custom",
+          "id": "",
+          "label": "\ud800"
+        }
+      ],
+      "hiddenCount": 0
+    }
   }
 }

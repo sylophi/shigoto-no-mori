@@ -13,7 +13,7 @@ export function hostFailureWords(
     };
   }
   const title = "Shigoto no Mori can't open its data";
-  if (failure.store.newer) return { title, body: failure.message };
+  if (failure.store.otherVersion) return { title, body: failure.message };
   return {
     title,
     body: `${failure.store.report}\n\nRun \`${cliBinaryName(flavor)} doctor\` in a terminal for the repairs it offers.`,

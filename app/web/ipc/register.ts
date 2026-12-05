@@ -128,6 +128,36 @@ export async function installWebBridge(): Promise<{
       )
     : unconfiguredDevice;
 
+  const readSharedSettings = () =>
+    readJsonKey(
+      SHARED_SETTINGS_KEY,
+      SharedSettingsDocSchema,
+      EMPTY_SHARED_SETTINGS,
+    );
+  const sharedSettingsNow = Effect.runSync(
+    SubscriptionRef.make<SharedSettingsDoc>(readSharedSettings()),
+  );
+  const announceSharedSettings = (doc: SharedSettingsDoc) => {
+    tab.push(sharedSettingsContract, "changed", doc);
+    Effect.runSync(SubscriptionRef.set(sharedSettingsNow, doc));
+  };
+  const sharedSettingsCopy = createSharedSettingsCopy(
+    {
+      read: readSharedSettings,
+      // Concurrent writes from another tab are resolved on the next peer merge.
+      transact: (next) => {
+        const result = next(readSharedSettings());
+        if (result !== undefined) {
+          writeStored(SHARED_SETTINGS_KEY, JSON.stringify(result));
+        }
+      },
+    },
+    {
+      deviceId: () => deviceId,
+      announce: announceSharedSettings,
+    },
+  );
+
   const hubHandlers = Effect.runSync(
     DirectPlane.make({
       device,
@@ -136,6 +166,9 @@ export async function installWebBridge(): Promise<{
       broadcastStatus: (status) =>
         tab.push(hubContract, "statusChanged", status),
       broadcastPeerPush: (push) => tab.push(hubContract, "peerPush", push),
+      sharedSettings: {
+        merge: (doc) => Effect.sync(() => sharedSettingsCopy.merge(doc)),
+      },
     }).pipe(Scope.provide(deviceScope)),
   );
 
@@ -219,36 +252,6 @@ export async function installWebBridge(): Promise<{
       return now;
     },
   };
-
-  const readSharedSettings = () =>
-    readJsonKey(
-      SHARED_SETTINGS_KEY,
-      SharedSettingsDocSchema,
-      EMPTY_SHARED_SETTINGS,
-    );
-  const sharedSettingsNow = Effect.runSync(
-    SubscriptionRef.make<SharedSettingsDoc>(readSharedSettings()),
-  );
-  const announceSharedSettings = (doc: SharedSettingsDoc) => {
-    tab.push(sharedSettingsContract, "changed", doc);
-    Effect.runSync(SubscriptionRef.set(sharedSettingsNow, doc));
-  };
-  const sharedSettingsCopy = createSharedSettingsCopy(
-    {
-      read: readSharedSettings,
-      // Concurrent writes from another tab are resolved on the next peer merge.
-      transact: (next) => {
-        const result = next(readSharedSettings());
-        if (result !== undefined) {
-          writeStored(SHARED_SETTINGS_KEY, JSON.stringify(result));
-        }
-      },
-    },
-    {
-      deviceId: () => deviceId,
-      announce: announceSharedSettings,
-    },
-  );
 
   const sharedSettingsHandlers: Handlers<typeof sharedSettingsContract> = {
     read: () => sharedSettingsCopy.read(),

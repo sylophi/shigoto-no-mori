@@ -3,7 +3,6 @@
 import * as Schema from "effect/Schema";
 import assert from "node:assert/strict";
 import * as NodeServices from "@shared/nodeServices";
-import * as Migration from "@shigomori/engine/Migration";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import { setSandboxEngine } from "./sandboxEngine.mts";
@@ -28,7 +27,6 @@ export async function hostEngine(dataDir: string, nativefs = "nativefs") {
   process.env["SHIGOMORI_DATA_DIR"] = dataDir;
   const runtime = ManagedRuntime.make(
     Engine.layer({ flavor: "prod", nativefs, sm: "sm" }).pipe(
-      Layer.provideMerge(Migration.layer),
       Layer.provideMerge(NodeServices.layer),
     ),
   );

@@ -33,8 +33,6 @@ function isBusy(busy: BusyOperations): boolean {
   return (
     busy.runningScripts > 0 ||
     busy.busyTerminals > 0 ||
-    busy.inflightDeletes > 0 ||
-    busy.inflightMoves > 0 ||
     busy.engineChanges.length > 0 ||
     busy.queuedMoves > 0
   );
@@ -201,18 +199,12 @@ function underWay(busy: BusyOperations, there = false) {
   const clauses: string[] = [];
   const running = runningWords(busy);
   if (running !== null) clauses.push(`${running.subject} still running`);
-  const marked: Partial<Record<ChangeKind, number>> = {
-    remove: busy.inflightDeletes,
-    move: busy.inflightMoves,
-  };
   const groups = new Map<
     string,
     { parts: string[]; n: number; git: boolean }
   >();
   for (const words of CHANGE_WORDS) {
-    const n =
-      (marked[words.kind] ?? 0) +
-      changes.filter((kind) => kind === words.kind).length;
+    const n = changes.filter((kind) => kind === words.kind).length;
     if (n === 0) continue;
     const doing = (there ? words.doingThere : undefined) ?? words.doing;
     const group = groups.get(doing) ?? { parts: [], n: 0, git: true };

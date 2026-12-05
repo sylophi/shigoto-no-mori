@@ -9,7 +9,6 @@ import { hygieneContract } from "@shigomori/contracts/modules/hygiene";
 import { launchersContract } from "@shigomori/contracts/modules/launchers";
 import { servedHub } from "@shared/hub/bridgeHandlers";
 import * as Effect from "effect/Effect";
-import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
@@ -47,13 +46,19 @@ import {
   globalConfigViews,
 } from "@host/ipc/modules/globalConfig";
 import { hygieneHandlers } from "@host/ipc/modules/hygiene";
-import { launchersHandlers } from "@host/ipc/modules/launchers";
+import { launchersHandlers, launchersViews } from "@host/ipc/modules/launchers";
 import { mirrorHandlers, mirrorViews } from "@host/ipc/modules/mirror";
 import { MirrorLedger } from "@host/mirror/MirrorLedger";
 import { ScriptChanges } from "@host/lib/scripts/ScriptChanges";
 import * as HostPushes from "@host/lib/HostPushes";
-import { packageScriptsHandlers } from "@host/ipc/modules/packageScripts";
-import { portForwardHandlers } from "@host/ipc/modules/portForward";
+import {
+  packageScriptsHandlers,
+  packageScriptsViews,
+} from "@host/ipc/modules/packageScripts";
+import {
+  portForwardHandlers,
+  portForwardViews,
+} from "@host/ipc/modules/portForward";
 import { portPoolHandlers } from "@host/ipc/modules/portPool";
 import { portsViews } from "@host/ipc/modules/ports";
 import { projectsHandlers, projectsViews } from "@host/ipc/modules/projects";
@@ -75,8 +80,11 @@ import {
 } from "@host/lib/control/AccountPeers";
 import { terrierHandlers } from "@host/ipc/modules/terrier";
 import { agentsHandlers } from "@host/ipc/modules/agents";
-import { shigomoriHandlers } from "@host/ipc/modules/shigomori";
-import { worktreeDataHandlers } from "@host/ipc/modules/worktreeData";
+import { shigomoriHandlers, shigomoriViews } from "@host/ipc/modules/shigomori";
+import {
+  worktreeDataHandlers,
+  worktreeDataViews,
+} from "@host/ipc/modules/worktreeData";
 import { syncHandlers, syncViews } from "@host/ipc/modules/sync";
 import { updaterHandlers } from "@host/ipc/modules/updater";
 import { villagersHandlers } from "@host/ipc/modules/villagers";
@@ -98,32 +106,22 @@ const channelsFor = (deviceId: string) => () =>
 
 // Reuse the cached peer sessions from invokeOnPeer. A second link would
 // displace remote queries because a peer keeps only one link per device.
-const peerReachLayer = Layer.effect(
+const peerReachLayer = Layer.succeed(
   PeerReach.PeerReach,
-  Effect.gen(function* () {
-    const runFork = yield* FiberSet.makeRuntime<HostPushes.HostPushes>();
-    return PeerReach.make({
-      invoke: (deviceId, channel, input) =>
-        Effect.flatMap(bridge, (hub) =>
-          hub.invokeOnPeer(deviceId, channel, input),
+  PeerReach.make({
+    invoke: (deviceId, channel, input) =>
+      Effect.flatMap(bridge, (hub) =>
+        hub.invokeOnPeer(deviceId, channel, input),
+      ),
+    watch: (deviceId, channel, input) =>
+      Stream.unwrap(
+        Effect.map(bridge, (hub) =>
+          hub.watchPeer({ deviceId, channel, input }),
         ),
-      onPush: (deviceId, channel, handler) => {
-        const fiber = runFork(
-          Stream.unwrap(HostPushes.payloads(hubContract, "peerPush")).pipe(
-            Stream.filter(
-              (push) => push.deviceId === deviceId && push.channel === channel,
-            ),
-            Stream.runForEach((push) =>
-              Effect.sync(() => handler(push.payload)),
-            ),
-          ),
-        );
-        return () => fiber.interruptUnsafe();
-      },
-      channelsFor,
-      admissions: peerAdmissions.admissions,
-      admits: peerAdmissions.admits,
-    });
+      ),
+    channelsFor,
+    admissions: peerAdmissions.admissions,
+    admits: peerAdmissions.admits,
   }),
 );
 
@@ -206,7 +204,7 @@ const hub = servedHub(hubHandlers);
 
 export const hostHandlers = Layer.mergeAll(
   HostRpc.handlers(hubContract, hub.handlers, hub.views),
-  HostRpc.handlers(portForwardContract, portForwardHandlers),
+  HostRpc.handlers(portForwardContract, portForwardHandlers, portForwardViews),
   HostRpc.handlers(mirrorContract, mirrorHandlers, mirrorViews),
   HostRpc.handlers(projectsContract, projectsHandlers, projectsViews),
   HostRpc.handlers(runtimeContract, runtimeHandlers),
@@ -220,8 +218,12 @@ export const hostHandlers = Layer.mergeAll(
   HostRpc.handlers(portsContract, {}, portsViews),
   HostRpc.handlers(terrierContract, terrierHandlers),
   HostRpc.handlers(agentsContract, agentsHandlers),
-  HostRpc.handlers(launchersContract, launchersHandlers),
-  HostRpc.handlers(packageScriptsContract, packageScriptsHandlers),
+  HostRpc.handlers(launchersContract, launchersHandlers, launchersViews),
+  HostRpc.handlers(
+    packageScriptsContract,
+    packageScriptsHandlers,
+    packageScriptsViews,
+  ),
   HostRpc.handlers(fsContract, fsHandlers),
   HostRpc.handlers(gitContract, gitHandlers),
   HostRpc.handlers(githubCliContract, githubCliHandlers, githubCliViews),
@@ -236,8 +238,12 @@ export const hostHandlers = Layer.mergeAll(
   ),
   HostRpc.handlers(sharingContract, sharingHandlers, sharingViews),
   HostRpc.handlers(cliContract, cliHandlers),
-  HostRpc.handlers(shigomoriContract, shigomoriHandlers),
-  HostRpc.handlers(worktreeDataContract, worktreeDataHandlers),
+  HostRpc.handlers(shigomoriContract, shigomoriHandlers, shigomoriViews),
+  HostRpc.handlers(
+    worktreeDataContract,
+    worktreeDataHandlers,
+    worktreeDataViews,
+  ),
   HostRpc.handlers(syncContract, syncHandlers, syncViews),
   HostRpc.handlers(forwardContract, forwardHandlers),
   HostRpc.handlers(updaterContract, updaterHandlers),

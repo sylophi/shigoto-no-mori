@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Layers2 } from "lucide-react";
 import { IconButton } from "../../primitives/icon-button.tsx";
 import {
@@ -19,9 +19,7 @@ export function WorktreeHeaderView({
   github,
   stack,
   diff,
-  lineRef,
-  branchRef,
-  showBase = true,
+  branchKey,
 }: {
   title: string;
   titleEdit?: TitleEdit;
@@ -41,10 +39,12 @@ export function WorktreeHeaderView({
     deletions: number;
     onClick: () => void;
   };
-  lineRef?: Ref<HTMLDivElement>;
-  branchRef?: Ref<HTMLDivElement>;
-  showBase?: boolean;
+  // Changes when the branch title's own width does.
+  branchKey?: string;
 }) {
+  const lineRef = useRef<HTMLDivElement>(null);
+  const branchRef = useRef<HTMLDivElement>(null);
+  const showBase = useBaseFits(lineRef, branchRef, branchKey);
   return (
     <>
       <div className="mb-1 flex min-w-0 items-center gap-3">
@@ -122,6 +122,50 @@ export function WorktreeHeaderView({
       </div>
     </>
   );
+}
+
+// The branch's width is read off its name (scrollWidth is the full text even
+// while cut off), so hiding the base doesn't change the answer and the line
+// never flips back and forth.
+function useBaseFits(
+  lineRef: React.RefObject<HTMLElement | null>,
+  branchRef: React.RefObject<HTMLElement | null>,
+  // A rename or a change to the branch's buttons resizes nothing observed.
+  branchKey: string | undefined,
+): boolean {
+  const [fits, setFits] = useState(true);
+  const baseMin = useRef(0);
+  useLayoutEffect(() => {
+    const line = lineRef.current;
+    const branch = branchRef.current;
+    if (!line || !branch) return;
+    const check = () => {
+      const gap = parseFloat(getComputedStyle(line).columnGap) || 0;
+      const base = line.querySelector<HTMLElement>("[data-pr-base]");
+      const arrow = base?.nextElementSibling;
+      if (base && arrow instanceof Element) {
+        baseMin.current =
+          (parseFloat(getComputedStyle(base).minWidth) || 0) +
+          arrow.getBoundingClientRect().width +
+          gap * 2 +
+          // Widths that round.
+          2;
+      }
+      // Absent while the rename field stands in, and then the answer holds.
+      const name = branch.querySelector<HTMLElement>("[data-branch-name]");
+      const row = name?.parentElement;
+      if (!name || !row) return;
+      const controls = row.scrollWidth - name.clientWidth;
+      const needed = name.scrollWidth + controls;
+      setFits(needed + baseMin.current <= line.clientWidth);
+    };
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(line);
+    observer.observe(branch);
+    return () => observer.disconnect();
+  }, [lineRef, branchRef, branchKey]);
+  return fits;
 }
 
 export function UntitledHeaderView({

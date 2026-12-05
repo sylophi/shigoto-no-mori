@@ -3,6 +3,7 @@ import type { HandlerContext } from "@shared/ipc/transport";
 import { fetchRemoteImage } from "@host/lib/projects/remoteImage";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import * as Effect from "effect/Effect";
+import * as GitWatcher from "@host/lib/GitWatcher";
 import * as Views from "@host/lib/Views";
 import { gitContract } from "@shigomori/contracts/modules/git";
 import * as Git from "@shigomori/engine/Git";
@@ -37,6 +38,9 @@ const checkoutsOf = (projectId: string) =>
       worktrees.carryOverCheckouts(project.id, project.path),
   );
 
+export const branchesView = (projectId: string) =>
+  `projects:branches:${projectId}`;
+
 export const projectsViews: ViewHandlers<
   typeof projectsContract,
   Views.Services | Engine.Services
@@ -55,6 +59,30 @@ export const projectsViews: ViewHandlers<
         ),
         Views.pushed(gitContract, "projectChanged"),
       ),
+    ),
+  // Which branch is the default depends on which refs exist.
+  watchDefaultBranch: ({ projectId }) =>
+    Views.view(
+      `projects:defaultBranch:${projectId}`,
+      () =>
+        Effect.map(
+          Effect.flatMap(findProject(projectId), defaultBranchOf),
+          ({ ref }) => ref,
+        ),
+      Views.either(
+        GitWatcher.movedIn(projectId),
+        Views.wrote("project_config"),
+      ),
+    ),
+  watchBranches: ({ projectId }) =>
+    Views.view(
+      branchesView(projectId),
+      () =>
+        Effect.gen(function* () {
+          const project = yield* findProject(projectId);
+          return yield* (yield* Git.Git).listBranches(project.path);
+        }),
+      GitWatcher.movedIn(projectId),
     ),
 };
 
@@ -80,19 +108,8 @@ export const projectsHandlers = {
 
   relocate: ({ id, path }) => relocateProject(id, expandHome(path)),
 
-  reorder: (input) => reorderProject(input),
-
-  defaultBranch: ({ projectId }) =>
-    Effect.map(
-      Effect.flatMap(findProject(projectId), defaultBranchOf),
-      ({ ref }) => ref,
-    ),
-
-  listBranches: ({ projectId }) =>
-    Effect.gen(function* () {
-      const project = yield* findProject(projectId);
-      return yield* (yield* Git.Git).listBranches(project.path);
-    }),
+  reorder: (input) =>
+    Effect.andThen(reorderProject(input), Views.reread("projects:watch")),
 
   pickWorktreeName: ({ projectId }) =>
     Effect.gen(function* () {

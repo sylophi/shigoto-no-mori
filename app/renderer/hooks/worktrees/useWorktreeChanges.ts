@@ -1,104 +1,18 @@
 import { queryOptions, useMutation } from "@tanstack/react-query";
 import type {
-  ChangedFile,
   CommitChangesResult,
   CommitPicks,
-  FileHunks,
 } from "@shigomori/contracts/schemas";
 import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import type * as Effect from "effect/Effect";
-import { useEffect } from "react";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
-import * as Atom from "effect/reactivity/Atom";
 import { useHostScope, type HostApi } from "@/hooks/remote/useHostScope";
+import { useHostView } from "@/hooks/remote/useHostView";
 import { EMPTY_DRAFT, setCommitDraft } from "@/store/commitDraft";
-import { onWindowFocus } from "@/lib/focus";
-import {
-  type LiveViewState,
-  useRegistry,
-  useView,
-  useViewErrorToast,
-} from "@/lib/runtime/viewHooks";
-import { hostViewAtom } from "@/lib/runtime/atoms";
 import { hostRead, type ReadScope } from "@/lib/queryKeys";
-import { worktreeViewGeneration } from "@/hooks/worktrees/useWorktrees";
-
-type TreeView =
-  | "watchChangeStatus"
-  | "watchFileDiff"
-  | "watchFileHunks"
-  | "watchOperation"
-  | "watchBranchHistory"
-  | "watchStashes";
-
-const treeViewAtom = Atom.family((key: string) => {
-  const { deviceId, view, input } = JSON.parse(key) as {
-    deviceId: string;
-    view: TreeView;
-    input: never;
-  };
-  return hostViewAtom({
-    deviceId,
-    view: (api) => api.view(worktreesContract, view, input),
-    // Short idle TTL so switching back to a file is instant without keeping
-    // reviewed files open.
-    ...(view === "watchFileDiff" || view === "watchFileHunks"
-      ? { idle: "5 seconds" }
-      : {}),
-  });
-});
-
-export function treeView<A>(
-  deviceId: string,
-  view: TreeView,
-  input: { readonly worktreeId: string; readonly [key: string]: unknown },
-) {
-  return treeViewAtom(
-    JSON.stringify({
-      deviceId,
-      view,
-      input,
-      generation: worktreeViewGeneration(deviceId, input.worktreeId),
-    }),
-  ) as Atom.Atom<AsyncResult.AsyncResult<A, unknown>>;
-}
-
-export function useTreeView<A>(
-  view: TreeView,
-  input: {
-    readonly worktreeId: string;
-    readonly [key: string]: unknown;
-  } | null,
-  failed: string,
-): LiveViewState<A> {
-  const { deviceId, hasHost } = useHostScope();
-  const registry = useRegistry();
-  const atom =
-    hasHost && input !== null ? treeView<A>(deviceId, view, input) : null;
-  const state = useView(atom);
-  useViewErrorToast(state, failed);
-  // Retry failed views on window focus.
-  const ended = state.error !== null;
-  useEffect(
-    () =>
-      ended && atom !== null
-        ? onWindowFocus((focused) => {
-            // Guard before registry.get because hide can fire after registry
-            // disposal.
-            if (!focused) return;
-            const result = registry.get(atom);
-            if (AsyncResult.isFailure(result) && !result.waiting) {
-              registry.refresh(atom);
-            }
-          })
-        : undefined,
-    [ended, atom, registry],
-  );
-  return state;
-}
 
 export function useWorktreeChanges(projectId: string, worktreeId: string) {
-  return useTreeView<readonly ChangedFile[]>(
+  return useHostView(
+    worktreesContract,
     "watchChangeStatus",
     { projectId, worktreeId },
     "Couldn't read change status",
@@ -110,7 +24,8 @@ export function useFileHunks(
   worktreeId: string,
   path: string | undefined,
 ) {
-  return useTreeView<FileHunks>(
+  return useHostView(
+    worktreesContract,
     "watchFileHunks",
     path === undefined ? null : { projectId, worktreeId, path },
     "Couldn't read the file's hunks",

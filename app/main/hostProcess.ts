@@ -33,7 +33,6 @@ import { rendererSchemeOrigin } from "@shared/packaging/rendererScheme.mts";
 import { connectHost } from "@shared/remote/hostLink";
 import { HOST_FACTS_FLAG, type HostFacts } from "@shared/hostFacts";
 import { appPlace } from "./electron/appPlace";
-import { migrationFailed, noteMigration } from "./electron/migration";
 import { showMoveFailed } from "./electron/moveFailed";
 import { relaunchAppUnattended } from "./electron/relaunch";
 import { onGuide } from "./electron/guide";
@@ -91,7 +90,7 @@ function hostFacts(): HostFacts {
 const QUIT_DEADLINE_MS = 15_000;
 const WATCH_EVERY = "10 seconds";
 const SILENT_LIMIT_S = 30;
-// Startup allows a longer silence window because store import can block.
+// Startup allows a longer silence window because a store migration can block.
 const START_SILENT_LIMIT_S = 60;
 const START_STALLS_ALLOWED = 1;
 const KILL_GRACE_MS = 5_000;
@@ -101,8 +100,6 @@ const CRASHES_ALLOWED = 3;
 type HostBusy = Effect.Success<ReturnType<ReturnType<typeof host>["busy"]>>;
 const IDLE: HostBusy = {
   runningScripts: 0,
-  inflightDeletes: 0,
-  inflightMoves: 0,
   engineChanges: [],
   busyTerminals: 0,
   queuedMoves: 0,
@@ -117,10 +114,6 @@ let started = false;
 let crashes: number[] = [];
 let address = deferred<Reported>();
 let onFailed: (failure: HostFailure) => void = () => {};
-// Holds a failed migration host parked until the user clicks Retry.
-let parkedExit: Promise<void> | null = null;
-let nextPark = deferred<void>();
-let restarting: Promise<void> | null = null;
 let upHost: UtilityProcess | null = null;
 let startStalls = 0;
 let stalledOut: UtilityProcess | null = null;
@@ -204,19 +197,7 @@ const shellCalls: Handlers<typeof shellCallsContract, HandlerContext> = {
       );
     }
   },
-  failed: (failure) => {
-    if (migrationFailed(failure)) {
-      const failing = child;
-      parkedExit = new Promise((resolve) => {
-        if (failing === null) resolve();
-        else failing.once("exit", () => resolve());
-      });
-      nextPark.resolve();
-      return;
-    }
-    onFailed(failure);
-  },
-  migration: (progress) => noteMigration(progress),
+  failed: (failure) => onFailed(failure),
   relaunch: () => relaunchAppUnattended(),
   moveFailed: ({ reason }) => showMoveFailed(reason),
   updaterCheck: () => updaterCalls.check(),
@@ -285,11 +266,7 @@ function fork(): void {
       probe: beat.next,
       every: WATCH_EVERY,
       limit: `${START_SILENT_LIMIT_S} seconds`,
-      watching: () =>
-        child === forked &&
-        upHost !== forked &&
-        !quitting &&
-        parkedExit === null,
+      watching: () => child === forked && upHost !== forked && !quitting,
       silent: () => {
         startStalls += 1;
         if (startStalls > START_STALLS_ALLOWED) {
@@ -306,7 +283,7 @@ function fork(): void {
   );
   forked.once("exit", (code) => {
     if (child === forked) child = null;
-    if (quitting || parkedExit !== null) return;
+    if (quitting) return;
     if (stalledOut === forked) return;
     if (state.stoppedFor === null) {
       noteStop(forked, `exited unasked (code ${code})`);
@@ -327,21 +304,6 @@ function fork(): void {
     log.warn("[host] starting it again");
     fork();
   });
-}
-
-export function restartParkedHost(): Promise<void> {
-  restarting ??= nextPark.promise
-    .then(() => parkedExit)
-    .then(() => {
-      parkedExit = null;
-      nextPark = deferred<void>();
-      restarting = null;
-      crashes = [];
-      // Manual retry should not show an unexpected-restart banner.
-      restartedFor = null;
-      if (!quitting) fork();
-    });
-  return restarting;
 }
 
 export const hostRuntime = () => effectClient(runtimeContract, link());

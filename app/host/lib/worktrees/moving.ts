@@ -6,7 +6,7 @@ import { findProjectAndWorktree, hostWorktree } from "../projects";
 import * as Scripts from "../Scripts";
 import { Terminals } from "../terminals/Terminals";
 import { MirrorLedger } from "@host/mirror/MirrorLedger";
-import { MirroredCopyError, RunningWorkError } from "./documents";
+import { MirroredCopyError, RunningWorkError, showRow } from "./documents";
 
 export const makeMoving = <H>(host: Context.Context<H>) =>
   Effect.gen(function* () {
@@ -70,7 +70,7 @@ export const makeMoving = <H>(host: Context.Context<H>) =>
               { projectId: project.id, worktreeId: worktree.id },
               "move",
             ),
-          ),
+          ).pipe(Effect.tap((moved) => showRow(moved, worktree.id))),
           (moved) =>
             moved.id === worktree.id
               ? Effect.void

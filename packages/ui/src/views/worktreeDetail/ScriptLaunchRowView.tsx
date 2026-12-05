@@ -1,28 +1,58 @@
 import { KEYS } from "../../lib/keys.ts";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Play, Square } from "lucide-react";
 import { Button } from "../../primitives/button.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
 
+// Matches gap-2 on the visible row and hidden measurer.
+const GAP_PX = 8;
+
+// Unpinned, the row holds the scripts that fit on one line, measured off
+// hidden copies of every pill.
 export function ScriptLaunchRowView({
   pinned,
-  buttons,
-  rowRef,
-  measurerRef,
-  names,
+  scripts,
 }: {
   pinned: boolean;
-  buttons: ReactNode;
-  rowRef?: Ref<HTMLDivElement>;
-  measurerRef?: Ref<HTMLDivElement>;
-  names?: readonly string[];
+  scripts: readonly { name: string; button: ReactNode }[];
 }) {
-  if (pinned || names === undefined) {
-    return <div className="flex flex-wrap items-center gap-2">{buttons}</div>;
+  const rowRef = useRef<HTMLDivElement>(null);
+  const measurerRef = useRef<HTMLDivElement>(null);
+  const [fitCount, setFitCount] = useState(scripts.length);
+  const namesKey = scripts.map((script) => script.name).join("\n");
+
+  // Observe the measurer too so webfont swaps trigger a re-measure.
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const measurer = measurerRef.current;
+    if (!row || !measurer) return;
+    const check = () =>
+      setFitCount(
+        countThatFit(
+          Array.from(
+            measurer.children,
+            (child) => child.getBoundingClientRect().width,
+          ),
+          row.getBoundingClientRect().width,
+        ),
+      );
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(row);
+    observer.observe(measurer);
+    return () => observer.disconnect();
+  }, [namesKey, pinned]);
+
+  if (pinned) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {scripts.map((script) => script.button)}
+      </div>
+    );
   }
   return (
     <div ref={rowRef} className="relative flex items-center gap-2">
-      {buttons}
+      {scripts.slice(0, fitCount).map((script) => script.button)}
 
       {/* inert, since pointer-events-none alone leaves the copies focusable.
           The wrapper clips, else the nowrap copy widens the scroll pane. The
@@ -36,13 +66,26 @@ export function ScriptLaunchRowView({
           ref={measurerRef}
           className="flex w-max items-center gap-2 whitespace-nowrap"
         >
-          {names.map((name) => (
-            <ScriptPillView key={name} name={name} busy={false} />
+          {scripts.map((script) => (
+            <ScriptPillView key={script.name} name={script.name} busy={false} />
           ))}
         </div>
       </div>
     </div>
   );
+}
+
+function countThatFit(widths: number[], available: number): number {
+  let used = 0;
+  let count = 0;
+  for (const width of widths) {
+    const next = used + (count > 0 ? GAP_PX : 0) + width;
+    // Allow sub-pixel rounding slack.
+    if (next > available + 0.5) break;
+    used = next;
+    count += 1;
+  }
+  return count;
 }
 
 export function ScriptLaunchButtonView({

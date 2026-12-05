@@ -3,7 +3,6 @@ import { useMatch, useNavigate, useParams } from "@tanstack/react-router";
 import { useWorktreeScriptActivity } from "@/hooks/scripts/useScriptRuns";
 import { useWorktreeTerminalMark } from "@/hooks/terminals/useTerminals";
 import { useCommandableDeviceApi } from "@/hooks/remote/useCommandAccess";
-import { useIsDeletingWorktree } from "@/hooks/worktrees/useWorktreeMutations";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { useSidebarMarks } from "@/hooks/config/useSidebarMarks";
 import { useWorktreeForwardTip } from "@/hooks/remote/usePortForwards";
@@ -33,7 +32,7 @@ export function useWorktreeEntry({
   const api = useCommandableDeviceApi(deviceId);
   const running = useWorktreeScriptActivity(worktree.id, deviceId, api);
   const terminal = useWorktreeTerminalMark(worktree.id, deviceId, api);
-  const isDeleting = useIsDeletingWorktree(worktree.id, deviceId);
+  const isDeleting = worktree.busy?.kind === "remove";
   const params = {
     deviceId,
     projectId: worktree.projectId,

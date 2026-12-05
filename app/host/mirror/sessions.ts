@@ -1,29 +1,28 @@
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
   MIRROR_COPY_STAYED,
+  mirrorContract,
   mirrorFilesSettled,
-  type MirrorStartFromPayload,
   type MirrorStartToPayload,
-  MirrorStartToResultSchema,
   mirrorStopBlocker,
   mirrorStopRefusal,
   summarizeIgnores,
 } from "@shigomori/contracts/modules/mirror";
-import {
-  type MirrorIgnoreMode,
-  SyncPullProgressSchema,
-  syncContract,
-} from "@shigomori/contracts/modules/sync";
+import type { MirrorIgnoreMode } from "@shigomori/contracts/modules/sync";
 import { isWindowsPath } from "@shigomori/contracts/projectPaths";
-import type { HandlerContext } from "@shared/ipc/transport";
-import { PeerReach, peerMirrorFor } from "@host/ipc/PeerReach";
+import { peerMirrorFor, peerView } from "@host/ipc/PeerReach";
 import * as DeviceId from "@host/lib/config/DeviceId";
 import { findWorktreePath } from "@host/lib/projects";
 import * as Moves from "@host/lib/sync/Moves";
-import { counted, rollBackSent, sendWorktree } from "@host/lib/sync/move";
+import {
+  counted,
+  type MoveProgress,
+  rollBackSent,
+  sendWorktree,
+} from "@host/lib/sync/move";
+import { followed } from "@shared/transferEvents";
 import { readOriginal } from "./checkout";
 import { transferFilesOnce } from "./oneShot";
 import {
@@ -46,11 +45,6 @@ import { MirrorLedger } from "./MirrorLedger";
 import type { CopyExpects } from "./ledger/ends";
 import { ownMirrorHereBlocker } from "./MirrorGateway";
 
-const decodePullProgress = Schema.decodeUnknownOption(SyncPullProgressSchema);
-const decodeMirrorStartToResult = Schema.decodeUnknownSync(
-  MirrorStartToResultSchema,
-);
-
 type Daemon = MirrorEngine["Service"];
 
 class MirrorStartRefusedError extends Schema.TaggedError<MirrorStartRefusedError>()(
@@ -64,7 +58,7 @@ class MirrorStartRefusedError extends Schema.TaggedError<MirrorStartRefusedError
 
 export const startMirrorTo = (
   input: MirrorStartToPayload,
-  ctx: HandlerContext,
+  progress: MoveProgress,
 ) =>
   Effect.gen(function* () {
     const daemon = yield* requireRunningEngine;
@@ -86,15 +80,18 @@ export const startMirrorTo = (
         deviceId: input.targetDeviceId,
         worktreeId,
       });
-    return yield* moves.run(
-      ctx,
+    return yield* moves.alone(
       input.worktreeId,
       Effect.gen(function* () {
         const original = yield* readOriginal(yield* findWorktreePath(input));
-        const { source, result: sent } = yield* sendWorktree(sendInput, ctx, {
-          mirror: original.checkout,
-          onCopy: noteCopy,
-        });
+        const { source, result: sent } = yield* sendWorktree(
+          sendInput,
+          progress,
+          {
+            mirror: original.checkout,
+            onCopy: noteCopy,
+          },
+        );
         const copy = sent.worktree;
         noteCopy(copy.id);
         const session = yield* Effect.gen(function* () {
@@ -180,62 +177,41 @@ export const startMirrorTo = (
     );
   });
 
+// The original's device runs the start. This one follows it, and ending the
+// follow cancels it there. The follow counts as a move here too, so this
+// device's data folder stays put under it.
 export const startMirrorFrom = (
-  input: MirrorStartFromPayload,
-  ctx: HandlerContext,
-) => {
-  const {
+  {
     sourceDeviceId,
     sourceProjectId: projectId,
     sourceWorktreeId: worktreeId,
     ...rule
-  } = input;
-  const ask = Effect.acquireUseRelease(
-    Effect.map(PeerReach, (reach) => {
-      const notify = ctx.notifier(syncContract, "pullProgress");
-      return reach.onPush(
-        syncContract,
-        "pullProgress",
-        sourceDeviceId,
-        (frame) => {
-          const parsed = decodePullProgress(frame);
-          if (
-            Option.isSome(parsed) &&
-            parsed.value.sourceWorktreeId === worktreeId
-          ) {
-            notify(parsed.value);
-          }
-        },
-      );
-    }),
-    // Register under the source worktreeId so cancelMove and client disconnect
-    // cancel the peer's start.
-    () =>
-      Effect.flatMap(Moves.Moves, (moves) =>
-        moves.run(
-          ctx,
-          worktreeId,
-          Effect.gen(function* () {
-            const started = yield* peerMirrorFor(sourceDeviceId).startTo({
-              targetDeviceId: yield* DeviceId.current,
-              projectId,
-              worktreeId,
-              ...rule,
-            });
-            return decodeMirrorStartToResult(started);
-          }),
-        ),
-      ),
-    (stopRelay) => Effect.sync(stopRelay),
-  );
-  return Effect.gen(function* () {
+  }: {
+    sourceDeviceId: string;
+    sourceProjectId: string;
+    sourceWorktreeId: string;
+  } & Omit<MirrorStartToPayload, "targetDeviceId" | "projectId" | "worktreeId">,
+  progress: MoveProgress,
+) =>
+  Effect.gen(function* () {
     const blocker = yield* ownMirrorHereBlocker;
     if (blocker !== undefined) {
       return yield* new MirrorStartRefusedError({ reason: blocker });
     }
-    return yield* ask;
+    const moves = yield* Moves.Moves;
+    return yield* moves.alone(
+      `${sourceDeviceId}/${worktreeId}`,
+      followed(
+        peerView(mirrorContract, "startTo", sourceDeviceId, {
+          targetDeviceId: yield* DeviceId.current,
+          projectId,
+          worktreeId,
+          ...rule,
+        }),
+        progress,
+      ),
+    );
   });
-};
 
 export const stopMirror = (session: string, force: boolean) =>
   Effect.gen(function* () {

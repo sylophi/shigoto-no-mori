@@ -1,6 +1,4 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useIsTruncated } from "@shigomori/ui/hooks/useIsTruncated.ts";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { commitMessageQueryOptions } from "@/hooks/worktrees/useWorktreeChanges";
 import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
@@ -51,7 +49,7 @@ export function CommitDetails({
       hash={commit.hash}
       description={
         message?.description && (
-          <CommitDescription
+          <CommitDescriptionView
             key={commit.hash}
             description={message.description}
           />
@@ -80,23 +78,6 @@ export function CommitDetails({
       onNewWorktree={() => actions.newWorktreeFrom(commit)}
       onHardReset={() => actions.hardResetTo(commit)}
       dialog={actions.dialog}
-    />
-  );
-}
-
-function CommitDescription({ description }: { description: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const [ref, truncated] = useIsTruncated<HTMLParagraphElement>(description);
-  return (
-    <CommitDescriptionView
-      description={description}
-      expanded={expanded}
-      onToggle={() => {
-        if (expanded && ref.current) ref.current.scrollTop = 0;
-        setExpanded(!expanded);
-      }}
-      truncated={truncated}
-      bodyRef={ref}
     />
   );
 }

@@ -46,9 +46,14 @@ export type EffectHandlers<
   ) => Effect.Effect<OutputOf<R>["Type"], unknown, Services>;
 };
 
-export type ViewHandlers<M extends ContractModule, R> = {
+export type ViewHandlers<
+  M extends ContractModule,
+  R,
+  Ctx extends readonly unknown[] = [],
+> = {
   [V in ViewsOf<M> as KeyOf<V["_tag"]>]: (
     input: InputOf<V>["Type"],
+    ...context: Ctx
   ) => Stream.Stream<PayloadOf<V>["Type"], unknown, R>;
 };
 

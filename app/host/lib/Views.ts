@@ -97,6 +97,8 @@ export class ViewShares extends Context.Service<
       key: string,
       edit: (value: never) => unknown,
     ) => Effect.Effect<void>;
+    // What a live view shows now, which a subscriber may not have got yet.
+    readonly showing: (key: string) => unknown;
   }
 >()("sm/host/ViewShares") {}
 
@@ -179,6 +181,7 @@ const makeShares = Effect.gen(function* () {
       if (hearer.shows !== NOTHING) show(hearer, edit(hearer.shows as never));
       yield* ask(hearer);
     }),
+    showing: (key) => hearers.get(key)?.shows,
   });
 });
 
@@ -274,14 +277,14 @@ export const either =
   (signal: Signal): boolean =>
     whens.some((when) => when(signal));
 
-export const refresh = (prefix: string) =>
-  Effect.flatMap(ViewShares, (shares) => shares.refresh(prefix));
-
 // For a handler whose call changed what the views under `prefix` serve
 // (EFFECT.md, section 10). Bounded, so a read that stalls on a locked index or
 // an unmounted volume delays the answer and never withholds it.
 export const reread = (prefix: string) =>
-  refresh(prefix).pipe(Effect.timeoutOption("2 seconds"), Effect.asVoid);
+  Effect.flatMap(ViewShares, (shares) => shares.refresh(prefix)).pipe(
+    Effect.timeoutOption("2 seconds"),
+    Effect.asVoid,
+  );
 
 export const put = <A>(key: string, edit: (value: A) => A) =>
   Effect.flatMap(ViewShares, (shares) => shares.put(key, edit));

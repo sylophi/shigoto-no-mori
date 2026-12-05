@@ -214,14 +214,7 @@ export function WorktreePageScene() {
         banner={null}
         locked={false}
         prLead={pullRequestLead()}
-        description={
-          <DescriptionSectionView
-            description={DESCRIPTION}
-            expanded={false}
-            onToggle={noop}
-            truncated={false}
-          />
-        }
+        description={<DescriptionSectionView description={DESCRIPTION} />}
         launch={
           <LaunchSectionView
             tools={
@@ -235,18 +228,20 @@ export function WorktreePageScene() {
             scripts={
               <ScriptLaunchRowView
                 pinned={false}
-                buttons={["dev", "test", "theme:check"].map((name) => (
-                  <ScriptLaunchButtonView
-                    key={name}
-                    name={name}
-                    command={`pnpm ${name}`}
-                    busy={false}
-                    cancelling={false}
-                    disabledReason={undefined}
-                    onClick={noop}
-                  />
-                ))}
-                names={["dev", "test", "theme:check"]}
+                scripts={["dev", "test", "theme:check"].map((name) => ({
+                  name,
+                  button: (
+                    <ScriptLaunchButtonView
+                      key={name}
+                      name={name}
+                      command={`pnpm ${name}`}
+                      busy={false}
+                      cancelling={false}
+                      disabledReason={undefined}
+                      onClick={noop}
+                    />
+                  ),
+                }))}
               />
             }
           />
@@ -305,11 +300,7 @@ export function WorktreePagePartsScene() {
           />
           <DescriptionSectionView
             description="Retries a lease the pool refused once."
-            expanded={false}
-            onToggle={noop}
-            truncated={false}
             onEdit={noop}
-            pencilBeside
           />
         </ScenePart>
         <ScenePart label="Editing the title and description">

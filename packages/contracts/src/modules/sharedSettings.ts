@@ -28,8 +28,7 @@ export const sharedSettingsContract = defineContract(
     remote: false,
     gated: true,
   }),
-  // Mutating, so a peer needs the command grant to push. A device that
-  // grants none still converges, because its own window pulls.
+  // Mutating, so a peer needs the command grant to push.
   invoke(
     "merge",
     MergeSharedSettingsPayloadSchema,

@@ -109,12 +109,6 @@
       "starting": []
     }
   },
-  "mirror:resetStaleSizes": {
-    "payload": {
-      "projectId": "\n",
-      "worktreeId": "db1a5ad23ae8"
-    }
-  },
   "mirror:gitChanged": {
     "payload": {
       "projectId": "P",
@@ -298,6 +292,12 @@
       "session": "\ud800"
     }
   },
+  "mirror:resetStaleSizes": {
+    "payload": {
+      "projectId": "\n",
+      "worktreeId": "db1a5ad23ae8"
+    }
+  },
   "mirror:resume": {
     "payload": {
       "session": "0"
@@ -313,44 +313,6 @@
       "session": "Qc"
     }
   },
-  "mirror:startFrom": {
-    "payload": {
-      "sourceDeviceId": " ",
-      "sourceProjectId": "0",
-      "sourceWorktreeId": "177e8279dfaf",
-      "ignoreMode": "custom",
-      "ignores": ["\udc00", "0<"]
-    },
-    "success": {
-      "worktree": {
-        "id": "",
-        "projectId": "\t",
-        "name": "4p",
-        "branch": "q",
-        "path": " ",
-        "ahead": 4,
-        "behind": 2,
-        "hasUpstream": true,
-        "hasRemote": false,
-        "divergedClean": false,
-        "behindPrimary": 1,
-        "unpushedCount": 1,
-        "mergedIntoPrimary": true,
-        "changedCount": 4,
-        "recentCommits": [],
-        "isPrimary": true,
-        "isExternal": false,
-        "detached": true,
-        "rebasing": "feat",
-        "shelved": false,
-        "autoPull": false
-      },
-      "captured": false,
-      "dirtyApplied": false,
-      "session": "\u0000",
-      "crlfScripts": false
-    }
-  },
   "mirror:startTo": {
     "payload": {
       "targetDeviceId": "\t",
@@ -360,49 +322,52 @@
       "ignores": []
     },
     "success": {
-      "worktree": {
-        "id": " ",
-        "projectId": "\udc00",
-        "name": "C0",
-        "branch": "\ud800",
-        "path": "",
-        "ahead": 3,
-        "behind": 0,
-        "hasUpstream": false,
-        "hasRemote": true,
-        "divergedClean": false,
-        "behindPrimary": 3,
-        "unpushedCount": 0,
-        "mergedIntoPrimary": false,
-        "changedCount": null,
-        "recentCommits": [
-          {
-            "hash": "2bdd",
-            "subject": "\t",
-            "author": "0",
-            "date": "",
-            "additions": 0,
-            "deletions": 0
-          },
-          {
-            "hash": "4e73",
-            "subject": "",
-            "author": "\t",
-            "date": "",
-            "additions": 4,
-            "deletions": 2
-          }
-        ],
-        "isPrimary": true,
-        "isExternal": false,
-        "detached": false,
-        "shelved": false,
-        "autoPull": false
-      },
-      "captured": false,
-      "dirtyApplied": false,
-      "session": " ",
-      "crlfScripts": true
+      "_tag": "result",
+      "result": {
+        "worktree": {
+          "id": " ",
+          "projectId": "\udc00",
+          "name": "C0",
+          "branch": "\ud800",
+          "path": "",
+          "ahead": 3,
+          "behind": 0,
+          "hasUpstream": false,
+          "hasRemote": true,
+          "divergedClean": false,
+          "behindPrimary": 3,
+          "unpushedCount": 0,
+          "mergedIntoPrimary": false,
+          "changedCount": null,
+          "recentCommits": [
+            {
+              "hash": "2bdd",
+              "subject": "\t",
+              "author": "0",
+              "date": "",
+              "additions": 0,
+              "deletions": 0
+            },
+            {
+              "hash": "4e73",
+              "subject": "",
+              "author": "\t",
+              "date": "",
+              "additions": 4,
+              "deletions": 2
+            }
+          ],
+          "isPrimary": true,
+          "isExternal": false,
+          "detached": false,
+          "shelved": false,
+          "autoPull": false
+        },
+        "captured": false,
+        "dirtyApplied": false,
+        "session": " ",
+        "crlfScripts": true
+      }
     }
   },
   "mirror:stop": {

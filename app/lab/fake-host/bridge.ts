@@ -2,6 +2,7 @@
 // handler covers fall back to schema-derived stubs.
 import { normalizeRemoteUrl } from "@shigomori/contracts/predicates/remoteUrl";
 import {
+  callFailureOf,
   errorMessageOf,
   ModuleOutdatedError,
   NotSharingError,
@@ -30,6 +31,7 @@ import {
   type RunningScript,
   type ScriptFeedEvent,
   type SharedSettingsDoc,
+  type PackageScriptsResult,
   type ShigomoriWorktreeData,
   type Worktree,
   patchedPorts,
@@ -55,18 +57,19 @@ import type {
   AgentHarnessStatus,
   UpdaterState,
 } from "@shigomori/contracts/schemas";
-import type { MigrationProgress } from "@shigomori/contracts/schemas/migration";
 import {
   MIRROR_HISTORY_LIMIT,
   MIRROR_STATUS_WORDS,
   summarizeIgnores,
 } from "@shigomori/contracts/modules/mirror";
 import {
-  MOVE_CANCELLED,
   pullBringsIgnoredFiles,
   queuedMoveKey,
+  type SyncPullProgress,
   type SyncQueuedMove,
+  type SyncQueueMovePayload,
 } from "@shigomori/contracts/modules/sync";
+import { asEvents } from "@shared/transferEvents";
 import {
   resolveIgnores,
   selectionOfPreset,
@@ -149,10 +152,6 @@ import {
   worktree as worktreeFixture,
 } from "@shigomori/ui/fixtures/fixtures.ts";
 import { endpointState } from "@shigomori/ui/fixtures/mirrorFixtures.ts";
-import {
-  MIGRATION_POSES,
-  type MigrationPose,
-} from "@shigomori/ui/fixtures/stepsFixtures.ts";
 import {
   FAKE_DETECTED,
   FAKE_LAUNCHERS,
@@ -421,6 +420,10 @@ function hostHandlersFor(
   const worktreeData = new Map<string, ShigomoriWorktreeData>(
     Object.entries(fakeCustomPorts).map(([id, ports]) => [id, { ports }]),
   );
+  let scriptArrangement: Pick<
+    PackageScriptsResult,
+    "sort" | "order" | "launchRow"
+  > = { sort: "manifest", order: [], launchRow: [] };
   const allWorktrees = () => Object.values(forest.worktrees).flat();
   let agentHarnesses = fakeAgentHarnesses(disk.home);
   let shellStatus = onWindows(disk)
@@ -679,8 +682,8 @@ function hostHandlersFor(
           : [],
       );
     },
-    "projects:defaultBranch": () => "main",
-    "projects:listBranches": () => ({
+    "projects:watchDefaultBranch": () => "main",
+    "projects:watchBranches": () => ({
       local: branchesOf(),
       remote: ["origin/main"],
     }),
@@ -867,7 +870,7 @@ function hostHandlersFor(
     "worktrees:pushForce": syncAfter(evened),
     "worktrees:overwrite": syncAfter(evened),
     "worktrees:commitDiff": () => fakePatch,
-    "worktrees:branchDiff": () => fakePatch,
+    "worktrees:watchBranchDiff": () => fakePatch,
     "worktrees:watchBranchHistory": ({ worktreeId }) => {
       const w = findWorktree(worktreeId);
       return {
@@ -963,13 +966,13 @@ function hostHandlersFor(
         ? { terminalId: openFakeTerminal(projectId, worktreeId) }
         : {},
     "launchers:openFile": () => ({}),
-    "launchers:forProject": () => ({
+    "launchers:watchForProject": () => ({
       entries: onWindows(disk)
         ? [...FAKE_WINDOWS_LAUNCHERS]
         : [...FAKE_LAUNCHERS],
       hiddenCount: 0,
     }),
-    "packageScripts:list": () => ({
+    "packageScripts:watch": () => ({
       scripts: {
         dev: "vite dev --port 5173",
         test: "vitest run",
@@ -986,10 +989,22 @@ function hostHandlersFor(
         dev: { lastUsed: Date.now() - 12 * 60_000, recentCount: 9 },
         test: { lastUsed: Date.now() - 26 * 60_000, recentCount: 3 },
       },
-      launchRow: [],
+      ...scriptArrangement,
     }),
-    "packageScripts:getSort": () => "manifest",
-    "packageScripts:getOrder": () => [],
+    "packageScripts:setSort": ({ mode }) => {
+      scriptArrangement = { ...scriptArrangement, sort: mode };
+    },
+    "packageScripts:setOrder": ({ arranged }) => {
+      scriptArrangement = { ...scriptArrangement, order: arranged };
+    },
+    "packageScripts:setLaunchRow": ({ scriptName, onRow }) => {
+      scriptArrangement = {
+        ...scriptArrangement,
+        launchRow: scriptArrangement.launchRow
+          .filter((name) => name !== scriptName)
+          .concat(onRow ? [scriptName] : []),
+      };
+    },
     "githubCli:readiness": () => {
       const gh = pose.get("gh");
       return {
@@ -1169,7 +1184,9 @@ function hostHandlersFor(
         copyForest.worktrees[entry.projectId] = (
           copyForest.worktrees[entry.projectId] ?? []
         ).filter((w) => w.id !== entry.worktreeId);
-        mirrorWires.get(entry.deviceId)?.("git:externalChange", undefined);
+        mirrorWires.get(entry.deviceId)?.("git:projectChanged", {
+          projectId: entry.projectId,
+        });
       }
       mirrorChanged();
     },
@@ -1199,15 +1216,8 @@ function hostHandlersFor(
       mirrorChanged();
       return { session: entry.session };
     },
-    "mirror:startTo": (input) => fakeMirrorStartTo(forest, input),
-    "sync:cancelMove": (input) => {
-      const move = posedMoves.get(input.sourceWorktreeId);
-      if (move !== undefined) move.cancelled = true;
-      return { cancelled: move !== undefined };
-    },
     ...(forest.deviceId === LOCAL_DEVICE_ID
       ? {
-          "sync:pullWorktree": (input) => fakeSyncPull(forest, emit, input),
           "sync:queued": () => [...fakeQueue.values()],
           "sync:queueMove": (input) => {
             const key = queuedMoveKey(input);
@@ -1216,20 +1226,6 @@ function hostHandlersFor(
           },
           "sync:dropQueuedMove": (ref) => {
             fakeQueue.delete(queuedMoveKey(ref));
-          },
-          "mirror:startFrom": (input) => {
-            const runner = forests[input.sourceDeviceId];
-            if (runner === undefined) {
-              throw new Error("[fake-host] no such device to mirror from");
-            }
-            return fakeMirrorStartTo(runner, {
-              targetDeviceId: LOCAL_DEVICE_ID,
-              projectId: input.sourceProjectId,
-              worktreeId: input.sourceWorktreeId,
-              runSetup: input.runSetup,
-              ignoreMode: input.ignoreMode,
-              ignores: input.ignores,
-            });
           },
           "sync:teardownSource": (input) => {
             const source =
@@ -1290,8 +1286,6 @@ function evened(worktree: FakeWorktree): void {
   pushed(worktree);
 }
 
-const posedMoves = new Map<string, { cancelled: boolean }>();
-
 const fakeQueue = new Map<string, SyncQueuedMove>();
 
 function settleFakeQueued(key: string, state: SyncQueuedMove["state"]) {
@@ -1301,63 +1295,79 @@ function settleFakeQueued(key: string, state: SyncQueuedMove["state"]) {
   mirrorWires.get(LOCAL_DEVICE_ID)?.("mirror:changed", undefined);
 }
 
-async function runFakeQueued(key: string) {
-  const move = fakeQueue.get(key);
+// One fake run of a transfer, a dialog's and the queue's alike.
+async function fakeTransfer(
+  move: SyncQueueMovePayload,
+  progress: (frame: SyncPullProgress) => void,
+  signal?: AbortSignal,
+) {
   const local = forests[LOCAL_DEVICE_ID];
-  const peer = move && forests[move.deviceId];
+  const peer = forests[move.deviceId];
   const emit = mirrorWires.get(LOCAL_DEVICE_ID);
-  if (move?.state.status !== "waiting" || !local || !peer || !emit) return;
-  settleFakeQueued(key, { status: "running" });
-  const send = move.direction === "send";
-  const [from, to] = send ? [local, peer] : [peer, local];
+  if (!local || !peer || !emit) throw new Error("[fake-host] no such device");
+  const [from, to] = move.direction === "send" ? [local, peer] : [peer, local];
   const source = (from.worktrees[move.projectId] ?? []).find(
     (entry) => entry.id === move.worktreeId,
   );
-  try {
-    if (source === undefined) {
-      throw new Error("The worktree is no longer on the other device.");
-    }
-    const rule = resolveIgnores(selectionOfPreset(move.rule), {
-      paths: [...FAKE_IGNORED_PATHS],
-      total: FAKE_IGNORED_PATHS.length,
-      patterns: [...FAKE_IGNORED_PATHS],
-    });
-    const landed =
-      move.kind === "mirror"
-        ? await fakeMirrorStartTo(from, {
+  if (source === undefined) {
+    throw new Error("The worktree is no longer on the other device.");
+  }
+  const rule = resolveIgnores(selectionOfPreset(move.rule), {
+    paths: [...FAKE_IGNORED_PATHS],
+    total: FAKE_IGNORED_PATHS.length,
+    patterns: [...FAKE_IGNORED_PATHS],
+  });
+  const landed =
+    move.kind === "mirror"
+      ? await fakeMirrorStartTo(
+          from,
+          {
             targetDeviceId: to.deviceId,
             projectId: move.projectId,
             worktreeId: move.worktreeId,
             runSetup: move.runSetup,
             ...rule,
-          })
-        : await fakeSyncPull(
-            to,
-            mirrorWires.get(to.deviceId) ?? emit,
-            {
-              sourceDeviceId: from.deviceId,
-              sourceProjectId: move.projectId,
-              sourceWorktreeId: move.worktreeId,
-              sourceIdentity: move.identity,
-              branch: source.branch,
-              worktreeName: pullWorktreeName(source),
-              runSetup: move.runSetup,
-              ignoreMode: rule.ignoreMode,
-            },
-            emit,
-          );
-    if (move.kind === "transplant" && move.source === "teardown") {
-      from.worktrees[move.projectId] = (
-        from.worktrees[move.projectId] ?? []
-      ).filter((entry) => entry.id !== move.worktreeId);
-    } else if (move.kind === "transplant" && move.source === "shelve") {
-      source.shelved = true;
-    }
-    emit("git:externalChange", undefined);
+          },
+          progress,
+          signal,
+        )
+      : await fakeSyncPull(
+          to,
+          mirrorWires.get(to.deviceId) ?? emit,
+          {
+            sourceDeviceId: from.deviceId,
+            sourceProjectId: move.projectId,
+            sourceWorktreeId: move.worktreeId,
+            sourceIdentity: move.identity,
+            branch: source.branch,
+            worktreeName: pullWorktreeName(source),
+            runSetup: move.runSetup,
+            ignoreMode: rule.ignoreMode,
+          },
+          progress,
+          signal,
+        );
+  if (move.kind === "transplant" && move.source === "teardown") {
+    from.worktrees[move.projectId] = (
+      from.worktrees[move.projectId] ?? []
+    ).filter((entry) => entry.id !== move.worktreeId);
+  } else if (move.kind === "transplant" && move.source === "shelve") {
+    source.shelved = true;
+  }
+  emit("git:projectChanged", { projectId: move.projectId });
+  return landed;
+}
+
+async function runFakeQueued(key: string) {
+  const move = fakeQueue.get(key);
+  if (move?.state.status !== "waiting") return;
+  settleFakeQueued(key, { status: "running" });
+  try {
+    const landed = await fakeTransfer(move, () => {});
     settleFakeQueued(key, {
       status: "done",
       landed: {
-        deviceId: to.deviceId,
+        deviceId: move.direction === "send" ? move.deviceId : LOCAL_DEVICE_ID,
         projectId: landed.worktree.projectId,
         worktreeId: landed.worktree.id,
       },
@@ -1491,7 +1501,19 @@ function fakeScriptFeed(run: RunningScript): FakeScriptFeed {
 // The stream views a fake device serves itself.
 const hostViewsFor =
   (deviceId: string) =>
-  (channel: string, input: unknown): Stream.Stream<unknown> | undefined => {
+  (
+    channel: string,
+    input: unknown,
+  ): Stream.Stream<unknown, unknown> | undefined => {
+    if (channel === "sync:transfer" && deviceId === LOCAL_DEVICE_ID) {
+      return asEvents((progress) =>
+        Effect.tryPromise({
+          try: (signal) =>
+            fakeTransfer(input as SyncQueueMovePayload, progress, signal),
+          catch: callFailureOf,
+        }),
+      );
+    }
     if (channel !== "scripts:follow") return undefined;
     const { runId } = input as { runId: string };
     const run = [
@@ -1569,6 +1591,8 @@ async function fakeMirrorStartTo(
     ignoreMode: MirrorSession["ignoreMode"];
     ignores: readonly string[];
   },
+  progress: (frame: SyncPullProgress) => void = () => {},
+  signal?: AbortSignal,
 ) {
   const target = forests[input.targetDeviceId];
   const emit = mirrorWires.get(input.targetDeviceId);
@@ -1602,7 +1626,8 @@ async function fakeMirrorStartTo(
       worktreeName: pullWorktreeName(sourceWorktree),
       runSetup: input.runSetup,
     },
-    mirrorWires.get(LOCAL_DEVICE_ID),
+    progress,
+    signal,
   );
   const tip = sourceWorktree.recentCommits[0]?.hash.slice(0, 7) ?? "58c21fe";
   const session: FakeMirrorSession = {
@@ -1694,17 +1719,14 @@ async function fakeSyncPull(
     runSetup?: boolean;
     ignoreMode?: MirrorSession["ignoreMode"];
   },
-  report: FixtureWire["emit"] = emit,
+  report: (frame: SyncPullProgress) => void,
+  signal?: AbortSignal,
 ) {
-  const progress = (frame: Record<string, unknown>) =>
-    report("sync:pullProgress", {
-      sourceWorktreeId: input.sourceWorktreeId,
-      ...frame,
-    });
-  const move = { cancelled: false };
+  const progress = (frame: Omit<SyncPullProgress, "sourceWorktreeId">) =>
+    report({ sourceWorktreeId: input.sourceWorktreeId, ...frame });
   const wait = async (ms: number) => {
     await sleep(ms);
-    if (move.cancelled) throw new Error(MOVE_CANCELLED);
+    if (signal?.aborted) throw new Error("[fake-host] the transfer was ended");
   };
   const countUp = async (
     step: "transfer" | "files",
@@ -1719,28 +1741,23 @@ async function fakeSyncPull(
     progress({ step, bytes: totalBytes, totalBytes });
   };
   const files = pullBringsIgnoredFiles(input.ignoreMode);
-  posedMoves.set(input.sourceWorktreeId, move);
-  try {
-    progress({ step: "capture" });
-    await wait(900);
-    await countUp("transfer", 4_820_000, 640_000, 220);
-    progress({ step: "create" });
-    await wait(600);
-    const phases = [
-      "carryOver",
-      ...(input.runSetup === false ? [] : ["setup"]),
-      "portPoolProvision",
-    ];
-    for (const createPhase of phases) {
-      progress({ step: "create", createPhase });
-      await wait(700);
-    }
-    progress({ step: "apply" });
+  progress({ step: "capture" });
+  await wait(900);
+  await countUp("transfer", 4_820_000, 640_000, 220);
+  progress({ step: "create" });
+  await wait(600);
+  const phases = [
+    "carryOver",
+    ...(input.runSetup === false ? [] : (["setup"] as const)),
+    "portPoolProvision",
+  ] as const;
+  for (const createPhase of phases) {
+    progress({ step: "create", createPhase });
     await wait(700);
-    if (files) await countUp("files", 92_400_000, 11_550_000, 200);
-  } finally {
-    posedMoves.delete(input.sourceWorktreeId);
   }
+  progress({ step: "apply" });
+  await wait(700);
+  if (files) await countUp("files", 92_400_000, 11_550_000, 200);
   const project = local.projects.find(
     (entry) => entry.identity === input.sourceIdentity,
   );
@@ -1776,8 +1793,7 @@ async function fakeSyncPull(
     agentSessions: [],
   });
   (local.worktrees[project.id] ??= []).push(landed);
-  // As the real host broadcasts on a landing's store write.
-  emit("git:externalChange", undefined);
+  emit("git:projectChanged", { projectId: project.id });
   return {
     worktree: landed,
     captured: (sourceWorktree?.changedCount ?? 0) > 0,
@@ -1813,13 +1829,6 @@ const stagedUpdates = new Set<string>();
 const downloadingUpdates = new Set<string>();
 const updatingDevices = new Set<string>();
 const updatedDevices = new Set<string>();
-let migrationContinued = false;
-function posedMigration(): MigrationProgress {
-  const posed = pose.get("migration");
-  return posed !== null && posed in MIGRATION_POSES
-    ? MIGRATION_POSES[posed as MigrationPose].migration
-    : { planned: true, import: null, worktrees: null };
-}
 
 const notSharing = new Set<string>();
 const outdatedPeers = new Map<string, readonly string[]>();
@@ -2003,6 +2012,18 @@ const WINDOWS_NAMES: Record<string, string> = {
 const onC = (path: string) => (path.startsWith("/") ? `C:${path}` : path);
 const folder = (name: string) => ({ name, isGitRepo: false });
 
+// What the host would be doing to a row: `<worktree id>:remove`, `:move`, or
+// `:create:<phase>`.
+function initBusy(): void {
+  const [id, kind, phase] = (pose.get("busy") ?? "").split(":");
+  const rows = Object.values(forests[LOCAL_DEVICE_ID]?.worktrees ?? {}).flat();
+  const row = rows.find((worktree) => worktree.id === id);
+  if (row === undefined) return;
+  Object.assign(row, {
+    busy: { kind, ...(phase === undefined ? {} : { phase }) },
+  });
+}
+
 function initWindows(): void {
   const posed = new Set<string>();
   posedDevices(pose.get("windows") ?? "", posed);
@@ -2094,6 +2115,7 @@ export function installFakeHostBridge(
   initCrowd();
   initFresh();
   initMissing();
+  initBusy();
   initWindows();
   const selfDeviceId = WEB_SHELL ? WEB_DEVICE_ID : LOCAL_DEVICE_ID;
   const peerWires = new Map<string, FixtureWire>();
@@ -2228,12 +2250,6 @@ export function installFakeHostBridge(
       client.emit("account:changed", { accountId: accountStatus().accountId });
       return accountStatus();
     },
-    "migration:read": () => (migrationContinued ? null : posedMigration()),
-    "migration:continue": () => {
-      migrationContinued = true;
-      client.emit("migration:changed", null);
-    },
-    "migration:retry": () => {},
     "account:enroll": () => accountStatus(),
     "account:signOut": () => undefined,
     "clientConfig:read": () => {
@@ -2265,7 +2281,7 @@ export function installFakeHostBridge(
     },
     "shell:showItemInFolder": () => undefined,
     "releases:list": () => fakeReleases,
-    "portForward:list": () => ({ forwards: [...forwards.values()] }),
+    "portForward:watch": () => ({ forwards: [...forwards.values()] }),
     "portForward:start": async ({
       deviceId,
       remotePort,
@@ -2427,10 +2443,11 @@ export function installFakeHostBridge(
       } else {
         forest.worktrees[project.id] = list.filter((w) => w.name !== name);
       }
+      const moved = { projectId: project.id };
       if (deviceId === selfDeviceId) {
-        localHost.emit("git:externalChange", undefined);
+        localHost.emit("git:projectChanged", moved);
       } else {
-        mirrorWires.get(deviceId)?.("git:externalChange", undefined);
+        mirrorWires.get(deviceId)?.("git:projectChanged", moved);
       }
     },
     emitClient: client.emit,

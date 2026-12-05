@@ -1,5 +1,5 @@
 import { Trash2 } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, useRef } from "react";
 import { Button } from "../../primitives/button.tsx";
 import { InlineError } from "../../primitives/inline-error.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
@@ -11,6 +11,7 @@ import {
   FooterVerbView,
   LABEL_RANK,
 } from "./FooterVerbView.tsx";
+import { useFittedLabels } from "./footerFit.ts";
 
 export type WorktreeFooterState =
   | { kind: "cleanupError"; error: CleanupError }
@@ -52,16 +53,13 @@ export function WorktreeDetailFooterView({
   readOnlyNote,
   agents,
   optionsMenu,
-  footerRef,
-  leadingRef,
-  collapsedThrough = 0,
 }: Omit<WorktreeDetailFooterProps, "options"> & {
   agents?: ReactNode;
   optionsMenu: ReactNode;
-  footerRef?: Ref<HTMLElement>;
-  leadingRef?: Ref<HTMLDivElement>;
-  collapsedThrough?: number;
 }) {
+  const footerRef = useRef<HTMLElement>(null);
+  const leadingRef = useRef<HTMLDivElement>(null);
+  const collapsedThrough = useFittedLabels(footerRef, leadingRef);
   return (
     <CollapsedThroughProvider value={collapsedThrough}>
       <footer

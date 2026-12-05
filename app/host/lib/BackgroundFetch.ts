@@ -13,7 +13,7 @@ import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type * as Engine from "@host/lib/Engine";
+import * as Engine from "@host/lib/Engine";
 import * as PullRequestMaps from "@host/lib/githubCli/PullRequestMaps";
 import { findProject, listedProjects } from "@host/lib/projects";
 import * as Worktrees from "@shigomori/engine/Worktrees";
@@ -71,6 +71,7 @@ const make = Effect.gen(function* () {
   const stamp = () => stampOf(clock);
   const ageOf = (at: Stamp) => ageBetween(at, stamp());
   const scripts = yield* Scripts.Scripts;
+  const changes = yield* Engine.EngineChanges;
   const pullRequests = yield* PullRequestMaps.PullRequestMaps;
   const context = yield* Effect.context<FetchServices>();
   const runs = yield* FiberSet.make();
@@ -106,7 +107,7 @@ const make = Effect.gen(function* () {
           worktree,
           () =>
             scripts.runningIn(worktree.id) > 0 ||
-            scripts.deleteIds().has(worktree.id),
+            changes.holding({ worktreeId: worktree.id }) !== undefined,
         ).pipe(
           Effect.catch((error) =>
             Effect.sync(() => {

@@ -6,11 +6,11 @@ import * as HostPushes from "@host/lib/HostPushes";
 import type { ScriptChanges } from "@host/lib/scripts/ScriptChanges";
 import type { PeerReach } from "@host/ipc/PeerReach";
 import * as Schedule from "effect/Schedule";
+import * as Stream from "effect/Stream";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type { HandlerContext } from "@shared/ipc/transport";
 import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import * as Views from "@host/lib/Views";
-import { gitContract } from "@shigomori/contracts/modules/git";
 import { mirrorContract } from "@shigomori/contracts/modules/mirror";
 import {
   baseRefOf,
@@ -42,23 +42,11 @@ import * as Landing from "@shigomori/engine/Landing";
 
 type Target = { readonly projectId: string; readonly worktreeId: string };
 
-const listView = (projectId: string) => `worktrees:watch:${projectId}`;
-
 const treeViews = (input: Target) =>
   `worktrees:tree:${input.projectId}:${input.worktreeId}:`;
 
-// A change shows what it left before it answers (EFFECT.md, section 10): its
-// row goes into the project's list as a hint, and the tree's views read again.
-const showRow = (row: Worktree, replaces = row.id) =>
-  Views.put<readonly Worktree[]>(listView(row.projectId), (list) => {
-    const at = list.findIndex((w) => w.id === row.id || w.id === replaces);
-    return at === -1 ? [...list, row] : list.with(at, row);
-  });
-
-const dropRows = (projectId: string, ids: readonly string[]) =>
-  Views.put<readonly Worktree[]>(listView(projectId), (list) =>
-    list.filter((w) => !ids.includes(w.id)),
-  );
+// A change's tree views read again before it answers (EFFECT.md, section 10).
+const { listView, showRow } = HostWorktrees;
 
 const readTree = (target: Target) => Views.reread(treeViews(target));
 
@@ -77,7 +65,12 @@ const treeView = <A, R>(
   input: Target,
   part: string,
   read: () => Effect.Effect<A, unknown, R>,
-  options?: { readonly index?: boolean; readonly refsOnly?: boolean },
+  options?: {
+    readonly index?: boolean;
+    readonly refsOnly?: boolean;
+    // Compared against the project's default branch, which is a setting.
+    readonly defaultBase?: boolean;
+  },
 ) =>
   Views.view(
     `${treeViews(input)}${part}`,
@@ -89,64 +82,73 @@ const treeView = <A, R>(
           while: (error) => !isEntityGoneError(error),
         }),
       ),
-    options?.refsOnly === true
-      ? gitMoved(input.projectId)
-      : Views.either(
-          gitMoved(input.projectId),
-          filesChanged(input.projectId),
-          Views.pushed(mirrorContract, "gitChanged", (staged) => {
-            return staged.worktreeId === input.worktreeId;
-          }),
-        ),
+    Views.either(
+      options?.refsOnly === true
+        ? GitWatcher.movedIn(input.projectId)
+        : Views.either(
+            GitWatcher.movedIn(input.projectId),
+            GitWatcher.filesChangedIn(input.projectId, input.worktreeId),
+            Views.pushed(mirrorContract, "gitChanged", (staged) => {
+              return staged.worktreeId === input.worktreeId;
+            }),
+          ),
+      options?.defaultBase === true
+        ? Views.wrote("project_config")
+        : () => false,
+    ),
     options?.index === true
       ? { also: GitWatcher.indexWrittenIn(input.projectId) }
       : undefined,
   );
 
-const gitMoved = (projectId: string) =>
-  Views.either(
-    Views.pushed(gitContract, "projectChanged", (moved) => {
-      return moved.projectId === projectId;
-    }),
-    Views.pushed(gitContract, "refsRefreshed", (fetched) => {
-      return fetched.projectId === projectId;
-    }),
+const rows = (projectId: string) =>
+  Views.view(
+    listView(projectId),
+    () => listWorktrees(projectId),
+    Views.either(
+      Views.wrote(
+        "projects",
+        "project_config",
+        "worktree_marks",
+        "shelf_snapshots",
+        "worktree_data",
+        "agent_sessions",
+        // Naming style and idle shelf settings.
+        "device_config",
+      ),
+      GitWatcher.movedIn(projectId),
+      GitWatcher.filesChangedIn(projectId),
+      // Whichever way a worktree went: a delete, a mirror's stop, a move.
+      Views.pushed(
+        worktreesContract,
+        "removed",
+        (removed) => removed.projectId === projectId,
+      ),
+    ),
   );
-
-const filesChanged = (projectId: string) =>
-  Views.pushed(worktreesContract, "filesChanged", (changed) => {
-    return changed.projectId === projectId;
-  });
 
 export const worktreesViews: ViewHandlers<
   typeof worktreesContract,
   Views.Services | Engine.Services | ChildProcessSpawner.ChildProcessSpawner
 > = {
+  // What holds a worktree shows on its row as the hold starts, with no read.
+  // The rows are the view's as they now are, so one laid before its hold ended
+  // never shows free, though the hold's end gets here first.
   watch: ({ projectId }) =>
-    Views.view(
-      listView(projectId),
-      () => listWorktrees(projectId),
-      Views.either(
-        Views.wrote(
-          "projects",
-          "project_config",
-          "worktree_marks",
-          "shelf_snapshots",
-          "worktree_data",
-          "agent_sessions",
-          // Naming style and idle shelf settings.
-          "device_config",
-        ),
-        gitMoved(projectId),
-        filesChanged(projectId),
-        // Whichever way a worktree went: a delete, a mirror's stop, a move.
-        Views.pushed(
-          worktreesContract,
-          "removal",
-          (removal) =>
-            removal.projectId === projectId && removal.state === "removed",
-        ),
-      ),
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const changes = yield* Engine.EngineChanges;
+        const shares = yield* Views.ViewShares;
+        const held = (row: Worktree): Worktree => {
+          const hold = changes.holding({ projectId, worktreeId: row.id });
+          return hold === undefined ? row : { ...row, busy: hold.busy };
+        };
+        return Stream.zipLatestWith(rows(projectId), changes.held, () =>
+          (shares.showing(listView(projectId)) as readonly Worktree[]).map(
+            held,
+          ),
+        ).pipe(Stream.changes);
+      }),
     ),
   watchChangeStatus: (input) =>
     treeView(
@@ -192,7 +194,31 @@ export const worktreesViews: ViewHandlers<
             count: BRANCH_HISTORY_COUNT,
           });
         }),
-      { refsOnly: true },
+      { refsOnly: true, defaultBase: true },
+    ),
+  watchBranchDiff: (input) =>
+    treeView(
+      input,
+      `branchDiff:${input.base ?? ""}`,
+      () =>
+        Effect.gen(function* () {
+          const identity = yield* findWorktreeIdentity(
+            input.projectId,
+            input.worktreeId,
+            { primaryRef: input.base === undefined },
+          );
+          const base = input.base ?? branchBaseOf(identity);
+          if (base === undefined) {
+            return yield* new Git.GitRefusedError({
+              reason: "This branch has no primary branch to compare with.",
+            });
+          }
+          return yield* (yield* Git.Git).branchDiff({
+            worktree: identity.path,
+            base,
+          });
+        }),
+      { defaultBase: input.base === undefined },
     ),
   watchStashes: (input) =>
     treeView(
@@ -258,26 +284,22 @@ export const worktreesHandlers = {
   relocate: (input) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
       worktrees.relocate(input),
-    ).pipe(Effect.tap((worktree) => showRow(worktree, input.worktreeId))),
+    ),
 
   rename: (input) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
       worktrees.rename(input),
-    ).pipe(Effect.tap((worktree) => showRow(worktree, input.worktreeId))),
+    ),
 
   delete: (input) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
       worktrees.remove(input),
-    ).pipe(
-      Effect.tap(({ ok }) =>
-        ok ? dropRows(input.projectId, [input.worktreeId]) : Effect.void,
-      ),
     ),
 
   deleteStack: (input) =>
     Effect.flatMap(HostWorktrees.Worktrees, (worktrees) =>
       worktrees.removeStack(input),
-    ).pipe(Effect.tap(({ removed }) => dropRows(input.projectId, removed))),
+    ),
 
   setShelved: ({ projectId, worktreeId, shelved }) =>
     mutateAndDescribe({ projectId, worktreeId }, (target) =>
@@ -366,8 +388,6 @@ export const worktreesHandlers = {
   readBlob: ({ oid, path, ...input }) =>
     atPath(input, (root) => readGitBlob(root, oid, path)),
 
-  refreshChangeStatus: (input) => Views.refresh(treeViews(input)),
-
   discardHunks: (input) =>
     mutateAndDescribeWith(input, (wt) =>
       withGit((git) =>
@@ -445,25 +465,6 @@ export const worktreesHandlers = {
     atPath(input, (path) =>
       withGit((git) => git.listCommits(path, { skip, count, query, from })),
     ),
-
-  branchDiff: (input) =>
-    Effect.gen(function* () {
-      const identity = yield* findWorktreeIdentity(
-        input.projectId,
-        input.worktreeId,
-        { primaryRef: input.base === undefined },
-      );
-      const base = input.base ?? branchBaseOf(identity);
-      if (base === undefined) {
-        return yield* new Git.GitRefusedError({
-          reason: "This branch has no primary branch to compare with.",
-        });
-      }
-      return yield* (yield* Git.Git).branchDiff({
-        worktree: identity.path,
-        base,
-      });
-    }),
 
   revertCommit: (input) =>
     mutateAndDescribe(input, (wt) =>

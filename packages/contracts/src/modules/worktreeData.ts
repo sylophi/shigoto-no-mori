@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import {
   defineContract,
   invoke,
+  view,
   gatedBy,
   trackedCodeChange,
   ungated,
@@ -17,8 +18,16 @@ import {
 export const worktreeDataContract = defineContract(
   "worktreeData",
   { scope: "host", version: 1 },
+  // The one-off read is another device's, when a mirror follows a
+  // description.
   invoke(
     "read",
+    ReadWorktreeDataPayloadSchema,
+    Schema.NullOr(ShigomoriWorktreeDataSchema),
+    ungated,
+  ),
+  view(
+    "watch",
     ReadWorktreeDataPayloadSchema,
     Schema.NullOr(ShigomoriWorktreeDataSchema),
     ungated,

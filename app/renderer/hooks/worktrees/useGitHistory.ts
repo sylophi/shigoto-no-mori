@@ -1,15 +1,15 @@
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import type {
-  GitOperationState,
   MergeBranchResult,
   IntegrateMethod,
   ResetHardResult,
-  StashEntry,
   Worktree,
 } from "@shigomori/contracts/schemas";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { hostRead } from "@/lib/queryKeys";
-import { useTreeView, useWorkingTreeMutation } from "./useWorktreeChanges";
+import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
+import { useHostView } from "@/hooks/remote/useHostView";
+import { useWorkingTreeMutation } from "./useWorktreeChanges";
 
 type Scope = { projectId: string; worktreeId: string };
 
@@ -42,7 +42,8 @@ export function useSquashCommit() {
 }
 
 export function useWorktreeStashes(worktree: Worktree | undefined) {
-  return useTreeView<readonly StashEntry[]>(
+  return useHostView(
+    worktreesContract,
     "watchStashes",
     worktree
       ? { projectId: worktree.projectId, worktreeId: worktree.id }
@@ -86,7 +87,8 @@ export function useRestoreStash() {
 }
 
 export function useWorktreeOperation(worktree: Worktree) {
-  return useTreeView<GitOperationState>(
+  return useHostView(
+    worktreesContract,
     "watchOperation",
     { projectId: worktree.projectId, worktreeId: worktree.id },
     "Couldn't read the git state",

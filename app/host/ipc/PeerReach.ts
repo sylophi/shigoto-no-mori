@@ -19,7 +19,12 @@ import type { HubStatus } from "@shigomori/contracts/modules/hub";
 import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
-import type { EffectClient, PushKeys } from "@shigomori/contracts/types";
+import type {
+  EffectClient,
+  ViewInput,
+  ViewKeys,
+  ViewValue,
+} from "@shigomori/contracts/types";
 
 export type PeerChannels = () => Promise<Pick<LinkChannels, "attach" | "has">>;
 
@@ -38,12 +43,11 @@ export class PeerReach extends Context.Service<
       contract: M,
       deviceId: string,
     ) => PeerCalls<M>;
-    readonly onPush: <M extends ContractModule>(
-      contract: M,
-      key: PushKeys<M>,
+    readonly watch: (
       deviceId: string,
-      handler: (payload: unknown) => void,
-    ) => () => void;
+      channel: string,
+      input: unknown,
+    ) => Stream.Stream<unknown, unknown>;
     readonly channels: (deviceId: string) => PeerChannels;
     readonly admissions: Stream.Stream<string>;
     readonly admits: (deviceId: string) => boolean;
@@ -56,11 +60,7 @@ export const make = (reach: {
     channel: string,
     input: unknown,
   ) => Effect.Effect<unknown, unknown>;
-  readonly onPush: (
-    deviceId: string,
-    channel: string,
-    handler: (payload: unknown) => void,
-  ) => () => void;
+  readonly watch: PeerReach["Service"]["watch"];
   readonly channelsFor: (deviceId: string) => PeerChannels;
   readonly admissions?: Stream.Stream<string>;
   readonly admits?: (deviceId: string) => boolean;
@@ -82,8 +82,7 @@ export const make = (reach: {
       // oxlint-disable-next-line shigomori/no-double-cast -- each call fails only as the CallFailure mapped above
       return calls as unknown as PeerCalls<M>;
     },
-    onPush: (contract, key, deviceId, handler) =>
-      reach.onPush(deviceId, channelOf(callOf(contract, key)), handler),
+    watch: reach.watch,
     channels: reach.channelsFor,
   });
 
@@ -142,6 +141,27 @@ export type PeerEffects<M extends ContractModule> = {
     ? (...args: A) => Effect.Effect<R, CallFailure, PeerReach>
     : never;
 };
+
+// Ending the stream interrupts the view's run on the peer.
+export const peerView = <M extends ContractModule, K extends ViewKeys<M>>(
+  contract: M,
+  key: K,
+  deviceId: string,
+  input: ViewInput<M, K>,
+) =>
+  Stream.unwrap(
+    Effect.map(
+      PeerReach,
+      (reach) =>
+        reach.watch(
+          deviceId,
+          channelOf(callOf(contract, key)),
+          input,
+        ) as Stream.Stream<ViewValue<M, K>, unknown>,
+    ),
+  ).pipe(
+    Stream.mapError((error) => refusalNamed(callFailureOf(error), deviceId)),
+  );
 
 export const peerSyncFor = (deviceId: string) =>
   peerEffects(syncContract, deviceId);

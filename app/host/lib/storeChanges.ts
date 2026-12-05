@@ -1,4 +1,3 @@
-import { gitContract } from "@shigomori/contracts/modules/git";
 import { scriptsContract } from "@shigomori/contracts/modules/scripts";
 import * as StoreChanges from "@shigomori/engine/StoreChanges";
 import type { Table } from "@shigomori/engine/StoreChanges";
@@ -12,8 +11,8 @@ import * as GitWatcher from "./GitWatcher";
 import * as HostPushes from "./HostPushes";
 import * as Scripts from "./Scripts";
 
-// The usage log and the shared settings have pushes of their own, and the
-// device-wide sweep a change here sets off would refetch every page.
+// A write to the usage log or the shared settings moves nothing that follows
+// these.
 const forest: readonly Table[] = [
   "projects",
   "project_order",
@@ -28,8 +27,9 @@ const forest: readonly Table[] = [
   "agent_sessions",
 ];
 
-// An explicit invalidation push, since React Query refetches only on a blur
-// to focus transition, and the window may stay focused while an agent works.
+export const wroteForest = (tables: ReadonlySet<Table>): boolean =>
+  forest.some((table) => tables.has(table));
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const pushes = yield* HostPushes.HostPushes;
@@ -74,10 +74,9 @@ export const layer = Layer.effectDiscard(
     const changes = yield* (yield* StoreChanges.StoreChanges).subscribe;
     yield* FiberSet.run(follows, followProjects);
     yield* changes.pipe(
-      Stream.filter((tables) => forest.some((table) => tables.has(table))),
+      Stream.filter(wroteForest),
       Stream.runForEach(() =>
         Effect.gen(function* () {
-          yield* pushes.publish(gitContract, "externalChange", undefined);
           yield* FiberSet.run(follows, followProjects);
           yield* FiberSet.run(follows, reapRemoved);
         }),

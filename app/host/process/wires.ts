@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import * as SharedSettings from "@shigomori/engine/SharedSettings";
 import * as StoreChanges from "@shigomori/engine/StoreChanges";
 import * as Terrier from "@shigomori/engine/Terrier";
 import * as HostPushes from "@host/lib/HostPushes";
@@ -18,6 +19,7 @@ import * as DeviceId from "@host/lib/config/DeviceId";
 import { dataDir } from "@shared/paths";
 import * as PeerReach from "@host/ipc/PeerReach";
 import * as PeerDevice from "@host/lib/PeerDevice";
+import * as SharedSettingsStore from "@host/lib/sharedSettings/store";
 import * as Shell from "@host/lib/Shell";
 import * as Loopback from "@host/socket/Loopback";
 import * as DeviceLink from "@host/socket/DeviceLink";
@@ -63,6 +65,7 @@ export const remotePlanesLayer = Layer.effectDiscard(
     Effect.gen(function* () {
       const pushes = yield* HostPushes.HostPushes;
       const device = yield* PeerDevice.PeerDevice;
+      const settings = yield* SharedSettings.SharedSettings;
       return yield* DirectPlane.make({
         device,
         tunnel: device.tunnel,
@@ -74,6 +77,14 @@ export const remotePlanesLayer = Layer.effectDiscard(
         },
         broadcastPeerPush: (push) =>
           pushes.publishUnsafe(hubContract, "peerPush", push),
+        sharedSettings: {
+          merge: (doc) =>
+            Effect.provideService(
+              SharedSettingsStore.merge(doc),
+              SharedSettings.SharedSettings,
+              settings,
+            ),
+        },
       });
     }),
   ),

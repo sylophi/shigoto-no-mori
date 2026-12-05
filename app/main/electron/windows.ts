@@ -56,7 +56,6 @@ import {
 } from "@shigomori/engine/platform";
 
 const HOME_ROUTE = "/";
-const MIGRATION_ROUTE = "/migration";
 
 const CASCADE = 24;
 
@@ -110,8 +109,6 @@ let started = false;
 let launchLink: string | null = null;
 
 let isShuttingDown: () => boolean = () => false;
-
-let migrating = false;
 
 function rememberedPath(): string {
   return join(app.getPath("userData"), "windows.json");
@@ -242,7 +239,6 @@ function create(
     };
   } = {},
 ): Held {
-  if (migrating) route = MIGRATION_ROUTE;
   // Set native theme before BrowserWindow creation so first paint uses the
   // right color.
   applyThemeSource(readClientConfigSync().theme);
@@ -389,10 +385,6 @@ function showCrashGiveUpDialog(): void {
       "to avoid a crash loop. Quit and relaunch the app. If it keeps " +
       "happening, restart your machine or reinstall.",
   );
-}
-
-export function noteMigrating(on: boolean): void {
-  migrating = on;
 }
 
 export function openWindow(route: string): void {

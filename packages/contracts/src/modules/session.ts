@@ -56,10 +56,8 @@ const BusyOperationsSchema = strict(
   Schema.Struct({
     // PTY runs and the engine's lifecycle runs alike.
     runningScripts: Schema.Natural,
-    // Worktree deletes, and project removals.
-    inflightDeletes: Schema.Natural,
-    // Worktree moves and renames, the data-folder move's included.
-    inflightMoves: Schema.Natural,
+    // A removal or move once per worktree or project, the data-folder move's
+    // included.
     engineChanges: Schema.Array(ChangeKindSchema),
     busyTerminals: Schema.Natural,
     // A quit drops these (sync:queued).
@@ -77,7 +75,6 @@ export const sessionContract = defineContract(
   invoke("busy", VoidSchema, BusyOperationsSchema),
   invoke("updaterState", UpdaterStateSchema, VoidSchema),
   invoke("guideLaunch", GuideLaunchSchema, VoidSchema),
-  invoke("migrationRetry", VoidSchema, VoidSchema),
   // A hurried quit (an update install, a relaunch) signals scripts
   // instead of waiting.
   invoke(

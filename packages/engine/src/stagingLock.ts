@@ -32,7 +32,7 @@ export class StagingLockUnavailable extends Schema.TaggedError<StagingLockUnavai
 }
 
 // The holder's start time tells it from a recycled pid. A file with no
-// start (v2's, or an unreadable one) holds while its pid lives.
+// readable start holds while its pid lives.
 export const stagingHolder = Effect.fn("stagingHolder")(function* (
   file: string,
 ) {

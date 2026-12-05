@@ -11,17 +11,13 @@ import (
 	"io"
 	"net"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 
-	"github.com/mutagen-io/mutagen/pkg/encoding"
-	"github.com/mutagen-io/mutagen/pkg/filesystem"
 	"github.com/mutagen-io/mutagen/pkg/housekeeping"
-	"github.com/mutagen-io/mutagen/pkg/identifier"
 	"github.com/mutagen-io/mutagen/pkg/logging"
 	"github.com/mutagen-io/mutagen/pkg/selection"
 	"github.com/mutagen-io/mutagen/pkg/synchronization"
@@ -40,8 +36,6 @@ const (
 
 // Mutagen's VCS ignore covers .git directories, not linked worktree or submodule .git pointer files.
 const mirrorGitPointerIgnore = ".git"
-
-const mirrorLegacyGitPointerIgnore = "/.git"
 
 const mirrorGatewayTimeout = 30 * time.Second
 
@@ -120,10 +114,6 @@ func (h mirrorGatewayHandler) Connect(
 	}
 	// NewEndpoint owns the conn from here, closing it on failure too.
 	return remote.NewEndpoint(logger, conn, u.Path, session, version, configuration, alpha)
-}
-
-func isGitPointerIgnore(pattern string) bool {
-	return pattern == mirrorGitPointerIgnore || pattern == mirrorLegacyGitPointerIgnore
 }
 
 func readLineUnbuffered(r io.Reader) (string, error) {
@@ -244,7 +234,6 @@ func runMirrorDaemon(ctx context.Context, in io.Reader, out io.Writer, gateway, 
 	synchronization.ProtocolHandlers[urlpkg.Protocol_SSH] = mirrorGatewayHandler{gateway: gateway}
 	holdGitOnLocalEndpoints()
 
-	relabelV2Sessions(dataDir, logOut)
 	logger := logging.NewLogger(logging.LevelWarn, logOut)
 	manager, err := synchronization.NewManager(logger)
 	if err != nil {
@@ -311,65 +300,6 @@ func runMirrorDaemon(ctx context.Context, in io.Reader, out io.Writer, gateway, 
 	return ended
 }
 
-func relabelV2Sessions(dataDir string, logOut io.Writer) {
-	dir := filepath.Join(dataDir, filesystem.MutagenSynchronizationSessionsDirectoryName)
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return
-	}
-	for _, entry := range entries {
-		if !identifier.IsValid(entry.Name()) {
-			continue
-		}
-		path := filepath.Join(dir, entry.Name())
-		session := &synchronization.Session{}
-		if err := encoding.LoadAndUnmarshalProtobuf(path, session); err != nil {
-			fmt.Fprintf(logOut, "file-sync: relabel: %s: %v\n", entry.Name(), err)
-			continue
-		}
-		mode, relabel := v2Mode(session.Labels)
-		if relabel {
-			delete(session.Labels, "copySide")
-			delete(session.Labels, "mirrorBranch")
-			delete(session.Labels, "transfer")
-			session.Labels["mode"] = mode
-		}
-		unanchored := unanchorGitPointer(session.Configuration)
-		if !relabel && !unanchored {
-			continue
-		}
-		if err := encoding.MarshalAndSaveProtobuf(path, session); err != nil {
-			fmt.Fprintf(logOut, "file-sync: relabel: %s: %v\n", entry.Name(), err)
-		}
-	}
-}
-
-func unanchorGitPointer(configuration *synchronization.Configuration) bool {
-	for i, pattern := range configuration.GetIgnores() {
-		if pattern == mirrorLegacyGitPointerIgnore {
-			configuration.Ignores[i] = mirrorGitPointerIgnore
-			return true
-		}
-	}
-	return false
-}
-
-func v2Mode(labels map[string]string) (string, bool) {
-	if _, ok := labels["mode"]; ok {
-		return "", false
-	}
-	if token, ok := labels["transfer"]; ok {
-		return "transfer-" + token, true
-	}
-	if labels["copySide"] != "remote" {
-		return "", false
-	}
-	if labels["mirrorBranch"] == "1" {
-		return "mirror-branch", true
-	}
-	return "mirror", true
-}
-
 func handleMirrorRequest(ctx context.Context, manager *synchronization.Manager, req mirrorRequest) mirrorResponse {
 	respond := func(session string, err error) mirrorResponse {
 		if err != nil {
@@ -426,7 +356,7 @@ func createMirrorSession(ctx context.Context, manager *synchronization.Manager, 
 	// Keep .git last so a repo .gitignore negation like "!.git*" cannot override it.
 	ignores := make([]string, 0, 1+len(req.Ignores))
 	for _, pattern := range req.Ignores {
-		if pattern == "" || isGitPointerIgnore(pattern) {
+		if pattern == "" || pattern == mirrorGitPointerIgnore {
 			continue
 		}
 		ignores = append(ignores, pattern)
@@ -556,7 +486,7 @@ func mirrorSessionStateOf(state *synchronization.State) mirrorSessionState {
 	}
 	ignores := []string{}
 	for _, pattern := range session.Configuration.GetIgnores() {
-		if !isGitPointerIgnore(pattern) {
+		if pattern != mirrorGitPointerIgnore {
 			ignores = append(ignores, pattern)
 		}
 	}

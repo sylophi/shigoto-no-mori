@@ -25,8 +25,7 @@ import {
 } from "@shared/hub/directPlane";
 import type { ContractModule } from "@shigomori/contracts/contract";
 import { accountContract } from "@shigomori/contracts/modules/account";
-import type { HubPeerPush } from "@shigomori/contracts/modules/hub";
-import type { EffectHandlers } from "@shigomori/contracts/types";
+import type { EffectHandlers, ViewHandlers } from "@shigomori/contracts/types";
 import * as HostRpc from "@host/socket/hostRpc";
 import type { HostServices } from "@host/process/services";
 import { hostContext } from "./hostRuntime.mts";
@@ -41,6 +40,7 @@ type ServedContracts<C extends readonly ContractModule[]> = {
   [I in keyof C]: readonly [
     C[I],
     EffectHandlers<C[I], HandlerContext, HostServices>,
+    ViewHandlers<C[I], HostServices, [HandlerContext]>?,
   ];
 };
 
@@ -106,8 +106,8 @@ async function startDirectListener<const C extends readonly ContractModule[]>(
   const sharing = Effect.runSync(SubscriptionRef.make(true));
   const served = Layer.mergeAll(
     Layer.empty,
-    ...contracts.map(([contract, handlers]) =>
-      HostRpc.handlers(contract, handlers),
+    ...contracts.map(([contract, handlers, views]) =>
+      HostRpc.handlers(contract, handlers, views),
     ),
   );
   const host = await hostContext();
@@ -218,11 +218,7 @@ const dialerDevice = (listener: DirectListener): PeerDevice => ({
   wakes: Stream.never,
 });
 
-function bridgeTo(
-  track: Track,
-  listener: DirectListener,
-  onPeerPush: (push: HubPeerPush) => void,
-): HubHandlers {
+function bridgeTo(track: Track, listener: DirectListener): HubHandlers {
   const scope = Scope.makeUnsafe();
   const handlers = Effect.runSync(
     makeDirectPlane({
@@ -230,7 +226,8 @@ function bridgeTo(
       localDeviceId: DIALER,
       localAppVersion: "1.0.0",
       broadcastStatus: () => {},
-      broadcastPeerPush: onPeerPush,
+      broadcastPeerPush: () => {},
+      sharedSettings: { merge: Effect.succeed },
     }).pipe(Scope.provide(scope)),
   );
   track(() => Effect.runPromise(Scope.close(scope, Exit.void)));
@@ -258,35 +255,22 @@ export async function bootDirectWire<const C extends readonly ContractModule[]>(
     opts.contracts,
     opts.provide ?? Layer.empty,
   );
-  const pushListeners = new Set<(push: HubPeerPush) => void>();
-  const bridge = bridgeTo(track, listener, (push) => {
-    for (const hear of pushListeners) hear(push);
-  });
+  const bridge = bridgeTo(track, listener);
   await waitFor(
     () => bridge.status().peerAppVersions[LISTENER] !== undefined,
     "the keeper to establish the direct session to the listener",
   );
-  return { listener, toListener: bridgePeerReach(bridge, pushListeners) };
+  return { listener, toListener: bridgePeerReach(bridge) };
 }
 
 // Both devices' handlers run in this process, so the listener's reach into
 // its own peer lands here too.
-function bridgePeerReach(
-  bridge: HubHandlers,
-  pushListeners: Set<(push: HubPeerPush) => void>,
-): PeerReachDeps {
+function bridgePeerReach(bridge: HubHandlers): PeerReachDeps {
   return {
     invoke: (_, channel, input) =>
       bridge.invokeOnPeer(LISTENER, channel, input),
-    onPush: (_, channel, handler) => {
-      const listener = (push: HubPeerPush) => {
-        if (push.deviceId === LISTENER && push.channel === channel) {
-          handler(push.payload);
-        }
-      };
-      pushListeners.add(listener);
-      return () => pushListeners.delete(listener);
-    },
+    watch: (_, channel, input) =>
+      bridge.watchPeer({ deviceId: LISTENER, channel, input }),
     channelsFor: () => () => Effect.runPromise(bridge.peerChannels(LISTENER)),
   };
 }

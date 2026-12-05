@@ -14,9 +14,9 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import * as EngineWorktrees from "@shigomori/engine/Worktrees";
+import { EngineChanges } from "./Engine";
 import * as Git from "@shigomori/engine/Git";
 import { listedProjects } from "./projects";
-import * as Scripts from "./Scripts";
 import * as Worktrees from "./Worktrees";
 import { dataDir, home, toAbsolute } from "@shared/paths";
 
@@ -108,10 +108,12 @@ export const nukeEverything = Effect.fnUntraced(function* <R, U, P>(options: {
     ),
   }));
   const marked = perProject.flatMap(({ targets }) => targets.map((t) => t.id));
-  const scripts = yield* Scripts.Scripts;
   const worktrees = yield* Worktrees.Worktrees;
   yield* Effect.gen(function* () {
-    yield* scripts.deleting(marked, "remove");
+    yield* (yield* EngineChanges).hold(
+      marked.map((worktreeId) => ({ worktreeId })),
+      "remove",
+    );
     let removed = 0;
     yield* onProgress({ phase: "worktrees", done: 0, total: marked.length });
     // One at a time within a project: each rewrites the repo's worktree

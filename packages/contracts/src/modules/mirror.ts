@@ -15,9 +15,9 @@ import {
   MirrorIgnoreModeSchema,
   MirrorIgnoresSchema,
   SyncLandingRefSchema,
-  SyncPullWorktreePayloadSchema,
   SyncPullWorktreeResultSchema,
   SyncSendWorktreePayloadSchema,
+  transferEvents,
 } from "./sync.ts";
 import {
   CommitHashSchema,
@@ -384,21 +384,7 @@ const MirrorStartToPayloadSchema = strict(
 );
 export type MirrorStartToPayload = typeof MirrorStartToPayloadSchema.Type;
 
-const pullFields = SyncPullWorktreePayloadSchema.struct.fields;
-const MirrorStartFromPayloadSchema = strict(
-  Schema.Struct({
-    sourceDeviceId: pullFields.sourceDeviceId,
-    sourceProjectId: pullFields.sourceProjectId,
-    sourceWorktreeId: pullFields.sourceWorktreeId,
-    runSetup: pullFields.runSetup,
-    cloneInto: pullFields.cloneInto,
-    ignoreMode: MirrorIgnoreModeSchema,
-    ignores: MirrorIgnoresSchema,
-  }),
-);
-export type MirrorStartFromPayload = typeof MirrorStartFromPayloadSchema.Type;
-
-export const MirrorStartToResultSchema = strict(
+const MirrorStartToResultSchema = strict(
   Schema.Struct({
     ...SyncPullWorktreeResultSchema.struct.fields,
     session: MirrorSessionIdSchema,
@@ -587,16 +573,12 @@ export const mirrorContract = defineContract(
   { scope: "host", version: MIRROR_VERSION },
   invoke("list", VoidSchema, MirrorListResultSchema, ungated),
   view("watch", VoidSchema, MirrorListResultSchema, ungated),
-  invoke(
+  view(
     "startTo",
     MirrorStartToPayloadSchema,
-    MirrorStartToResultSchema,
+    transferEvents(MirrorStartToResultSchema),
     gatedBy("changeCode"),
   ),
-  invoke("startFrom", MirrorStartFromPayloadSchema, MirrorStartToResultSchema, {
-    remote: false,
-    gated: true,
-  }),
   invoke(
     "stop",
     MirrorStopPayloadSchema,

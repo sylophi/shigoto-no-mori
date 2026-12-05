@@ -61,10 +61,8 @@ import {
   remotePlanesLayer,
 } from "./wires";
 import { onQuit, starts } from "@shared/lifetimes";
-import * as Migration from "@shigomori/engine/Migration";
 import { hostFacts } from "./facts";
 import * as Graph from "./graph";
-import * as MigrationShell from "./migration";
 
 const logged = <A, R>(
   name: string,
@@ -127,10 +125,7 @@ const cachedAnswers = Layer.mergeAll(
   Ports.layer,
 );
 
-const foundation = (
-  engine: Parameters<typeof Engine.layer>[0],
-  migration: Migration.Migration["Service"],
-) =>
+const foundation = (engine: Parameters<typeof Engine.layer>[0]) =>
   cachedAnswers.pipe(
     Layer.provideMerge(Villagers.deviceLayer),
     Layer.provideMerge(ScratchIndex.layer),
@@ -144,16 +139,11 @@ const foundation = (
     Layer.provideMerge(DeviceId.layer),
     Layer.provideMerge(HostAccount.layer),
     Layer.provideMerge(Engine.layer(engine)),
-    // Provided from outside so a failed graph startup can still report
-    // migration state.
-    Layer.provideMerge(MigrationShell.tellShell),
-    Layer.provideMerge(Layer.succeed(Migration.Migration, migration)),
   );
 
 const scriptsAndFoundation = (options: {
   readonly hurried: () => boolean;
   readonly engine: Parameters<typeof Engine.layer>[0];
-  readonly migration: Migration.Migration["Service"];
 }) =>
   FileSyncRunner.layer.pipe(
     Layer.provideMerge(
@@ -176,7 +166,7 @@ const scriptsAndFoundation = (options: {
     Layer.provideMerge(ScriptChanges.layer),
     Layer.provideMerge(ScriptRuns.layer),
     Layer.provideMerge(ProcessTrees.layer(options.engine.nativefs)),
-    Layer.provideMerge(foundation(options.engine, options.migration)),
+    Layer.provideMerge(foundation(options.engine)),
   );
 
 const onGraph = (handlers: HostRpc.HandlerLayer) =>
@@ -190,7 +180,6 @@ const served = onGraph(hostHandlers);
 export const layer = (options: {
   readonly hurried: () => boolean;
   readonly engine: Parameters<typeof Engine.layer>[0];
-  readonly migration: Migration.Migration["Service"];
   readonly loopback: HostRpc.HandlerLayer;
 }) =>
   // Topmost so in-flight queued moves roll back on quit while dependencies are

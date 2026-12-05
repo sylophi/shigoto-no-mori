@@ -1,7 +1,6 @@
 import { capitalized } from "@shigomori/contracts/words";
 import { useRemoteDeviceLabel } from "@/hooks/remote/useDevices";
-import { refreshQueries } from "@/lib/askAgain";
-import { type QueryClient, useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   errorMessageOf,
   isChannelRefusedError,
@@ -13,40 +12,28 @@ import {
   type PortForwardSummary,
   type PortForwardWorktree,
 } from "@shigomori/contracts/modules/portForward";
-import { shellKey, shellRead } from "@/lib/queryKeys";
+import * as Effect from "effect/Effect";
+import * as Schedule from "effect/Schedule";
+import * as Stream from "effect/Stream";
 import { notifyError } from "@/lib/toast";
 import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
-import { onHostReturn } from "@/lib/runtime/hostAnswering";
-import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
+import { Api } from "@/lib/runtime/Api";
+import { clientAtoms } from "@/lib/runtime/atoms";
+import { useApi } from "@/lib/runtime/pageApi";
+import { useView } from "@/lib/runtime/viewHooks";
 
-// Subscribed once at boot so multiple peer surfaces do not multiply
-// invalidations. Mutations rely on this push.
-export function watchPortForwards(
-  api: RendererApi,
-  queryClient: QueryClient,
-  signal: AbortSignal,
-): void {
-  const refresh = () =>
-    refreshQueries(queryClient, {
-      queryKey: shellKey("portForward", "list"),
-    });
-  api.listen(api.pushes(portForwardContract, "changed"), refresh);
-  onHostReturn(refresh, signal);
-}
+const forwardsAtom = clientAtoms.atom(
+  Stream.unwrap(
+    Effect.map(Api, (api) => api.view(portForwardContract, "watch", undefined)),
+  ).pipe(Stream.retry(Schedule.spaced("1 second"))),
+);
 
-type PortForwardList = { readonly forwards: readonly PortForwardSummary[] };
+const NO_FORWARDS: readonly PortForwardSummary[] = [];
 
-function usePortForwardList<T = PortForwardList>(
-  select?: (list: PortForwardList) => T,
-) {
-  const api = useApi();
-  return useQuery({
-    ...shellRead(api, "portForward", "list"),
-    select,
-    // Web clients have no local TCP listener host.
-    enabled: api.isElectron,
-    meta: { silentError: true },
-  });
+export function useAllPortForwards(): readonly PortForwardSummary[] {
+  // Web clients have no local TCP listener host.
+  const { data } = useView(useApi().isElectron ? forwardsAtom : null);
+  return data?.forwards ?? NO_FORWARDS;
 }
 
 export function describeForwardError(
@@ -82,7 +69,7 @@ export function usePortForwardStop() {
 export function usePortForwards(deviceId: string) {
   const api = useApi();
   const deviceLabel = useRemoteDeviceLabel(deviceId);
-  const { data } = usePortForwardList();
+  const forwards = useAllPortForwards();
   const start = useMutation({
     mutationFn: (input: { remotePort: number; localPort?: number }) =>
       api.run(api.portForward.start({ deviceId, ...input })),
@@ -99,42 +86,31 @@ export function usePortForwards(deviceId: string) {
   });
   const stop = usePortForwardStop();
   return {
-    forwards: (data?.forwards ?? []).filter(
-      (forward) => forward.deviceId === deviceId,
-    ),
+    forwards: forwards.filter((forward) => forward.deviceId === deviceId),
     start,
     stop,
   };
 }
 
 export function usePortForwardCount(): number {
-  return usePortForwardList((list) => list.forwards.length).data ?? 0;
+  return useAllPortForwards().length;
 }
-
-export function useAllPortForwards(): readonly PortForwardSummary[] {
-  return usePortForwardList().data?.forwards ?? NO_FORWARDS;
-}
-
-const NO_FORWARDS: readonly PortForwardSummary[] = [];
 
 export function useWorktreeForwardTip(
   deviceId: string,
   worktree: { projectId: string; id: string },
 ): string | undefined {
-  const { data } = usePortForwardList((list) => {
-    const pairs = list.forwards
-      .filter(
-        (forward) =>
-          forward.deviceId === deviceId &&
-          forward.worktree?.projectId === worktree.projectId &&
-          forward.worktree.worktreeId === worktree.id,
-      )
-      .map(
-        (forward) => `${forward.remotePort} to localhost:${forward.localPort}`,
-      );
-    return pairs.length > 0 ? `Forwarding ${pairs.join(", ")}` : undefined;
-  });
-  return data;
+  const pairs = useAllPortForwards()
+    .filter(
+      (forward) =>
+        forward.deviceId === deviceId &&
+        forward.worktree?.projectId === worktree.projectId &&
+        forward.worktree.worktreeId === worktree.id,
+    )
+    .map(
+      (forward) => `${forward.remotePort} to localhost:${forward.localPort}`,
+    );
+  return pairs.length > 0 ? `Forwarding ${pairs.join(", ")}` : undefined;
 }
 
 export function usePortForwardControl(
@@ -144,8 +120,7 @@ export function usePortForwardControl(
 ) {
   const api = useApi();
   const deviceLabel = useRemoteDeviceLabel(deviceId);
-  const { data } = usePortForwardList();
-  const forward = data?.forwards.find(
+  const forward = useAllPortForwards().find(
     (entry) => entry.deviceId === deviceId && entry.remotePort === remotePort,
   );
   const apply = useMutation({

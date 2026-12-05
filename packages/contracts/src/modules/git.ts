@@ -4,7 +4,7 @@ import { ProjectScopedPayloadSchema, VoidSchema } from "../schemas/index.ts";
 
 export const gitContract = defineContract(
   "git",
-  { scope: "host", version: 1 },
+  { scope: "host", version: 2 },
   // Gated: it always ends in an auto-pull pass, which fast-forwards the
   // marked worktrees.
   invoke(
@@ -37,11 +37,7 @@ export const gitContract = defineContract(
     }),
     { remote: true },
   ),
-  // Refetch-on-focus can't cover this: an agent may work in a terminal
-  // beside a focused window.
-  push("externalChange", VoidSchema, { remote: true }),
-  // Narrower than externalChange on purpose, so it stays cheap enough to
-  // be redundant beside a mutation's own invalidation.
+  // A project's repository moved: a ref, HEAD, the index.
   push("projectChanged", ProjectScopedPayloadSchema, {
     remote: true,
   }),

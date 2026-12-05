@@ -24,11 +24,7 @@ import {
 } from "@shigomori/contracts/modules/mirror";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { type HostApi, useHostScope } from "@/hooks/remote/useHostScope";
-import {
-  type MirrorIgnoreChoice,
-  type Move,
-  useMoveMutation,
-} from "@/hooks/remote/useMoveWorktree";
+import type { MirrorIgnoreChoice } from "@shigomori/contracts/leaveOutRule";
 import { quietVillagerMoves } from "@/lib/villagers/moves";
 import {
   useDeviceName,
@@ -40,7 +36,7 @@ import {
 import { deviceStatusView } from "@shigomori/ui/lib/deviceStatus.ts";
 import { useHasLocalHost } from "@/lib/localHost";
 import { useViewsWanted } from "@/hooks/remote/useRemoteForests";
-import { hostRead, invalidateHostDevice } from "@/lib/queryKeys";
+import { hostRead } from "@/lib/queryKeys";
 import { forgetDeletedWorktrees } from "@/hooks/worktrees/useWorktreeMutations";
 import { notifyError, toast } from "@/lib/toast";
 import { useApi } from "@/lib/runtime/pageApi";
@@ -278,35 +274,6 @@ export function useWorktreeMirrorLinks(
   return links;
 }
 
-export function useStartMirror(move: Move) {
-  const api = useApi();
-  return useMoveMutation(move, {
-    cancel: (sourceWorktreeId) =>
-      api.run(api.sync.cancelMove({ sourceWorktreeId })),
-    pull: ({
-      sourceDeviceId,
-      sourceProjectId,
-      sourceWorktreeId,
-      runSetup,
-      ignoreMode,
-      ignores,
-      cloneInto,
-    }) =>
-      api.run(
-        api.mirror.startFrom({
-          sourceDeviceId,
-          sourceProjectId,
-          sourceWorktreeId,
-          runSetup,
-          ignoreMode,
-          ignores,
-          cloneInto,
-        }),
-      ),
-    send: (payload) => api.run(api.mirror.startTo(payload)),
-  });
-}
-
 export function useMirrorHistory(localWorktreeId: string) {
   return useQuery({
     ...hostRead(useHostScope(), "mirror", "history", { localWorktreeId }),
@@ -373,8 +340,6 @@ export function useMirrorControls() {
           session.projectId,
           [session.worktreeId],
         );
-      } else {
-        invalidateHostDevice(queryClient, session.deviceId);
       }
     },
     meta: { silentError: true },

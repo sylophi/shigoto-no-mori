@@ -9,7 +9,6 @@ import {
   skipToken,
 } from "@tanstack/react-query";
 import type * as Effect from "effect/Effect";
-import { refreshQueries } from "@/lib/askAgain";
 import type {
   ClientApi,
   HostApi,
@@ -145,44 +144,6 @@ export function projectReadsOn(
     fieldOf(query.queryKey, "projectId") === projectId;
 }
 
-// Modules skipped on git/disk external-change pings: unrelated to git state,
-// expensive to refetch (hygiene, the doctor in cli, githubCli), or
-// self-polled (a mirror's history).
-const externalChangeExempt = new Set<unknown>([
-  "agents",
-  "cli",
-  "fs",
-  "githubCli",
-  "hygiene",
-  "mirror",
-  "runtime",
-] satisfies (keyof HostCalls)[]);
-
-const externalChangeAllows = ({ queryKey }: Keyed) =>
-  !externalChangeExempt.has(queryKey[2]);
-
-export function invalidateHostDevice(
-  queryClient: QueryClient,
-  deviceId: string,
-): void {
-  refreshQueries(queryClient, {
-    predicate: (query) =>
-      onDevice(deviceId, query) && externalChangeAllows(query),
-  });
-}
-
-export function invalidateHostProject(
-  queryClient: QueryClient,
-  deviceId: string,
-  projectId: string,
-): void {
-  const ofProject = projectReadsOn(deviceId, projectId);
-  refreshQueries(queryClient, {
-    predicate: (query) => ofProject(query) && externalChangeAllows(query),
-  });
-}
-
-// No module exemptions: exempt queries also failed while disconnected.
 export function invalidateDeviceSession(
   queryClient: QueryClient,
   deviceId: string,

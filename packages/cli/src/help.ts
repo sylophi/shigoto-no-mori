@@ -109,7 +109,7 @@ const catalog = (names: Names) => {
       [
         "doctor [--fix] [--yes]",
         "Check the installation and data dir",
-        `Checks the environment, the data dir, each project, and the processes a crashed ${byHostKind({ app: "app", headless: "host" })} left running. Exits non-zero when anything failed. --fix applies only the safe repairs, asking before each one that deletes something (--yes skips the prompts), and reports anything else. A v2 data dir the app hasn't moved to v3 yet is read as v2 left it, and --fix moves it, as the app's start does.`,
+        `Checks the environment, the data dir, each project, and the processes a crashed ${byHostKind({ app: "app", headless: "host" })} left running. Exits non-zero when anything failed. --fix applies only the safe repairs, asking before each one that deletes something (--yes skips the prompts), and reports anything else.`,
       ],
       [
         "data [move <folder> | reset]",

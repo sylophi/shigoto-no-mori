@@ -126,7 +126,7 @@ export const makeMethods = ({
           phase: "installing",
           version: staged.value.version,
         });
-        const manifest = yield* installStaged(installed, running.pid);
+        const manifest = yield* installStaged(installed, running);
         return {
           ok: true,
           status: "updated",
@@ -205,7 +205,11 @@ export const makeMethods = ({
         yield* failed(error, " (aborting)");
         return yield* error;
       }
-      const installed = yield* installStaged(bundle, pid, carried).pipe(
+      const installed = yield* installStaged(
+        bundle,
+        input.running,
+        carried,
+      ).pipe(
         // The app quit to restart, so the current version comes back rather
         // than leaving it closed. A failed swap has restored it.
         Effect.tapError((error) =>
@@ -237,7 +241,7 @@ export const makeMethods = ({
     const install = Effect.fn("Updater.install")(function* (running: Running) {
       return yield* installStaged(
         yield* installedOf(running.executable),
-        running.pid,
+        running,
       );
     });
 

@@ -13,7 +13,6 @@ import {
   type IgnoreSelection,
   modeOf,
   presetOfSelection,
-  resolveIgnores,
   selectionOfPreset,
   setupDefaultFor,
 } from "@shigomori/contracts/leaveOutRule";
@@ -22,7 +21,6 @@ import {
   useSaveLeaveOutPreset,
 } from "@/hooks/sharedSettings/useLeaveOutPreset";
 import { useSharedSettingsSettled } from "@/hooks/sharedSettings/useSharedSettings";
-import type { PullChoice } from "@/hooks/remote/useMoveWorktree";
 import { useWorktreeIgnoredPaths } from "@/hooks/remote/useWorktreeIgnoredPaths";
 
 export function usePullChoice(
@@ -52,10 +50,6 @@ export function usePullChoice(
       }
     : listed;
   const runSetup = setupChoice ?? setupDefaultFor(selection);
-  const choice: PullChoice = {
-    ...resolveIgnores(selection, ignored.data),
-    runSetup,
-  };
   const needsList =
     !deferred && selection.base === "gitignored" && ignored.data === undefined;
   return {
@@ -72,7 +66,6 @@ export function usePullChoice(
       needsList && ignored.isError
         ? "The ignored files there couldn't be listed, so the gitignored rule can't apply. Pick another rule."
         : null,
-    choice,
   };
 }
 export type PullChoiceState = ReturnType<typeof usePullChoice>;

@@ -46,7 +46,6 @@ export const layer = (facts: HostFacts) =>
             Effect.promise(() => updater.calls.hold({ for: forWhat })),
           resumeUpdater: Effect.promise(updater.calls.resume),
           stopUpdaterBridge: Effect.promise(updater.releaseBridge),
-          migration: () => Effect.void,
           guide: () => refused("This machine has no window to guide."),
           account: () => Effect.void,
           // Headless servers have no keychain, so store keys stay unencrypted
