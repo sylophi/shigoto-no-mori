@@ -16,10 +16,11 @@ import {
 } from "@shigomori/contracts/modules/sync";
 import { messageOf } from "@shigomori/engine/errorDocument";
 import { PeerReach } from "@host/ipc/PeerReach";
+import * as DeviceId from "@host/lib/config/DeviceId";
 import * as Scripts from "@host/lib/Scripts";
 import * as Views from "@host/lib/Views";
 import type { HostServices } from "@host/process/services";
-import { runQueued } from "./queuedRun";
+import { transfer } from "./transfer";
 
 type RunServices = Exclude<HostServices, MoveQueue>;
 
@@ -39,6 +40,7 @@ export class MoveQueue extends Context.Service<
 
 const make = Effect.gen(function* () {
   const reach = yield* PeerReach;
+  const here = yield* DeviceId.DeviceId;
   const services = yield* Effect.context<RunServices>();
   const held = yield* SubscriptionRef.make<ReadonlyMap<string, SyncQueuedMove>>(
     new Map(),
@@ -55,6 +57,8 @@ const make = Effect.gen(function* () {
       return new Map(moves).set(key, { ...move, state });
     });
 
+  // Nobody is watching, so the progress goes nowhere: the outcome is the
+  // queue's state.
   const start = Effect.fnUntraced(function* (key: string) {
     const move = (yield* SubscriptionRef.get(held)).get(key);
     if (move?.state.status !== "waiting") return;
@@ -62,10 +66,21 @@ const make = Effect.gen(function* () {
     yield* FiberMap.run(
       running,
       key,
-      runQueued(move).pipe(
+      transfer(move, () => {}).pipe(
         Effect.provideContext(services),
         Effect.matchCauseEffect({
-          onSuccess: (outcome) => settle(key, { status: "done", ...outcome }),
+          onSuccess: ({ worktree, source }) =>
+            settle(key, {
+              status: "done",
+              landed: {
+                deviceId: move.direction === "send" ? move.deviceId : here.id,
+                projectId: worktree.projectId,
+                worktreeId: worktree.id,
+              },
+              ...(source?.error === undefined
+                ? {}
+                : { sourceError: source.error }),
+            }),
           onFailure: (cause) =>
             Cause.hasInterruptsOnly(cause)
               ? Effect.void

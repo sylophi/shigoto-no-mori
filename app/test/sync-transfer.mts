@@ -23,7 +23,7 @@ import {
   standInPeers,
 } from "./lib/hostStandIns.mts";
 import { inertMirrorImpl, rawMirrorSession } from "./lib/mirrorFakes.mts";
-import { runQueued } from "@host/lib/sync/queuedRun";
+import { transfer } from "@host/lib/sync/transfer";
 import { syncHandlers } from "@host/ipc/modules/sync";
 import { worktreesHandlers } from "@host/ipc/modules/worktrees";
 import { runHost } from "./lib/hostRuntime.mts";
@@ -595,21 +595,24 @@ it("queued transplant: ignored files the copy couldn't write keep the source its
     }),
   );
   const outcome = await runHost(
-    runQueued({
-      direction: "pull",
-      deviceId: LISTENER,
-      projectId: sourceProjectId,
-      worktreeId: worktreeIdFromPath(heldPath),
-      kind: "transplant",
-      branch: "held",
-      identity,
-      rule: { base: "everything", leftOut: [], brought: [] },
-      runSetup: false,
-      source: "teardown",
-    }),
+    transfer(
+      {
+        direction: "pull",
+        deviceId: LISTENER,
+        projectId: sourceProjectId,
+        worktreeId: worktreeIdFromPath(heldPath),
+        kind: "transplant",
+        branch: "held",
+        identity,
+        rule: { base: "everything", leftOut: [], brought: [] },
+        runSetup: false,
+        source: "teardown",
+      },
+      () => {},
+    ),
   ).finally(() => standInMirror(inertMirrorImpl()));
   assert.equal(
-    outcome.sourceError,
+    outcome.source?.error,
     "its ignored files didn't make it across: 1 file couldn't be copied (notes?.md).",
   );
   assert.equal(existsSync(heldPath), true, "the source must survive");

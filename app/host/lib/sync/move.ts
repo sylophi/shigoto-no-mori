@@ -36,7 +36,7 @@ import {
 import { log } from "@shared/log";
 import { landWorktree, type LandingNotifiers, moveAttributes } from "./landing";
 
-class MoveRefusedError extends Schema.TaggedError<MoveRefusedError>()(
+export class MoveRefusedError extends Schema.TaggedError<MoveRefusedError>()(
   "MoveRefusedError",
   { reason: Schema.Literals(["not-on-branch", "primary", "no-identity"]) },
 ) {
