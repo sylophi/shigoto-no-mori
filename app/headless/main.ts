@@ -11,7 +11,6 @@ import { takeUpdateEndpointOverrides } from "@shared/updater/endpoints";
 import { followAccountDevices, login } from "./account";
 import { headlessFacts } from "./facts";
 import { finishNuke, nuking, runNuke } from "./nuke";
-import { followSharedSettings } from "./sharedSettings";
 import * as HeadlessShell from "./shell";
 
 // Kernel-held SQLite lock enforces one host per flavor and releases
@@ -54,7 +53,6 @@ async function main(): Promise<void> {
     shell: HeadlessShell.layer(facts),
     openSpans: new Map(),
     loopback: login,
-    follows: followSharedSettings,
     ready: async ({ port, deviceId }) => {
       log.info(`[host] up on 127.0.0.1:${port} as device ${deviceId}`);
       followAccountDevices();

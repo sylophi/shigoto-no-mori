@@ -298,7 +298,7 @@ export function mergeSharedSettings(
   return entries === null ? base : { entries };
 }
 
-function sharedSettingsAhead(
+export function sharedSettingsAhead(
   from: SharedSettingsDoc,
   against: SharedSettingsDoc,
 ): SharedSettingsDoc {
@@ -428,19 +428,4 @@ export function createSharedSettingsCopy(
       return doc;
     },
   };
-}
-
-export type SharedSettingsEndpoint = {
-  read(): Promise<SharedSettingsDoc>;
-  merge(input: { doc: SharedSettingsDoc }): Promise<SharedSettingsDoc>;
-};
-
-export async function exchangeSharedSettings(
-  mine: Pick<SharedSettingsEndpoint, "merge">,
-  theirs: SharedSettingsEndpoint,
-): Promise<void> {
-  const held = await theirs.read();
-  const merged = await mine.merge({ doc: held });
-  const ahead = sharedSettingsAhead(merged, held);
-  if (Object.keys(ahead.entries).length > 0) await theirs.merge({ doc: ahead });
 }
