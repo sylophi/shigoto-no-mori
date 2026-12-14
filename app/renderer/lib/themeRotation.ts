@@ -3,7 +3,6 @@
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
   clientConfigNow,
-  clientConfigOnce,
   whenClientConfigShows,
 } from "@/hooks/config/useClientConfig";
 import type { RendererApi } from "@/lib/runtime/pageApi";
@@ -12,7 +11,8 @@ const CHECK_MS = 60 * 1000;
 
 const warn = (error: unknown) => console.warn("[themeRotation]", error);
 
-// So the first frame wears the palette it moved to.
+// So the first frame wears the palette it moved to. When no rotation occurred,
+// boot-theme.js and LookProvider's boot hint already carry the right palette.
 async function turnAtLaunch(
   api: RendererApi,
   registry: AtomRegistry.AtomRegistry,
@@ -23,10 +23,7 @@ async function turnAtLaunch(
       warn(error);
       return null;
     });
-  if (stamp === null) {
-    await clientConfigOnce(registry);
-    return;
-  }
+  if (stamp === null) return;
   await whenClientConfigShows(
     registry,
     (config) => config.themeRotatedAt === stamp,

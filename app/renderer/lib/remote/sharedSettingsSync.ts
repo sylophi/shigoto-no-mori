@@ -2,7 +2,9 @@ import type {
   SharedSettingsDoc,
   SharedSettingValue,
 } from "@shigomori/contracts/schemas";
+import { sharedSettingsAtom } from "@/hooks/sharedSettings/useSharedSettings";
 import type { RendererApi } from "@/lib/runtime/pageApi";
+import { showing } from "@/lib/runtime/viewHooks";
 import { deviceStatusView } from "@shigomori/ui/lib/deviceStatus.ts";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { remoteDevicesAtom } from "./devices";
@@ -23,12 +25,26 @@ function offerToPeers(
 }
 
 export async function writeSharedSetting(
-  api: Pick<RendererApi, "sharedSettings" | "run" | "peerApi">,
+  api: Pick<RendererApi, "deviceId" | "sharedSettings" | "run" | "peerApi">,
   registry: AtomRegistry.AtomRegistry,
   key: string,
   value: SharedSettingValue,
 ): Promise<SharedSettingsDoc> {
-  const doc = await api.run(api.sharedSettings.set({ key, value }));
+  const doc = await showing(
+    registry,
+    sharedSettingsAtom(api.deviceId),
+    (current) => {
+      const existing = current.entries[key];
+      if (existing !== undefined && existing.value === value) return current;
+      return {
+        entries: {
+          ...current.entries,
+          [key]: { value, at: (existing?.at ?? 0) + 1, by: api.deviceId },
+        },
+      };
+    },
+    () => api.run(api.sharedSettings.set({ key, value })),
+  );
   const entry = doc.entries[key];
   if (entry !== undefined) {
     offerToPeers(api, registry, { entries: { [key]: entry } });

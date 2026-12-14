@@ -248,12 +248,18 @@ function Forest({
   const handlers: RowHandlers = {
     onToggle: inline ? folds.toggleCollapsed : goTo,
     onToggleFold: folds.onToggleFold,
-    currentGroupKey: onScreenKey,
     arrangeMode,
   };
   const pinnedRow = pinned && (
     <PinnedRowView kind={pinned.kind}>
-      <RowContent row={pinned} {...handlers} isHovered={false} />
+      <RowContent
+        row={pinned}
+        {...handlers}
+        isHovered={false}
+        isCurrentGroup={
+          pinned.kind === "project" && pinned.groupKey === onScreenKey
+        }
+      />
     </PinnedRowView>
   );
   const scroller = (
@@ -269,6 +275,7 @@ function Forest({
         level={loading ? undefined : level}
         asked={askedLevel === level}
         handlers={handlers}
+        currentGroupKey={onScreenKey}
       />
       <SidebarEmptyStateView message={emptyMessage} />
     </SidebarScrollerView>

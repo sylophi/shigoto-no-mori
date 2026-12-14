@@ -25,8 +25,9 @@ import { useHasLocalHost } from "@/lib/localHost";
 import { shellKey, shellRead } from "@/lib/queryKeys";
 import { type RendererApi, useApi } from "@/lib/runtime/pageApi";
 import * as Atom from "effect/reactivity/Atom";
-import { clientAtoms, shellState } from "@/lib/runtime/atoms";
+import { clientAtoms, shellState, shown } from "@/lib/runtime/atoms";
 import {
+  showing,
   useRegistry,
   useView,
   useViewErrorToast,
@@ -176,7 +177,7 @@ const acceptsCommandsAtom = Atom.keepAlive(
 );
 
 export function useAcceptsCommands() {
-  const state = useView(acceptsCommandsAtom);
+  const state = useView(shown(acceptsCommandsAtom));
   useViewErrorToast(state, "Couldn't read command access");
   return { data: state.data, isError: state.error !== null };
 }
@@ -185,7 +186,13 @@ export function useSetAcceptsCommands() {
   const api = useApi();
   const registry = useRegistry();
   return useMutation<void, Error, boolean>({
-    mutationFn: (enabled) => api.run(api.account.setAcceptsCommands(enabled)),
+    mutationFn: (enabled) =>
+      showing(
+        registry,
+        acceptsCommandsAtom,
+        () => enabled,
+        () => api.run(api.account.setAcceptsCommands(enabled)),
+      ),
     // Restarts the atom if its initial read failed and ended the stream.
     onSettled: () => registry.refresh(acceptsCommandsAtom),
     meta: { errorTitle: "Couldn't change command access" },

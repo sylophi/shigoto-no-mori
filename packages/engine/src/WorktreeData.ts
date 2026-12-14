@@ -38,6 +38,9 @@ export class WorktreeData extends Context.Service<
       projectId: string,
       worktreeId: string,
     ) => Effect.Effect<Description>;
+    readonly descriptionsByProject: (
+      projectId: string,
+    ) => Effect.Effect<ReadonlyMap<string, Description>>;
     readonly document: (
       projectId: string,
       worktreeId: string,
@@ -145,6 +148,18 @@ const make = Effect.gen(function* () {
   ) {
     return yield* read(projectId, worktreeId);
   }, Effect.orDie);
+
+  const descriptionsByProject = Effect.fn("WorktreeData.descriptionsByProject")(
+    function* (projectId: string) {
+      const rows = yield* sql<Row & { readonly worktree_id: string }>`
+        SELECT worktree_id, title, description, described_at FROM worktree_data
+        WHERE project_id = ${projectId}`;
+      const map = new Map<string, Description>();
+      for (const row of rows) map.set(row.worktree_id, descriptionOf(row));
+      return map as ReadonlyMap<string, Description>;
+    },
+    Effect.orDie,
+  );
 
   const describe = Effect.fn("WorktreeData.describe")(function* (
     projectId: string,
@@ -279,10 +294,15 @@ const make = Effect.gen(function* () {
     projectId: string,
     worktreeId: string,
   ) {
-    const [described, custom] = yield* Effect.all([
-      description(projectId, worktreeId),
-      ports(projectId, worktreeId),
-    ]);
+    const [row] = yield* sql<Row & { readonly ports: string | null }>`
+      SELECT title, description, described_at, ports FROM worktree_data
+      WHERE project_id = ${projectId} AND worktree_id = ${worktreeId}`;
+    if (row === undefined) return null;
+    const described = descriptionOf(row);
+    const custom =
+      row.ports === null
+        ? []
+        : Option.getOrElse(Schema.decodeOption(PortsText)(row.ports), () => []);
     const doc: ShigomoriWorktreeData = {
       ...(custom.length > 0 && { ports: [...custom] }),
       ...(described.title !== "" && { title: described.title }),
@@ -292,10 +312,11 @@ const make = Effect.gen(function* () {
       ...(described.describedAt > 0 && { describedAt: described.describedAt }),
     };
     return Object.keys(doc).length === 0 ? null : doc;
-  });
+  }, Effect.orDie);
 
   return WorktreeData.of({
     description,
+    descriptionsByProject,
     document,
     describe,
     carry,

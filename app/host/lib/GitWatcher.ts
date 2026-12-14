@@ -104,19 +104,30 @@ const workingTreesOf = (projectPath: string, gitDir: string) =>
     const entries = yield* fs
       .readDirectory(path.join(gitDir, "worktrees"))
       .pipe(Effect.orElseSucceed((): string[] => []));
-    for (const entry of entries) {
-      const pointer = yield* fs
-        .readFileString(path.join(gitDir, "worktrees", entry, "gitdir"))
-        .pipe(Effect.option);
-      if (Option.isNone(pointer)) continue;
-      const dotGit = pointer.value.trim();
-      if (dotGit === "") continue;
-      yield* add(
-        path.dirname(
-          path.isAbsolute(dotGit) ? dotGit : path.resolve(gitDir, dotGit),
+    yield* Effect.forEach(
+      entries,
+      (entry) =>
+        fs.readFileString(path.join(gitDir, "worktrees", entry, "gitdir")).pipe(
+          Effect.option,
+          Effect.flatMap(
+            Option.match({
+              onNone: () => Effect.void,
+              onSome: (pointer) => {
+                const dotGit = pointer.trim();
+                if (dotGit === "") return Effect.void;
+                return add(
+                  path.dirname(
+                    path.isAbsolute(dotGit)
+                      ? dotGit
+                      : path.resolve(gitDir, dotGit),
+                  ),
+                );
+              },
+            }),
+          ),
         ),
-      );
-    }
+      { concurrency: 8, discard: true },
+    );
     return found;
   });
 
@@ -161,26 +172,65 @@ const gitStateOf = (gitDir: string) =>
           ),
         );
     };
-    const worktrees = (yield* listed("worktrees", false)).toSorted();
+    const [worktreeNames, packedRefs, config, refNames] = yield* Effect.all(
+      [
+        listed("worktrees", false),
+        stamp("packed-refs"),
+        stamp("config"),
+        listed("refs", true),
+      ],
+      { concurrency: "unbounded" },
+    );
+    const worktrees = worktreeNames.toSorted();
     const dirs = ["", ...worktrees.map((name) => `worktrees/${name}/`)];
-    const parts = [yield* stamp("packed-refs"), yield* stamp("config")];
+    const dirReads = yield* Effect.forEach(
+      dirs,
+      (dir) =>
+        Effect.all(
+          [
+            read(`${dir}HEAD`),
+            read(`${dir}ORIG_HEAD`),
+            Effect.forEach(
+              OPERATION_MARKERS,
+              (marker) => stamp(`${dir}${marker}`),
+              { concurrency: "unbounded" },
+            ),
+            stamp(`${dir}reftable/tables.list`),
+            stamp(`${dir}index`),
+          ],
+          { concurrency: "unbounded" },
+        ).pipe(
+          Effect.map(([head, origHead, markers, reftable, index]) => ({
+            dir,
+            head,
+            origHead,
+            markers,
+            reftable,
+            index,
+          })),
+        ),
+      { concurrency: 8 },
+    );
+    const relevantRefs = refNames
+      .toSorted()
+      .map((ref) => path.join("refs", ref))
+      .filter(isRelevantGitPath);
+    const refStamps = yield* Effect.forEach(relevantRefs, stampIfThere, {
+      concurrency: 16,
+    });
+    const parts = [packedRefs, config];
     const indexes: string[] = [];
-    for (const dir of dirs) {
+    for (const entry of dirReads) {
       parts.push(
-        dir,
-        yield* read(`${dir}HEAD`),
-        yield* read(`${dir}ORIG_HEAD`),
+        entry.dir,
+        entry.head,
+        entry.origHead,
+        ...entry.markers,
+        entry.reftable,
       );
-      for (const marker of OPERATION_MARKERS) {
-        parts.push(yield* stamp(`${dir}${marker}`));
-      }
-      parts.push(yield* stamp(`${dir}reftable/tables.list`));
-      indexes.push(yield* stamp(`${dir}index`));
+      indexes.push(entry.index);
     }
-    for (const ref of (yield* listed("refs", true)).toSorted()) {
-      const relative = path.join("refs", ref);
-      if (!isRelevantGitPath(relative)) continue;
-      const seen = yield* stampIfThere(relative);
+    for (const seen of refStamps) {
       if (seen !== undefined) parts.push(seen);
     }
     return {
@@ -688,9 +738,19 @@ const make = Effect.gen(function* () {
       for (const projectId of new Set(known)) {
         if (!ids.has(projectId)) yield* forget(projectId);
       }
-      for (const project of projects) {
-        if ((stalled.get(project.id)?.until ?? -1) > beats) continue;
-        const read = yield* readOf(project.id, project.path);
+      const due = projects.filter(
+        (project) => (stalled.get(project.id)?.until ?? -1) <= beats,
+      );
+      const scanned = yield* Effect.forEach(
+        due,
+        (project) =>
+          Effect.map(readOf(project.id, project.path), (read) => ({
+            project,
+            read,
+          })),
+        { concurrency: 4 },
+      );
+      for (const { project, read } of scanned) {
         if (read === "busy") continue;
         if (read === "late") {
           stall(project.id);
@@ -712,17 +772,21 @@ const make = Effect.gen(function* () {
     }).pipe(passes.withPermits(1));
   const reconcile = pass(true).pipe(Effect.withSpan("GitWatcher.reconcile"));
 
-  yield* reconcile;
-  // Unspanned to avoid flooding startup trace logs.
+  // Initial reconcile runs in the background so host boot does not block on
+  // walking every project's refs before accepting loopback connections.
   yield* Effect.forkScoped(
-    Effect.sleep(BACKSTOP).pipe(
+    reconcile.pipe(
       Effect.andThen(
-        Effect.sync(() => {
-          beats += 1;
-        }),
+        Effect.sleep(BACKSTOP).pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              beats += 1;
+            }),
+          ),
+          Effect.andThen(pass(false)),
+          Effect.forever,
+        ),
       ),
-      Effect.andThen(pass(false)),
-      Effect.forever,
     ),
   );
   return GitWatcher.of({

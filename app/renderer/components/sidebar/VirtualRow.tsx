@@ -6,7 +6,6 @@ import { VirtualRowView } from "@shigomori/ui/views/sidebar/SidebarRowsView.tsx"
 export interface RowHandlers {
   onToggle: (groupKey: string) => void;
   onToggleFold: (row: SidebarRow) => void;
-  currentGroupKey: string | undefined;
   arrangeMode: boolean;
 }
 
@@ -15,7 +14,8 @@ interface VirtualRowProps {
   index: number;
   start: number;
   measureRef: (node: Element | null) => void;
-  hoveredProjectId: string | null;
+  isHovered: boolean;
+  isCurrentGroup: boolean;
   setHoveredProjectId: Dispatch<SetStateAction<string | null>>;
   handlers: RowHandlers;
 }
@@ -25,7 +25,8 @@ export function VirtualRow({
   index,
   start,
   measureRef,
-  hoveredProjectId,
+  isHovered,
+  isCurrentGroup,
   setHoveredProjectId,
   handlers,
 }: VirtualRowProps) {
@@ -44,7 +45,8 @@ export function VirtualRow({
       <RowContent
         row={row}
         {...handlers}
-        isHovered={hoveredProjectId === rowProjectId}
+        isHovered={isHovered}
+        isCurrentGroup={isCurrentGroup}
       />
     </VirtualRowView>
   );
@@ -52,7 +54,7 @@ export function VirtualRow({
 
 // The inbox's rows hover in CSS and report to nobody, rather than re-rendering
 // the sidebar on every row the cursor crosses.
-function projectIdForRow(row: SidebarRow): string | null {
+export function projectIdForRow(row: SidebarRow): string | null {
   if (row.kind === "project") return row.groupId;
   if (
     row.kind === "inbox-worktree" ||

@@ -30,6 +30,7 @@ export const boundedMessages = <A, E, R>(
   stream.pipe(
     Stream.chunks,
     Stream.flatMap((values) => {
+      if (values.length <= 1) return Stream.fromArray(values);
       const messages: A[][] = [];
       let message: A[] = [];
       let size = 0;

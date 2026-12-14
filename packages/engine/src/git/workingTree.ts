@@ -103,10 +103,13 @@ export const makeWorkingTree = ({
       const untracked = new Map(
         newFiles.length > UNTRACKED_COUNT_FILES
           ? []
-          : yield* Effect.forEach(newFiles, (file) =>
-              countUntracked(worktree, file.path).pipe(
-                Effect.map((counts) => [file.path, counts] as const),
-              ),
+          : yield* Effect.forEach(
+              newFiles,
+              (file) =>
+                countUntracked(worktree, file.path).pipe(
+                  Effect.map((counts) => [file.path, counts] as const),
+                ),
+              { concurrency: 8 },
             ),
       );
       const counted: ChangedFile[] = [];

@@ -24,10 +24,14 @@ export const makeSources = ({
     // and a split index keeps entries whose raciness cutoff isn't the index's
     // own.
     const sparseOrSplit = Effect.fnUntraced(function* (checkout: string) {
-      return (
-        (yield* configBool(checkout, "core.sparseCheckout")) ||
-        (yield* configBool(checkout, "core.splitIndex"))
+      const [sparse, split] = yield* Effect.all(
+        [
+          configBool(checkout, "core.sparseCheckout"),
+          configBool(checkout, "core.splitIndex"),
+        ],
+        { concurrency: 2 },
       );
+      return sparse || split;
     });
 
     const projectBlocked = Effect.fnUntraced(function* (repo: string) {
@@ -35,30 +39,36 @@ export const makeSources = ({
       // Replacement objects change what a blob reads as, so the source's files
       // needn't hold what a checkout writes now.
       if ((yield* envVar("GIT_NO_REPLACE_OBJECTS")) !== "") return false;
-      const useReplace = yield* configValue(repo, [
-        "--bool",
-        "core.useReplaceRefs",
-      ]);
       const base = yield* envVar("GIT_REPLACE_REF_BASE");
-      const refs = yield* git
-        .run(repo, [
-          "for-each-ref",
-          "--count=1",
-          "--format=x",
-          base === "" ? "refs/replace/" : base,
-        ])
-        .pipe(Effect.orElseSucceed(() => ""));
+      const [useReplace, refs] = yield* Effect.all(
+        [
+          configValue(repo, ["--bool", "core.useReplaceRefs"]),
+          git
+            .run(repo, [
+              "for-each-ref",
+              "--count=1",
+              "--format=x",
+              base === "" ? "refs/replace/" : base,
+            ])
+            .pipe(Effect.orElseSucceed(() => "")),
+        ],
+        { concurrency: 2 },
+      );
       return !Option.contains(useReplace, "false") && refs.trim() !== "";
     });
 
     const sourceUsable = Effect.fnUntraced(function* (
+      repo: string,
       source: string,
       destination: string,
     ) {
-      const [from, parent] = yield* Effect.all([
-        fs.stat(source).pipe(Effect.option),
-        fs.stat(path.dirname(destination)).pipe(Effect.option),
-      ]);
+      const [from, parent] = yield* Effect.all(
+        [
+          fs.stat(source).pipe(Effect.option),
+          fs.stat(path.dirname(destination)).pipe(Effect.option),
+        ],
+        { concurrency: 2 },
+      );
       if (Option.isNone(from) || Option.isNone(parent)) return false;
       if (from.value.dev !== parent.value.dev) return false;
       const answers = yield* nativeFs.cloneable({ root: source }).pipe(
@@ -73,7 +83,8 @@ export const makeSources = ({
       ) {
         return false;
       }
-      return !(yield* sparseOrSplit(source));
+      // projectBlocked already verified repo is neither sparse nor split.
+      return source === repo || !(yield* sparseOrSplit(source));
     });
 
     const pickSource = Effect.fn("CloneCheckout.pickSource")(function* (input: {
@@ -90,7 +101,7 @@ export const makeSources = ({
         input.baseBranch,
       );
       for (const source of ordered) {
-        if (yield* sourceUsable(source.path, input.destination)) {
+        if (yield* sourceUsable(input.repo, source.path, input.destination)) {
           return Option.some(source);
         }
       }

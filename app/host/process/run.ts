@@ -33,6 +33,8 @@ import * as HostNodeServices from "./nodeServices";
 import { sessionHandlers } from "./session";
 
 // Rotate past 20 MB in normal builds. Test flavors keep the full trace.
+// Buffers lines and flushes in batches so hot Effect spans do not block the
+// event loop on a synchronous write syscall per span.
 function traceFile(logsPath: string, rotates: boolean): (line: string) => void {
   const path = join(logsPath, "host-trace.log");
   const open = (flags: "a" | "w") => {
@@ -49,7 +51,21 @@ function traceFile(logsPath: string, rotates: boolean): (line: string) => void {
     // No file yet.
   }
   let fd = open("a");
-  return (line) => {
+  let pending: string[] = [];
+  let pendingBytes = 0;
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+  const FLUSH_BYTES = 64 * 1024;
+  const FLUSH_MS = 100;
+
+  const flush = () => {
+    if (flushTimer !== null) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    if (pending.length === 0) return;
+    const chunk = pending.join("");
+    pending = [];
+    pendingBytes = 0;
     if (rotates && size > 20_000_000) {
       if (fd !== null) closeSync(fd);
       let renamed = true;
@@ -63,12 +79,26 @@ function traceFile(logsPath: string, rotates: boolean): (line: string) => void {
       size = 0;
     }
     if (fd === null) return;
-    const bytes = `${line}\n`;
-    size += Buffer.byteLength(bytes);
+    size += Buffer.byteLength(chunk);
     try {
-      writeSync(fd, bytes);
+      writeSync(fd, chunk);
     } catch {
       // A full disk: the span goes unwritten.
+    }
+  };
+
+  process.once("exit", flush);
+
+  return (line) => {
+    if (fd === null) return;
+    const entry = `${line}\n`;
+    pending.push(entry);
+    pendingBytes += entry.length;
+    if (pendingBytes >= FLUSH_BYTES) {
+      flush();
+    } else if (flushTimer === null) {
+      flushTimer = setTimeout(flush, FLUSH_MS);
+      flushTimer.unref();
     }
   };
 }

@@ -1,6 +1,6 @@
 import { clientSetting } from "@shigomori/contracts/schemas/config";
 import { useEffect, useState } from "react";
-import { useClientConfig } from "../config/useClientConfig";
+import { useClientConfigValue } from "../config/useClientConfig";
 import { useWindowRoot } from "@/lib/themeRoot";
 
 // Gates both the pause and its Settings toggle, so the two cannot disagree.
@@ -11,8 +11,9 @@ export const batterySupported =
 // the app's energy use while idle. Only the wallpaper pauses: a frozen
 // spinner in a window being looked at reads as a hang.
 export function usePauseAnimationsOnBattery(): void {
-  const { data: config } = useClientConfig();
-  const enabled = clientSetting(config ?? {}, "pauseAnimationsOnBattery");
+  const enabled = useClientConfigValue((config) =>
+    clientSetting(config ?? {}, "pauseAnimationsOnBattery"),
+  );
   const onBattery = useOnBattery();
   const root = useWindowRoot();
 

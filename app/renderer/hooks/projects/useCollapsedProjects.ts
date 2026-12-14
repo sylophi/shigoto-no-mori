@@ -1,7 +1,7 @@
 // Kept in the window's client config: a peer has no say in how this
 // machine's tree is folded.
 import type { ClientConfig } from "@shigomori/contracts/schemas";
-import { useClientConfig } from "@/hooks/config/useClientConfig";
+import { useClientConfigValue } from "@/hooks/config/useClientConfig";
 import { useClientConfigPatch } from "@/hooks/config/useClientConfigPatch";
 import { withToggled } from "@shigomori/ui/lib/toggleSet.ts";
 
@@ -19,13 +19,12 @@ export function useCollapsedProjects(): {
   collapsedKeys: ReadonlySet<string>;
   toggleCollapsed: (groupKey: string) => void;
 } {
-  const { data: config } = useClientConfig();
+  const list = useClientConfigValue((config) => config?.collapsedProjects);
   // Computed off the doc at the click, so two quick toggles compose.
   const { mutate } = useClientConfigPatch<string>(
     (groupKey, current) => withToggledKey(current, groupKey),
     "Couldn't save collapsed projects",
   );
-  const list = config?.collapsedProjects;
   return {
     collapsedKeys: list === undefined ? NONE : new Set(list),
     toggleCollapsed: mutate,

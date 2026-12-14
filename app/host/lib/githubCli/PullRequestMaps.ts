@@ -15,7 +15,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostPushes from "../HostPushes";
-import { ageOf, type Stamp, stamp as now } from "@shigomori/engine/keptAnswers";
+import {
+  ageOf,
+  keptAnswers,
+  type Stamp,
+  stamp as now,
+} from "@shigomori/engine/keptAnswers";
 import * as GithubCli from "./GithubCli";
 import {
   pullRequestMapsEqual,
@@ -87,11 +92,14 @@ const make = Effect.gen(function* () {
         yield* worktrees.nowhere,
         project.id,
       );
-      const [{ primaryBranch }, bases, { locals }] = yield* Effect.all([
-        worktrees.primaryTarget(registered),
-        git.branchBases(project.path),
-        git.branchRefs(project.path),
-      ]);
+      const [{ primaryBranch }, bases, { locals }] = yield* Effect.all(
+        [
+          worktrees.primaryTarget(registered),
+          git.branchBases(project.path),
+          git.branchRefs(project.path),
+        ],
+        { concurrency: "unbounded" },
+      );
       for (const branch of locals) {
         const pr = value.get(branch);
         if (branch === primaryBranch || pr?.state !== "OPEN") continue;
@@ -107,30 +115,46 @@ const make = Effect.gen(function* () {
     project: ProjectRef,
     value: PullRequestMap,
     readAt: Stamp | null,
+    options: { readonly checkBases?: boolean } = {},
   ) =>
     Effect.suspend(() => {
       const last = maps.get(project.id);
       maps.set(project.id, { value, readAt });
       const shown = !gated.delete(project.id) && last !== undefined;
+      const unchanged = shown && pullRequestMapsEqual(last.value, value);
       return Effect.andThen(
-        shown && pullRequestMapsEqual(last.value, value)
+        unchanged ? Effect.void : announce(project),
+        unchanged || options.checkBases === false
           ? Effect.void
-          : announce(project),
-        followBases(project, value),
+          : followBases(project, value),
       );
     });
 
-  const read = Effect.fnUntraced(function* (project: ProjectRef) {
-    const readAt = yield* now;
-    const started = generation(project);
-    const value = yield* readProjectPullRequests(project.path).pipe(
-      Effect.provide(gh),
-    );
-    const last = maps.get(project.id)?.value ?? none;
-    if (value === null || generation(project) !== started) return last;
-    yield* write(project, value, readAt);
-    return value;
-  });
+  // Concurrent reads for the same project share one gh pass. The generation
+  // is in the key, so a read asked after a bump never joins one from before.
+  const reads = yield* keptAnswers(
+    ({
+      project,
+      started,
+    }: {
+      readonly project: ProjectRef;
+      readonly started: number;
+    }) =>
+      Effect.gen(function* () {
+        const readAt = yield* now;
+        const value = yield* readProjectPullRequests(project.path).pipe(
+          Effect.provide(gh),
+        );
+        const last = maps.get(project.id)?.value ?? none;
+        if (value === null || generation(project) !== started) return last;
+        yield* write(project, value, readAt);
+        return value;
+      }),
+    0,
+  );
+
+  const read = (project: ProjectRef) =>
+    reads.get({ project, started: generation(project) });
 
   const ready = Effect.fnUntraced(function* (project: ProjectRef) {
     if ((yield* cli.unavailableFor(project.path)) === null) return true;
@@ -141,25 +165,18 @@ const make = Effect.gen(function* () {
   const signer = (body: string, bodyHTML: string) =>
     Effect.map(now, (at) => withSignedImages(body, bodyHTML, signedUrls, at));
 
-  return PullRequestMaps.of({
-    get: Effect.fn("PullRequestMaps.get")(function* (project: ProjectRef) {
-      if (!(yield* ready(project))) return none;
-      const last = maps.get(project.id);
-      if (last?.readAt && ageOf(last.readAt, yield* now) < MAP_TTL_MS) {
-        return last.value;
-      }
-      return yield* read(project);
-    }),
-    refresh: Effect.fn("PullRequestMaps.refresh")(function* (
-      project: ProjectRef,
-    ) {
-      if (!(yield* ready(project))) return none;
-      return yield* read(project);
-    }),
-    branchPullRequest: Effect.fn("PullRequestMaps.branchPullRequest")(
-      function* (project: ProjectRef, branch: string) {
+  const branchReads = yield* keptAnswers(
+    ({
+      project,
+      branch,
+      started,
+    }: {
+      readonly project: ProjectRef;
+      readonly branch: string;
+      readonly started: number;
+    }) =>
+      Effect.gen(function* () {
         if (!(yield* ready(project))) return null;
-        const started = generation(project);
         const answer = yield* readBranchPullRequest(
           project.path,
           branch,
@@ -184,6 +201,32 @@ const make = Effect.gen(function* () {
           yield* write(project, value, last.readAt);
         }
         return pr;
+      }),
+    0,
+  );
+
+  return PullRequestMaps.of({
+    get: Effect.fn("PullRequestMaps.get")(function* (project: ProjectRef) {
+      if (!(yield* ready(project))) return none;
+      const last = maps.get(project.id);
+      if (last?.readAt && ageOf(last.readAt, yield* now) < MAP_TTL_MS) {
+        return last.value;
+      }
+      return yield* read(project);
+    }),
+    refresh: Effect.fn("PullRequestMaps.refresh")(function* (
+      project: ProjectRef,
+    ) {
+      if (!(yield* ready(project))) return none;
+      return yield* read(project);
+    }),
+    branchPullRequest: Effect.fn("PullRequestMaps.branchPullRequest")(
+      function* (project: ProjectRef, branch: string) {
+        return yield* branchReads.get({
+          project,
+          branch,
+          started: generation(project),
+        });
       },
     ),
     retitled: Effect.fn("PullRequestMaps.retitled")(function* (
@@ -196,7 +239,7 @@ const make = Effect.gen(function* () {
       if (!last || !pr || pr.title === title) return;
       bump(project);
       const value = new Map(last.value).set(branch, { ...pr, title });
-      yield* write(project, value, last.readAt);
+      yield* write(project, value, last.readAt, { checkBases: false });
     }),
     moved: Effect.fn("PullRequestMaps.moved")(function* (project: ProjectRef) {
       bump(project);

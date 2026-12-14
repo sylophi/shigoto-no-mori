@@ -423,7 +423,11 @@ export function useSetBase() {
   return useWorktreeRowMutation(
     (api, input: WorktreeVars & { base: string | null }) =>
       api.worktrees.setBase(input),
-    (w) => w,
+    (w, { base }) => {
+      if (base !== null) return w;
+      const { base: _, ...rest } = w;
+      return rest;
+    },
     "Couldn't set the base branch",
   );
 }
@@ -432,7 +436,18 @@ export function useDescribeWorktree(errorTitle: string) {
   return useWorktreeRowMutation(
     (api, input: WorktreeVars & { title?: string; description?: string }) =>
       api.worktrees.describe(input),
-    (w) => w,
+    (
+      { title: prevTitle, description: prevDesc, ...rest },
+      { title, description },
+    ) => {
+      const nextTitle = title ?? prevTitle;
+      const nextDesc = description ?? prevDesc;
+      return {
+        ...rest,
+        ...(nextTitle ? { title: nextTitle } : {}),
+        ...(nextDesc ? { description: nextDesc } : {}),
+      };
+    },
     errorTitle,
     (
       { queryClient, deviceId },

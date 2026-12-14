@@ -36,7 +36,7 @@ The installer stores its versions in `~/.local/share/shigomori`, links `sm` into
 
 The JavaScript packages share one pnpm workspace ([`pnpm-workspace.yaml`](pnpm-workspace.yaml)) and one lockfile. Run `pnpm install` at the root, then `pnpm run postinstall`. Install scripts are disabled, so `pnpm run postinstall` runs each package's own setup (the app's icons and its node-pty helper). [`pnpm-workspace.yaml`](pnpm-workspace.yaml) holds the supply-chain settings and the catalog that pins the versions the packages share.
 
-Root scripts run the app's scripts through pnpm filters (`pnpm dev`, `pnpm test`), while `pnpm typecheck` typechecks every package. `pnpm -C <package> …` works as well. Repo-wide checks ([`lefthook.yml`](lefthook.yml), [`.oxlintrc.json`](.oxlintrc.json), [`.oxfmtrc.json`](.oxfmtrc.json), [`knip.jsonc`](knip.jsonc)) and their tools live at the root, and `pnpm check` runs every check that CI runs.
+Root scripts run the app's scripts through pnpm filters (`pnpm dev`, `pnpm test`), while `pnpm typecheck` typechecks every package. `pnpm -C <package> …` works as well. Repo-wide checks ([`lefthook.yml`](lefthook.yml), [`.oxlintrc.json`](.oxlintrc.json), [`.oxfmtrc.json`](.oxfmtrc.json)) and their tools live at the root, and `pnpm check` runs every check that CI runs.
 
 Each folder documents itself:
 

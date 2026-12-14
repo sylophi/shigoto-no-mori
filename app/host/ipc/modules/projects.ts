@@ -50,13 +50,7 @@ export const projectsViews: ViewHandlers<
       "projects:watch",
       () => listProjectsWithStatus,
       Views.either(
-        Views.wrote(
-          "projects",
-          "project_order",
-          "project_config",
-          "usage",
-          "device_config",
-        ),
+        Views.wrote("projects", "project_order", "usage", "device_config"),
         Views.pushed(gitContract, "projectChanged"),
       ),
     ),

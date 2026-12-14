@@ -156,6 +156,8 @@ export const layer = (
           mode: 0o600,
         });
         const client = yield* open(store);
+        // WAL mode is crash-safe at NORMAL without fsyncing every commit.
+        yield* Effect.ignore(client`PRAGMA synchronous = NORMAL`);
         const latest = yield* latestApplied.pipe(
           Effect.provideService(SqlClient.SqlClient, client),
         );

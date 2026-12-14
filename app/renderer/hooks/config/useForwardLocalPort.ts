@@ -1,7 +1,7 @@
 // Client-scoped on purpose: which local ports are free is a fact about THIS
 // machine. A preference equal to the remote port is stored as nothing.
 import type { ClientConfig } from "@shigomori/contracts/schemas";
-import { useClientConfig } from "@/hooks/config/useClientConfig";
+import { useClientConfigValue } from "@/hooks/config/useClientConfig";
 import { useClientConfigPatch } from "./useClientConfigPatch";
 
 function withPreference(
@@ -32,13 +32,15 @@ function forwardKey(deviceId: string, remotePort: number): string {
 
 export function useForwardLocalPort(deviceId: string, remotePort: number) {
   const key = forwardKey(deviceId, remotePort);
-  const { data } = useClientConfig();
+  const localPort = useClientConfigValue((data) =>
+    preferredLocalPort(data, deviceId, remotePort),
+  );
   const patch = useClientConfigPatch(
     (next: number | undefined, current) => withPreference(current, key, next),
     "Couldn't remember the local port",
   );
   return {
-    localPort: preferredLocalPort(data, deviceId, remotePort),
+    localPort,
     setLocalPort: (next: number) =>
       patch.mutate(next === remotePort ? undefined : next),
   };

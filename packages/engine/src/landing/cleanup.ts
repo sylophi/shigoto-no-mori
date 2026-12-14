@@ -48,15 +48,17 @@ export const makeCleanup = ({
       remote: string,
     ) =>
       Effect.gen(function* () {
-        if (!(yield* git.hasCommit(repo, head)) && remote !== "") {
+        let present = yield* git.hasCommit(repo, head);
+        if (!present && remote !== "") {
           // Its failure is the check below's.
           yield* git
             .run(repo, ["fetch", "--quiet", "--no-tags", remote, head], {
               deadline: "1 minute",
             })
             .pipe(Effect.ignore);
+          present = yield* git.hasCommit(repo, head);
         }
-        if (!(yield* git.hasCommit(repo, head))) {
+        if (!present) {
           return Option.none<ReadonlyArray<string>>();
         }
         const logged = yield* git.run(repo, [

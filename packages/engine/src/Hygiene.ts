@@ -106,7 +106,14 @@ const make = Effect.gen(function* () {
   // to delete.
   const hasUntracked = (worktree: string) =>
     git
-      .run(worktree, ["ls-files", "--others", "--exclude-standard", "-z"])
+      .run(worktree, [
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "--directory",
+        "--no-empty-directory",
+        "-z",
+      ])
       .pipe(
         Effect.map((stdout) => stdout.length > 0),
         Effect.orElseSucceed(() => true),
@@ -146,7 +153,7 @@ const make = Effect.gen(function* () {
           full: `refs/heads/${target.primaryBranch}`,
         });
       }
-      return yield* Effect.forEach(
+      const resolved = yield* Effect.forEach(
         refs,
         (named) =>
           git.treeOf(repo, named.full).pipe(
@@ -158,6 +165,18 @@ const make = Effect.gen(function* () {
           ),
         { concurrency: "unbounded" },
       );
+      // Skip the local fallback when it points to the exact same tree as the
+      // remote ref, avoiding duplicate rev-list and merge-tree passes.
+      const [first, second] = resolved;
+      if (
+        first !== undefined &&
+        second !== undefined &&
+        first.tree !== null &&
+        first.tree === second.tree
+      ) {
+        return [first];
+      }
+      return resolved;
     });
 
   const factsOf = (

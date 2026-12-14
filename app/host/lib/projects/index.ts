@@ -17,7 +17,7 @@ export const listedProjects = Effect.flatMap(
 );
 
 const projectRows = Effect.flatMap(Registry.Registry, (registry) =>
-  registry.rows(),
+  registry.rows({ icons: false }),
 );
 
 export const addProject = (path: string, terrier?: boolean) =>

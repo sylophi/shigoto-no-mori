@@ -6,7 +6,7 @@ The Electron desktop app and the web client, combined as one package of the root
 - [`ACCOUNT.md`](ACCOUNT.md): the account service (Colibrii and Clerk), its build settings, and Clerk instance configuration.
 - [`lab/dev-app.md`](lab/dev-app.md): the builds (prod, dev, and the test flavors), each with its own name, bundle id, scheme, data dir, userData, logs, and `sm`, defined from one table ([`packages/engine/src/flavor.ts`](../packages/engine/src/flavor.ts)) so they can run side by side.
 - [`lab/README.md`](lab/README.md): manual testing on the real UI driven with weblab, covering the fake host (any screen posed in a browser) and device windows (the real app running as several devices on one machine).
-- [`test/README.md`](test/README.md): the proofs, run by `pnpm test` and lefthook.
+- [`test/README.md`](test/README.md): the proofs, run by `pnpm test` and CI.
 - [`host/README.md`](host/README.md): what the host serves, and how a new call works end to end.
 - [`main/README.md`](main/README.md): the shell (Electron's main process).
 - [`renderer/README.md`](renderer/README.md): the UI both shells run (containers over the views).

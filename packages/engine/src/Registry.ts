@@ -85,6 +85,7 @@ export class Registry extends Context.Service<
     // The hue is always null, kept for the JSON's shape.
     readonly rows: (options?: {
       readonly rescanIconMisses?: boolean;
+      readonly icons?: boolean;
     }) => Effect.Effect<ReadonlyArray<ProjectRow>>;
     // Under its terrier id when terrier lists the path, so its state carries
     // over.
@@ -158,6 +159,54 @@ function orderProjects<P extends { readonly path: string }>(
 
 const idsIn = (found: ReadonlyArray<{ readonly worktree_id: string }>) =>
   new Set(found.map(({ worktree_id }) => worktree_id));
+
+const sessionRow = (worktree_id: string, session: AgentSession) => ({
+  harness: session.harness,
+  session: session.session,
+  worktree_id,
+  state: session.state,
+  at: session.at,
+  waits: JSON.stringify(session.waits ?? []),
+  title: session.title ?? null,
+  tool: session.tool ?? null,
+  need: session.need ?? null,
+  message: session.message ?? null,
+});
+type StoredSessionRow = ReturnType<typeof sessionRow>;
+
+const sessionMap = (bound: BoundSessions) => {
+  const map = new Map<string, StoredSessionRow>();
+  for (const [worktree_id, list] of bound) {
+    for (const session of list) {
+      map.set(
+        `${session.harness}\0${session.session}`,
+        sessionRow(worktree_id, session),
+      );
+    }
+  }
+  return map;
+};
+
+const sameSessionRow = (a: StoredSessionRow, b: StoredSessionRow) =>
+  a.worktree_id === b.worktree_id &&
+  a.state === b.state &&
+  a.at === b.at &&
+  a.waits === b.waits &&
+  a.title === b.title &&
+  a.tool === b.tool &&
+  a.need === b.need &&
+  a.message === b.message;
+
+const withExtras = (
+  registered: ReadonlyArray<RegisteredProject>,
+  listing: Terrier.TerrierListing,
+): ReadonlyArray<ListedProject> => [
+  ...registered,
+  ...terrierProjects(
+    new Set(registered.map(({ path }) => path)),
+    listing.paths,
+  ),
+];
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -303,26 +352,26 @@ const make = Effect.gen(function* () {
   const listedOver = Effect.fn("Registry.listedOver")(function* (
     listing: Terrier.TerrierListing,
   ) {
-    const registered = yield* projects;
-    const extras = terrierProjects(
-      new Set(registered.map(({ path }) => path)),
-      listing.paths,
-    );
-    return [...registered, ...extras] as ReadonlyArray<ListedProject>;
+    return withExtras(yield* projects, listing);
   });
 
   const listed = Effect.gen(function* () {
-    return orderProjects(
-      yield* listedOver(yield* terrier.listing),
-      yield* order,
+    const [listing, registered, ordered] = yield* Effect.all(
+      [terrier.listing, projects, order],
+      { concurrency: "unbounded" },
     );
+    return orderProjects(withExtras(registered, listing), ordered);
   }).pipe(Effect.withSpan("Registry.listed"));
 
   const rows = Effect.fn("Registry.rows")(function* (options?: {
     readonly rescanIconMisses?: boolean;
+    readonly icons?: boolean;
   }) {
-    const all = yield* listed;
-    const uses = yield* usage.statsByScope("project", "");
+    const [all, uses] = yield* Effect.all(
+      [listed, usage.statsByScope("project", "")],
+      { concurrency: 2 },
+    );
+    const withIcons = options?.icons !== false;
     return yield* Effect.forEach(
       all,
       (project) =>
@@ -333,12 +382,14 @@ const make = Effect.gen(function* () {
             ? yield* Effect.all(
                 [
                   identity.of(project.path),
-                  Effect.map(
-                    icons.of(project.path, {
-                      rescanMisses: options?.rescanIconMisses === true,
-                    }),
-                    Option.getOrNull,
-                  ),
+                  withIcons
+                    ? Effect.map(
+                        icons.of(project.path, {
+                          rescanMisses: options?.rescanIconMisses === true,
+                        }),
+                        Option.getOrNull,
+                      )
+                    : Effect.succeed(null),
                 ],
                 { concurrency: 2 },
               )
@@ -433,25 +484,33 @@ const make = Effect.gen(function* () {
     Effect.withSpan("Registry.agentSessions"),
   );
 
-  const writeAgentSessions = (bound: BoundSessions) =>
+  const writeAgentSessions = (
+    before: ReadonlyMap<string, StoredSessionRow>,
+    bound: BoundSessions,
+  ) =>
     Effect.gen(function* () {
-      yield* sql`DELETE FROM agent_sessions`;
-      const stored = [...bound].flatMap(([worktree_id, list]) =>
-        list.map((session) => ({
-          harness: session.harness,
-          session: session.session,
-          worktree_id,
-          state: session.state,
-          at: session.at,
-          waits: JSON.stringify(session.waits ?? []),
-          title: session.title ?? null,
-          tool: session.tool ?? null,
-          need: session.need ?? null,
-          message: session.message ?? null,
-        })),
-      );
-      if (Arr.isArrayNonEmpty(stored)) {
-        yield* sql`INSERT INTO agent_sessions ${sql.insert(stored)}`;
+      const after = sessionMap(bound);
+      // A session moved to another worktree goes in again, so its rowid
+      // keeps it last in the order it was bound.
+      for (const [key, prev] of before) {
+        if (after.get(key)?.worktree_id !== prev.worktree_id) {
+          yield* sql`DELETE FROM agent_sessions
+            WHERE harness = ${prev.harness} AND session = ${prev.session}`;
+        }
+      }
+      for (const [key, next] of after) {
+        const prev = before.get(key);
+        if (prev !== undefined && sameSessionRow(prev, next)) continue;
+        yield* sql`INSERT INTO agent_sessions ${sql.insert(next)}
+          ON CONFLICT (harness, session) DO UPDATE SET
+            worktree_id = excluded.worktree_id,
+            state = excluded.state,
+            at = excluded.at,
+            waits = excluded.waits,
+            title = excluded.title,
+            tool = excluded.tool,
+            need = excluded.need,
+            message = excluded.message`;
       }
     });
 
@@ -460,11 +519,12 @@ const make = Effect.gen(function* () {
       yield* sql.withTransaction(
         Effect.gen(function* () {
           const bound = yield* agentSessions;
+          const before = sessionMap(bound);
           if (!edit(bound)) return;
           for (const [id, list] of bound) {
             if (list.length === 0) bound.delete(id);
           }
-          yield* writeAgentSessions(bound);
+          yield* writeAgentSessions(before, bound);
         }),
       );
     },

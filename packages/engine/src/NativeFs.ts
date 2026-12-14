@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -120,7 +121,10 @@ export class NativeFs extends Context.Service<
   }
 >()("sm/engine/NativeFs") {}
 
-export const isFailed = Schema.is(Failed);
+type FailedEntry = typeof Failed.Type;
+
+export const isFailed = (entry: unknown): entry is FailedEntry =>
+  Predicate.isObject(entry) && "error" in entry;
 
 // A path the helper had no answer for has no key.
 export const lstatByPath = (
@@ -144,12 +148,22 @@ export const lstatByPath = (
 
 const encoder = new TextEncoder();
 
-// Failure goes first, since a clone's answer is just the path and would match
-// a failure's line too.
-const lineOf = <F extends Schema.Struct.Fields>(entry: Schema.Struct<F>) =>
-  Schema.decodeUnknownEffect(
-    Schema.fromJsonString(Schema.Union([Failed, entry])),
-  );
+const decodeJson = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Unknown),
+);
+const decodeFailed = Schema.decodeUnknownEffect(Failed);
+
+// Dispatch on the presence of `error` before running Schema decoding so normal
+// entries do not pay a failed Union branch on every line of large walks.
+const lineOf = <A>(entry: Schema.Decoder<A>) => {
+  const decodeEntry = Schema.decodeUnknownEffect(entry);
+  return (line: string): Effect.Effect<FailedEntry | A, Schema.SchemaError> =>
+    Effect.flatMap(
+      decodeJson(line),
+      (raw): Effect.Effect<FailedEntry | A, Schema.SchemaError> =>
+        isFailed(raw) ? decodeFailed(raw) : decodeEntry(raw),
+    );
+};
 
 // Resources/nativefs when packaged, dist-nativefs/nativefs in dev.
 const make = (binary: string) =>

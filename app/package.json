@@ -26,7 +26,6 @@
     "package": "electron-forge package",
     "make": "electron-forge make",
     "typecheck": "$(effect-tsgo get-exe-path)",
-    "react-compiler:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/react-compiler-check.mts",
     "test": "vitest run",
     "web:dev": "node scripts/ensure-ports.mts && NODE_COMPILE_CACHE=$PWD/node_modules/.cache/node-compile-cache vite --config vite.web.config.ts",
     "web:build": "NODE_COMPILE_CACHE=$PWD/node_modules/.cache/node-compile-cache vite build --config vite.web.config.ts",

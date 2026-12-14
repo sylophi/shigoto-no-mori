@@ -4,12 +4,13 @@ import {
   storedClientSetting,
 } from "@shigomori/contracts/schemas/config";
 import type { ProjectSortMode } from "@shigomori/contracts/schemas";
-import { useClientConfig } from "@/hooks/config/useClientConfig";
+import { useClientConfigValue } from "@/hooks/config/useClientConfig";
 import { useClientConfigPatch } from "@/hooks/config/useClientConfigPatch";
 
 export function useProjectSort(): ProjectSortMode {
-  const { data: config } = useClientConfig();
-  return clientSetting(config ?? {}, "projectsSort");
+  return useClientConfigValue((config) =>
+    clientSetting(config ?? {}, "projectsSort"),
+  );
 }
 
 export function useSetProjectSort() {
@@ -20,8 +21,9 @@ export function useSetProjectSort() {
 }
 
 export function useGroupProjectsByOwner(): boolean {
-  const { data: config } = useClientConfig();
-  return clientSetting(config ?? {}, "groupProjectsByOwner");
+  return useClientConfigValue((config) =>
+    clientSetting(config ?? {}, "groupProjectsByOwner"),
+  );
 }
 
 export function useSetGroupProjectsByOwner() {

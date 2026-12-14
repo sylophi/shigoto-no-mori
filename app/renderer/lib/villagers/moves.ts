@@ -57,7 +57,7 @@ export function startVillagerMoves(
     const before = lastSeen.get(key);
     if (list === before) return;
     lastSeen.set(key, list);
-    void recordVisits(api, queryClient, deviceId, list, isQuiet);
+    void recordVisits(api, queryClient, deviceId, list, isQuiet, registry);
     if (before === undefined) return;
     const { movedIn, movedOut } = worktreeMoves(before, list);
     if (movedIn.length === 0 && movedOut.length === 0) return;

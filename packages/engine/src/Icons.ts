@@ -130,7 +130,38 @@ const make = Effect.gen(function* () {
     return Option.none<string>();
   });
 
+  // Check root icon candidates via pathspec before enumerating the full repo:
+  // the repo root always wins over sub-packages, so a root hit skips a full
+  // monorepo ls-files scan.
+  const scanRootCandidates = Effect.fn(function* (projectPath: string) {
+    const matched = yield* git
+      .run(projectPath, [
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+        "--",
+        ...ICON_CANDIDATES,
+      ])
+      .pipe(
+        Effect.map((stdout) => new Set(splitZ(stdout))),
+        Effect.option,
+      );
+    if (Option.isNone(matched) || matched.value.size === 0) {
+      return Option.none<string>();
+    }
+    for (const candidate of ICON_CANDIDATES) {
+      if (!matched.value.has(candidate)) continue;
+      const absolute = path.join(projectPath, candidate);
+      if (yield* isFile(absolute)) return Option.some(absolute);
+    }
+    return Option.none<string>();
+  });
+
   const scan = Effect.fn(function* (projectPath: string) {
+    const rootHit = yield* scanRootCandidates(projectPath);
+    if (Option.isSome(rootHit)) return rootHit;
     const files = yield* visibleFiles(projectPath);
     const roots = Option.match(files, {
       onNone: () => [""],

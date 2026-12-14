@@ -323,7 +323,7 @@ function PaletteDialog({
 
   const onQueryChange = (next: string) => {
     setQuery(next);
-    if (!picked) setHighlighted(rowsFor(next.trim())[0]?.key ?? "");
+    if (!picked) setHighlighted("");
   };
 
   const onInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -408,7 +408,7 @@ function PaletteDialog({
     >
       <PaletteDialogView
         picked={picked !== null}
-        highlighted={highlighted}
+        highlighted={current?.key ?? ""}
         onHighlight={setHighlighted}
         chip={
           picked && (

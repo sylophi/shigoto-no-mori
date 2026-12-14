@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect, useState } from "react";
-import { useThemeRoot } from "../../root.tsx";
+import { useThemeRoot, watchTheme } from "../../root.tsx";
 
 const rankOf = (label: HTMLElement) => Number(label.dataset.labelRank);
 // A pixel of slack: the leading row shrinks to a fractional width, and the
@@ -20,7 +20,9 @@ export function useFittedLabels(
     const footer = footerRef.current;
     if (!footer) return;
     const fits = () => !overflows(footer) && !overflows(leadingRef.current);
+    let lastWidth = -1;
     const fit = () => {
+      lastWidth = footer.clientWidth;
       // Cleared outright: a verb that stops collapsing (an armed delete) drops
       // its rank.
       for (const label of footer.querySelectorAll("[data-collapsed]")) {
@@ -43,7 +45,10 @@ export function useFittedLabels(
       setThrough(reached);
     };
     fit();
-    const resize = new ResizeObserver(fit);
+    const resize = new ResizeObserver(() => {
+      if (footer.clientWidth === lastWidth) return;
+      fit();
+    });
     resize.observe(footer);
     // Only a rank among the footer's attributes: the collapse is one itself.
     const mutation = new MutationObserver(fit);
@@ -53,12 +58,13 @@ export function useFittedLabels(
       characterData: true,
       attributeFilter: ["data-label-rank"],
     });
-    if (root) mutation.observe(root, { attributeFilter: ["class"] });
+    const stopTheme = root ? watchTheme(root, fit) : undefined;
     const fonts = footer.ownerDocument.fonts;
     fonts.addEventListener("loadingdone", fit);
     return () => {
       resize.disconnect();
       mutation.disconnect();
+      stopTheme?.();
       fonts.removeEventListener("loadingdone", fit);
     };
   }, [root, footerRef, leadingRef]);

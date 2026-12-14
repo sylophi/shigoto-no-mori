@@ -12,7 +12,6 @@ import { ErrorFallbackView } from "@shigomori/ui/views/ErrorFallbackView.tsx";
 import { EmptyState } from "@/components/EmptyState";
 import { ForestPage } from "@/components/ForestPage";
 import { NotFoundPage } from "@/components/NotFoundPage";
-import { Settings } from "@/components/settings/Settings";
 import { SettingsPages } from "@/components/settings/SettingsSidebarNav";
 import { DevicesPage } from "@/components/remote/DevicesPage";
 import type { TerminalsSearch } from "@/lib/newWindow";
@@ -72,7 +71,10 @@ const settingsPagesRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => settingsPagesRoute,
   path: "/settings",
-  component: Settings,
+  component: lazyRouteComponent(
+    () => import("@/components/settings/Settings"),
+    "Settings",
+  ),
 });
 
 const tidyRoute = createRoute({

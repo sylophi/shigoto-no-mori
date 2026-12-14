@@ -251,15 +251,16 @@ export const makeRefs = ({ running }: { readonly running: RunningArea }) =>
     const refTips = Effect.fn("Git.refTips")(function* (repo: string) {
       const out = yield* run(repo, [
         "for-each-ref",
-        "--format=%(refname)%00%(objectname)%00%(upstream)",
+        "--format=%(refname)%00%(objectname)%00%(upstream)%00%(symref)",
         "refs/heads/",
         "refs/remotes/",
         "refs/replace/",
       ]);
       return new Map(
         splitLines(out).map((line) => {
-          const [ref = "", tip = "", upstream = ""] = line.split("\0");
-          return [ref, { tip, upstream }] as const;
+          const [ref = "", tip = "", upstream = "", symref = ""] =
+            line.split("\0");
+          return [ref, { tip, upstream, symref }] as const;
         }),
       );
     });

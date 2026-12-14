@@ -174,8 +174,9 @@ export function parseLeftRight(
 // contain tabs.
 const LOG_SENTINEL = "\x01";
 export const LOG_FORMAT = `${LOG_SENTINEL}%h%x00%an%x00%aI%x00%s`;
+export const LOG_PARENTS_FORMAT = `${LOG_SENTINEL}%h%x00%p%x00%an%x00%aI%x00%s`;
 
-export function parseLog(stdout: string): CommitSummary[] {
+function parseLogRecords(stdout: string) {
   // Git folds subject newlines into spaces, so a raw SOH in %s never starts a
   // line.
   const records: { header: string; stats: string }[] = [];
@@ -187,24 +188,62 @@ export function parseLog(stdout: string): CommitSummary[] {
     const open = records.at(-1);
     if (open) open.stats += line;
   }
+  return records;
+}
+
+function statCounts(stats: string) {
+  const insertions = /(\d+) insertions?\(\+\)/.exec(stats);
+  const deletions = /(\d+) deletions?\(-\)/.exec(stats);
+  return {
+    additions: insertions ? Number(insertions[1]) : 0,
+    deletions: deletions ? Number(deletions[1]) : 0,
+  };
+}
+
+export function parseLog(stdout: string): CommitSummary[] {
   const commits: CommitSummary[] = [];
-  for (const { header, stats } of records) {
+  for (const { header, stats } of parseLogRecords(stdout)) {
     const [hash, author, date, ...subject] = header.split("\0");
     // Reject non-hash first fields so crafted commit text cannot reach git
     // argv.
     if (!hash || !isCommitHash(hash)) continue;
-    const insertions = /(\d+) insertions?\(\+\)/.exec(stats);
-    const deletions = /(\d+) deletions?\(-\)/.exec(stats);
     commits.push({
       hash,
       author: author ?? "",
       date: date ?? "",
       subject: subject.join("\0"),
-      additions: insertions ? Number(insertions[1]) : 0,
-      deletions: deletions ? Number(deletions[1]) : 0,
+      ...statCounts(stats),
     });
   }
   return commits;
+}
+
+export function parseLogWithParents(stdout: string): {
+  readonly commits: CommitSummary[];
+  readonly merges: Array<{
+    readonly hash: string;
+    readonly firstParent: string;
+  }>;
+} {
+  const commits: CommitSummary[] = [];
+  const merges: Array<{ readonly hash: string; readonly firstParent: string }> =
+    [];
+  for (const { header, stats } of parseLogRecords(stdout)) {
+    const [hash, parents = "", author, date, ...subject] = header.split("\0");
+    if (!hash || !isCommitHash(hash)) continue;
+    commits.push({
+      hash,
+      author: author ?? "",
+      date: date ?? "",
+      subject: subject.join("\0"),
+      ...statCounts(stats),
+    });
+    const [firstParent = "", second] = parents.split(" ");
+    if (second !== undefined && isCommitHash(firstParent)) {
+      merges.push({ hash, firstParent });
+    }
+  }
+  return { commits, merges };
 }
 
 export type BranchRefs = {
@@ -220,6 +259,30 @@ export function parseBranchRefs(stdout: string): BranchRefs {
   for (const line of stdout.split("\n")) {
     const [ref, symref] = line.trim().split(/\s+/);
     if (!ref) continue;
+    if (ref.startsWith("refs/heads/")) {
+      locals.push(ref.slice("refs/heads/".length));
+    } else if (ref.startsWith("refs/remotes/")) {
+      const short = ref.slice("refs/remotes/".length);
+      if (short.endsWith("/HEAD") && symref) {
+        remoteHeads.set(short.slice(0, -"/HEAD".length), symref);
+        continue;
+      }
+      remotes.push(short);
+    }
+  }
+  return { locals, remotes, remoteHeads };
+}
+
+export function branchRefsFromTips(
+  tips: ReadonlyMap<
+    string,
+    { readonly tip: string; readonly upstream: string; readonly symref: string }
+  >,
+): BranchRefs {
+  const locals: string[] = [];
+  const remotes: string[] = [];
+  const remoteHeads = new Map<string, string>();
+  for (const [ref, { symref }] of tips) {
     if (ref.startsWith("refs/heads/")) {
       locals.push(ref.slice("refs/heads/".length));
     } else if (ref.startsWith("refs/remotes/")) {

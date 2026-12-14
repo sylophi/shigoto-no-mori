@@ -282,19 +282,21 @@ export const makeVerbs = ({
       // older PR merged with.
       const remote = Result.isSuccess(target) ? target.success.remote : "";
       const guarded = yield* deletesBranch(located, options);
-      const guardBranch = (verb: "land" | "rm") =>
+      const guardBranch = (verb: "land" | "rm", knownHead?: string) =>
         Effect.gen(function* () {
           if (!guarded) return undefined;
+          const head =
+            knownHead || (yield* github.headOf(project.path, pr.number));
           return yield* guardCommits(
             project.path,
             branch,
             pr.number,
-            yield* github.headOf(project.path, pr.number),
+            head,
             remote,
             verb,
           );
         });
-      let tip = yield* guardBranch("land");
+      let tip = yield* guardBranch("land", pr.headRefOid);
       // A merge can wait minutes on GitHub, leaving time for new work in the
       // worktrees, so the guards run again on the heads the PRs merged with.
       const guardAfterMerge = Effect.gen(function* () {

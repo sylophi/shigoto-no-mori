@@ -40,8 +40,10 @@ export const syncHandlers = {
     Effect.gen(function* () {
       const project = yield* findProject(projectId);
       const git = yield* Git.Git;
-      const present = yield* Effect.filter(commits, (commit) =>
-        git.hasCommit(project.path, commit),
+      const present = yield* Effect.filter(
+        commits,
+        (commit) => git.hasCommit(project.path, commit),
+        { concurrency: 8 },
       );
       return { present };
     }),

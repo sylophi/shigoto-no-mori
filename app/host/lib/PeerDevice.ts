@@ -211,11 +211,19 @@ export const layer = (config: AccountServiceConfig) =>
       if (!isConfigured(config)) {
         yield* SubscriptionRef.set(current, unconfiguredDevice);
       } else {
-        yield* Effect.flatMap(settingsNow, remake);
         const written = yield* (yield* StoreChanges.StoreChanges).subscribe;
-        yield* written.pipe(
-          Stream.filter((tables) => tables.has("device_config")),
-          Stream.runForEach(() => Effect.flatMap(settingsNow, remake)),
+        // A failed first make still leaves the follower to retry on the next
+        // settings change.
+        yield* Effect.flatMap(settingsNow, remake).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("[peers] making the device failed", cause),
+          ),
+          Effect.andThen(
+            written.pipe(
+              Stream.filter((tables) => tables.has("device_config")),
+              Stream.runForEach(() => Effect.flatMap(settingsNow, remake)),
+            ),
+          ),
           Effect.catchCause((cause) =>
             Effect.logWarning("[peers] following the settings failed", cause),
           ),

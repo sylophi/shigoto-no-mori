@@ -10,6 +10,7 @@ import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import catalog from "./data/launcher-catalog.json" with { type: "json" };
 import * as EngineConfig from "./Config.ts";
+import { keptAnswer } from "./keptAnswers.ts";
 import { thisDesktop } from "./open/desktop.ts";
 import * as Paths from "./Paths.ts";
 import * as Usage from "./Usage.ts";
@@ -195,30 +196,26 @@ const make = Effect.gen(function* () {
         : undefined;
     });
 
-  const available = (app: CatalogApp) =>
-    Effect.map(foundBy(app), (found) => found !== undefined);
+  const detectedCatalog = yield* keptAnswer(
+    Effect.forEach(apps, foundBy, { concurrency: "unbounded" }),
+    "30 seconds",
+  );
 
-  const listCatalog = Effect.forEach(
-    apps,
-    (app) =>
-      Effect.map(available(app), (installed): CatalogEntry => ({
+  const listCatalog = Effect.map(detectedCatalog, (installed) =>
+    apps
+      .map((app, index): CatalogEntry => ({
         kind: "detected",
         id: `app:${app.id}`,
         label: app.label,
-        available: installed,
+        available: installed[index] !== undefined,
         ...(app.editor === true ? { editor: true as const } : {}),
-      })),
-    { concurrency: "unbounded" },
-  ).pipe(
-    Effect.map((entries) =>
-      entries.toSorted(
+      }))
+      .toSorted(
         (a, b) =>
           compare(a.label.toLowerCase(), b.label.toLowerCase()) ||
           compare(b.label, a.label),
       ),
-    ),
-    Effect.withSpan("Launchers.catalog"),
-  );
+  ).pipe(Effect.withSpan("Launchers.catalog"));
 
   const launchable = Effect.fn("Launchers.launchable")(function* (project: {
     readonly id: string;
@@ -228,7 +225,7 @@ const make = Effect.gen(function* () {
       [
         settings.read({ kind: "device" }),
         settings.read(EngineConfig.projectScope(project)),
-        Effect.forEach(apps, foundBy, { concurrency: "unbounded" }),
+        detectedCatalog,
       ],
       { concurrency: "unbounded" },
     );
@@ -294,8 +291,10 @@ const make = Effect.gen(function* () {
   });
 
   const installed = Effect.fn("Launchers.installed")(function* (id: string) {
-    const app = apps.find((entry) => entry.id === id);
-    return app !== undefined && (yield* available(app)) ? app : undefined;
+    const index = apps.findIndex((entry) => entry.id === id);
+    if (index < 0) return undefined;
+    const found = (yield* detectedCatalog)[index];
+    return found !== undefined ? apps[index] : undefined;
   });
 
   return Launchers.of({ catalog: listCatalog, row, launchable, installed });

@@ -208,6 +208,7 @@ export class Git extends Context.Service<
       readonly worktree: string;
       readonly primaryRef: string;
       readonly chain: Effect.Effect<Option.Option<ReadonlySet<string>>>;
+      readonly head?: string;
     }) => Effect.Effect<Option.Option<PrimaryRelation>>;
     readonly readCommitMessage: (
       worktree: string,
@@ -265,10 +266,15 @@ export class Git extends Context.Service<
     readonly snapshotRemoteRefs: (
       repo: string,
     ) => Effect.Effect<string, GitError>;
-    readonly refTips: (
-      repo: string,
-    ) => Effect.Effect<
-      ReadonlyMap<string, { readonly tip: string; readonly upstream: string }>,
+    readonly refTips: (repo: string) => Effect.Effect<
+      ReadonlyMap<
+        string,
+        {
+          readonly tip: string;
+          readonly upstream: string;
+          readonly symref: string;
+        }
+      >,
       GitError
     >;
     readonly worktreeConfigOn: (
@@ -301,6 +307,7 @@ export class Git extends Context.Service<
       repo: string,
       override?: string,
       remotes?: readonly string[],
+      refs?: BranchRefs,
     ) => Effect.Effect<Option.Option<string>>;
     readonly resolveDefaultBranch: (
       repo: string,

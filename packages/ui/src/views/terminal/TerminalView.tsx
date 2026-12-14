@@ -156,6 +156,7 @@ export function TerminalView({
   pathOfFile,
   lineFeedsReturn = false,
   fontSize,
+  active = true,
 }: {
   feed: TerminalFeed;
   syntax: ShellSyntax;
@@ -166,10 +167,12 @@ export function TerminalView({
   pathOfFile?: (file: File) => string;
   lineFeedsReturn?: boolean;
   fontSize?: number;
+  active?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const proposeRef = useRef<((claim: boolean) => void) | null>(null);
+  const isActive = useEffectEvent(() => active);
   const lines = typedLines[syntax];
   const input = useEffectEvent(onInput);
   const fitTo = useEffectEvent(onFit);
@@ -274,6 +277,7 @@ export function TerminalView({
 
     let proposed = "";
     const propose = (claim: boolean) => {
+      if (host.offsetWidth === 0 || host.offsetHeight === 0) return;
       const size = fit.proposeDimensions();
       if (!size || !Number.isFinite(size.cols) || !Number.isFinite(size.rows)) {
         return;
@@ -317,7 +321,7 @@ export function TerminalView({
 
     // Fit before replaying so xterm wraps replayed output at the current grid
     // size.
-    fit.fit();
+    if (host.offsetWidth > 0 && host.offsetHeight > 0) fit.fit();
     const stop = feed({
       replay: (data, reset) => {
         if (reset) {
@@ -337,7 +341,7 @@ export function TerminalView({
         if (cols !== term.cols || rows !== term.rows) term.resize(cols, rows);
       },
     });
-    term.focus();
+    if (isActive()) term.focus();
 
     return () => {
       stop();
@@ -351,6 +355,16 @@ export function TerminalView({
       proposeRef.current = null;
     };
   }, [feed, fontsIn, lines, lineFeedsReturn]);
+
+  // Reclaim size and focus when a kept-alive tab becomes active again.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      proposeRef.current?.(true);
+      termRef.current?.focus();
+    }
+    wasActive.current = active;
+  }, [active]);
 
   // Font size changes the grid without triggering ResizeObserver.
   useEffect(() => {
@@ -382,12 +396,12 @@ export function TerminalView({
     if (live && !wasLive.current) {
       proposeRef.current?.(true);
       const document = host?.ownerDocument;
-      const active = document?.activeElement;
+      const focused = document?.activeElement;
       const tabs = host?.closest("[data-slot=terminal-tabs]");
       if (
-        active == null ||
-        active === document?.body ||
-        tabs?.contains(active) === true
+        focused == null ||
+        focused === document?.body ||
+        tabs?.contains(focused) === true
       ) {
         term.focus();
       }
@@ -415,7 +429,7 @@ export function TerminalView({
       data-slot="terminal"
       data-keyboard-surface="raw"
       {...usersAlone("terminal")}
-      className="group/terminal isolate h-full w-full overflow-hidden bg-card px-3 py-1 font-terminal text-xs"
+      className={`group/terminal isolate h-full w-full overflow-hidden bg-card px-3 py-1 font-terminal text-xs${active ? "" : " hidden"}`}
       onDragOver={(e) => {
         if (dropPath && holdsFiles(e)) e.preventDefault();
       }}
