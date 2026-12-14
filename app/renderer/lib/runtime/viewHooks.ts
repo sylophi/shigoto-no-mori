@@ -165,7 +165,5 @@ export function useViews<A>(
   const results = useAtomValue(
     views(joined),
   ) as readonly AsyncResult.AsyncResult<A, unknown>[];
-  return results.map((result, at) =>
-    viewStateOf(result, joined.split(SEPARATOR)[at] !== ""),
-  );
+  return results.map((result, at) => viewStateOf(result, keys[at] !== null));
 }

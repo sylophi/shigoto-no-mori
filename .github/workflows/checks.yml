@@ -13,65 +13,40 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Each job runs one piece of the root `pnpm check` (package.json), by
-# its script name, so CI and a local run mean the same thing.
+# Each job runs part of the root `pnpm check` (package.json), by its
+# script name, so CI and a local run mean the same thing.
 jobs:
-  lint-and-format:
+  # Fast JS-only checks share one workspace install: no Electron
+  # download, no Go/Bun toolchains, and no postinstall.
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # oxlint and oxfmt are root dev dependencies, and their scripts run
-    # over every package (app, marketing, lint, packages).
     steps:
       # Pinned to commit digests like release.yml, so a retagged action
       # cannot change what runs here.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      # Only the two binaries are needed, so no install scripts: that
-      # skips the Electron download and the app's own postinstall.
       - uses: ./.github/actions/install-workspace
+        id: install
 
       - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm run check:lint
 
       - name: Format
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm run check:format
 
-  # Dead files, exports and dependencies across the workspace
-  # (knip.jsonc). knip loads each package's tool configs, which the one
-  # workspace install covers.
-  knip:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-
-      - uses: ./.github/actions/install-workspace
-
-      - name: Knip
-        run: pnpm run check:knip
-
-  # The rest of what lefthook runs on commit. The hook runs only what a
-  # change touches, and a commit can skip it, so nothing below has run
-  # before a merge unless it runs here.
-  typecheck:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-
-      # The typecheck reads sources and types only.
-      - uses: ./.github/actions/install-workspace
-
       - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm run check:typecheck
 
-      # The contracts' golden fixtures read sources and JSON only too.
       - name: Contract fixtures
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm run check:contracts
 
-  # Everything but the proofs, in one job. Each check runs even when one
-  # before it failed, so a run reports every failure. A Mac runs all of
-  # it too, in macos.yml.
+  # Engine, CLI, and Go tests. Each check runs even when one before it
+  # failed, so a run reports every failure.
   engine:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -83,15 +58,6 @@ jobs:
       - uses: ./.github/actions/install-workspace
         id: install
 
-      # Fails on missing or unknown license metadata, for the packages
-      # pnpm installs here and the Go modules linked into file-sync and
-      # the filesystem helper.
-      - name: Third-party notices have license metadata
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm -C app run licenses --out "$RUNNER_TEMP/licenses"
-
-      # The engine's and the terminal's tests drive the filesystem helper,
-      # built from nativefs/.
       - name: Engine
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm run check:engine

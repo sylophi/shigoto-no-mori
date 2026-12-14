@@ -1,7 +1,7 @@
 import { clientSetting } from "@shigomori/contracts/schemas/config";
 import type { SidebarMarks } from "@shigomori/ui/views/sidebar/WorktreeEntryView.tsx";
 import { useHasLocalHost } from "@/lib/localHost";
-import { useClientConfig } from "./useClientConfig";
+import { useClientConfigValue } from "./useClientConfig";
 import { useLocalGlobalConfig } from "./useGlobalConfig";
 
 // False until the config has loaded, so a mark switched off never flashes in.
@@ -13,16 +13,18 @@ type ClientFlag =
   | "widenForSideTerminals";
 
 export function useClientFlag(key: ClientFlag): boolean {
-  const { data } = useClientConfig();
-  return data !== undefined && clientSetting(data, key);
+  return useClientConfigValue(
+    (data) => data !== undefined && clientSetting(data, key),
+  );
 }
 
 // Neither until the config has loaded, as a flag reads false.
 export function useDeviceIcons(): { worktrees: boolean; projects: boolean } {
-  const { data } = useClientConfig();
-  const shown =
-    data === undefined ? "none" : clientSetting(data, "showDeviceIcons");
-  return { worktrees: shown !== "none", projects: shown === "all" };
+  return useClientConfigValue((data) => {
+    const shown =
+      data === undefined ? "none" : clientSetting(data, "showDeviceIcons");
+    return { worktrees: shown !== "none", projects: shown === "all" };
+  });
 }
 
 // The Settings row locks off without this machine's terrier integration, so

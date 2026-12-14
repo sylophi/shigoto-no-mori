@@ -293,6 +293,7 @@ const make = Effect.gen(function* () {
       changed.filter(({ status }) => status === "A"),
       ({ path: relative }) =>
         entryExists(fs, path.join(worktreePath, relative)),
+      { concurrency: 16 },
     );
     if (colliding.length > 0) {
       return yield* new ApplyRefused({

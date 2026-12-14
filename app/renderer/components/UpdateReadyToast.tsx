@@ -1,6 +1,5 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { ChangelogDialog } from "@/components/settings/ChangelogDialog";
 import { useOnSettingsPages } from "@/components/settings/SettingsSidebarNav";
 import { Button } from "@shigomori/ui/primitives/button.tsx";
 import { WhatsNewLinkView } from "@shigomori/ui/views/WhatsNewLinkView.tsx";
@@ -8,6 +7,12 @@ import { useOutdatedDevices, useUpdateAll } from "@/hooks/system/useUpdater";
 import { CONFIRM_QUICK_MS, useConfirmTwice } from "@/hooks/ui/useConfirmTwice";
 import { toast } from "@/lib/toast";
 import { useApi } from "@/lib/runtime/pageApi";
+
+const ChangelogDialog = lazy(() =>
+  import("@/components/settings/ChangelogDialog").then((m) => ({
+    default: m.ChangelogDialog,
+  })),
+);
 
 // Once per release, per window: closed by hand or seen while Settings was open.
 const seen = new Set<string>();
@@ -109,21 +114,23 @@ export function UpdateReadyToast() {
   ]);
 
   return previewOpen && latest !== null ? (
-    <ChangelogDialog
-      installed={oldest ?? ""}
-      staged={{ version: latest }}
-      restartButton={
-        <Button
-          size="sm"
-          disabled={updating}
-          aria-pressed={remote ? armed : undefined}
-          onClick={press}
-        >
-          <RefreshCw />
-          {buttonLabel}
-        </Button>
-      }
-      onClose={() => setPreviewOpen(false)}
-    />
+    <Suspense fallback={null}>
+      <ChangelogDialog
+        installed={oldest ?? ""}
+        staged={{ version: latest }}
+        restartButton={
+          <Button
+            size="sm"
+            disabled={updating}
+            aria-pressed={remote ? armed : undefined}
+            onClick={press}
+          >
+            <RefreshCw />
+            {buttonLabel}
+          </Button>
+        }
+        onClose={() => setPreviewOpen(false)}
+      />
+    </Suspense>
   ) : null;
 }

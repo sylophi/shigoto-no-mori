@@ -19,7 +19,6 @@ import {
   useStashChanges,
 } from "@/hooks/worktrees/useGitHistory";
 import { useUndoCommits } from "@/hooks/worktrees/useUndoCommits";
-import { setCommitDraft, useCommitDraft } from "@/store/commitDraft";
 import { pluralize } from "@shigomori/contracts/words";
 import { useBinding, useKeymapAction } from "@/hooks/ui/useKeymap";
 import { toast, UNDO_TOAST_MS } from "@/lib/toast";
@@ -43,7 +42,7 @@ import {
   type DiffChangesControls,
   ticksByHunk,
 } from "@shigomori/ui/views/diff/changesControls.ts";
-import type { CommitComposerView } from "@shigomori/ui/views/diff/CommitComposerView.tsx";
+import type { CommitDraft } from "@shigomori/ui/views/diff/CommitComposerView.tsx";
 import type { LastCommitStripView } from "@shigomori/ui/views/diff/LastCommitStripView.tsx";
 
 export function useChangesActions(
@@ -99,7 +98,6 @@ export function useChangesActions(
   const undo = useUndoCommits(worktree);
   const stash = useStashChanges();
   const resolve = useResolveConflict();
-  const draft = useCommitDraft(ref);
 
   // Only rewritable while no remote has it, which a push from another
   // window can end.
@@ -121,7 +119,7 @@ export function useChangesActions(
     hash: lastCommit?.hash,
   });
 
-  const onCommit = () => {
+  const onCommit = (draft: CommitDraft) => {
     const wasAmend = amending;
     commit.mutate(
       {
@@ -239,27 +237,25 @@ export function useChangesActions(
         }
       : null;
 
-  const composer: ComponentProps<typeof CommitComposerView> | null =
-    showComposer
-      ? {
-          files: list,
-          included: countIncluded(picks, list),
-          draft,
-          onDraftChange: (next) => setCommitDraft(ref, next),
-          commitKeys,
-          pending: commit.isPending,
-          error: commit.error,
-          amend:
-            amending && lastCommit
-              ? { hash: lastCommit.hash, onCancel: () => setAmending(false) }
-              : null,
-          addToLast:
-            lastCommit && rewrite.canAmend && !amending
-              ? { subject: lastCommit.subject, onAdd: onAddToLast }
-              : null,
-          onCommit,
-        }
-      : null;
+  const composer = showComposer
+    ? {
+        draftRef: ref,
+        files: list,
+        included: countIncluded(picks, list),
+        commitKeys,
+        pending: commit.isPending,
+        error: commit.error,
+        amend:
+          amending && lastCommit
+            ? { hash: lastCommit.hash, onCancel: () => setAmending(false) }
+            : null,
+        addToLast:
+          lastCommit && rewrite.canAmend && !amending
+            ? { subject: lastCommit.subject, onAdd: onAddToLast }
+            : null,
+        onCommit,
+      }
+    : null;
 
   return {
     diff,

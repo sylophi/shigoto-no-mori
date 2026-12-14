@@ -9,10 +9,9 @@ import { useWorktreeNav } from "@/hooks/worktrees/useWorktreeNav";
 export function useDetectedLaunchers() {
   return useQuery({
     ...hostRead(useHostScope(), "launchers", "detect"),
-    // Detection spawns ~15 `which` calls and only changes when an app is
+    // Detection scans installed apps and only changes when an app is
     // installed or removed.
-    staleTime: Number.POSITIVE_INFINITY,
-    refetchOnMount: "always",
+    staleTime: 60_000,
     meta: { errorTitle: "Couldn't detect installed tools" },
   });
 }

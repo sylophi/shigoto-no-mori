@@ -13,6 +13,7 @@ export function usePortPoolActive(
       "isActive",
       worktreeId === undefined ? skipToken : { projectId, worktreeId },
     ),
+    staleTime: 30_000,
     meta: { errorTitle: "Couldn't check port-pool config" },
   });
 }

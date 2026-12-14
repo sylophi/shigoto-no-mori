@@ -3,8 +3,10 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import {
   LOG_FORMAT,
+  LOG_PARENTS_FORMAT,
   parseLeftRight,
   parseLog,
+  parseLogWithParents,
   splitLines,
 } from "../gitParse.ts";
 import { FIRST_PARENT_LIMIT, UNPUSHED_LIMIT } from "./documents.ts";
@@ -124,13 +126,13 @@ export const makeHistory = ({
           rev,
           "--",
         ]).pipe(Effect.map((out) => out.trim()));
-      const log = (range: string) =>
+      const log = (range: string, format = LOG_FORMAT) =>
         runLenient(worktree, [
           "log",
           `-${opts.count + 1}`,
           // All of HEAD stays in the order listCommits pages on in.
           ...(range === "HEAD" ? [] : ["--topo-order"]),
-          `--pretty=format:${LOG_FORMAT}`,
+          `--pretty=format:${format}`,
           "--shortstat",
           "--diff-merges=first-parent",
           "--end-of-options",
@@ -168,42 +170,23 @@ export const makeHistory = ({
                 Effect.map((hash) => ({ ref: opts.base ?? "", hash })),
               )
             : Effect.succeed(null),
-          log(range).pipe(Effect.map(parseLog)),
+          log(range, LOG_PARENTS_FORMAT).pipe(Effect.map(parseLogWithParents)),
           forkHash ? short(forkHash) : Effect.succeed(""),
         ],
         { concurrency: "unbounded" },
       );
-      const commits = own.slice(0, opts.count);
-      // The listed commits' parents, read off them alone: a search for
-      // merges walks all of a history that holds few.
-      const parents =
-        commits.length === 0
-          ? ""
-          : yield* runLenient(worktree, [
-              "log",
-              "--no-walk",
-              "--format=%h %p",
-              "--end-of-options",
-              ...commits.map((commit) => commit.hash),
-              "--",
-            ]);
+      const commits = own.commits.slice(0, opts.count);
+      const shownHashes = new Set(commits.map((commit) => commit.hash));
       return {
         commits,
-        more: own.length > opts.count,
+        more: own.commits.length > opts.count,
         base,
         upstream,
         unpushed: unpushedOut.split("\n").filter(isCommitHash),
         incoming: incoming.slice(0, opts.count),
         incomingMore: incoming.length > opts.count,
         upstreamFork: upstreamFork || null,
-        merges: parents.split("\n").flatMap((line) => {
-          const [hash = "", firstParent = "", second] = line.split(" ");
-          return second !== undefined &&
-            isCommitHash(hash) &&
-            isCommitHash(firstParent)
-            ? [{ hash, firstParent }]
-            : [];
-        }),
+        merges: own.merges.filter((merge) => shownHashes.has(merge.hash)),
       } satisfies BranchHistory;
     });
 
@@ -232,6 +215,7 @@ export const makeHistory = ({
       readonly worktree: string;
       readonly primaryRef: string;
       readonly chain: Effect.Effect<Option.Option<ReadonlySet<string>>>;
+      readonly head?: string;
     }) {
       const counts = yield* aheadBehind(input.worktree, input.primaryRef);
       if (Option.isNone(counts)) return Option.none();
@@ -239,10 +223,12 @@ export const makeHistory = ({
       if (ahead > 0 || behind === 0 || behind > FIRST_PARENT_LIMIT) {
         return Option.some({ behindPrimary: behind, mergedIntoPrimary: false });
       }
-      const head = yield* run(input.worktree, ["rev-parse", "HEAD"]).pipe(
-        Effect.map((stdout) => stdout.trim()),
-        Effect.option,
-      );
+      const head = input.head
+        ? Option.some(input.head)
+        : yield* run(input.worktree, ["rev-parse", "HEAD"]).pipe(
+            Effect.map((stdout) => stdout.trim()),
+            Effect.option,
+          );
       // An unread chain must not read as one HEAD is off, i.e. merged.
       const chain = yield* input.chain;
       if (Option.isNone(head) || head.value === "" || Option.isNone(chain))

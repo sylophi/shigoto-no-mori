@@ -1,8 +1,10 @@
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { throughCancel } from "@/lib/queryClientOptions";
 import type { QueryClient } from "@tanstack/react-query";
 import type { VillagerProfiles } from "@shigomori/contracts/schemas";
 import { clientSetting } from "@shigomori/contracts/schemas/config";
 import { villageLifeShows } from "@shigomori/ui/lib/villageLife.ts";
+import { clientConfigNow } from "@/hooks/config/useClientConfig";
 import { villagerDataStatusQueryOptions } from "@/hooks/villagers/useVillagerData";
 import {
   faceUrl,
@@ -17,9 +19,12 @@ import type { RendererApi } from "@/lib/runtime/pageApi";
 export async function villageProfiles(
   api: RendererApi,
   queryClient: QueryClient,
+  registry?: AtomRegistry.AtomRegistry,
 ): Promise<VillagerProfiles | null> {
-  // No retries: a failed read leaves the toast plain now rather than late.
-  const config = await api.run(api.clientConfig.read());
+  // Prefer the live config atom over an IPC round-trip per worktree list.
+  const config =
+    (registry && clientConfigNow(registry)) ??
+    (await api.run(api.clientConfig.read()));
   if (!clientSetting(config, "villageLife")) return null;
   const status = await throughCancel(() =>
     queryClient.ensureQueryData({

@@ -1,10 +1,12 @@
 import { clientSetting } from "@shigomori/contracts/schemas/config";
-import { useClientConfig } from "@/hooks/config/useClientConfig";
+import { useClientConfigValue } from "@/hooks/config/useClientConfig";
 import { useClientConfigPatch } from "@/hooks/config/useClientConfigPatch";
 import { KeepReachableToggleView } from "@shigomori/ui/views/remote/KeepReachableToggleView.tsx";
 
 export function KeepReachableToggle() {
-  const { data: clientConfig } = useClientConfig();
+  const on = useClientConfigValue((config) =>
+    clientSetting(config ?? {}, "keepReachable"),
+  );
   // Takes effect at once rather than on Save: the main-side write handler
   // registers or clears the OS login item as the value changes.
   const update = useClientConfigPatch(
@@ -13,7 +15,7 @@ export function KeepReachableToggle() {
   );
   return (
     <KeepReachableToggleView
-      on={clientSetting(clientConfig ?? {}, "keepReachable")}
+      on={on}
       pending={update.isPending}
       onChange={(next) => update.mutate(next)}
     />

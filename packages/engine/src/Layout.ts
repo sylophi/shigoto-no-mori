@@ -87,8 +87,10 @@ const make = Effect.gen(function* () {
       customWorktreePath,
       home,
     );
-    const real = yield* Effect.forEach(bases, (base) =>
-      fs.realPath(base).pipe(Effect.orElseSucceed(() => base)),
+    const real = yield* Effect.forEach(
+      bases,
+      (base) => fs.realPath(base).pipe(Effect.orElseSucceed(() => base)),
+      { concurrency: 8 },
     );
     return [...new Set([...bases, ...real])];
   });

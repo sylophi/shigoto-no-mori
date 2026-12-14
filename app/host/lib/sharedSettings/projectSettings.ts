@@ -103,7 +103,7 @@ export const layer = Layer.effectDiscard(
         if (!anyProjectSettingsSync(doc)) return;
         if (relist) {
           rows = yield* Effect.flatMap(Registry.Registry, (registry) =>
-            registry.rows(),
+            registry.rows({ icons: false }),
           );
           relist = false;
         }
@@ -118,7 +118,7 @@ export const layer = Layer.effectDiscard(
                 ),
               ),
             ),
-          { discard: true },
+          { concurrency: 4, discard: true },
         );
       }).pipe(
         Effect.catchCause((cause) =>

@@ -40,7 +40,9 @@ export function useForestSources({
   const orderedProjects = sortByProject(projects, sortMode, (p) => p);
   const worktreeQueries = useAllProjectWorktrees(orderedProjects);
   const pullRequestQueries = useAllProjectPullRequests(orderedProjects);
-  const configQueries = useAllProjectShigomoriConfigs(orderedProjects);
+  const configQueries = useAllProjectShigomoriConfigs(
+    inboxFacts ? orderedProjects : [],
+  );
   const remote = useRemoteForests({ inboxFacts });
   const mirrors = useMirrorPairs();
   // Off the registry, not the rows: a kept row keeps naming the folded side's

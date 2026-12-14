@@ -148,28 +148,29 @@ function AttachedTerminalTabs({
       onNew={open}
       {...placement}
     >
-      {pickedSlot !== undefined ? (
+      {pickedSlot !== undefined && (
         <ScriptConsole worktree={worktree} slot={pickedSlot} />
-      ) : (
-        pickedTerminal !== undefined && (
-          <>
-            {onMoved && (
-              <TerminalMove
-                worktree={worktree}
-                terminalId={pickedTerminal.terminalId}
-                onMoved={(worktreeId) =>
-                  onMoved(worktreeId, pickedTerminal.terminalId)
-                }
-              />
-            )}
-            <Terminal
-              key={pickedTerminal.terminalId}
-              terminalId={pickedTerminal.terminalId}
-              syntax={pickedTerminal.syntax}
-            />
-          </>
-        )
       )}
+      {pickedSlot === undefined && pickedTerminal !== undefined && onMoved && (
+        <TerminalMove
+          worktree={worktree}
+          terminalId={pickedTerminal.terminalId}
+          onMoved={(worktreeId) =>
+            onMoved(worktreeId, pickedTerminal.terminalId)
+          }
+        />
+      )}
+      {(terminals ?? []).map((terminal) => (
+        <Terminal
+          key={terminal.terminalId}
+          terminalId={terminal.terminalId}
+          syntax={terminal.syntax}
+          active={
+            pickedSlot === undefined &&
+            pickedTerminal?.terminalId === terminal.terminalId
+          }
+        />
+      ))}
     </TerminalTabsView>
   );
 }

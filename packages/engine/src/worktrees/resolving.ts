@@ -75,16 +75,20 @@ export const makeResolving = ({
       projects: ReadonlyArray<RegisteredProject>,
       worktreeId: string,
     ) =>
-      Effect.gen(function* () {
-        for (const project of projects) {
-          const listed = yield* identities(project).pipe(Effect.option);
-          const worktree = Option.getOrUndefined(listed)?.find(
-            (id) => id.id === worktreeId,
-          );
-          if (worktree) return { project, worktree };
-        }
-        return undefined;
-      });
+      Effect.forEach(
+        projects,
+        (project) =>
+          identities(project).pipe(
+            Effect.option,
+            Effect.map((listed) => {
+              const worktree = Option.getOrUndefined(listed)?.find(
+                (id) => id.id === worktreeId,
+              );
+              return worktree === undefined ? undefined : { project, worktree };
+            }),
+          ),
+        { concurrency: 4 },
+      ).pipe(Effect.map((matches) => matches.find((m) => m !== undefined)));
 
     const locate = Effect.fn("Worktrees.here")(function* (cwd: string) {
       const projects = yield* registry.listed;

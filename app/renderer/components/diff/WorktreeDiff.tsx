@@ -1,11 +1,17 @@
+import type { ComponentProps } from "react";
 import { useScopedDeviceLabel } from "@/hooks/remote/useHostScope";
 import { useSearch } from "@tanstack/react-router";
 import { useRouteWorktree } from "@/hooks/worktrees/useRouteWorktree";
 import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
 import { worktreeSyncView } from "@shigomori/ui/lib/syncState.ts";
 import type { Worktree } from "@shigomori/contracts/schemas";
+import { setCommitDraft, useCommitDraft } from "@/store/commitDraft";
+import type { WorktreeRef } from "@/store/worktreeState";
 import { BranchBar } from "./BranchBar";
-import { CommitComposerView } from "@shigomori/ui/views/diff/CommitComposerView.tsx";
+import {
+  type CommitDraft,
+  CommitComposerView,
+} from "@shigomori/ui/views/diff/CommitComposerView.tsx";
 import { DiffPage } from "./DiffPage";
 import { WorktreeDiffSubtitleView } from "@shigomori/ui/views/diff/DiffTitlesView.tsx";
 import {
@@ -83,12 +89,36 @@ function WorktreeChanges({
         <ChangesFooterView
           branchBar={<BranchBar worktree={worktree} />}
           lastCommit={lastCommit && <LastCommitStripView {...lastCommit} />}
-          composer={composer && <CommitComposerView {...composer} />}
+          composer={composer && <CommitComposer {...composer} />}
           readOnlyNote={
             controls.readOnly ? peerReadOnlyNote(deviceLabel) : null
           }
         />
       }
+    />
+  );
+}
+
+// Subscribes to the commit draft locally so typing in the message box does not
+// re-render the diff pane or file index on every keystroke.
+function CommitComposer({
+  draftRef,
+  onCommit,
+  ...props
+}: Omit<
+  ComponentProps<typeof CommitComposerView>,
+  "draft" | "onDraftChange" | "onCommit"
+> & {
+  draftRef: WorktreeRef;
+  onCommit: (draft: CommitDraft) => void;
+}) {
+  const draft = useCommitDraft(draftRef);
+  return (
+    <CommitComposerView
+      {...props}
+      draft={draft}
+      onDraftChange={(next) => setCommitDraft(draftRef, next)}
+      onCommit={() => onCommit(draft)}
     />
   );
 }

@@ -1,7 +1,7 @@
 import type { SidebarView } from "@shigomori/contracts/schemas";
 import {
   clientConfigNow,
-  useClientConfig,
+  useClientConfigValue,
 } from "@/hooks/config/useClientConfig";
 import { useClientConfigPatch } from "@/hooks/config/useClientConfigPatch";
 import { useKeymapAction } from "@/hooks/ui/useKeymap";
@@ -9,12 +9,11 @@ import { useRegistry } from "@/lib/runtime/viewHooks";
 
 // Kept in the client config so a hostless client has one as the desktop does.
 export function useSidebarView(): SidebarView {
-  const { data: config } = useClientConfig();
-  return config?.sidebarView ?? "projects";
+  return useClientConfigValue((config) => config?.sidebarView ?? "projects");
 }
 
 export function useSidebarViewSettled(): boolean {
-  return !useClientConfig().isPending;
+  return useClientConfigValue((_config, isLoading) => !isLoading);
 }
 
 // Optimistic: the whole sidebar re-lays-out on this value, so a round trip

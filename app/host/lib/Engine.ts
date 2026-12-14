@@ -125,7 +125,8 @@ const changesLayer = Layer.effect(
         ];
       },
       holds,
-      holding: (ids) => holds().find((hold) => names(hold, ids)),
+      holding: (ids) =>
+        held.size === 0 ? undefined : holds().find((hold) => names(hold, ids)),
       held: Stream.fromPubSub(tells),
       counted: Effect.fn("EngineChanges.counted")(function* <A, E, R>(
         effect: Effect.Effect<A, E, R>,

@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import {
   anchorRule,
+  type BranchRefs,
   escapeGitignorePattern,
   ignoreRulesOf,
   parseBranchBases,
@@ -137,14 +138,19 @@ export const makeBranches = ({
       repo: string,
       override?: string,
       remotes?: readonly string[],
+      preloadedRefs?: BranchRefs,
     ) {
-      const refs = yield* Effect.option(branchRefs(repo));
-      if (Option.isNone(refs)) return Option.none<string>();
-      const picked = pickDefaultRef(
-        refs.value,
-        override,
-        remotes ?? (yield* listRemotes(repo)),
+      const [refs, resolvedRemotes] = yield* Effect.all(
+        [
+          preloadedRefs !== undefined
+            ? Effect.succeed(Option.some(preloadedRefs))
+            : Effect.option(branchRefs(repo)),
+          remotes !== undefined ? Effect.succeed(remotes) : listRemotes(repo),
+        ],
+        { concurrency: 2 },
       );
+      if (Option.isNone(refs)) return Option.none<string>();
+      const picked = pickDefaultRef(refs.value, override, resolvedRemotes);
       if (picked !== undefined) return Option.some(picked);
       const head = yield* bareHead(repo);
       const { locals } = refs.value;
@@ -368,19 +374,34 @@ export const makeBranches = ({
           Effect.map(ignoreRulesOf),
           Effect.orElseSucceed(() => []),
         );
-      const rules: string[] = [];
-      for (const file of files.toSorted()) {
-        const folder = path.dirname(file) === "." ? "" : path.dirname(file);
-        for (const rule of yield* readRules(path.join(worktree, file))) {
-          rules.push(anchorRule(rule, folder));
-        }
-      }
-      // The exclude file lives in the repository's git dir, which a
-      // linked worktree only points at. Its rules read like the root's.
-      const exclude = yield* gitPath(worktree, "info/exclude").pipe(
-        Effect.orElseSucceed(() => ""),
+      const sorted = files.toSorted();
+      const [fileRules, excludeRules] = yield* Effect.all(
+        [
+          Effect.forEach(
+            sorted,
+            (file) => {
+              const folder =
+                path.dirname(file) === "." ? "" : path.dirname(file);
+              return readRules(path.join(worktree, file)).pipe(
+                Effect.map((found) =>
+                  found.map((rule) => anchorRule(rule, folder)),
+                ),
+              );
+            },
+            { concurrency: 8 },
+          ),
+          // The exclude file lives in the repository's git dir, which a
+          // linked worktree only points at. Its rules read like the root's.
+          gitPath(worktree, "info/exclude").pipe(
+            Effect.orElseSucceed(() => ""),
+            Effect.flatMap((exclude) =>
+              exclude === "" ? Effect.succeed([]) : readRules(exclude),
+            ),
+          ),
+        ],
+        { concurrency: 2 },
       );
-      if (exclude !== "") rules.push(...(yield* readRules(exclude)));
+      const rules = [...fileRules.flat(), ...excludeRules];
       return [...new Set(rules)].slice(0, MIRROR_IGNORES_LIMIT);
     });
 

@@ -1,7 +1,5 @@
-import { getFiletypeFromFileName, preloadHighlighter } from "@pierre/diffs";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { CODE_THEME } from "@shigomori/ui/views/diff/codeTheme.ts";
+import { HighlightWorkers } from "@/components/diff/HighlightWorkers";
 import { useHostScope } from "@/hooks/remote/useHostScope";
 import { useLook } from "@/hooks/ui/useLook";
 import { rememberFile } from "@/store/lastFiles";
@@ -139,29 +137,13 @@ function placeholderFor(file: WorktreeFile): string {
   }
 }
 
-// Mounted only once the shared highlighter holds the language: pierre's File
-// treats a <pre> in its shadow root as prerendered, so a remount before the
-// first paint (StrictMode, a language loading) never paints.
 function CodeFile({ name, contents }: { name: string; contents: string }) {
   // Pierre picks its theme off the shadow root's color-scheme, which follows
   // the OS unless told otherwise.
   const { resolved } = useLook();
-  const lang = getFiletypeFromFileName(name);
-  const { isPending } = useQuery({
-    queryKey: ["codeHighlighter", lang],
-    queryFn: async () => {
-      await preloadHighlighter({
-        themes: Object.values(CODE_THEME.theme),
-        langs: [lang],
-      });
-      return true;
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
-    // A language that won't load leaves the file plain.
-    retry: false,
-    meta: { silentError: true },
-  });
-  if (isPending) return null;
-  return <CodeFileView name={name} contents={contents} themeType={resolved} />;
+  return (
+    <HighlightWorkers>
+      <CodeFileView name={name} contents={contents} themeType={resolved} />
+    </HighlightWorkers>
+  );
 }

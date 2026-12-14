@@ -89,20 +89,6 @@ export const makeCloning = ({
       const started = yield* Clock.currentTimeNanos;
       const mask = yield* umask;
 
-      const targets = parseLsTree(
-        yield* git
-          .run(worktree, ["ls-tree", "-r", "-z", "--full-tree", "HEAD"])
-          .pipe(Effect.mapError(fail("read"))),
-      );
-      if (targets.some(refusedByGit)) {
-        return yield* new CloneFailed({ reason: "refused-path" });
-      }
-      const targetPaths = targets.map((target) => `${target.path}\0`).join("");
-      const targetOids = targets
-        .filter((target) => target.mode !== 0o160000)
-        .map((target) => `${target.oid}\n`)
-        .join("");
-
       // A rewrite between the two mtime looks (a concurrent git) leaves the
       // raciness cutoff unknown, so nothing is cloned on its word.
       const readIndex = Effect.gen(function* () {
@@ -132,24 +118,30 @@ export const makeCloning = ({
 
       const readAttributeFiles = Effect.gen(function* () {
         const home = paths.configHome;
-        let globalAttrs = (yield* git
-          .run(source, ["config", "--path", "--get", "core.attributesFile"])
-          .pipe(Effect.orElseSucceed(() => ""))).trim();
+        const [rawGlobalAttrs, infoAttrs, origins] = yield* Effect.all(
+          [
+            git
+              .run(source, ["config", "--path", "--get", "core.attributesFile"])
+              .pipe(Effect.orElseSucceed(() => "")),
+            git.gitPath(source, "info/attributes"),
+            git
+              .run(source, [
+                "config",
+                "--list",
+                "--show-origin",
+                "--name-only",
+                "-z",
+              ])
+              .pipe(Effect.orElseSucceed(() => "")),
+          ],
+          { concurrency: 3 },
+        );
+        let globalAttrs = rawGlobalAttrs.trim();
         if (globalAttrs === "")
           globalAttrs = path.join(home, "git", "attributes");
         else if (!path.isAbsolute(globalAttrs)) {
           globalAttrs = path.join(source, globalAttrs);
         }
-        const infoAttrs = yield* git.gitPath(source, "info/attributes");
-        const origins = yield* git
-          .run(source, [
-            "config",
-            "--list",
-            "--show-origin",
-            "--name-only",
-            "-z",
-          ])
-          .pipe(Effect.orElseSucceed(() => ""));
         const fields = origins.split("\0");
         const configFiles: string[] = [];
         for (let i = 0; i + 1 < fields.length; i += 2) {
@@ -167,8 +159,43 @@ export const makeCloning = ({
         return { globalAttrs, infoAttrs, configFiles };
       });
 
+      const readTargets = Effect.gen(function* () {
+        const targets = parseLsTree(
+          yield* git
+            .run(worktree, ["ls-tree", "-r", "-z", "--full-tree", "HEAD"])
+            .pipe(Effect.mapError(fail("read"))),
+        );
+        if (targets.some(refusedByGit)) {
+          return yield* new CloneFailed({ reason: "refused-path" });
+        }
+        const targetPaths = targets
+          .map((target) => `${target.path}\0`)
+          .join("");
+        const targetOids = targets
+          .filter((target) => target.mode !== 0o160000)
+          .map((target) => `${target.oid}\n`)
+          .join("");
+        const [conversions, sizes] = yield* Effect.all(
+          [
+            readConversions(source, worktree, targetPaths),
+            git.run(
+              worktree,
+              [
+                "cat-file",
+                "--buffer",
+                "--batch-check=%(objectname) %(objectsize)",
+              ],
+              { stdin: targetOids },
+            ),
+          ],
+          { concurrency: 2 },
+        );
+        return { targets, targetPaths, conversions, sizes };
+      });
+
       const reads = yield* Effect.all(
         {
+          target: readTargets,
           index: readIndex,
           others: git.run(source, [
             "ls-files",
@@ -176,16 +203,6 @@ export const makeCloning = ({
             "--others",
             "--directory",
           ]),
-          conversions: readConversions(source, worktree, targetPaths),
-          sizes: git.run(
-            worktree,
-            [
-              "cat-file",
-              "--buffer",
-              "--batch-check=%(objectname) %(objectsize)",
-            ],
-            { stdin: targetOids },
-          ),
           format: git.run(worktree, ["rev-parse", "--show-object-format"]),
           attributeFiles: readAttributeFiles,
         },
@@ -196,6 +213,7 @@ export const makeCloning = ({
           GitOutputTooLargeError: (error) => Effect.fail(fail("read")(error)),
         }),
       );
+      const { targets, targetPaths, conversions, sizes } = reads.target;
 
       // SHA-1 alone: git's sha256 format is experimental, and GitHub hosts
       // none.
@@ -210,18 +228,15 @@ export const makeCloning = ({
         try: () => parseLsFilesDebug(reads.index.listed),
         catch: fail("read"),
       });
-      const converted = checkoutConverts(
-        reads.conversions.attr,
-        reads.conversions.config,
-      );
+      const converted = checkoutConverts(conversions.attr, conversions.config);
       for (const p of checkoutConverts(
-        reads.conversions.sourceAttr,
-        reads.conversions.sourceConfig,
+        conversions.sourceAttr,
+        conversions.sourceConfig,
       )) {
         converted.add(p);
       }
       const blobSize = new Map<string, number>();
-      for (const line of reads.sizes.split("\n")) {
+      for (const line of sizes.split("\n")) {
         const [oid, size] = line.split(" ");
         if (oid !== undefined && size !== undefined && /^\d+$/.test(size)) {
           blobSize.set(oid, Number(BigInt.asUintN(32, BigInt(size))));
@@ -238,7 +253,7 @@ export const makeCloning = ({
         bySourcePath,
         blobSize,
         converted,
-        symlinks: reads.conversions.config.symlinks,
+        symlinks: conversions.config.symlinks,
         collides: caseCollisions(targets),
         indexSec: reads.index.sec,
         indexNsec: reads.index.nsec,
@@ -299,7 +314,7 @@ export const makeCloning = ({
         ).pipe(Effect.option);
         if (
           Option.isNone(again) ||
-          !sameConversions(again.value, reads.conversions)
+          !sameConversions(again.value, conversions)
         ) {
           return yield* new CloneFailed({ reason: "attributes-changed" });
         }

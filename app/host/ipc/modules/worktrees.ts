@@ -139,13 +139,19 @@ export const worktreesViews: ViewHandlers<
       Effect.gen(function* () {
         const changes = yield* Engine.EngineChanges;
         const shares = yield* Views.ViewShares;
-        const held = (row: Worktree): Worktree => {
-          const hold = changes.holding({ projectId, worktreeId: row.id });
-          return hold === undefined ? row : { ...row, busy: hold.busy };
+        const applyHolds = (list: readonly Worktree[]): readonly Worktree[] => {
+          let changed = false;
+          const next = list.map((row) => {
+            const hold = changes.holding({ projectId, worktreeId: row.id });
+            if (hold === undefined) return row;
+            changed = true;
+            return { ...row, busy: hold.busy };
+          });
+          return changed ? next : list;
         };
         return Stream.zipLatestWith(rows(projectId), changes.held, () =>
-          (shares.showing(listView(projectId)) as readonly Worktree[]).map(
-            held,
+          applyHolds(
+            shares.showing(listView(projectId)) as readonly Worktree[],
           ),
         ).pipe(Stream.changes);
       }),
@@ -715,11 +721,19 @@ const mutateAndDescribeWith = <T, E, R>(
       scope.projectId,
       scope.worktreeId,
     );
-    const result = yield* action(worktree, project).pipe(thenTree(scope));
-    const row = yield* worktreeRow(
-      yield* findProjectAndWorktree(project.id, worktree.id),
+    const result = yield* action(worktree, project).pipe(
+      Effect.tapError(() => readTree(scope)),
     );
-    yield* showRow(row);
+    const [, row] = yield* Effect.all(
+      [
+        readTree(scope),
+        findProjectAndWorktree(project.id, worktree.id).pipe(
+          Effect.flatMap(worktreeRow),
+          Effect.tap(showRow),
+        ),
+      ],
+      { concurrency: 2 },
+    );
     return { result, worktree: row };
   });
 

@@ -11,24 +11,21 @@ import * as GitWatcher from "./GitWatcher";
 import * as HostPushes from "./HostPushes";
 import * as Scripts from "./Scripts";
 
-// A write to the usage log or the shared settings moves nothing that follows
-// these.
-const forest: readonly Table[] = [
+// Tables that can change the set of projects watched or listed.
+const projectTables: readonly Table[] = ["projects", "device_config"];
+
+// Tables an external `sm rm` can touch alongside removing a worktree.
+const worktreeTables: readonly Table[] = [
   "projects",
-  "project_order",
   "worktree_marks",
   "shelf_snapshots",
-  "device",
-  "device_config",
-  "project_config",
   "worktree_data",
-  "script_sort",
-  "script_lists",
   "agent_sessions",
+  "wt_moves",
 ];
 
-export const wroteForest = (tables: ReadonlySet<Table>): boolean =>
-  forest.some((table) => tables.has(table));
+const wroteAny = (watched: readonly Table[], tables: ReadonlySet<Table>) =>
+  watched.some((table) => tables.has(table));
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -72,13 +69,15 @@ export const layer = Layer.effectDiscard(
     );
 
     const changes = yield* (yield* StoreChanges.StoreChanges).subscribe;
-    yield* FiberSet.run(follows, followProjects);
     yield* changes.pipe(
-      Stream.filter(wroteForest),
-      Stream.runForEach(() =>
+      Stream.runForEach((tables) =>
         Effect.gen(function* () {
-          yield* FiberSet.run(follows, followProjects);
-          yield* FiberSet.run(follows, reapRemoved);
+          if (wroteAny(projectTables, tables)) {
+            yield* FiberSet.run(follows, followProjects);
+          }
+          if (wroteAny(worktreeTables, tables)) {
+            yield* FiberSet.run(follows, reapRemoved);
+          }
         }),
       ),
       Effect.forkScoped,

@@ -19,6 +19,7 @@ export type PullRequestSummary = {
   readonly url: string;
   readonly baseRefName: string;
   readonly headRefName: string;
+  readonly headRefOid?: string;
   readonly isCrossRepository?: true;
   readonly mergeStateStatus?: string;
   readonly autoMergeRequest?: AutoMergeRequest;
@@ -128,6 +129,7 @@ export const summaryOf = (row: PullRequestRow): PullRequestSummary => ({
   url: row.url,
   baseRefName: row.baseRefName,
   headRefName: row.headRefName,
+  ...(row.headRefOid === "" ? {} : { headRefOid: row.headRefOid }),
   ...(row.isCrossRepository ? { isCrossRepository: true as const } : {}),
   ...(row.mergeStateStatus === ""
     ? {}

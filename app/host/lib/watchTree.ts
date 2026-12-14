@@ -73,7 +73,7 @@ const watchFolders = (
           let level = folders;
           while (level.length > 0) {
             const out = yield* leaveOut(level);
-            const next: string[] = [];
+            const active: string[] = [];
             for (const folder of level) {
               if (out.has(folder) || (yield* FiberMap.has(watched, folder))) {
                 continue;
@@ -96,14 +96,25 @@ const watchFolders = (
                 ),
                 { onlyIfMissing: true },
               );
-              const entries = yield* Effect.promise(() =>
-                readdir(full(folder), { withFileTypes: true }).catch(() => []),
-              );
-              for (const entry of entries) {
-                if (entry.isDirectory()) next.push(under(folder, entry.name));
-              }
+              active.push(folder);
             }
-            level = next;
+            const nested = yield* Effect.forEach(
+              active,
+              (folder) =>
+                Effect.promise(() =>
+                  readdir(full(folder), { withFileTypes: true }).catch(
+                    () => [],
+                  ),
+                ).pipe(
+                  Effect.map((entries) =>
+                    entries
+                      .filter((entry) => entry.isDirectory())
+                      .map((entry) => under(folder, entry.name)),
+                  ),
+                ),
+              { concurrency: 8 },
+            );
+            level = nested.flat();
           }
         });
 

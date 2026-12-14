@@ -10,11 +10,14 @@ import * as Config from "../Config.ts";
 import * as Git from "../Git.ts";
 import type { UpstreamSync } from "../Git.ts";
 import {
+  type BranchRefs,
+  branchRefsFromTips,
   pickBaseRef,
   shortRefName,
   splitRemoteRef,
   type WorktreeEntry,
 } from "../gitParse.ts";
+import { keptAnswers } from "../keptAnswers.ts";
 import * as Layout from "../Layout.ts";
 import { isAbsent } from "../platformErrors.ts";
 import * as Registry from "../Registry.ts";
@@ -103,7 +106,6 @@ const countsKeyOf = (
   context: { readonly primaryFullRef: string },
   base: ResolvedBase | undefined,
   tips: Effect.Success<ReturnType<Git.Git["Service"]["refTips"]>>,
-  graph: string,
 ) => {
   const branch = entry.detached ? undefined : tips.get(entry.branch);
   const head = entry.detached ? entry.head : branch?.tip;
@@ -115,7 +117,6 @@ const countsKeyOf = (
     !head ||
     primary === undefined ||
     baseTip === undefined ||
-    [...tips.keys()].some((ref) => ref.startsWith("refs/replace/")) ||
     (upstream !== "" &&
       !upstream.startsWith("refs/heads/") &&
       !upstream.startsWith("refs/remotes/"))
@@ -133,7 +134,6 @@ const countsKeyOf = (
       primary,
       base?.fullRef ?? "",
       baseTip,
-      graph,
     ]),
     head,
     hasUpstream: upstreamTip !== "",
@@ -280,40 +280,62 @@ export const makeListing = Effect.gen(function* () {
     return entries;
   });
 
-  const checkoutsOf = Effect.fn(function* (project: RegisteredProject) {
-    const entries = yield* listWorktrees(project.path);
-    const bases = yield* layout.managedBases(project);
-    const codexNames = yield* Effect.cached(deviceFlag("codexWorktreeNames"));
-    const primaryPath = primaryCheckoutPath(entries, project.path);
-    const found: Array<{
-      readonly worktree: WorktreeIdentity;
-      readonly entry: WorktreeEntry;
-    }> = [];
-    for (const entry of entries) {
-      if (entry.bare) continue;
-      const isPrimary = entry.path === primaryPath;
-      const isExternal = !isManagedPath(entry.path, bases);
-      const name =
-        isExternal && !isPrimary && (yield* codexNames)
-          ? externalWorktreeName(path, entry.path, project.path)
-          : path.basename(entry.path);
-      found.push({
-        worktree: {
-          id: worktreeIdFromPath(entry.path),
-          projectId: project.id,
-          name,
-          branch: deriveBranch(entry),
-          path: entry.path,
-          isPrimary,
-          isExternal,
-          detached: entry.detached,
-          locked: entry.locked,
-        },
-        entry,
-      });
-    }
-    return found;
-  });
+  // Concurrent reads of the same project (e.g. multiple tree views waking on
+  // one file edit) share a single worktree-list + managed-bases pass. The
+  // worktree files are in the key, so a read asked after a create, move or
+  // rename never joins one from before it.
+  const checkoutsCache = yield* keptAnswers(
+    ({
+      project,
+    }: {
+      readonly project: RegisteredProject;
+      readonly files: string | null;
+    }) =>
+      Effect.gen(function* () {
+        const [entries, bases, codexNames] = yield* Effect.all(
+          [
+            listWorktrees(project.path),
+            layout.managedBases(project),
+            Effect.cached(deviceFlag("codexWorktreeNames")),
+          ],
+          { concurrency: 3 },
+        );
+        const primaryPath = primaryCheckoutPath(entries, project.path);
+        const found: Array<{
+          readonly worktree: WorktreeIdentity;
+          readonly entry: WorktreeEntry;
+        }> = [];
+        for (const entry of entries) {
+          if (entry.bare) continue;
+          const isPrimary = entry.path === primaryPath;
+          const isExternal = !isManagedPath(entry.path, bases);
+          const name =
+            isExternal && !isPrimary && (yield* codexNames)
+              ? externalWorktreeName(path, entry.path, project.path)
+              : path.basename(entry.path);
+          found.push({
+            worktree: {
+              id: worktreeIdFromPath(entry.path),
+              projectId: project.id,
+              name,
+              branch: deriveBranch(entry),
+              path: entry.path,
+              isPrimary,
+              isExternal,
+              detached: entry.detached,
+              locked: entry.locked,
+            },
+            entry,
+          });
+        }
+        return found;
+      }),
+    0,
+  );
+  const checkoutsOf = (project: RegisteredProject) =>
+    Effect.flatMap(worktreeFilesOf(project.path), (files) =>
+      checkoutsCache.get({ project, files: Option.getOrNull(files) }),
+    );
 
   const identities = Effect.fn("Worktrees.identities")(function* (
     project: RegisteredProject,
@@ -321,13 +343,25 @@ export const makeListing = Effect.gen(function* () {
     return (yield* checkoutsOf(project)).map(({ worktree }) => worktree);
   });
 
-  const primaryRefOf = Effect.fn(function* (project: RegisteredProject) {
-    const [remotes, { settings, defaultBranch }] = yield* Effect.all(
-      [git.listRemotes(project.path), projectSettings(project)],
-      { concurrency: 2 },
+  const primaryRefOf = Effect.fn(function* (
+    project: RegisteredProject,
+    preloadedRefs?: Effect.Effect<Option.Option<BranchRefs>>,
+  ) {
+    const [remotes, { settings, defaultBranch }, refs] = yield* Effect.all(
+      [
+        git.listRemotes(project.path),
+        projectSettings(project),
+        preloadedRefs ?? Effect.succeed(Option.none<BranchRefs>()),
+      ],
+      { concurrency: 3 },
     );
     const fullRef = Option.getOrElse(
-      yield* git.resolvePrimaryRef(project.path, defaultBranch, remotes),
+      yield* git.resolvePrimaryRef(
+        project.path,
+        defaultBranch,
+        remotes,
+        Option.getOrUndefined(refs),
+      ),
       () => "",
     );
     const primaryRef = shortRefName(fullRef);
@@ -347,9 +381,10 @@ export const makeListing = Effect.gen(function* () {
   const measuredRefsOf = Effect.fn(function* (
     project: RegisteredProject,
     worktrees?: ReadonlyArray<Pick<WorktreeIdentity, "branch">>,
+    preloadedRefs?: Effect.Effect<Option.Option<BranchRefs>>,
   ) {
     const [primary, configured] = yield* Effect.all(
-      [primaryRefOf(project), git.branchBases(project.path)],
+      [primaryRefOf(project, preloadedRefs), git.branchBases(project.path)],
       { concurrency: 2 },
     );
     const bases = new Map<string, ResolvedBase>();
@@ -362,7 +397,11 @@ export const makeListing = Effect.gen(function* () {
           })
     ).filter(([, base]) => base !== primary.primaryBranch);
     if (wanted.length === 0) return { ...primary, bases };
-    const refs = yield* Effect.option(git.branchRefs(project.path));
+    const preloaded =
+      preloadedRefs !== undefined ? yield* preloadedRefs : Option.none();
+    const refs = Option.isSome(preloaded)
+      ? preloaded
+      : yield* Effect.option(git.branchRefs(project.path));
     if (Option.isNone(refs)) return { ...primary, bases };
     for (const [branch, base] of wanted) {
       const fullRef = pickBaseRef(refs.value, base, primary.remotes);
@@ -380,30 +419,52 @@ export const makeListing = Effect.gen(function* () {
   // Read marks and snapshots before probes so a concurrent shelve or unshelve
   // wins over stale probe results.
   const marks = Effect.gen(function* () {
-    const [shelved, autoPull, agentSessions, idleAfter] = yield* Effect.all(
+    const [markRows, agentSessions, idleAfter] = yield* Effect.all(
       [
-        registry.marked("shelved"),
-        registry.marked("autoPull"),
+        sql<{ worktree_id: string; mark: string }>`
+          SELECT worktree_id, mark FROM worktree_marks`.pipe(
+          Effect.orElseSucceed(() => []),
+        ),
         registry.agentSessions,
         Effect.map(config.device("autoShelveDays"), idleShelfAfter),
       ],
-      { concurrency: 4 },
+      { concurrency: 3 },
+    );
+    const shelved = new Set<string>();
+    const autoPull = new Set<string>();
+    for (const { worktree_id, mark } of markRows) {
+      if (mark === "shelved") shelved.add(worktree_id);
+      else if (mark === "autoPull") autoPull.add(worktree_id);
+    }
+    const [snapshotRows, unshelvedRows] = yield* Effect.all(
+      [
+        shelved.size === 0
+          ? Effect.succeed(
+              [] as ReadonlyArray<ShelfSnapshot & { worktree_id: string }>,
+            )
+          : sql<ShelfSnapshot & { worktree_id: string }>`
+              SELECT worktree_id, at, head, changed FROM shelf_snapshots`.pipe(
+              Effect.orElseSucceed(() => []),
+            ),
+        idleAfter === 0
+          ? Effect.succeed(
+              [] as ReadonlyArray<{ worktree_id: string; at: number }>,
+            )
+          : sql<{ worktree_id: string; at: number }>`
+              SELECT worktree_id, at FROM unshelved_at`.pipe(
+              Effect.orElseSucceed(() => []),
+            ),
+      ],
+      { concurrency: 2 },
     );
     const snapshots = new Map<string, ShelfSnapshot>(
-      shelved.size === 0
-        ? []
-        : (yield* sql<ShelfSnapshot & { worktree_id: string }>`
-              SELECT worktree_id, at, head, changed FROM shelf_snapshots`.pipe(
-            Effect.orElseSucceed(() => []),
-          )).map(({ worktree_id, ...snapshot }) => [worktree_id, snapshot]),
+      snapshotRows.map(({ worktree_id, ...snapshot }) => [
+        worktree_id,
+        snapshot,
+      ]),
     );
     const unshelvedAt = new Map<string, number>(
-      idleAfter === 0
-        ? []
-        : (yield* sql<{ worktree_id: string; at: number }>`
-              SELECT worktree_id, at FROM unshelved_at`.pipe(
-            Effect.orElseSucceed(() => []),
-          )).map(({ worktree_id, at }) => [worktree_id, at]),
+      unshelvedRows.map(({ worktree_id, at }) => [worktree_id, at]),
     );
     return {
       shelved,
@@ -419,8 +480,9 @@ export const makeListing = Effect.gen(function* () {
     project: RegisteredProject,
     marked: Effect.Success<typeof marks>,
     worktrees?: ReadonlyArray<WorktreeIdentity>,
+    preloadedRefs?: Effect.Effect<Option.Option<BranchRefs>>,
   ) {
-    const primary = yield* measuredRefsOf(project, worktrees);
+    const primary = yield* measuredRefsOf(project, worktrees, preloadedRefs);
     const chain = yield* Effect.cached(
       git.firstParentChain(project.path, primary.primaryFullRef),
     );
@@ -456,18 +518,30 @@ export const makeListing = Effect.gen(function* () {
           )
       : Effect.succeed(null);
 
-  const descriptionOf = (worktree: WorktreeIdentity) =>
-    hasWorktreeData(worktree)
-      ? data.description(worktree.projectId, worktree.id)
-      : Effect.succeed(WorktreeData.NO_DESCRIPTION);
+  const descriptionOf = (
+    worktree: WorktreeIdentity,
+    descriptions?: ReadonlyMap<string, WorktreeData.Description>,
+  ) =>
+    !hasWorktreeData(worktree)
+      ? Effect.succeed(WorktreeData.NO_DESCRIPTION)
+      : descriptions !== undefined
+        ? Effect.succeed(
+            descriptions.get(worktree.id) ?? WorktreeData.NO_DESCRIPTION,
+          )
+        : data.description(worktree.projectId, worktree.id);
 
-  const relationOf = (worktree: WorktreeIdentity, context: RowContext) => {
+  const relationOf = (
+    worktree: WorktreeIdentity,
+    context: RowContext,
+    head?: string,
+  ) => {
     if (context.primaryRef === "" || worktree.isPrimary || worktree.detached)
       return Effect.succeedSome(NO_RELATION);
     const relation = git.primaryRelation({
       worktree: worktree.path,
       primaryRef: context.primaryFullRef,
       chain: context.chain,
+      head,
     });
     const base = baseOf(context.bases, worktree);
     if (base === undefined) return relation;
@@ -485,35 +559,48 @@ export const makeListing = Effect.gen(function* () {
     );
   };
 
-  const countsOf = (worktree: WorktreeIdentity, context: RowContext) =>
+  const countsOf = (
+    worktree: WorktreeIdentity,
+    context: RowContext,
+    head?: string,
+  ) =>
     Effect.all(
       {
         sync: git.upstreamSync(worktree.path),
-        relation: relationOf(worktree, context),
+        relation: relationOf(worktree, context, head),
         unpushed: git.unpushedCount(worktree.path),
       },
       { concurrency: "unbounded" },
     );
   type Counts = Effect.Success<ReturnType<typeof countsOf>>;
+  type RecentCommits = WorktreeRow["recentCommits"];
 
   const probe = (
     worktree: WorktreeIdentity,
     context: RowContext,
-    counts: Effect.Effect<Counts> = countsOf(worktree, context),
+    options: {
+      readonly counts?: Effect.Effect<Counts>;
+      readonly commits?: Effect.Effect<RecentCommits>;
+      readonly createdAt?: Effect.Effect<number>;
+      readonly descriptions?: ReadonlyMap<string, WorktreeData.Description>;
+      readonly head?: string;
+    } = {},
   ) =>
     Effect.gen(function* () {
       const at = yield* Clock.currentTimeMillis;
       const probes = yield* Effect.all(
         {
           changes: Effect.result(git.workingTreeChanges(worktree.path)),
-          commits: git.listCommits(worktree.path, {
-            skip: 0,
-            count: RECENT_COMMITS,
-          }),
-          counts,
-          createdAt: createdAtOf(worktree.path),
+          commits:
+            options.commits ??
+            git.listCommits(worktree.path, {
+              skip: 0,
+              count: RECENT_COMMITS,
+            }),
+          counts: options.counts ?? countsOf(worktree, context, options.head),
+          createdAt: options.createdAt ?? createdAtOf(worktree.path),
           rebasing: rebasingOf(worktree),
-          described: descriptionOf(worktree),
+          described: descriptionOf(worktree, options.descriptions),
         },
         { concurrency: "unbounded" },
       );
@@ -579,6 +666,26 @@ export const makeListing = Effect.gen(function* () {
       const seeds: Array<[string, ShelfSnapshot]> = [];
       const retires: Array<[string, number]> = [];
       const shelves: Array<[string, ShelfSnapshot]> = [];
+      const idleCandidates =
+        marked.idleAfter === 0
+          ? []
+          : probed.filter(
+              ({ row }) =>
+                row.changedCount !== null &&
+                !row.shelved &&
+                idleShelfCandidate(row),
+            );
+      const movedAtByPath = new Map(
+        yield* Effect.forEach(
+          idleCandidates,
+          ({ row }) =>
+            Effect.map(
+              headMovedAt(row.path),
+              (moved) => [row.path, moved] as const,
+            ),
+          { concurrency: 8 },
+        ),
+      );
       for (const { row, at } of probed) {
         if (row.changedCount === null) continue;
         const seen: ShelfObservation = {
@@ -592,7 +699,7 @@ export const makeListing = Effect.gen(function* () {
           if (marked.idleAfter === 0 || !idleShelfCandidate(row)) continue;
           const touched = lastTouchedAt(
             row,
-            yield* headMovedAt(row.path),
+            movedAtByPath.get(row.path) ?? 0,
             marked.unshelvedAt.get(row.id) ?? 0,
           );
           if (idleShelfTakes(touched, at, marked.idleAfter)) {
@@ -655,32 +762,50 @@ export const makeListing = Effect.gen(function* () {
     }).pipe(Effect.catchTags({ SqlError: () => Effect.succeed(rows) }));
   };
 
+  type KeptProbe = {
+    readonly key: string;
+    readonly counts: Counts;
+    readonly commits: RecentCommits;
+    readonly createdAt: number;
+  };
   const keptCounts = new Map<
     string,
-    ReadonlyMap<string, { readonly key: string; readonly counts: Counts }>
+    { readonly graph: string; readonly rows: ReadonlyMap<string, KeptProbe> }
   >();
 
   const rowsOf = Effect.fn("Worktrees.rowsOf")(function* (
     project: RegisteredProject,
     marked: Effect.Success<typeof marks>,
   ) {
-    const [found, context, tips, grafts, worktreeConfig] = yield* Effect.all(
-      [
-        checkoutsOf(project),
-        contextOf(project, marked),
-        Effect.option(git.refTips(project.path)),
-        graftsOf(project.path),
-        Effect.option(git.worktreeConfigOn(project.path)),
-      ],
-      { concurrency: 5 },
+    const readTips = yield* Effect.cached(
+      Effect.option(git.refTips(project.path)),
     );
+    const readBranchRefs = Effect.map(readTips, Option.map(branchRefsFromTips));
+    const [found, context, tips, grafts, worktreeConfig, descriptions] =
+      yield* Effect.all(
+        [
+          checkoutsOf(project),
+          contextOf(project, marked, undefined, readBranchRefs),
+          readTips,
+          graftsOf(project.path),
+          Effect.option(git.worktreeConfigOn(project.path)),
+          data.descriptionsByProject(project.id),
+        ],
+        { concurrency: 6 },
+      );
     const entries = new Map(
       found.map(({ worktree, entry }) => [worktree.path, entry]),
     );
-    // Disable caching when extensions.worktreeConfig is on because per-worktree
-    // config can override upstreams.
+    // Disable caching when extensions.worktreeConfig is on (per-worktree
+    // config can override upstreams) or any replace ref exists.
     const graph = Option.flatMap(
-      Option.filter(tips, () => Option.exists(worktreeConfig, (on) => !on)),
+      Option.filter(tips, (all) => {
+        if (!Option.exists(worktreeConfig, (on) => !on)) return false;
+        for (const ref of all.keys()) {
+          if (ref.startsWith("refs/replace/")) return false;
+        }
+        return true;
+      }),
       (all) =>
         Option.map(grafts, (files) =>
           [...all]
@@ -690,11 +815,12 @@ export const makeListing = Effect.gen(function* () {
             .join("\n"),
         ),
     );
-    const kept = keptCounts.get(project.path);
-    const keeping = new Map<
-      string,
-      { readonly key: string; readonly counts: Counts }
-    >();
+    const previous = keptCounts.get(project.path);
+    const kept =
+      Option.isSome(graph) && previous?.graph === graph.value
+        ? previous.rows
+        : undefined;
+    const keeping = new Map<string, KeptProbe>();
     const probed = yield* Effect.forEach(
       primaryFirst(found.map(({ worktree }) => worktree)),
       (worktree) =>
@@ -709,14 +835,22 @@ export const makeListing = Effect.gen(function* () {
                   context,
                   baseOf(context.bases, worktree),
                   tips.value,
-                  graph.value,
                 );
           const last = kept?.get(worktree.path);
           if (read !== undefined && last?.key === read.key) {
             keeping.set(worktree.path, last);
-            return yield* probe(worktree, context, Effect.succeed(last.counts));
+            return yield* probe(worktree, context, {
+              counts: Effect.succeed(last.counts),
+              commits: Effect.succeed(last.commits),
+              createdAt: Effect.succeed(last.createdAt),
+              descriptions,
+              head: read.head,
+            });
           }
-          const fresh = yield* probe(worktree, context);
+          const fresh = yield* probe(worktree, context, {
+            descriptions,
+            head: read?.head ?? entry?.head,
+          });
           if (
             read !== undefined &&
             readAt(fresh.counts, fresh.row.recentCommits, read)
@@ -724,13 +858,19 @@ export const makeListing = Effect.gen(function* () {
             keeping.set(worktree.path, {
               key: read.key,
               counts: fresh.counts,
+              commits: fresh.row.recentCommits,
+              createdAt: fresh.row.createdAt ?? 0,
             });
           }
           return fresh;
         }),
       { concurrency: ROW_SLOTS },
     );
-    keptCounts.set(project.path, keeping);
+    if (Option.isSome(graph)) {
+      keptCounts.set(project.path, { graph: graph.value, rows: keeping });
+    } else {
+      keptCounts.delete(project.path);
+    }
     return yield* settle(probed, context);
   });
 

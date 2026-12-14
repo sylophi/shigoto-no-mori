@@ -604,34 +604,39 @@ const make = (baseEnv: NodeJS.ProcessEnv) =>
       );
 
     const restore = Effect.gen(function* () {
-      for (const { cwd, seq, history, ...terminal } of yield* saved.list) {
-        const start = yield* Effect.option(startOf(terminal));
-        if (Option.isNone(start)) {
-          const { trouble } = yield* terrier.listing;
-          const folders = yield* presentIn(terminal.projectId, () =>
-            Option.isNone(trouble),
-          );
-          if (yield* missingFrom(folders, terminal.worktreeId)) {
-            yield* saved.forget(terminal.terminalId);
-          }
-          continue;
-        }
-        const folder = (yield* exists(cwd)) ? cwd : start.value.cwd;
-        yield* begin(
-          { ...terminal, busy: false },
-          { ...start.value, cwd: folder },
-          DEFAULT_SIZE,
-          { seq, history },
-        ).pipe(
-          Effect.onError(() => saved.forget(terminal.terminalId)),
-          Effect.catchTag("PtySpawnError", (error) =>
-            Effect.logWarning(
-              "[terminals] a saved terminal did not start",
-              error,
-            ),
-          ),
-        );
-      }
+      yield* Effect.forEach(
+        yield* saved.list,
+        ({ cwd, seq, history, ...terminal }) =>
+          Effect.gen(function* () {
+            const start = yield* Effect.option(startOf(terminal));
+            if (Option.isNone(start)) {
+              const { trouble } = yield* terrier.listing;
+              const folders = yield* presentIn(terminal.projectId, () =>
+                Option.isNone(trouble),
+              );
+              if (yield* missingFrom(folders, terminal.worktreeId)) {
+                yield* saved.forget(terminal.terminalId);
+              }
+              return;
+            }
+            const folder = (yield* exists(cwd)) ? cwd : start.value.cwd;
+            yield* begin(
+              { ...terminal, busy: false },
+              { ...start.value, cwd: folder },
+              DEFAULT_SIZE,
+              { seq, history },
+            ).pipe(
+              Effect.onError(() => saved.forget(terminal.terminalId)),
+              Effect.catchTag("PtySpawnError", (error) =>
+                Effect.logWarning(
+                  "[terminals] a saved terminal did not start",
+                  error,
+                ),
+              ),
+            );
+          }),
+        { concurrency: 4, discard: true },
+      );
     });
     yield* restore.pipe(
       Effect.withSpan("Terminals.restore"),

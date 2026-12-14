@@ -1,7 +1,12 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { GitPullRequest } from "lucide-react";
-import { CreatePullRequestDialog } from "@/components/newPullRequest/CreatePullRequestDialog";
 import { useRepoMergeConfig } from "@/hooks/githubCli/useRepoMergeConfig";
+
+const CreatePullRequestDialog = lazy(() =>
+  import("@/components/newPullRequest/CreatePullRequestDialog").then((m) => ({
+    default: m.CreatePullRequestDialog,
+  })),
+);
 import { useCommandAccess } from "@/hooks/remote/useCommandAccess";
 import { useWorktreePullRequest } from "@/hooks/worktrees/useWorktreePullRequest";
 import type { Worktree } from "@shigomori/contracts/schemas";
@@ -41,10 +46,12 @@ export function CreatePullRequestPill({
         onClick={() => setOpen(true)}
       />
       {open && (
-        <CreatePullRequestDialog
-          worktree={worktree}
-          onClose={() => setOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <CreatePullRequestDialog
+            worktree={worktree}
+            onClose={() => setOpen(false)}
+          />
+        </Suspense>
       )}
     </>
   );

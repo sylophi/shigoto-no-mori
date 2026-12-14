@@ -1,3 +1,4 @@
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Worktree } from "@shigomori/contracts/schemas";
 import { readStored, readStoredJson, writeStored } from "@/lib/localStorage";
@@ -86,8 +87,11 @@ export async function recordVisits(
   deviceId: string,
   worktrees: readonly Worktree[],
   quiet: (worktree: Worktree) => boolean,
+  registry?: AtomRegistry.AtomRegistry,
 ): Promise<void> {
-  const profiles = await villageProfiles(api, queryClient).catch(() => null);
+  const profiles = await villageProfiles(api, queryClient, registry).catch(
+    () => null,
+  );
   if (profiles === null) return;
   const next: Record<string, VisitEntry> = { ...log.get() };
   let changed = false;

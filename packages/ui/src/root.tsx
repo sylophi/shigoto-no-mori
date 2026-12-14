@@ -10,8 +10,17 @@ export function useThemeRoot(): HTMLElement | undefined {
   return useContext(ThemeRootContext);
 }
 
+const themeSnapshot = (root: Element) =>
+  `${root.classList.contains("dark") ? "1" : "0"}:${root.classList.contains("doubutsu") ? "1" : "0"}:${root.getAttribute("data-palette") ?? ""}`;
+
 export function watchTheme(root: Element, onChange: () => void): () => void {
-  const observer = new MutationObserver(onChange);
+  let last = themeSnapshot(root);
+  const observer = new MutationObserver(() => {
+    const next = themeSnapshot(root);
+    if (next === last) return;
+    last = next;
+    onChange();
+  });
   observer.observe(root, { attributeFilter: ["class", "data-palette"] });
   return () => observer.disconnect();
 }

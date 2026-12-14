@@ -361,7 +361,11 @@ export type Landed = {
     }
 );
 
-export const MERGE_FIELDS = ["mergeStateStatus", "autoMergeRequest"];
+export const MERGE_FIELDS = [
+  "mergeStateStatus",
+  "autoMergeRequest",
+  "headRefOid",
+];
 
 // The rows are a snapshot, so a loop in stale ones must end.
 export const MAX_STACK_DEPTH = 64;

@@ -649,7 +649,7 @@ export const across = <A>(
   ) => Effect.Effect<ReadonlyArray<A>, Git.GitError>,
 ) =>
   Effect.forEach(projects, (project) => Effect.result(rows(project)), {
-    concurrency: "unbounded",
+    concurrency: 4,
   }).pipe(
     Effect.map((results) => ({
       rows: results.flatMap((result) =>

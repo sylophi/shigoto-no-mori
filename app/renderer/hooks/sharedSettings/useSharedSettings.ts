@@ -10,20 +10,19 @@ import { sharedStringSetting } from "@shigomori/contracts/sharedSettings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { writeSharedSetting } from "@/lib/remote/sharedSettingsSync";
-import { hostViewAtom } from "@/lib/runtime/atoms";
+import { hostViewAtom, shown, viewStateOf } from "@/lib/runtime/atoms";
 import { useApi } from "@/lib/runtime/pageApi";
-import {
-  useRegistry,
-  useView,
-  useViewErrorToast,
-} from "@/lib/runtime/viewHooks";
+import { useRegistry, useViewErrorToast } from "@/lib/runtime/viewHooks";
 
-const sharedSettingsAtom = Atom.family((deviceId: string) =>
+export const sharedSettingsAtom = Atom.family((deviceId: string) =>
   hostViewAtom({
     deviceId,
     view: (api) => api.view(sharedSettingsContract, "watch", undefined),
   }),
 );
+
+const shownSharedSettingsAtom = (deviceId: string) =>
+  shown(sharedSettingsAtom(deviceId));
 
 const docOf = (
   result: AsyncResult.AsyncResult<SharedSettingsDoc, unknown>,
@@ -35,7 +34,7 @@ const docOf = (
 export function useSharedStringSetting(
   key: string | undefined,
 ): string | undefined {
-  return useAtomValue(sharedSettingsAtom(useApi().deviceId), (result) => {
+  return useAtomValue(shownSharedSettingsAtom(useApi().deviceId), (result) => {
     const doc = docOf(result);
     return doc === undefined || key === undefined
       ? undefined
@@ -49,7 +48,7 @@ export function useSharedSettingsView<T>(
   select: (doc: SharedSettingsDoc) => T,
 ): T | undefined {
   const last = useRef<{ json: string; value: T } | null>(null);
-  return useAtomValue(sharedSettingsAtom(useApi().deviceId), (result) => {
+  return useAtomValue(shownSharedSettingsAtom(useApi().deviceId), (result) => {
     const doc = docOf(result);
     if (doc === undefined) return undefined;
     const value = select(doc);
@@ -64,9 +63,16 @@ export function useSharedSettingsView<T>(
 // keeps it off, since a write over a document never read would replace what
 // is stored.
 export function useSharedSettingsSettled(): boolean {
-  const state = useView(sharedSettingsAtom(useApi().deviceId));
-  useViewErrorToast(state, "Couldn't load shared settings");
-  return state.data !== undefined && state.error === null;
+  const deviceId = useApi().deviceId;
+  const error = useAtomValue(
+    shownSharedSettingsAtom(deviceId),
+    (result) => viewStateOf(result, true).error,
+  );
+  useViewErrorToast({ error }, "Couldn't load shared settings");
+  return useAtomValue(shownSharedSettingsAtom(deviceId), (result) => {
+    const state = viewStateOf(result, true);
+    return state.data !== undefined && state.error === null;
+  });
 }
 
 export function useSetSharedSetting(

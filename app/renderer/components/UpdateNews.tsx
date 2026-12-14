@@ -1,11 +1,16 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   releaseVersionOf,
   updatedFrom,
 } from "@shigomori/contracts/releaseVersions";
-import { ChangelogDialog } from "@/components/settings/ChangelogDialog";
 import { readStored, writeStored } from "@/lib/localStorage";
 import { toast } from "@/lib/toast";
+
+const ChangelogDialog = lazy(() =>
+  import("@/components/settings/ChangelogDialog").then((m) => ({
+    default: m.ChangelogDialog,
+  })),
+);
 
 // Per window: the desktop keeps it with its renderer storage, and a browser
 // tab with the web client's, which a deploy updates.
@@ -53,11 +58,13 @@ export function UpdateNews() {
 
   const from = open ? takeUpgrade() : null;
   return from === null ? null : (
-    <ChangelogDialog
-      installed={__APP_VERSION__}
-      staged={null}
-      updatedFrom={from}
-      onClose={() => setOpen(false)}
-    />
+    <Suspense fallback={null}>
+      <ChangelogDialog
+        installed={__APP_VERSION__}
+        staged={null}
+        updatedFrom={from}
+        onClose={() => setOpen(false)}
+      />
+    </Suspense>
   );
 }

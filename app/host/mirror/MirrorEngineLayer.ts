@@ -22,7 +22,6 @@ import type { MirrorStatus } from "@shigomori/contracts/modules/mirror";
 import * as HostAccount from "@host/lib/HostAccount";
 import * as HostPushes from "@host/lib/HostPushes";
 import * as Sharing from "@host/lib/Sharing";
-import { wroteForest } from "@host/lib/storeChanges";
 import { makeGitFollower } from "./gitFollow";
 import { ownMirrorHereBlocker } from "./MirrorGateway";
 import { createMirrorHistory } from "./history";
@@ -146,7 +145,7 @@ const make = Effect.gen(function* () {
   // title), so notify every mirrored project to trigger a follow pass.
   const written = yield* (yield* StoreChanges.StoreChanges).subscribe;
   yield* written.pipe(
-    Stream.filter(wroteForest),
+    Stream.filter((tables) => tables.has("worktree_data")),
     Stream.runForEach(() =>
       Effect.gen(function* () {
         const mirrored = new Set(

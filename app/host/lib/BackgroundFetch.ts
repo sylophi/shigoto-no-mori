@@ -8,6 +8,7 @@ import { worktreesContract } from "@shigomori/contracts/modules/worktrees";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Git from "@shigomori/engine/Git";
+import * as Registry from "@shigomori/engine/Registry";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
@@ -86,11 +87,17 @@ const make = Effect.gen(function* () {
   const failingAutoPulls = new Map<string, ReadonlySet<string>>();
   let attendedUntil = -Infinity;
   let windowFocused = false;
+  let lastRereadAt: Stamp | undefined;
 
   // Never fails: a failed pull is one worktree's problem and must not read as a
   // failed fetch.
   const autoPullProject = (projectId: string, projectPath: string) =>
     Effect.gen(function* () {
+      const marked = yield* (yield* Registry.Registry).marked("autoPull");
+      if (marked.size === 0) {
+        failingAutoPulls.delete(projectId);
+        return;
+      }
       const project = yield* findProject(projectId);
       const identities = yield* (yield* Worktrees.Worktrees).identityList(
         [project],
@@ -240,7 +247,14 @@ const make = Effect.gen(function* () {
     ).pipe(Effect.provide(context));
 
   yield* Effect.forkScoped(Effect.forever(Effect.flatten(Queue.take(inbox))));
-  yield* sweepProjects();
+  // Initial sweep runs in the background so boot does not block loopback on
+  // listing projects or compete with the first UI hydration.
+  yield* Effect.forkScoped(
+    Effect.sleep("1500 millis").pipe(
+      Effect.andThen(sweepProjects()),
+      Effect.ignoreCause,
+    ),
+  );
   yield* Effect.forkScoped(
     Effect.forever(
       Effect.andThen(
@@ -286,7 +300,10 @@ const make = Effect.gen(function* () {
       const wasFocused = windowFocused;
       windowFocused = focused;
       if (!focused) return;
-      Queue.offerUnsafe(inbox, rereadRows);
+      if (lastRereadAt === undefined || ageOf(lastRereadAt) >= FRESHNESS_MS) {
+        lastRereadAt = stamp();
+        Queue.offerUnsafe(inbox, rereadRows);
+      }
       // Only as the app comes back, not as focus moves between its windows.
       if (!wasFocused) Queue.offerUnsafe(inbox, sweepProjects());
     },

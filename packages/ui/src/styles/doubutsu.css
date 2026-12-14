@@ -791,6 +791,6 @@
   animation-play-state: paused;
 }
 
-.doubutsu.unfocused {
+.doubutsu:is(.unfocused, .battery-pause) {
   --doubutsu-stripe-animation: none;
 }

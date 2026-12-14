@@ -15,15 +15,16 @@ import type { RowHandlers } from "./VirtualRow";
 interface RowContentProps extends RowHandlers {
   row: SidebarRow;
   isHovered: boolean;
+  isCurrentGroup: boolean;
 }
 
 export function RowContent({
   row,
   onToggle,
   onToggleFold,
-  currentGroupKey,
   arrangeMode,
   isHovered,
+  isCurrentGroup,
 }: RowContentProps) {
   switch (row.kind) {
     case "project": {
@@ -31,7 +32,7 @@ export function RowContent({
       return (
         <ProjectRow
           {...fields}
-          current={row.groupKey === currentGroupKey}
+          current={isCurrentGroup}
           onToggle={() => onToggle(row.groupKey)}
           arrangeMode={arrangeMode}
           isHovered={isHovered}

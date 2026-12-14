@@ -1,9 +1,9 @@
 import { sharingContract } from "@shigomori/contracts/modules/sharing";
 import { useMutation } from "@tanstack/react-query";
 import * as Atom from "effect/reactivity/Atom";
-import { hostViewAtom } from "@/lib/runtime/atoms";
+import { hostViewAtom, shown } from "@/lib/runtime/atoms";
 import { useApi } from "@/lib/runtime/pageApi";
-import { useView } from "@/lib/runtime/viewHooks";
+import { showing, useRegistry, useView } from "@/lib/runtime/viewHooks";
 
 const sharingAtom = Atom.family((deviceId: string) =>
   hostViewAtom({
@@ -14,13 +14,20 @@ const sharingAtom = Atom.family((deviceId: string) =>
 
 export function useSharing() {
   const api = useApi();
-  return useView(api.isElectron ? sharingAtom(api.deviceId) : null);
+  return useView(api.isElectron ? shown(sharingAtom(api.deviceId)) : null);
 }
 
 export function useSetSharing() {
   const api = useApi();
+  const registry = useRegistry();
   return useMutation<void, Error, boolean>({
-    mutationFn: (on) => api.run(api.sharing.set(on)),
+    mutationFn: (on) =>
+      showing(
+        registry,
+        sharingAtom(api.deviceId),
+        () => on,
+        () => api.run(api.sharing.set(on)),
+      ),
     meta: { errorTitle: "Couldn't change sharing" },
   });
 }

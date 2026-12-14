@@ -2,7 +2,7 @@
 // 9), and tests that run git on real repos need more than vitest's default
 // timeout.
 import { defineConfig } from "vitest/config";
-import { isolateGit } from "../../test/gitIsolation";
+import { isolateGit } from "../../test/gitIsolation.ts";
 import { ownTestTemp } from "../../test/testTemp.mts";
 
 // Before any test's process forks, so none inherits a way into this repository.
@@ -15,5 +15,6 @@ export default defineConfig({
     globalSetup: ["./test/lib/nativefs.ts"],
     pool: "forks",
     testTimeout: 30_000,
+    fsModuleCache: true,
   },
 });

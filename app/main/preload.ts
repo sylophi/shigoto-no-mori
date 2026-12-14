@@ -10,7 +10,7 @@ import {
   ROUTE_FLAG,
   SIDEBAR_RIGHT_FLAG,
 } from "./argFlags";
-import { SHELL_PORT_CHANNEL } from "@shared/ipc/shell";
+import { SHELL_PORT_CHANNEL } from "@shared/ipc/channels";
 import { current as currentPlatform } from "@shigomori/engine/platform";
 
 exposeClerkBridge();

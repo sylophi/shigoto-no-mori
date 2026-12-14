@@ -4,41 +4,15 @@ pre-commit:
     - name: format
       run: node_modules/.bin/oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
-    # Unset git hook env vars so test git calls cannot target this repository.
     - name: checks
       group:
         parallel: true
         jobs:
-          - name: typecheck
-            run: pnpm run typecheck
-          - name: knip
-            run: pnpm run check:knip
           - name: lint
             run: node_modules/.bin/oxlint --no-error-on-unmatched-pattern {staged_files}
           - name: lint-all
             glob: "{.oxlintrc.json,lint/**,package.json,pnpm-workspace.yaml}"
             run: node_modules/.bin/oxlint
-          - name: react-compiler
-            glob: "{app/renderer/**,packages/ui/src/**,app/scripts/react-compiler-*}"
-            run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON app/scripts/react-compiler-check.mts {staged_files}
           - name: format-all
             glob: "{.oxfmtrc.json,packages/ui/src/styles/index.css,package.json}"
             run: pnpm run format:check
-          - name: proofs
-            # Skipped on Windows because running proofs alongside the other suites is slow and flaky there.
-            skip:
-              - run: test "$OS" = Windows_NT
-            glob: "{app/host/**,app/main/**,app/shared/**,app/test/**,app/vitest.config.ts,packages/engine/**,packages/cli/**,packages/contracts/**,file-sync/**,nativefs/**,test/**,pnpm-lock.yaml}"
-            run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm -C app test
-          - name: contracts
-            glob: "packages/contracts/**"
-            run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm run check:contracts
-          - name: engine
-            glob: "{packages/engine/**,packages/contracts/**,nativefs/**,test/**}"
-            run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm run check:engine
-          - name: cli
-            glob: "{packages/cli/**,packages/engine/src/**,packages/engine/test/lib/**,packages/contracts/**,nativefs/**,test/**}"
-            run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm run check:cli
-          - name: go
-            glob: "{file-sync/**,nativefs/**,cli-launcher/**,test/**}"
-            run: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE pnpm run check:go

@@ -14,7 +14,7 @@ import {
   sameModifiers,
 } from "@shigomori/ui/lib/keymap.ts";
 import { isMac, viewerOs } from "@shigomori/ui/lib/platform.ts";
-import { useClientConfig } from "@/hooks/config/useClientConfig";
+import { useClientConfigValue } from "@/hooks/config/useClientConfig";
 import { onWindowFocus } from "@/lib/focus";
 import {
   isEditableTarget,
@@ -31,7 +31,8 @@ export const keymapOf = (
 ) => resolveKeymap(stored, { mac: isMac, desktop });
 
 export function useKeymap(): ReadonlyMap<string, Binding> {
-  return keymapOf(useClientConfig().data?.keybindings, useHasLocalHost());
+  const keybindings = useClientConfigValue((config) => config?.keybindings);
+  return keymapOf(keybindings, useHasLocalHost());
 }
 
 const recording = createExternalStore(false);

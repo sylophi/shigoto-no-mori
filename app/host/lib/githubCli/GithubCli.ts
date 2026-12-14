@@ -211,6 +211,28 @@ const make = Effect.gen(function* () {
     PULL_REQUEST_OPTIONS_TTL,
   );
 
+  const commitLogins = yield* keptAnswers(
+    (key: {
+      readonly host: string;
+      readonly owner: string;
+      readonly repo: string;
+      readonly hash: string;
+    }) =>
+      github
+        .runOn(
+          key.host,
+          [
+            "api",
+            `repos/${key.owner}/${key.repo}/commits/${key.hash}`,
+            "--jq",
+            '.author.login // ""',
+          ],
+          { timeout: GH_TIMEOUT_MS },
+        )
+        .pipe(Effect.map((stdout) => stdout.trim() || null)),
+    DESCRIPTION_TTL,
+  );
+
   // Keyed by repo, so clones of one repo share it.
   const descriptions = yield* keptAnswers(
     (slug: string) =>
@@ -279,21 +301,9 @@ const make = Effect.gen(function* () {
       if ((yield* unavailableReason) !== null) return null;
       const info = yield* repos.get(cwd);
       if (info === null) return null;
-      return yield* github
-        .runOn(
-          info.host,
-          [
-            "api",
-            `repos/${info.owner}/${info.repo}/commits/${hash}`,
-            "--jq",
-            '.author.login // ""',
-          ],
-          { timeout: GH_TIMEOUT_MS },
-        )
-        .pipe(
-          Effect.map((stdout) => stdout.trim() || null),
-          Effect.orElseSucceed(() => null),
-        );
+      return yield* commitLogins
+        .get({ host: info.host, owner: info.owner, repo: info.repo, hash })
+        .pipe(Effect.orElseSucceed(() => null));
     }),
     pullRequestOptions: Effect.fn("GithubCli.pullRequestOptions")((cwd) =>
       pullRequestOptions.get(cwd),

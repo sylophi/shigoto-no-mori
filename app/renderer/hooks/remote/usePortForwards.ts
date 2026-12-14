@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { capitalized } from "@shigomori/contracts/words";
 import { useRemoteDeviceLabel } from "@/hooks/remote/useDevices";
 import { useMutation } from "@tanstack/react-query";
@@ -12,13 +13,14 @@ import {
   type PortForwardSummary,
   type PortForwardWorktree,
 } from "@shigomori/contracts/modules/portForward";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import { notifyError } from "@/lib/toast";
 import { peerReadOnlyNote } from "@shigomori/ui/lib/commandAccessCopy.ts";
 import { Api } from "@/lib/runtime/Api";
-import { clientAtoms } from "@/lib/runtime/atoms";
+import { clientAtoms, noView } from "@/lib/runtime/atoms";
 import { useApi } from "@/lib/runtime/pageApi";
 import { useView } from "@/lib/runtime/viewHooks";
 
@@ -99,18 +101,24 @@ export function usePortForwardCount(): number {
 export function useWorktreeForwardTip(
   deviceId: string,
   worktree: { projectId: string; id: string },
+  enabled = true,
 ): string | undefined {
-  const pairs = useAllPortForwards()
-    .filter(
-      (forward) =>
-        forward.deviceId === deviceId &&
-        forward.worktree?.projectId === worktree.projectId &&
-        forward.worktree.worktreeId === worktree.id,
-    )
-    .map(
-      (forward) => `${forward.remotePort} to localhost:${forward.localPort}`,
-    );
-  return pairs.length > 0 ? `Forwarding ${pairs.join(", ")}` : undefined;
+  const { isElectron } = useApi();
+  const active = enabled && isElectron;
+  return useAtomValue(active ? forwardsAtom : noView, (result) => {
+    if (!active || !AsyncResult.isSuccess(result)) return undefined;
+    const pairs = result.value.forwards
+      .filter(
+        (forward) =>
+          forward.deviceId === deviceId &&
+          forward.worktree?.projectId === worktree.projectId &&
+          forward.worktree.worktreeId === worktree.id,
+      )
+      .map(
+        (forward) => `${forward.remotePort} to localhost:${forward.localPort}`,
+      );
+    return pairs.length > 0 ? `Forwarding ${pairs.join(", ")}` : undefined;
+  });
 }
 
 export function usePortForwardControl(

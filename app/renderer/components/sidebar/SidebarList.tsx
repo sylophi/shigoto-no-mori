@@ -14,7 +14,7 @@ import {
   type SidebarRow,
   type SidebarViewModel,
 } from "@shigomori/ui/views/sidebar/sidebarRow.ts";
-import { VirtualRow, type RowHandlers } from "./VirtualRow";
+import { projectIdForRow, VirtualRow, type RowHandlers } from "./VirtualRow";
 import { SidebarListView } from "@shigomori/ui/views/sidebar/SidebarRowsView.tsx";
 import { isPhoneLayout } from "@/hooks/ui/useViewport";
 import { useHasLocalHost } from "@/lib/localHost";
@@ -27,6 +27,7 @@ interface SidebarListProps {
   foldsOpenedForRef: RefObject<string | null>;
   scrollerRef: RefObject<HTMLDivElement | null>;
   handlers: RowHandlers;
+  currentGroupKey: string | undefined;
   level: Level;
   asked: boolean;
 }
@@ -42,6 +43,7 @@ export function SidebarList({
   foldsOpenedForRef,
   scrollerRef,
   handlers,
+  currentGroupKey,
   level,
   asked,
 }: SidebarListProps) {
@@ -138,6 +140,7 @@ export function SidebarList({
       {items.map((vi) => {
         const row = rows[vi.index];
         if (!row) return null;
+        const rowProjectId = projectIdForRow(row);
         return (
           <VirtualRow
             key={row.key}
@@ -145,7 +148,10 @@ export function SidebarList({
             index={vi.index}
             start={vi.start}
             measureRef={virtualizer.measureElement}
-            hoveredProjectId={hoveredProjectId}
+            isHovered={hoveredProjectId === rowProjectId}
+            isCurrentGroup={
+              row.kind === "project" && row.groupKey === currentGroupKey
+            }
             setHoveredProjectId={setHoveredProjectId}
             handlers={handlers}
           />
@@ -210,5 +216,5 @@ function useSlideOnReorder(
         MOVE,
       );
     }
-  });
+  }, [listRef, rows, items, arranging]);
 }

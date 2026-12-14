@@ -4,8 +4,6 @@ import { isHostSide } from "@shigomori/contracts/link";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import { portLink } from "@shared/remote/portLink";
 
-export const SHELL_PORT_CHANNEL = "shell:port";
-
 export const ShellGroup = RpcGroup.make(
   ...allContractModules
     .filter((module) => !isHostSide(module))

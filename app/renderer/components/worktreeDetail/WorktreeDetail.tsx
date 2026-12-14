@@ -48,7 +48,7 @@ export function WorktreeDetail() {
     // refuse.
     if (remote) return;
     void api.run(api.git.refreshProject({ projectId }));
-  }, [projectId, worktreeId, remote, api]);
+  }, [projectId, remote, api]);
 
   if (!worktree || !project) {
     // On a cold cache absence doesn't mean missing.

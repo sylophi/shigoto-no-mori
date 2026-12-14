@@ -28,6 +28,7 @@ import { byFamily } from "./platform.ts";
 import { ghHostFor, ghKnownHosts } from "./ghHost.ts";
 import * as Git from "./Git.ts";
 import * as GoJson from "./goJson.ts";
+import { keptAnswers } from "./keptAnswers.ts";
 import {
   DETAIL_FIELDS,
   detailRowsOf,
@@ -418,10 +419,17 @@ const make = Effect.gen(function* () {
       { concurrency: 2 },
     );
 
+  const hostCache = yield* keptAnswers(
+    (cwd: string) =>
+      Effect.map(remotesAndHosts(cwd), ([remotes, known]) =>
+        ghHostFor(remotes, known),
+      ),
+    "30 seconds",
+  );
+
   // Pin GH_HOST so gh api does not default to github.com on GHES repos.
   const hostOf = Effect.fn("GitHub.hostOf")(function* (cwd: string) {
-    const [remotes, known] = yield* remotesAndHosts(cwd);
-    return ghHostFor(remotes, known);
+    return yield* hostCache.get(cwd);
   });
 
   const repoOf = Effect.fn("GitHub.repoOf")(function* (cwd: string) {

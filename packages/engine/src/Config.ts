@@ -438,6 +438,20 @@ const make = Effect.gen(function* () {
       Effect.orDie,
     );
 
+  const loadKey = (scope: ConfigScope, key: string) =>
+    (scope.kind === "device"
+      ? sql<{ value: string }>`
+          SELECT value FROM device_config WHERE key = ${key}`
+      : sql<{ value: string }>`
+          SELECT value FROM project_config
+          WHERE project_id = ${scope.projectId} AND key = ${key}`
+    ).pipe(
+      Effect.map(([row]) =>
+        row === undefined ? undefined : (JSON.parse(row.value) as unknown),
+      ),
+      Effect.orDie,
+    );
+
   const store = (scope: ConfigScope, before: ConfigDoc, next: ConfigDoc) =>
     Effect.forEach(
       new Set([...Object.keys(before), ...Object.keys(next)]),
@@ -586,7 +600,10 @@ const make = Effect.gen(function* () {
     name: string,
   ) {
     const key = yield* lookupKey(scope, name);
-    return listedValue(key, (yield* load(scope)) ?? {});
+    // A dotted key lives in its top-level row.
+    const [row = key.name] = key.name.split(".");
+    const value = yield* loadKey(scope, row);
+    return listedValue(key, value === undefined ? {} : { [row]: value });
   });
 
   const read = Effect.fn("Config.read")(function* (scope: ConfigScope) {
@@ -614,10 +631,10 @@ const make = Effect.gen(function* () {
   const device = Effect.fn("Config.device")(function* <
     K extends keyof DeviceSettingsPatch,
   >(key: K) {
-    const doc = yield* load({ kind: "device" });
+    const raw = yield* loadKey({ kind: "device" }, key);
     const field: Schema.Decoder<unknown> =
       DeviceSettingsPatchSchema.struct.fields[key];
-    const stored = Schema.decodeUnknownOption(field)(doc?.[key]);
+    const stored = Schema.decodeUnknownOption(field)(raw);
     return (Option.getOrUndefined(stored) ??
       DEVICE_SETTINGS_DEFAULTS[key]) as (typeof DEVICE_SETTINGS_DEFAULTS)[K];
   });

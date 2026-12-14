@@ -20,7 +20,10 @@ import {
   resolveDoubutsuPicks,
 } from "@shigomori/ui/lib/themes.ts";
 import { watchTheme } from "@shigomori/ui/root.tsx";
-import { useClientConfig } from "../config/useClientConfig";
+import {
+  useClientConfigErrorToast,
+  useClientConfigValue,
+} from "../config/useClientConfig";
 import { usePauseAnimationsOnBattery } from "./usePauseAnimationsOnBattery";
 import { readStored, writeStored } from "@/lib/localStorage";
 import { useWindowRoot } from "@/lib/themeRoot";
@@ -97,10 +100,13 @@ export function LookProvider({
   const api = useApi();
   const root = useWindowRoot();
   const rootTheme = useRootTheme(root);
-  const { data: config, isLoading } = useClientConfig();
+  useClientConfigErrorToast();
   // Read live rather than captured at mount so cache clears see the current
   // localStorage mirror.
-  const saved: Look = isLoading ? readBootHint() : lookOf(config ?? {});
+  const { saved, isLoading } = useClientConfigValue((config, loading) => ({
+    saved: loading ? readBootHint() : lookOf(config ?? {}),
+    isLoading: loading,
+  }));
   const [override, setOverrideState] = useState<Partial<Look> | null>(null);
   const setOverride = (next: Partial<Look> | null) => {
     setOverrideState((prev) => (next === null ? null : { ...prev, ...next }));

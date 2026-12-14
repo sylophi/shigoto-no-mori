@@ -18,8 +18,6 @@ An oxlint plugin ([`shigomori.mts`](shigomori.mts), loaded by [`.oxlintrc.json`]
 | `no-process-platform` | The OS may be read only in [`packages/engine/src/platform.ts`](../packages/engine/src/platform.ts) (`current`, `byFamily`, `byPlatform`, `byHostKind`), never via `process.platform` or `os.platform()`: applies in every non-test module of `app/shared`, `app/host`, `app/main`, `app/headless`, and each package's `src`. |
 | `effect-fn-service-methods` | Any method that a service module's tag types as returning an `Effect.Effect` must be implemented with `Effect.fn("Service.method")`, not a plain function. |
 
-`pnpm run lint` also runs [`app/scripts/react-compiler-check.mts`](../app/scripts/react-compiler-check.mts), which fails on any component or hook in `app/renderer` or `packages/ui/src` that the React Compiler skips, printing the file, function, and compiler reason. Known bailouts are listed in [`app/scripts/react-compiler-bailouts.json`](../app/scripts/react-compiler-bailouts.json) to be fixed and removed.
-
 ## Service modules
 
 A service module is a `.ts` or `.mts` file named for its service in PascalCase, matching [`EFFECT.md`](../EFFECT.md) (for example, `Registry.ts`, `GitWatcher.mts`). Regardless of where it lives, that PascalCase filename is what makes the service rules apply ([`serviceModule.mts`](serviceModule.mts)). Test files (`Registry.test.ts`), declaration files, and all lowercase modules (helpers, layer graphs, and adapters at the edge) are not service modules, so they may run effects and touch the platform directly.

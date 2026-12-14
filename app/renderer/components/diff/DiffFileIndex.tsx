@@ -1,6 +1,8 @@
 import {
   useEffect,
   useEffectEvent,
+  // oxlint-disable-next-line no-restricted-imports -- DiffFileIndex bails out of React Compiler due to useVirtualizer
+  useMemo,
   useRef,
   useState,
   type ComponentProps,
@@ -28,7 +30,10 @@ type Props = Omit<
 export function DiffFileIndex(props: Props) {
   const { entries, activeKey } = props;
   const [query, setQuery] = useState("");
-  const matches = matchingEntries(entries, query);
+  const matches = useMemo(
+    () => matchingEntries(entries, query),
+    [entries, query],
+  );
   const listRef = useRef<HTMLDivElement>(null);
   const phone = usePhoneLayout();
   const virtualizer = useVirtualizer({

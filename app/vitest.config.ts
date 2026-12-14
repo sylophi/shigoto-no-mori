@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
-import { isolateGit } from "../test/gitIsolation";
+import { isolateGit } from "../test/gitIsolation.ts";
 import { ownTestTemp } from "../test/testTemp.mts";
-import { dedupe } from "./vite.dedupe";
+import { dedupe } from "./vite.dedupe.ts";
 
 isolateGit();
 ownTestTemp("app");
@@ -28,5 +28,6 @@ export default defineConfig({
     // Cold Go builds and full mirror cycles can take minutes.
     testTimeout: 5 * 60_000,
     hookTimeout: 5 * 60_000,
+    fsModuleCache: true,
   },
 });

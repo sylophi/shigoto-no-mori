@@ -9,7 +9,11 @@ import {
 } from "@shigomori/contracts/errors";
 import type { PortForwardWorktree } from "@shigomori/contracts/modules/portForward";
 import type { WorktreePort } from "@shigomori/contracts/schemas";
-import { useClientConfig } from "@/hooks/config/useClientConfig";
+import {
+  clientConfigNow,
+  useClientConfigValue,
+} from "@/hooks/config/useClientConfig";
+import { useRegistry } from "@/lib/runtime/viewHooks";
 import { preferredLocalPort } from "@/hooks/config/useForwardLocalPort";
 import {
   describeForwardError,
@@ -38,9 +42,10 @@ export function ForwardAllButton({
   granted: boolean;
 }) {
   const api = useApi();
+  const registry = useRegistry();
+  const waitingConfig = useClientConfigValue((_, isLoading) => isLoading);
   const deviceLabel = useRemoteDeviceLabel(deviceId);
   const { forwards } = usePortForwards(deviceId);
-  const configQuery = useClientConfig();
   const forwarded = new Set(forwards.map((forward) => forward.remotePort));
   const listed = new Set(ports.map((entry) => entry.port));
   const toStart = ports.filter((entry) => !forwarded.has(entry.port));
@@ -52,14 +57,11 @@ export function ForwardAllButton({
       let started = 0;
       let refusal: string | undefined;
       if (action === "start") {
+        const config = clientConfigNow(registry);
         for (const entry of toStart) {
           const target = {
             remotePort: entry.port,
-            localPort: preferredLocalPort(
-              configQuery.data,
-              deviceId,
-              entry.port,
-            ),
+            localPort: preferredLocalPort(config, deviceId, entry.port),
           };
           try {
             // oxlint-disable-next-line no-await-in-loop -- one probe channel at a time, in list order (see the header).
@@ -131,7 +133,7 @@ export function ForwardAllButton({
       modes={modes}
       runningMode={bulk.isPending ? (bulk.variables ?? null) : null}
       startBlocker={startBlocker}
-      waiting={configQuery.isPending}
+      waiting={waitingConfig}
       onRun={(mode) => bulk.mutate(mode)}
     />
   );

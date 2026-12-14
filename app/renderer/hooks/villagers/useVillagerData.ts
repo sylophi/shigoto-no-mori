@@ -26,6 +26,7 @@ export function useVillagerDataStatus({ enabled = true } = {}) {
 export function villagerDataStatusQueryOptions(api: RendererApi) {
   return queryOptions({
     ...hostRead({ deviceId: api.deviceId, api }, "villagers", "status"),
+    staleTime: 30_000,
     meta: { silentError: true },
   });
 }

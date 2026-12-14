@@ -65,13 +65,17 @@ export function useWorktreeEntry({
 
   const resident = useResident(worktree);
   const warm = useWarmWorktreePage();
-  const forwardTip = useWorktreeForwardTip(deviceId, worktree);
+  const forwardTip = useWorktreeForwardTip(
+    deviceId,
+    worktree,
+    device !== undefined,
+  );
   return {
     look: { isSelected, activity, terminal, isDeleting },
     open: () => void navigate({ to: WORKTREE_ROUTE_PATHS.detail, params }),
     warm: () => warm(deviceId, worktree),
     resident,
-    forwardTip: device ? forwardTip : undefined,
+    forwardTip,
     marks: useSidebarMarks(),
   };
 }

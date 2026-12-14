@@ -63,16 +63,23 @@ export const makeGitIndex = ({
           const [older, newer] = backwards ? [target, head] : [head, target];
           // Undo or redo a single top-level merge whole with reset --keep so it
           // does not stage the other parent.
-          const firstParent = yield* verifyRev(worktree, `${newer}^1`).pipe(
-            Effect.orElseSucceed(() => undefined),
+          const [firstParent, olderTip, hasSecondParent] = yield* Effect.all(
+            [
+              verifyRev(worktree, `${newer}^1`).pipe(
+                Effect.orElseSucceed(() => undefined),
+              ),
+              verifyRev(worktree, older),
+              verifyRev(worktree, `${newer}^2`).pipe(
+                Effect.as(true),
+                Effect.orElseSucceed(() => false),
+              ),
+            ],
+            { concurrency: 3 },
           );
           const wholeMerge =
             firstParent !== undefined &&
-            (yield* verifyRev(worktree, older)) === firstParent &&
-            (yield* verifyRev(worktree, `${newer}^2`).pipe(
-              Effect.as(true),
-              Effect.orElseSucceed(() => false),
-            ));
+            olderTip === firstParent &&
+            hasSecondParent;
           if (wholeMerge) {
             yield* refreshIndex(worktree);
             yield* run(worktree, [
