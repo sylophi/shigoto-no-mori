@@ -202,6 +202,12 @@
     },
     "success": ""
   },
+  "projects:whereabouts": {
+    "payload": {
+      "projectId": "|"
+    },
+    "success": [""]
+  },
   "projects:worktreeIncludeStatus": {
     "payload": {
       "projectId": "\ud800"

@@ -7,6 +7,7 @@ import * as GitWatcher from "@host/lib/GitWatcher";
 import * as Views from "@host/lib/Views";
 import { gitContract } from "@shigomori/contracts/modules/git";
 import * as Git from "@shigomori/engine/Git";
+import * as Projects from "@shigomori/engine/Projects";
 import { projectsContract } from "@shigomori/contracts/modules/projects";
 import {
   addCheckout,
@@ -101,6 +102,12 @@ export const projectsHandlers = {
   delete: ({ id }) => deleteProject(id),
 
   relocate: ({ id, path }) => relocateProject(id, expandHome(path)),
+
+  whereabouts: ({ projectId }) =>
+    Effect.flatMap(
+      Effect.all([findProject(projectId), Projects.Projects]),
+      ([project, projects]) => projects.whereabouts(project),
+    ),
 
   reorder: (input) =>
     Effect.andThen(reorderProject(input), Views.reread("projects:watch")),

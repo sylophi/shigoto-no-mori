@@ -671,6 +671,19 @@ function hostHandlersFor(
     },
     "fs:listVolumes": () => disk.volumes ?? [],
     "fs:isGitRepo": ({ path }) => isRepoOnDisk(disk, resolveOnDisk(disk, path)),
+    "projects:whereabouts": async ({ projectId }) => {
+      await sleep(900);
+      const project = forest.projects.find((entry) => entry.id === projectId);
+      if (project === undefined) throw new UnknownProjectError({ projectId });
+      return Object.entries(disk.dirs).flatMap(([folder, entries]) =>
+        entries
+          .filter((entry) => entry.isGitRepo && entry.name === project.name)
+          .map((entry) => `${folder}/${entry.name}`)
+          .filter((path) =>
+            forest.projects.every((entry) => entry.path !== path),
+          ),
+      );
+    },
     "fs:scanForGitRepos": async ({ path }) => {
       await sleep(900);
       const root = resolveOnDisk(disk, path);

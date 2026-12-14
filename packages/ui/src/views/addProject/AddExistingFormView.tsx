@@ -1,8 +1,8 @@
 import type { KeyboardEvent, Ref } from "react";
 import { FolderGit2, FolderSearch } from "lucide-react";
 import type { BrowseListing } from "../../lib/browseListing.ts";
-import { Button } from "../../primitives/button.tsx";
 import { PathBrowserView } from "../shared/PathBrowserView.tsx";
+import { RepoRowActionView, repoIconOf } from "../shared/RepoRowPartsView.tsx";
 
 export function AddExistingFormView({
   query,
@@ -72,32 +72,15 @@ export function AddExistingFormView({
       }}
       confirmKeys={confirmKeys}
       onPickFolder={onPickFolder}
-      renderIcon={(entry) =>
-        entry.isGitRepo ? (
-          <FolderGit2 className="size-4 text-foreground" />
-        ) : undefined
-      }
+      renderIcon={repoIconOf}
       renderTrailing={(entry, path) =>
-        entry.isGitRepo &&
-        (registeredNames.has(entry.name) ? (
-          <span className="text-xs text-muted-foreground/80">Added</span>
-        ) : (
-          <div
-            className="inline-flex items-center"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-            role="presentation"
-          >
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={() => onAdd(path)}
-            >
-              Add
-            </Button>
-          </div>
-        ))
+        entry.isGitRepo && (
+          <RepoRowActionView
+            added={registeredNames.has(entry.name)}
+            label="Add"
+            onClick={() => onAdd(path)}
+          />
+        )
       }
     />
   );
