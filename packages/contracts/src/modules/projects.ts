@@ -112,6 +112,12 @@ export const projectsContract = defineContract(
     gatedBy("changeApp"),
   ),
   invoke(
+    "whereabouts",
+    ProjectScopedPayloadSchema,
+    Schema.Array(Schema.String),
+    gatedBy("browseFiles"),
+  ),
+  invoke(
     "reorder",
     ReorderProjectsPayloadSchema,
     VoidSchema,

@@ -1,17 +1,14 @@
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { FolderPickerView } from "@shigomori/ui/views/shared/FolderPickerView.tsx";
-import { isBrowseRow } from "@shigomori/ui/views/shared/BrowseListPartsView.tsx";
 import { ModalShell } from "@shigomori/ui/primitives/modal-shell.tsx";
 import { useBrowseListing } from "@/hooks/fs/useBrowseListing";
 import { useDeviceReach } from "@/hooks/remote/useDevices";
 import { useHostScope } from "@/hooks/remote/useHostScope";
-import { useBinding } from "@/hooks/ui/useKeymap";
-import { notifyError } from "@/lib/toast";
+import { usePathPickerKeys, usePickFolderNatively } from "./pathPickerInput";
 import {
   ensureTrailingSep,
   normalizeForSubmit,
 } from "@shigomori/contracts/projectPaths";
-import { useApi } from "@/lib/runtime/pageApi";
 
 export function FolderPickerModal({
   initialPath,
@@ -28,8 +25,6 @@ export function FolderPickerModal({
   onPick: (path: string) => void;
   onClose: () => void;
 }) {
-  const api = useApi();
-  const confirmKeys = useBinding("confirm");
   // The trailing separator makes the listing fire at once rather than treat the
   // basename as a leaf filter.
   const seed = initialPath ? ensureTrailingSep(initialPath) : "~/";
@@ -61,51 +56,23 @@ export function FolderPickerModal({
     onPick(confirmTarget);
   };
 
-  const onInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (
-      confirmKeys.matches(e) ||
-      (e.key === "Enter" && !isBrowseRow(highlighted))
-    ) {
-      e.preventDefault();
-      e.stopPropagation();
-      confirm();
-      return;
-    }
-    if (e.key === "ArrowLeft" && canBrowseUp && !leafFilter) {
-      e.preventDefault();
-      e.stopPropagation();
-      browse.browseUp();
-      return;
-    }
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
-      return;
-    }
-    if (e.key === "Backspace" && query === "") {
-      e.preventDefault();
-      onClose();
-    }
-  };
-
+  const { onInputKeyDown, confirmKeys } = usePathPickerKeys({
+    query,
+    highlighted,
+    canBrowseUp,
+    leafFilter,
+    browseUp: browse.browseUp,
+    onConfirm: confirm,
+    onClose,
+  });
+  const pickFolder = usePickFolderNatively();
   const pickViaDialog = async () => {
-    const defaultPath = listing?.path;
-    let picked: string | null;
-    try {
-      picked = await api.run(
-        api.dialog.pickFolder({
-          title,
-          buttonLabel: confirmLabel,
-          message: hint,
-          defaultPath,
-        }),
-      );
-    } catch (err) {
-      // Cancelling resolves to null, so a rejection is a real failure.
-      notifyError("Couldn't open the folder picker", err);
-      return;
-    }
+    const picked = await pickFolder({
+      title,
+      buttonLabel: confirmLabel,
+      message: hint,
+      defaultPath: listing?.path,
+    });
     if (picked) onPick(picked);
   };
 
@@ -127,7 +94,7 @@ export function FolderPickerModal({
         canConfirm={canConfirm}
         onConfirm={confirm}
         onPickFolder={remote ? undefined : () => void pickViaDialog()}
-        confirmKeys={confirmKeys.label}
+        confirmKeys={confirmKeys}
       />
     </ModalShell>
   );

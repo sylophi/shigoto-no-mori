@@ -13,11 +13,13 @@ import * as Schema from "effect/Schema";
 import * as Config from "./Config.ts";
 import * as Git from "./Git.ts";
 import { releaseHolders } from "./Holders.ts";
+import { isDirectory } from "./entries.ts";
+import * as Layout from "./Layout.ts";
 import * as Paths from "./Paths.ts";
 import * as Registry from "./Registry.ts";
 import * as Scripts from "./Scripts.ts";
 import * as Terrier from "./Terrier.ts";
-import { worktreeIdFromPath } from "./worktreeLayout.ts";
+import { isManagedPath, worktreeIdFromPath } from "./worktreeLayout.ts";
 import * as Worktrees from "./Worktrees.ts";
 
 export class NotARepository extends Schema.TaggedError<NotARepository>()(
@@ -91,6 +93,10 @@ export class Projects extends Context.Service<
     >;
     // Six levels deep, like the app's folder scan.
     readonly scan: (root: string) => Effect.Effect<Found, NotADirectory>;
+    // Where a missing project's repo may have gone, likeliest first.
+    readonly whereabouts: (
+      project: Registry.RegisteredProject,
+    ) => Effect.Effect<ReadonlyArray<string>>;
     readonly leftovers: (
       project: Registry.ListedProject,
     ) => Effect.Effect<Leftovers>;
@@ -146,6 +152,7 @@ const make = Effect.gen(function* () {
   const scripts = yield* Scripts.Scripts;
   const terrier = yield* Terrier.Terrier;
   const worktrees = yield* Worktrees.Worktrees;
+  const layout = yield* Layout.Layout;
   const { home, dataDir } = yield* Paths.Paths;
 
   // A repo without a default branch stays unconfigured until its first
@@ -304,6 +311,53 @@ const make = Effect.gen(function* () {
     return { repos, known: primaries.length - repos.length };
   });
 
+  // A repo that still lists one of the project's worktrees is the one that
+  // moved. Past that, a repo by the same name.
+  const whereabouts = Effect.fn("Projects.whereabouts")(function* (
+    project: Registry.RegisteredProject,
+  ) {
+    const bases = yield* layout.managedBases(project);
+    const registered = new Set(
+      (yield* registry.projects).map((entry) => entry.path),
+    );
+    const name = path.basename(project.path);
+    // Only a repo with linked worktrees is worth a git run.
+    const isTied = (repo: string) =>
+      Effect.gen(function* () {
+        if (!(yield* isDirectory(fs, path.join(repo, ".git", "worktrees")))) {
+          return false;
+        }
+        const entries = yield* git.listWorktrees(repo);
+        return entries.some((entry) => isManagedPath(entry.path, bases));
+      }).pipe(Effect.orElseSucceed(() => false));
+    const ranked = (root: string, skip?: string) =>
+      Effect.gen(function* () {
+        const repos = (yield* walk(root, 0)).filter(
+          (repo) =>
+            !registered.has(repo) &&
+            (skip === undefined || !isSameOrInside(repo, skip)),
+        );
+        const tied = yield* Effect.filter(repos, isTied, { concurrency: 8 });
+        const named = repos.filter(
+          (repo) => path.basename(repo) === name && !tied.includes(repo),
+        );
+        return [...tied, ...named];
+      });
+    let near = home;
+    for (let dir = path.dirname(project.path); ; dir = path.dirname(dir)) {
+      if (yield* isDirectory(fs, dir)) {
+        near = dir;
+        break;
+      }
+      if (dir === path.dirname(dir)) break;
+    }
+    // Above home, a scan would walk the whole volume.
+    if (isSameOrInside(home, near)) near = home;
+    const found = yield* ranked(near);
+    if (found.length > 0 || near === home) return found;
+    return yield* ranked(home, near);
+  });
+
   const leftovers = Effect.fn("Projects.leftovers")(function* (
     project: Registry.ListedProject,
   ) {
@@ -396,6 +450,7 @@ const make = Effect.gen(function* () {
     add,
     register,
     scan,
+    whereabouts,
     leftovers,
     checkDeletable,
     removeWithFiles,
