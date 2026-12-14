@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBrowseState } from "@/components/addProject/useBrowseState";
 import {
   usePathPickerKeys,
@@ -16,7 +16,9 @@ import {
   useHostScope,
   type HostApi,
 } from "@/hooks/remote/useHostScope";
+import { fsIsGitRepoQueryOptions } from "@/hooks/fs/useFsIsGitRepo";
 import { hostRead } from "@/lib/queryKeys";
+import { throughCancel } from "@/lib/queryClientOptions";
 import {
   ensureTrailingSep,
   getBrowseParentPath,
@@ -95,6 +97,7 @@ function LocateProjectPicker({
   onClose: () => void;
 }) {
   const scope = useHostScope();
+  const queryClient = useQueryClient();
   const relocate = useRelocateProject(project.id);
   const home = useRuntimeInfo().data?.homedir;
   const reach = useDeviceReach(scope.deviceId).kind;
@@ -117,7 +120,8 @@ function LocateProjectPicker({
   const { data: found, isLoading: looking } = useQuery({
     ...hostRead(scope, "projects", "whereabouts", { projectId: project.id }),
     enabled: browsable,
-    staleTime: Infinity,
+    // Searched afresh on each open.
+    gcTime: 0,
     meta: { silentError: true },
   });
   // Typed as the likeliest one, so ↩ takes it, unless typing started first.
@@ -138,9 +142,23 @@ function LocateProjectPicker({
             .map((path) => path.slice(listedDir.length)),
     );
 
+  const gone = shownFullPath(project.path, home);
+  const hint = `${gone} is gone. Pick the folder the repo is in now. Its worktrees and settings come along.`;
+
   const locate = (path: string) => {
     onClose();
     relocate.mutate(path);
+  };
+
+  // Asks now if the debounced probe has not settled yet.
+  const confirm = async () => {
+    const target = browse.submitTarget;
+    const isRepo = browse.targetSettled
+      ? browse.targetIsGitRepo
+      : await throughCancel(() =>
+          queryClient.ensureQueryData(fsIsGitRepoQueryOptions(target, scope)),
+        ).catch(() => false);
+    if (isRepo) locate(target);
   };
 
   const { onInputKeyDown, confirmKeys } = usePathPickerKeys({
@@ -149,12 +167,7 @@ function LocateProjectPicker({
     canBrowseUp,
     leafFilter,
     browseUp: browse.browseUp,
-    // A path pasted and entered at once is asked by the locate itself.
-    onConfirm: () => {
-      if (browse.targetIsGitRepo || !browse.targetSettled) {
-        locate(browse.submitTarget);
-      }
-    },
+    onConfirm: () => void confirm(),
     onClose,
   });
   const pickFolder = usePickFolderNatively();
@@ -162,18 +175,18 @@ function LocateProjectPicker({
     const picked = await pickFolder({
       title,
       buttonLabel: "Locate",
+      message: hint,
       defaultPath: listing?.path,
     });
     if (picked) locate(picked);
   };
 
-  const gone = shownFullPath(project.path, home);
   return (
     // The input's handler owns Escape so it can also exit typeahead.
     <ModalShell label={title} onClose={onClose} closeOnEscape={false}>
       <LocateProjectView
         title={title}
-        hint={`${gone} is gone. ${looking ? "Looking for it…" : "Pick the folder the repo is in now. Its worktrees and settings come along."}`}
+        hint={looking ? `${gone} is gone. Looking for it…` : hint}
         query={query}
         onQuery={setQuery}
         onInputKeyDown={onInputKeyDown}

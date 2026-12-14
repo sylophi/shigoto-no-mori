@@ -679,7 +679,9 @@ function hostHandlersFor(
         entries
           .filter((entry) => entry.isGitRepo && entry.name === project.name)
           .map((entry) => `${folder}/${entry.name}`)
-          .filter((path) => path !== project.path),
+          .filter((path) =>
+            forest.projects.every((entry) => entry.path !== path),
+          ),
       );
     },
     "fs:scanForGitRepos": async ({ path }) => {

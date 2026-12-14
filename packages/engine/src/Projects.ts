@@ -138,6 +138,8 @@ const SKIPPED = new Set([
   ".nuxt",
   ".turbo",
   ".cache",
+  // macOS's app data, where a walk also raises privacy prompts.
+  "Library",
 ]);
 
 const SCAN_DEPTH = 6;
@@ -260,9 +262,10 @@ const make = Effect.gen(function* () {
   const walk = (
     dir: string,
     depth: number,
+    skip?: string,
   ): Effect.Effect<ReadonlyArray<string>> =>
     Effect.gen(function* () {
-      if (depth > SCAN_DEPTH) return [];
+      if (depth > SCAN_DEPTH || dir === skip) return [];
       const names = yield* fs
         .readDirectory(dir)
         .pipe(Effect.orElseSucceed((): string[] => []));
@@ -277,7 +280,7 @@ const make = Effect.gen(function* () {
       // One folder at a time: running out of file handles would read as empty
       // folders.
       const nested = yield* Effect.forEach(folders, (name) =>
-        walk(path.join(dir, name), depth + 1),
+        walk(path.join(dir, name), depth + 1, skip),
       );
       return nested.flat();
     });
@@ -322,40 +325,48 @@ const make = Effect.gen(function* () {
     );
     const name = path.basename(project.path);
     // Only a repo with linked worktrees is worth a git run.
-    const isTied = (repo: string) =>
-      Effect.gen(function* () {
+    const isTied = Effect.fnUntraced(
+      function* (repo: string) {
         if (!(yield* isDirectory(fs, path.join(repo, ".git", "worktrees")))) {
           return false;
         }
         const entries = yield* git.listWorktrees(repo);
         return entries.some((entry) => isManagedPath(entry.path, bases));
-      }).pipe(Effect.orElseSucceed(() => false));
-    const ranked = (root: string, skip?: string) =>
-      Effect.gen(function* () {
-        const repos = (yield* walk(root, 0)).filter(
-          (repo) =>
-            !registered.has(repo) &&
-            (skip === undefined || !isSameOrInside(repo, skip)),
-        );
-        const tied = yield* Effect.filter(repos, isTied, { concurrency: 8 });
-        const named = repos.filter(
-          (repo) => path.basename(repo) === name && !tied.includes(repo),
-        );
-        return [...tied, ...named];
-      });
+      },
+      Effect.orElseSucceed(() => false),
+    );
+    const candidates = Effect.fnUntraced(function* (
+      root: string,
+      skip?: string,
+    ) {
+      const repos = yield* walk(root, 0, skip);
+      return repos.filter((repo) => !registered.has(repo)).toSorted();
+    });
+    // Inside home only: past it, a walk would cover whole volumes.
     let near = home;
-    for (let dir = path.dirname(project.path); ; dir = path.dirname(dir)) {
+    for (
+      let dir = path.dirname(project.path);
+      dir !== home && isSameOrInside(dir, home);
+      dir = path.dirname(dir)
+    ) {
       if (yield* isDirectory(fs, dir)) {
         near = dir;
         break;
       }
-      if (dir === path.dirname(dir)) break;
     }
-    // Above home, a scan would walk the whole volume.
-    if (isSameOrInside(home, near)) near = home;
-    const found = yield* ranked(near);
-    if (found.length > 0 || near === home) return found;
-    return yield* ranked(home, near);
+    let repos = yield* candidates(near);
+    let tied = yield* Effect.filter(repos, isTied, { concurrency: 8 });
+    // A repo by the same name nearby still loses to the one that moved
+    // further.
+    if (tied.length === 0 && near !== home) {
+      const further = yield* candidates(home, near);
+      tied = yield* Effect.filter(further, isTied, { concurrency: 8 });
+      repos = [...repos, ...further];
+    }
+    const named = repos.filter(
+      (repo) => path.basename(repo) === name && !tied.includes(repo),
+    );
+    return [...tied, ...named];
   });
 
   const leftovers = Effect.fn("Projects.leftovers")(function* (
