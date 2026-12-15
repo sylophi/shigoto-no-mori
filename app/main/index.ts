@@ -65,6 +65,7 @@ import {
   takeRestartVisibility,
 } from "./electron/restartVisibility";
 import {
+  closeWindows,
   openDeepLink,
   openWindowsAtStart,
   rememberWindows,
@@ -331,7 +332,7 @@ app.on("ready", async () => {
 
 // Quit when the last window closes on macOS too.
 app.on("window-all-closed", () => {
-  app.quit();
+  if (!quitting) app.quit();
 });
 
 function showHostFailure(failure: HostFailure): void {
@@ -398,6 +399,8 @@ function quit(): void {
   const hurried = isHurriedQuit();
   rememberWindows();
   if (hurried) rememberVisibilityForRestart();
+  // Gone before the host stops, so no window shows it going away.
+  closeWindows();
   // Scopes close uninterruptibly, so fork disposal to bound the wait.
   void Effect.runPromise(
     Effect.forkDetach(runtime.disposeEffect).pipe(

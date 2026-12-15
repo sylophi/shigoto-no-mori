@@ -74,14 +74,6 @@ const make = (options: {
     const fs = yield* FileSystem.FileSystem;
     const token = mintHexId();
     const shellToken = mintHexId();
-    const server = yield* makeServer({
-      group: LoopbackGroup,
-      tokens: { token, shellToken },
-      deviceId: options.deviceId,
-      appVersion: options.appVersion,
-      isCommandGranted: () => true,
-    });
-    const runFork = yield* FiberSet.makeRuntime<never>();
     const wss = new WebSocketServer({
       host: "127.0.0.1",
       port: 0,
@@ -91,6 +83,38 @@ const make = (options: {
         req.headers.origin === undefined ||
         req.headers.origin === options.allowedOrigin,
     });
+    yield* Effect.callback<void, LoopbackBindError>((resume) => {
+      wss.once("error", (error) =>
+        resume(
+          Effect.fail(new LoopbackBindError({ reason: messageOf(error) })),
+        ),
+      );
+      wss.once("listening", () => resume(Effect.void));
+    });
+    wss.on("error", (error) => {
+      log.warn(`[link] loopback listener error: ${messageOf(error)}`);
+    });
+    // The listener's close waits on its sockets, so it is registered first and
+    // runs after the server below has closed them.
+    yield* Effect.addFinalizer(() =>
+      Effect.callback<void>((resume) => {
+        const grace = setTimeout(() => {
+          for (const ws of wss.clients) ws.terminate();
+        }, TERMINATE_GRACE_MS);
+        wss.close(() => {
+          clearTimeout(grace);
+          resume(Effect.void);
+        });
+      }),
+    );
+    const server = yield* makeServer({
+      group: LoopbackGroup,
+      tokens: { token, shellToken },
+      deviceId: options.deviceId,
+      appVersion: options.appVersion,
+      isCommandGranted: () => true,
+    });
+    const runFork = yield* FiberSet.makeRuntime<never>();
     wss.on("connection", (ws) => {
       if (wss.clients.size > MAX_CONNECTIONS) {
         closeThenTerminate(ws, CLOSE_TRY_AGAIN, "over capacity", 50);
@@ -106,28 +130,6 @@ const make = (options: {
         }),
       );
     });
-    yield* Effect.callback<void, LoopbackBindError>((resume) => {
-      wss.once("error", (error) =>
-        resume(
-          Effect.fail(new LoopbackBindError({ reason: messageOf(error) })),
-        ),
-      );
-      wss.once("listening", () => resume(Effect.void));
-    });
-    wss.on("error", (error) => {
-      log.warn(`[link] loopback listener error: ${messageOf(error)}`);
-    });
-    yield* Effect.addFinalizer(() =>
-      Effect.callback<void>((resume) => {
-        const grace = setTimeout(() => {
-          for (const ws of wss.clients) ws.terminate();
-        }, TERMINATE_GRACE_MS);
-        wss.close(() => {
-          clearTimeout(grace);
-          resume(Effect.void);
-        });
-      }),
-    );
     const address = wss.address();
     const port =
       typeof address === "object" && address !== null ? address.port : 0;
