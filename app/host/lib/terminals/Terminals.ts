@@ -303,6 +303,8 @@ const make = (baseEnv: NodeJS.ProcessEnv) =>
         Effect.provide(engine),
       );
     const layerScope = yield* Effect.scope;
+    // A quit closes every terminal at once.
+    const sessionScopes = yield* Scope.fork(layerScope, "parallel");
     const processTable = yield* ProcessTable.ProcessTable;
     const trees = yield* ProcessTrees.ProcessTrees;
     const fs = yield* FileSystem.FileSystem;
@@ -486,7 +488,7 @@ const make = (baseEnv: NodeJS.ProcessEnv) =>
       size: GridSize,
       restored?: { readonly seq: number; readonly history: string },
     ) {
-      const scope = yield* Scope.fork(layerScope);
+      const scope = yield* Scope.fork(sessionScopes);
       return yield* Effect.gen(function* () {
         const shell = yield* interactive;
         const terminal: Terminal = { ...opened, syntax: shell.syntax };

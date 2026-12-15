@@ -490,6 +490,10 @@ export function reopenIfNone(): void {
   else create(record.route, { bounds: record.bounds });
 }
 
+export function closeWindows(): void {
+  for (const window of BrowserWindow.getAllWindows()) window.destroy();
+}
+
 function replaceDead(route: string): void {
   const dead = [...held];
   const last = dead.at(-1);
