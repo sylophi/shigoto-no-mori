@@ -88,24 +88,6 @@ const dialingOnly = (kinds: ReadonlyArray<string>) =>
     })),
   );
 
-// Colibrii's close waits a second for the far end to drop the connection,
-// which the hub never does. The close frame is all it is owed.
-const closingUnwaited = (
-  sockets: Colibrii.WebSockets["Service"],
-): Colibrii.WebSockets["Service"] => ({
-  ...sockets,
-  open: (url) =>
-    Effect.gen(function* () {
-      const scope = yield* Scope.make();
-      yield* Effect.addFinalizer(() =>
-        Effect.forkDetach(Scope.close(scope, Exit.void), {
-          startImmediately: true,
-        }),
-      );
-      return yield* Scope.provide(sockets.open(url), scope);
-    }),
-});
-
 type Settings = {
   readonly listen: boolean;
   readonly cloudflared: string | undefined;
@@ -182,7 +164,6 @@ export const layer = (config: AccountServiceConfig) =>
               }
             : {}),
         }).pipe(
-          Effect.updateService(Colibrii.WebSockets, closingUnwaited),
           Effect.provide(
             Layer.merge(
               services,
