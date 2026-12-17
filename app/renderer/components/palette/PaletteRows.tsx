@@ -7,7 +7,6 @@ import { ProjectIcon } from "@/components/shared/ProjectIcon";
 import { useDeviceIcons } from "@/hooks/config/useSidebarMarks";
 import { WorktreeKindIcon } from "@/components/shared/WorktreeKindIcon";
 import { useDefaultBranch } from "@/hooks/git/useDefaultBranch";
-import { SHELF_LABELS } from "@shigomori/ui/views/sidebar/sidebarRow.ts";
 import {
   CreateRowView,
   PageRowView,
@@ -54,7 +53,6 @@ function WorktreeRow({
       entry={entry}
       query={query}
       now={now}
-      status={entry.shelf ? SHELF_LABELS[entry.shelf].toLowerCase() : undefined}
       showBadge={showBadge}
       icon={
         <ProjectIcon

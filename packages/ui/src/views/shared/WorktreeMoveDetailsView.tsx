@@ -69,7 +69,7 @@ export function WorktreeMoveDetailsView({
           />
         )}
       </div>
-      <RowStatusBadge status={status} labels={labels} />
+      <RowStatusBadge status={status} labels={labels} className="mt-1" />
     </>
   );
 }

@@ -23,6 +23,18 @@ type State = {
   readonly offset: number;
 };
 
+const HINTS = [
+  ["↑/↓", "move"],
+  ["/", "filter"],
+  ["enter", "select"],
+  ["esc", "cancel"],
+] as const;
+const FILTERING_HINTS = [
+  ["type", "to filter"],
+  ["enter", "select"],
+  ["esc", "clear"],
+] as const;
+
 const RESET = "\u001b[0m";
 
 // Each reset in the line puts the bar back, as fzf does.
@@ -147,11 +159,9 @@ function Menu(
   if (rest > 0) lines.push(dim(`  ↓ ${rest} more`));
   if (listening) {
     lines.push(
-      dim(
-        state.filtering
-          ? "type to filter · enter select · esc clear"
-          : "↑/↓ move · / filter · enter select · esc cancel",
-      ),
+      (state.filtering ? FILTERING_HINTS : HINTS)
+        .map(([keys, does]) => `${bold(keys)} ${dim(does)}`)
+        .join("   "),
     );
   }
   return h(

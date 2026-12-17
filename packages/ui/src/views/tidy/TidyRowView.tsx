@@ -81,14 +81,41 @@ export function TidyRowView({
         className="mt-1"
       />
 
+      {/* Each line gives up only the width its own figure takes, so a phone
+          keeps the worktree's name. */}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <TidyEntryTitleView entry={entry} showProject={showProject} icon={icon}>
-          {worktree.isExternal && <RowTag>External</RowTag>}
-          {/* Hidden from the sidebar by default, which is how one gets forgotten on disk. */}
-          {worktree.shelved && <RowTag>Shelved</RowTag>}
-        </TidyEntryTitleView>
+        <div className="flex items-start justify-between gap-3">
+          <TidyEntryTitleView
+            entry={entry}
+            showProject={showProject}
+            icon={icon}
+          >
+            {worktree.isExternal && <RowTag>External</RowTag>}
+            {/* Hidden from the sidebar by default, which is how one gets forgotten on disk. */}
+            {worktree.shelved && <RowTag>Shelved</RowTag>}
+          </TidyEntryTitleView>
+          <div className="flex h-[1lh] shrink-0 items-center gap-2">
+            <RowStatusBadge
+              status={status}
+              labels={{
+                running: "Deleting",
+                done: "Deleted",
+                error: "Delete failed",
+              }}
+            />
+            {disk ? (
+              <DiskFigure disk={disk} />
+            ) : diskFailed ? (
+              <SimpleTooltip tip="Couldn't measure this worktree">
+                <span className="text-muted-foreground">&mdash;</span>
+              </SimpleTooltip>
+            ) : (
+              <Skeleton className="h-4 w-14" />
+            )}
+          </div>
+        </div>
 
-        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <div className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
           <SimpleTooltip
             whenTruncated
             tip={
@@ -107,29 +134,27 @@ export function TidyRowView({
               />
             </span>
           </SimpleTooltip>
-          <span aria-hidden>·</span>
           <SimpleTooltip tip={ageTip}>
             <span className="shrink-0">
               {ageAt !== null
-                ? `committed ${formatRelativeTime(ageAt, now)}`
-                : "no commits"}
+                ? `Committed ${formatRelativeTime(ageAt, now)}`
+                : "No commits"}
             </span>
           </SimpleTooltip>
-          {editedSince !== null && (
-            <>
-              <span aria-hidden>·</span>
-              <SimpleTooltip
-                tip={`Files changed ${new Date(editedSince).toLocaleString()}`}
-              >
-                <span className="shrink-0">
-                  edited {formatRelativeTime(editedSince, now)}
-                </span>
-              </SimpleTooltip>
-            </>
-          )}
         </div>
 
-        <p className="text-xs text-muted-foreground">{verdict.reason}</p>
+        <div className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+          <p className="wrap-anywhere">{verdict.reason}</p>
+          {editedSince !== null && (
+            <SimpleTooltip
+              tip={`Files changed ${new Date(editedSince).toLocaleString()}`}
+            >
+              <span className="shrink-0">
+                Edited {formatRelativeTime(editedSince, now)}
+              </span>
+            </SimpleTooltip>
+          )}
+        </div>
         {status.kind === "error" && (
           <InlineError
             message={status.message}
@@ -138,33 +163,13 @@ export function TidyRowView({
           />
         )}
       </div>
-
-      <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
-        {disk ? (
-          <DiskFigure disk={disk} />
-        ) : diskFailed ? (
-          <SimpleTooltip tip="Couldn't measure this worktree">
-            <span className="text-sm text-muted-foreground">&mdash;</span>
-          </SimpleTooltip>
-        ) : (
-          <Skeleton className="h-4 w-14" />
-        )}
-        <RowStatusBadge
-          status={status}
-          labels={{
-            running: "Deleting",
-            done: "Deleted",
-            error: "Delete failed",
-          }}
-        />
-      </div>
     </label>
   );
 }
 
 function DiskFigure({ disk }: { disk: WorktreeDiskUsage }) {
   const figure = (
-    <span className="text-sm tabular-nums">
+    <span className="tabular-nums">
       {disk.partial ? "~" : ""}
       {formatBytes(disk.reclaimableBytes)}
     </span>

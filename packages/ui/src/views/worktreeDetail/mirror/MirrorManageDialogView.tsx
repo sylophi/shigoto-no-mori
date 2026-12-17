@@ -28,7 +28,6 @@ import {
 import { InlineError } from "../../../primitives/inline-error.tsx";
 import { MirrorConflictsChipView } from "../MirrorConflictsView.tsx";
 import { peerReadOnlyNote } from "../../../lib/commandAccessCopy.ts";
-import { pluralize } from "@shigomori/contracts/words";
 import { cn } from "../../../lib/utils.ts";
 import {
   getBrowseLeafSegment,
@@ -96,7 +95,7 @@ export function MirrorManageDialogView({
         title={`Mirror with ${names.other}`}
         onClose={onClose}
       >
-        <p className="flex min-w-0 items-center gap-1.5">
+        <p className="flex min-w-0 items-center gap-2">
           <StatusDot
             tone={view.tone}
             label={
@@ -109,10 +108,7 @@ export function MirrorManageDialogView({
             view.tone !== "rose" &&
             view.tone !== "amber" && (
               <SimpleTooltip whenTruncated tip={view.detail}>
-                <span className="min-w-0 truncate">
-                  <span aria-hidden>· </span>
-                  {view.detail}
-                </span>
+                <span className="min-w-0 truncate">{view.detail}</span>
               </SimpleTooltip>
             )}
         </p>
@@ -307,36 +303,40 @@ function Facts({
 }) {
   const git = gitVerdict(session.git);
   return (
-    <p className="flex flex-wrap items-center gap-x-1.5 px-1 text-xs text-muted-foreground">
-      <span>
-        Started{" "}
+    <dl className="flex flex-wrap gap-x-8 gap-y-2 px-3 pt-1 text-xs">
+      <Fact label="Started">
         {session.createdAt > 0 ? (
           <RelativeDate date={new Date(session.createdAt).toISOString()} />
         ) : (
           "just now"
         )}
-      </span>
-      <span aria-hidden>·</span>
+      </Fact>
       {paused ? (
-        <span>paused</span>
+        <Fact label="Syncing">Paused</Fact>
       ) : (
         <>
-          <span className="tabular-nums">
-            {pluralize(session.local.files, "file")}
-          </span>
-          <span aria-hidden>·</span>
-          <SimpleTooltip tip={session.git?.detail || undefined}>
-            <span>
+          <Fact label="Files">{session.local.files}</Fact>
+          <Fact label="Git">
+            <SimpleTooltip tip={session.git?.detail || undefined}>
               <StatusDot
                 tone={git.tone}
                 className="text-xs"
-                label={`Git ${git.label.toLowerCase()}`}
+                label={git.label}
               />
-            </span>
-          </SimpleTooltip>
+            </SimpleTooltip>
+          </Fact>
         </>
       )}
-    </p>
+    </dl>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-2xs text-muted-foreground">{label}</dt>
+      <dd className="flex tabular-nums">{children}</dd>
+    </div>
   );
 }
 

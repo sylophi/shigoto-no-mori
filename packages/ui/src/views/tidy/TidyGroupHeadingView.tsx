@@ -19,16 +19,16 @@ export function TidyGroupHeadingView({
   icon,
 }: TidyGroupHeadingProps) {
   return (
-    <div className="flex items-center justify-between gap-3 px-0.5">
+    // The total ends where the rows' sizes do.
+    <div className="flex items-center justify-between gap-3 pr-3 pl-0.5 text-xs text-muted-foreground tabular-nums">
       <div className="flex min-w-0 items-center gap-1.5">
         {icon}
         <SimpleTooltip whenTruncated tip={project.name}>
           <SectionHeading className="truncate">{project.name}</SectionHeading>
         </SimpleTooltip>
+        <span className="ml-1 shrink-0">{pluralize(count, "worktree")}</span>
       </div>
-      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {pluralize(count, "worktree")} · {formatBytes(bytes)}
-      </span>
+      <span className="shrink-0">{formatBytes(bytes)}</span>
     </div>
   );
 }

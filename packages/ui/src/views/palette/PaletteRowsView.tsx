@@ -1,12 +1,13 @@
 import { Kbd } from "../../primitives/kbd.tsx";
+import { RowTag } from "../../primitives/row-tag.tsx";
 import { Fragment, type ReactNode } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { GitBranch, Loader2, Plus } from "lucide-react";
 import { BranchLabel } from "../../primitives/branch-label.tsx";
 import {
   DeviceBadgeView,
   MirrorBadgeView,
 } from "../sidebar/DeviceBadgeView.tsx";
-import { ownerOf } from "../sidebar/sidebarRow.ts";
+import { ownerOf, SHELF_LABELS } from "../sidebar/sidebarRow.ts";
 import { PullRequestPillView } from "../sidebar/PullRequestPillView.tsx";
 import { StatusIndicatorView } from "../sidebar/StatusIndicatorView.tsx";
 import { SimpleTooltip } from "../../primitives/tooltip.tsx";
@@ -26,7 +27,6 @@ export function WorktreeRowView({
   entry,
   query,
   now,
-  status,
   showBadge,
   icon,
   kindIcon,
@@ -34,7 +34,6 @@ export function WorktreeRowView({
   entry: PaletteEntry;
   query: string;
   now: number;
-  status: string | undefined;
   showBadge: boolean;
   icon: ReactNode;
   kindIcon: ReactNode;
@@ -67,31 +66,40 @@ export function WorktreeRowView({
       }
       detail={
         <>
-          <HighlightView text={project.name} query={query} /> ·{" "}
+          <DetailView>
+            <HighlightView text={project.name} query={query} />
+            {worktree.name !== project.name && (
+              <>
+                <SlashView />
+                <HighlightView text={worktree.name} query={query} />
+              </>
+            )}
+          </DetailView>
           {title !== null && !worktree.detached && (
-            <>
+            <DetailView
+              icon={<GitBranch aria-hidden className="size-2.5 shrink-0" />}
+            >
               <span className="font-mono">
                 <HighlightView text={worktree.branch} query={query} />
-              </span>{" "}
-              ·{" "}
-            </>
+              </span>
+            </DetailView>
           )}
-          <HighlightView text={worktree.name} query={query} />
-          {activeAt > 0 && ` · ${formatRelativeTime(activeAt, now)}`}
         </>
       }
-      status={status && ` · ${status}`}
+      time={activeAt > 0 ? formatRelativeTime(activeAt, now) : ""}
     >
+      {entry.shelf && <RowTag>{SHELF_LABELS[entry.shelf]}</RowTag>}
       <PullRequestPillView pr={pr} />
       <StatusIndicatorView worktree={worktree} />
-      {kindIcon}
+      {/* The shelf's tag says the other kinds. */}
+      {(worktree.isPrimary || worktree.isExternal) && kindIcon}
       {device && <DeviceBadgeView badge={device} />}
       {mirror && <MirrorBadgeView mirror={mirror} showBadge={showBadge} />}
     </PaletteRowLayoutView>
   );
 }
 
-// Under its owner, so a query naming the owner shows why it is listed.
+// Beside its owner, so a query naming the owner shows why it is listed.
 export function ProjectRowView({
   item,
   query,
@@ -107,19 +115,24 @@ export function ProjectRowView({
     <PaletteRowLayoutView
       dim={device !== undefined && !device.reachable}
       icon={icon}
-      title={<HighlightView text={project.name} query={query} />}
-      detail={
+      title={
         <>
           {owner && (
-            <>
-              <HighlightView text={owner.name} query={query} /> ·{" "}
-            </>
+            <span className="text-muted-foreground">
+              <HighlightView text={owner.name} query={query} />
+              <SlashView />
+            </span>
           )}
+          <HighlightView text={project.name} query={query} />
+        </>
+      }
+      detail={
+        <DetailView>
           {worktreeCount > 0
             ? pluralize(worktreeCount, "worktree")
             : "No worktrees"}
           {deviceCount > 1 && ` on ${deviceCount} devices`}
-        </>
+        </DetailView>
       }
     >
       {device && <DeviceBadgeView badge={device} />}
@@ -141,7 +154,7 @@ export function PageRowView({
         <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       }
       title={<HighlightView text={page.label} query={query} />}
-      detail={page.parent}
+      detail={page.parent && <DetailView>{page.parent}</DetailView>}
     >
       {page.keys && <Kbd className="shrink-0">{page.keys}</Kbd>}
     </PaletteRowLayoutView>
@@ -176,7 +189,11 @@ export function CreateRowView({
           <span className="font-mono">{branch}</span>
         </>
       }
-      detail={`in ${projectName}${base ? `, from ${base}` : ""}`}
+      detail={
+        <DetailView>
+          {`in ${projectName}${base ? `, from ${base}` : ""}`}
+        </DetailView>
+      }
     />
   );
 }
@@ -185,29 +202,24 @@ function PaletteRowLayoutView({
   icon,
   title,
   detail,
-  status,
+  time,
   dim,
   children,
 }: {
   icon: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
-  // Ends the detail line, kept whole when the rest of it truncates.
-  status?: string;
+  // A column down the list's edge, held open by "" where there is no time.
+  time?: string;
   dim?: boolean;
   children?: ReactNode;
 }) {
-  // Only a row with a status sets the detail in a line with it. Without
-  // one the detail stays one run of text.
-  const detailLine = (className: string) => (
-    <SimpleTooltip whenTruncated lazy tip={detail}>
-      <span className={cn("truncate", className)}>{detail}</span>
-    </SimpleTooltip>
-  );
   return (
     <div
       className={cn(
         "flex min-w-0 flex-1 items-center gap-2",
+        // A phone fits these beside the text only by cutting the title off.
+        time !== undefined && "phone:flex-wrap phone:gap-y-1",
         dim && "opacity-60",
       )}
     >
@@ -216,18 +228,51 @@ function PaletteRowLayoutView({
         <SimpleTooltip whenTruncated lazy tip={title}>
           <span className="truncate text-xs">{title}</span>
         </SimpleTooltip>
-        {detail &&
-          (status ? (
-            <span className="flex min-w-0 text-3xs text-muted-foreground">
-              {detailLine("")}
-              <span className="shrink-0 whitespace-pre">{status}</span>
-            </span>
-          ) : (
-            detailLine("text-3xs text-muted-foreground")
-          ))}
+        {detail && (
+          <span className="flex min-w-0 items-baseline gap-2.5 text-3xs text-muted-foreground">
+            {detail}
+          </span>
+        )}
       </div>
-      {children}
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-2 empty:hidden",
+          time !== undefined && "phone:w-full phone:flex-wrap phone:pl-6",
+        )}
+      >
+        {children}
+        {time !== undefined && (
+          <span className="w-11 shrink-0 text-right text-3xs text-muted-foreground tabular-nums phone:ml-auto">
+            {time}
+          </span>
+        )}
+      </div>
     </div>
+  );
+}
+
+function DetailView({
+  icon,
+  children,
+}: {
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      {icon}
+      <SimpleTooltip whenTruncated lazy tip={children}>
+        <span className="self-baseline truncate">{children}</span>
+      </SimpleTooltip>
+    </span>
+  );
+}
+
+function SlashView() {
+  return (
+    <span aria-hidden className="px-1 text-muted-foreground/60">
+      /
+    </span>
   );
 }
 
