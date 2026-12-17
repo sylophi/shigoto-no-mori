@@ -1,4 +1,5 @@
 import { Check, Loader2, X } from "lucide-react";
+import { cn } from "../lib/utils.ts";
 
 export type RowStatus =
   | { kind: "idle" }
@@ -9,14 +10,22 @@ export type RowStatus =
 interface RowStatusBadgeProps {
   status: RowStatus;
   labels: { running: string; done: string; error: string };
+  className?: string;
 }
 
-export function RowStatusBadge({ status, labels }: RowStatusBadgeProps) {
+export function RowStatusBadge({
+  status,
+  labels,
+  className,
+}: RowStatusBadgeProps) {
   if (status.kind === "running") {
     return (
       <Loader2
         aria-label={labels.running}
-        className="mt-1 size-4 shrink-0 animate-spin text-muted-foreground"
+        className={cn(
+          "size-4 shrink-0 animate-spin text-muted-foreground",
+          className,
+        )}
       />
     );
   }
@@ -24,7 +33,7 @@ export function RowStatusBadge({ status, labels }: RowStatusBadgeProps) {
     return (
       <Check
         aria-label={labels.done}
-        className="mt-1 size-4 shrink-0 text-emerald-500"
+        className={cn("size-4 shrink-0 text-emerald-500", className)}
       />
     );
   }
@@ -32,7 +41,7 @@ export function RowStatusBadge({ status, labels }: RowStatusBadgeProps) {
     return (
       <X
         aria-label={labels.error}
-        className="mt-1 size-4 shrink-0 text-destructive"
+        className={cn("size-4 shrink-0 text-destructive", className)}
       />
     );
   }

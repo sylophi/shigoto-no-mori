@@ -1,4 +1,9 @@
-import { GitPullRequest, GitPullRequestDraft } from "lucide-react";
+import {
+  FolderGit2,
+  GitFork,
+  GitPullRequest,
+  GitPullRequestDraft,
+} from "lucide-react";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import type {
@@ -165,21 +170,40 @@ function PullRequestRow({
           )}
         />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <SimpleTooltip whenTruncated tip={`${pr.title} #${pr.number}`}>
-            <span className="truncate text-sm">
-              {pr.title}{" "}
-              <span className="text-muted-foreground/60">#{pr.number}</span>
+          <span className="flex items-baseline gap-2.5">
+            <SimpleTooltip whenTruncated tip={`${pr.title} #${pr.number}`}>
+              <span className="min-w-0 flex-1 truncate text-sm">
+                {pr.title}{" "}
+                <span className="text-muted-foreground/60">#{pr.number}</span>
+              </span>
+            </SimpleTooltip>
+            <span className="shrink-0 text-xs text-muted-foreground/70">
+              {formatRelativeTime(new Date(pr.updatedAt).getTime(), now)}
             </span>
-          </SimpleTooltip>
-          <span className="truncate text-xs text-muted-foreground">
-            @{pr.authorLogin} ·{" "}
-            <span className="font-mono">{pr.headRefName}</span>
-            {pr.headRepo && <> · fork {pr.headRepo}</>}
-            {taken && <> · in {occupiedBy.name}</>}
           </span>
-        </span>
-        <span className="shrink-0 pt-0.5 text-xs text-muted-foreground/70">
-          {formatRelativeTime(new Date(pr.updatedAt).getTime(), now)}
+          <span className="flex items-baseline gap-3 text-xs text-muted-foreground">
+            <span className="max-w-2/5 shrink-0 truncate">
+              @{pr.authorLogin}
+            </span>
+            <span className="min-w-0 truncate font-mono">{pr.headRefName}</span>
+            {pr.headRepo && (
+              <span className="flex min-w-0 items-center gap-1">
+                <GitFork aria-label="Fork" className="size-3 shrink-0" />
+                <span className="self-baseline truncate">{pr.headRepo}</span>
+              </span>
+            )}
+            {taken && (
+              <span className="ml-auto flex min-w-0 items-center gap-1">
+                <FolderGit2
+                  aria-label="Checked out in"
+                  className="size-3 shrink-0"
+                />
+                <span className="self-baseline truncate">
+                  {occupiedBy.name}
+                </span>
+              </span>
+            )}
+          </span>
         </span>
       </Radio.Root>
     </SimpleTooltip>
